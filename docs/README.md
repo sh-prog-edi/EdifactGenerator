@@ -1,6 +1,6 @@
 # Dokumentation
 
-Stand: 13.08.2026
+Stand: 01.12.2026
 
 ## Einstieg
 
@@ -35,6 +35,7 @@ Stand: 13.08.2026
 
 | Datei | Inhalt |
 |---|---|
+| [`DOKUMENTENABGLEICH_20261201.md`](DOKUMENTENABGLEICH_20261201.md) | Abgleich des eigenen Dokumentenbestands gegen die MaKo-Plattform (01.12.2026): welche Fassung überholt ist, was unverändert bleibt, was der nächste Formatstand bringt. |
 | [`SICHERHEITSAUDIT_20260813.md`](SICHERHEITSAUDIT_20260813.md) | Code-Audit vom 13.08.2026: Bugs und sicherheitsrelevante Lücken, jeweils mit Nachstellung, Behebung und Regressionsnachweis. |
 | [`REFERENZNACHRICHTEN.md`](REFERENZNACHRICHTEN.md) | Prüfung gegen echte, anonymisierte Marktnachrichten — Ablage, Aufruf, Grenzen. Die Nachrichten selbst bleiben ausdrücklich lokal. |
 | [`REFERENZ_BEFUNDE_20260811.md`](REFERENZ_BEFUNDE_20260811.md) | Befunde aus dem Lauf gegen die Referenznachrichten und ihre Auflösung. |

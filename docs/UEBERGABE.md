@@ -1,9 +1,9 @@
 # Arbeitsstand / Übergabe
 
-Stand: 13.08.2026 (Phasen 2–4 abgeschlossen; zuletzt: Ablehnungs-Abgleich CONTRL-
-UND APERAK-Modus Abschnitte 71–78, Prüfgrundlagen aus MIG und AHB gelesen,
-Referenzprüfung ergänzt, **Code-Audit Abschnitt 79** — 12 Befunde behoben, davon
-einer sicherheitsrelevant) ·
+Stand: 01.12.2026 (Phasen 2–4 abgeschlossen; zuletzt: Ablehnungs-Abgleich CONTRL-
+UND APERAK-Modus Abschnitte 71–78, Code-Audit Abschnitt 79 — 12 Befunde behoben,
+davon einer sicherheitsrelevant —, **Dokumentenabgleich Abschnitt 80**: eine
+Fehlerkorrektur-Konsolidierung vom 19.11.2026 ist zu übernehmen) ·
 Projekt: **EdifactGenerator** · Auftraggeber: Steffen Haense
 
 **Quelle der Wahrheit ist das Git-Repository**
@@ -161,6 +161,26 @@ liest den AHB-Status samt Bedingungen je Segment/Segmentgruppe/DE (u. a. SG2
 „Muss [9]", SG2 UCD „Soll [6]") nach `_engine/daten/contrl-ahb.js` (Abschnitt 75).
 Es fehlt nur noch das Nachbearbeitungsskript, das diese Werte als `sgExpr`/`expr`
 in die CONTRL-Formular-Metas überträgt. Für APERAK steht die AHB-Auswertung noch aus.
+
+**Nächster konkreter Arbeitsschritt: Dokumentfassungen vom 19.11.2026 übernehmen
+(Abschnitt 80, vollständig in
+[`DOKUMENTENABGLEICH_20261201.md`](DOKUMENTENABGLEICH_20261201.md)).** Der
+Abgleich gegen die MaKo-Plattform vom 01.12.2026 zeigt **keinen neuen
+Formatstand** — alle 18 Nachrichtentypen führen unveränderte Versionsnummern —,
+aber eine **Fehlerkorrektur-Konsolidierung vom 19.11.2026** über 13 Dokumente, die
+unsere Datenbasis überholt: Anwendungsübersicht der Prüfidentifikatoren 4.0, EBD
+und Codelisten 4.3, UTILMD AHB Strom 2.2 / AHB Gas 1.2 / MIG Strom S2.2 / MIG Gas
+G1.2, QUOTES AHB 1.1a / MIG 1.3c, ORDERS AHB 1.1b, MSCONS AHB 3.2, Codeliste der
+Konfigurationen 1.4, Codeliste der Artikelnummern 5.6. APERAK und CONTRL sind
+unverändert — der Ablehnungs-Abgleich ist nicht betroffen. Reihenfolge der
+Übernahme und die beiden dabei aufgefallenen Unstimmigkeiten in
+`dokumentenstand.js` stehen in Abschnitt 80.5 bzw. 80.4. Dokumente weiter von Hand
+laden (`/api/downloadFile/<fileId>`), nie ins Repository.
+
+Zum Erhebungsweg: `/documents` ist ohne JavaScript leer, gelesen wird die API
+(`werkzeuge/mako_plattform.py`). Dabei **`take=30` verwenden, nicht `take=100`** —
+bei 100 Einträgen kürzt der Abruf die Antwort und liefert den Rest nur noch
+zusammengefasst, was für einen zeichengenauen Abgleich nicht taugt.
 
 **Code-Audit vom 13.08.2026 (Abschnitt 79, vollständig in
 [`SICHERHEITSAUDIT_20260813.md`](SICHERHEITSAUDIT_20260813.md)).** 12 Befunde,

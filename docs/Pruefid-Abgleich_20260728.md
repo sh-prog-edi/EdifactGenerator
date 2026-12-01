@@ -4171,3 +4171,89 @@ Installationshinweis empfahl `npm install playwright`, obwohl die Version in der
 überall statt nur bei UTILMD Strom und Gas; Stand und Regressionsdauer waren
 veraltet. `docs/README.md` führte 9 von 22 Dokumenten — die Übersicht ist jetzt
 vollständig und nach Zweck gegliedert.
+
+## 80. Dokumentenabgleich gegen die MaKo-Plattform (01.12.2026)
+
+**Auftrag.** „es gibt neue Dokumente auf https://bdew-mako.de/documents — bitte mit
+den derzeit Dir vorliegenden vergleichen und Änderungen herausarbeiten"
+
+Vollständiges Ergebnis in **`docs/DOKUMENTENABGLEICH_20261201.md`**; hier die
+Punkte, die für die weitere Arbeit zählen.
+
+### 80.1 Erhebungsweg
+
+Die Seite `/documents` ist ohne JavaScript leer — die Liste wird nachgeladen.
+Gelesen wurde deshalb die API, wie in `werkzeuge/mako_plattform.py` beschrieben:
+`/api/documents?skip=<N>&take=30&sort=[{"selector":"fileId","desc":true}]`. Mit
+`take=100` wird die Antwort beim Abruf gekürzt und der Rest nur noch zusammengefasst
+geliefert; **`take=30` hält die Antwort klein genug, dass alle Einträge im
+Originaltext lesbar bleiben** — für einen Abgleich, der zeichengenau sein soll, ist
+das der Unterschied zwischen Beleg und Vermutung. Erfasst: fileId 12245–12370 in
+drei Seiten. Höchste fileId der Plattform 12370, des Manifests 12277.
+`totalCount` liefert die API als `-1`.
+
+### 80.2 Befund
+
+**Kein neuer Formatstand.** Alle 18 Nachrichtentypen führen unveränderte
+Versionsnummern. Neu ist eine **Fehlerkorrektur-Konsolidierung vom 19.11.2026**
+über 33 Dateien / 13 Dokumente, gültig ab 19.11.2026; die bisherigen Fassungen
+tragen jetzt `validTo = 2026-11-18`. Betroffen aus unserer Datenbasis:
+Anwendungsübersicht der Prüfidentifikatoren 4.0, Entscheidungsbaum-Diagramme und
+Codelisten 4.3, UTILMD AHB Strom 2.2 / AHB Gas 1.2 / MIG Strom S2.2 / MIG Gas G1.2,
+QUOTES AHB 1.1a / MIG 1.3c, ORDERS AHB 1.1b, MSCONS AHB 3.2, Codeliste der
+Konfigurationen 1.4, Codeliste der Artikelnummern 5.6.
+
+Beachtenswert ist, wer auf der Liste steht: **QUOTES, ORDERS und MSCONS bekommen
+ihre erste Korrektur seit der Ursprungsveröffentlichung zum 01.10.2026.** Bei
+UTILMD war mit Nachkorrekturen zu rechnen, bei diesen drei bisher nicht.
+
+**Unverändert** und damit ohne Handlungsbedarf: APERAK, CONTRL, IFTSTA, INSRPT,
+COMDIS, INVOIC, PRICAT, REMADV, ORDCHG, ORDRSP, REQOTE, PARTIN, UTILTS, die
+Allgemeinen Festlegungen 6.1d und die übrigen Codelisten. Die Grundlage des
+Ablehnungs-Abgleichs (Abschnitte 74–78) ist davon also **nicht** berührt.
+
+### 80.3 Der nächste Formatstand
+
+Es sind **keine EDIFACT-Dokumente mit Gültigkeit ab 01.04.2027 veröffentlicht**;
+die einzigen `validFrom = 2027-04-01` betreffen den Redispatch 2.0 (außerhalb des
+Umfangs). Sichtbar ist der kommende Stand nur über die **Konsultationsfassungen vom
+31.07.2026**, Frist abgelaufen am 31.08.2026, und **ausschließlich als XML** — also
+im kostenpflichtigen Format, das nach Projektvorgabe nicht verwendet wird. Sie
+nennen: UTILMD Strom AHB 2.3 / MIG S2.3, QUOTES 1.2 / 1.4, ORDERS AHB 1.1c,
+ORDRSP AHB 1.1c, IFTSTA 2.1a / 2.1a, **CONTRL AHB 1.0a / MIG 2.0c**, **APERAK
+AHB 1.1a / MIG 2.2a**.
+
+Die letzten beiden sind der Hinweis für die Planung: Zum nächsten Formatstand
+werden genau die beiden Handbücher angefasst, auf denen der Ablehnungs-Abgleich
+aufbaut. `lies_contrl_ahb.py`, `lies_contrl_fehlercodes.py` und
+`lies_aperak_ahb.py` müssen dann erneut laufen — und ihre Ergebnisse geprüft
+werden, nicht blind übernommen: Die Parsing-Fallen dieser Handbücher
+(Abschnitte 74.3, 75.2, 78.2) sind layoutabhängig.
+
+### 80.4 Zwei Unstimmigkeiten im eigenen Bestand
+
+Nebenbefund, unabhängig von den neuen Dokumenten:
+
+1. **`dokumentenstand.js` datiert UTILMD AHB Strom 2.2 und UTILMD MIG Gas G1.2 auf
+   Stand 06.08.2026 — eine solche Fassung gibt es für diese beiden nicht.** Die
+   Konsolidierung vom 06.08.2026 umfasste nur UTILMD AHB Gas 1.2 und UTILMD MIG
+   Strom S2.2 (sowie die Anwendungsübersicht mit Stand 12.08.2026); für die
+   genannten zwei führt die Plattform Ursprung → 29.06.2026 → 19.11.2026. Das Feld
+   `stand` wurde dort offenbar als „zuletzt bearbeitet" gepflegt.
+2. **Die `pdf`-Datei-IDs der UTILMD-Zeilen zeigen auf die Ursprungsfassungen**
+   (12221, 12227, 12218, 12224), nicht auf die konsolidierte Fassung, deren Stand
+   in derselben Zeile steht — der Deep-Link führt also auf eine andere Fassung als
+   die angegebene.
+
+Beides beim Nachziehen auf den 19.11.2026 bereinigen.
+
+### 80.5 Reihenfolge der Übernahme
+
+Die Dokumente werden weiter **von Hand** geladen
+(`/api/downloadFile/<fileId>`) und gehören nicht ins Repository. Danach:
+Anwendungsübersicht (12350) zuerst — sie bestimmt den Bestand der Prüf-IDs, also
+auch, ob sich die Zahl gegenüber Abschnitt 72 verschoben hat —, dann UTILMD AHB
+Strom/Gas (12362, 12358) über `werkzeuge/pipeline.py` (nie `baue_form_meta.py`
+einzeln, Fallstrick-Liste), dann EBD 4.3 (12370), dann QUOTES/ORDERS/MSCONS, dann
+die MIG und Codelisten. Zuletzt Manifest und `dokumentenstand.js` nachführen
+(`hoechsteMakoFileId` 12277 → 12370) und die volle Regression fahren.

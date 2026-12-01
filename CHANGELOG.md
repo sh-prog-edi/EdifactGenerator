@@ -5,6 +5,29 @@ Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschron
 `docs/Pruefid-Abgleich_20260728.md`.
 
 
+- **01.12.2026** – **Dokumentenabgleich gegen die MaKo-Plattform: kein neuer Formatstand,
+  aber eine Fehlerkorrektur-Konsolidierung vom 19.11.2026.** Die Seite `/documents` ist
+  ohne JavaScript leer; gelesen wurde die API (`/api/documents`, absteigend nach fileId,
+  Seiten à 30 Einträgen — bei `take=100` kürzt der Abruf die Antwort und der Rest kommt
+  nur zusammengefasst). Erfasst fileId 12245–12370; höchste fileId der Plattform 12370,
+  des Manifests 12277. Befund: Alle 18 Nachrichtentypen führen unveränderte
+  Versionsnummern. Neu sind 33 Dateien / 13 Dokumente mit Stand 19.11.2026 (gültig ab
+  19.11.2026, die bisherigen Fassungen laufen zum 18.11.2026 aus): Anwendungsübersicht
+  der Prüfidentifikatoren 4.0, Entscheidungsbaum-Diagramme und Codelisten 4.3, UTILMD
+  AHB Strom 2.2 / AHB Gas 1.2 / MIG Strom S2.2 / MIG Gas G1.2, QUOTES AHB 1.1a / MIG
+  1.3c, ORDERS AHB 1.1b, MSCONS AHB 3.2, Codeliste der Konfigurationen 1.4, Codeliste
+  der Artikelnummern 5.6. QUOTES, ORDERS und MSCONS bekommen damit ihre erste Korrektur
+  seit der Ursprungsveröffentlichung zum 01.10.2026. APERAK und CONTRL sind unverändert
+  — die Grundlage des Ablehnungs-Abgleichs bleibt gültig. Für den nächsten Formatstand
+  ist noch nichts veröffentlicht; die Konsultationsfassungen vom 31.07.2026 (Frist
+  abgelaufen, nur XML) nennen u. a. CONTRL AHB 1.0a / MIG 2.0c und APERAK AHB 1.1a /
+  MIG 2.2a. Nebenbefund: `dokumentenstand.js` datiert UTILMD AHB Strom 2.2 und MIG Gas
+  G1.2 auf einen Stand 06.08.2026, den die Plattform für diese beiden nicht führt, und
+  seine `pdf`-IDs zeigen auf die Ursprungs- statt die konsolidierten Fassungen.
+  Abgleich in `docs/DOKUMENTENABGLEICH_20261201.md`.
+  → Protokoll Abschnitt 80.
+
+
 - **13.08.2026** – **Code-Audit: 12 Befunde behoben, davon einer sicherheitsrelevant.**
   Geprüft wurden der Ablehnungs-Abgleich und die von ihm benutzten Engine-Bausteine;
   jeder gemeldete Befund wurde vor der Aufnahme einzeln nachgestellt. **Sicherheit:**
