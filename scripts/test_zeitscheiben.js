@@ -38,6 +38,16 @@ const fuelle = () => {
 (async () => {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ timezoneId: 'Europe/Berlin' });
+  // Feste Uhr. Die Prüfung der ZWEITEN Zeitscheibe setzt voraus, dass der
+  // Lieferbeginn (01.10.2026) in der ZUKUNFT liegt: Die erste Scheibe läuft von
+  // heute bis zum Lieferbeginn, die zweite ab dem Lieferbeginn. Liegt er in der
+  // Vergangenheit, erzeugt die Engine zu Recht nur noch EINE Scheibe — der Test
+  // schlug deshalb ab dem 01.10.2026 fehl, ohne dass sich am Programm etwas
+  // geändert hatte (Protokoll Abschnitt 82). Die Node-Tests binden ihr „jetzt"
+  // längst über harness.js/fixedNow; die Browser-Tests liefen bis hier auf der
+  // echten Uhr. Datum bewusst VOR dem Formatstandwechsel, damit beide
+  // Zuständigkeiten (202604 aktuell, 202610 künftig) geprüft bleiben.
+  await ctx.clock.setFixedTime(new Date('2026-08-13T08:00:00+02:00'));
   const fehler = [];
   let geprueft = 0, ok = 0;
 

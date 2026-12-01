@@ -5,6 +5,51 @@ Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschron
 `docs/Pruefid-Abgleich_20260728.md`.
 
 
+- **01.12.2026** – **Zeitbombe in der Regression entschärft.**
+  `scripts/test_zeitscheiben.js` schlug fehl, ohne dass sich am Programm etwas geändert
+  hatte: Der Test setzt voraus, dass der Lieferbeginn der Quellnachricht (01.10.2026) in
+  der Zukunft liegt — die erste Zeitscheibe läuft von heute bis zum Lieferbeginn, die
+  zweite ab dem Lieferbeginn. Seit dem 01.10.2026 liegt er in der Vergangenheit, also
+  erzeugt die Engine zu Recht nur noch eine Scheibe. Nachgewiesen durch Gegenprobe:
+  echtes Datum 10/12, mit `ctx.clock.setFixedTime('2026-08-13')` 12/12. Das Programm ist
+  richtig, der Test hatte eine Annahme eingebacken, die die Zeit entwertet hat. Behoben
+  durch feste Uhr im Browser-Kontext, mit Begründung im Test; Datum bewusst vor dem
+  Formatstandwechsel, damit beide Zuständigkeiten geprüft bleiben. Als Muster geprüft:
+  Keiner der 19 Browser-Tests hatte eine feste Uhr, obwohl die Node-Tests ihr „jetzt"
+  über `harness.js`/`fixedNow` längst binden. Gegenprobe mit einer Uhr im Juni 2027
+  zeigt **`test_folgenachrichten`** als nächste Zeitbombe (heute grün, bricht nach dem
+  01.04.2027) — bewusst nicht mitbehoben, Empfehlung in Protokoll 82.4. Kein
+  Produktfehler: `_engine/stand.js` liefert auch 2027 korrekt 202610.
+  → Protokoll Abschnitt 82.
+
+
+- **01.12.2026** – **Konsolidierung vom 19.11.2026 inhaltlich aufgelöst: 53 Änd-IDs,
+  drei Sachstränge.** Nachdem die Dokumente bereitstanden (Drive-Ablage, dann
+  Ordnerfreigabe auf dem Rechner des Auftraggebers), sind die Änderungshistorien aller
+  zwölf betroffenen Dokumente ausgewertet. **Folgenschwerste Änderung: Änd-ID 27545**
+  (UTILMD AHB Strom 2.2, „Alle Anwendungsfälle mit [215]") — das Smart-Meter-Gateway
+  ist auch bei intelligentem Lastgangzähler nach MsbG anzugeben; [215] gilt in unserer
+  Datenbasis bisher nur für mME und steuert Felder in **172 der 189 Prüf-IDs**. Die
+  drei Stränge: iMS-Rollout für größere Energiemengen (neue Zählertyp-Codes in UTILMD,
+  QUOTES, Codeliste Artikelnummern — und Begrenzung der bisherigen Codes auf mME in der
+  Niederspannung), Smart-Meter-Gateway jenseits der mME (27545, 27562), sowie WiM/GeLi
+  Gas (der MSB gibt den Ableseturnus vor, 27498–27502, Anwendungsfälle 44140 und 44168;
+  MSCONS ergänzt den Austausch zwischen zwei MSB, 27776, während die Anwendungsübersicht
+  die Gasbeschaffenheit zwischen MSB streicht, 27777). Das EBD ist mit 28 Änd-IDs der
+  größte Posten, davon aber **26 redaktionell**; sachlich nur 70411 (E_0595) und 70387 —
+  eine Änderung der letzten Konsultation, die nicht umgesetzt wurde und per
+  Fehlerkorrektur nachkommt. **Prüf-ID-Frage beantwortet:** Die Anwendungsübersicht 4.0
+  führt 483 statt 482 verschiedene Prüf-IDs, der Zugewinn (44170) stammt aber aus der
+  Korrektur vom 29.06.2026; die neue Korrektur ändert den Bestand nicht, sie streicht
+  nur eine von fünf Zeilen der Prüf-ID 13007. Gegenprobe: alle betroffenen Prüf-IDs
+  liegen bereits im Repository. Nachgeführt: `dokumentenstand.js` (`hoechsteMakoFileId`
+  12277 → 12370, 22 Änd-IDs mit `eingearbeitet: false`, die zwei Unstimmigkeiten aus
+  Abschnitt 80.4 bereinigt) und `QUELLEN_MANIFEST.json` (zwölf Fassungen unter
+  `offeneFassungen` — bewusst nicht unter `dokumente`, denn extrahiert ist noch nichts).
+  **Die Prüfgrundlage ist unverändert**, die Regression unberührt.
+  → Protokoll Abschnitt 81.
+
+
 - **01.12.2026** – **Dokumentenabgleich gegen die MaKo-Plattform: kein neuer Formatstand,
   aber eine Fehlerkorrektur-Konsolidierung vom 19.11.2026.** Die Seite `/documents` ist
   ohne JavaScript leer; gelesen wurde die API (`/api/documents`, absteigend nach fileId,

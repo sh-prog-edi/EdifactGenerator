@@ -1,5 +1,12 @@
 # Dokumentenabgleich BDEW-MaKo-Plattform — Stand 01.12.2026
 
+> **Nachtrag vom selben Tag:** Die Dokumente lagen nach dem ersten Abgleich vor
+> (Drive-Ablage und Ordnerfreigabe `E:\BDEW-Mako`). Abschnitt 7 löst die
+> Konsolidierung deshalb **inhaltlich** auf — 53 Änd-IDs, drei Sachstränge — und
+> beantwortet die Prüf-ID-Frage mit Zahlen. Die Abschnitte 1–6 bleiben als
+> Fassungsabgleich stehen; Abschnitt 6 (Reihenfolge) gilt unverändert, hat aber
+> mit 7.5 eine begründete Priorität bekommen.
+
 Auftrag: „es gibt neue Dokumente auf https://bdew-mako.de/documents — bitte mit den
 derzeit Dir vorliegenden vergleichen und Änderungen herausarbeiten"
 
@@ -185,3 +192,204 @@ welche Änd-IDs die Konsolidierung vom 19.11.2026 umfasst, steht in der
 Änderungshistorie der jeweiligen Datei und ist von hier aus nicht lesbar. Dieser
 Abgleich bleibt deshalb bewusst auf der Ebene „welche Fassung ist überholt"; die
 Pflege von `dokumentenstand.js aenderungen[]` je Änd-ID folgt nach dem Download.
+
+
+---
+
+# 7. Inhaltliche Auflösung der Konsolidierung vom 19.11.2026
+
+Grundlage: die Änderungshistorien der Dokumente selbst. **53 Änd-IDs** über zwölf
+Dokumente (die API-Guideline 1.0b ist nicht Teil der Datenbasis und blieb außen vor).
+
+## 7.1 Wie die Historien zu lesen sind
+
+Eine Eigenheit, die bei der Auswertung Arbeit spart und bei Unkenntnis Fehler
+erzeugt: **Die Änderungshistorien verhalten sich nicht gleich.** Beim MSCONS-AHB
+enthält die Korrekturfassung *nur* das Delta — die Basisfassung führt elf Änd-IDs,
+die Korrekturfassung genau eine. Bei der Anwendungsübersicht ist die Historie
+dagegen **kumulativ**: Sie listet auch die Korrekturen vom 29.06.2026 und
+12.08.2026 mit.
+
+Maßgeblich ist deshalb allein das Feld **Status**, nicht die Anwesenheit in der
+Tabelle: `Fehler (19.11.2026)` kennzeichnet die neue Korrektur. Wer stattdessen
+Zeilen zählt, schreibt sich alte Korrekturen als neue an.
+
+## 7.2 Die drei Sachstränge
+
+Die 53 Änd-IDs sind keine Sammlung von Einzelfällen — sie gehören zu drei Themen.
+
+### Strang 1: iMS-Rollout für größere Energiemengen und höhere Spannungsebenen
+
+Der mengenmäßig größte Strang, quer über fünf Dokumente. Durchgehend geht es um
+**neue Zählertyp-Codes** und die Abgrenzung der bisherigen:
+
+| Änd-ID | Dokument | Ort |
+|---|---|---|
+| 27453, 27454 | UTILMD AHB Strom 2.2 | SG4 Vorgangs-Identifikation, SG8 Zähleinrichtungsdaten, SG10 CAV Zähleinrichtung — Codes **samt Bedingungen** |
+| 27452 | UTILMD MIG Strom S2.2 | dieselben Segmente, MIG-Seite |
+| 26313, 27479 | QUOTES AHB 1.1a | Kapitel 3 Pakete; Kapitel 4.1.2 Geräteübernahmeangebot, Prüf-ID 15001, SG4 |
+| 27478 | QUOTES MIG 1.3c | SG27 Positionsteil, SG28 Zähleinrichtung, CAV Zähleinrichtung/Zählertyp, DE7111 |
+| 27455, 27459 | Codeliste Artikelnummern 5.6 | Kapitel 3.5.1/3.5.2 Abrechnung Messstellenbetrieb: zusätzliche Codes |
+| 27456, 27457, 27460, 27461 | Codeliste Artikelnummern 5.6 | dieselben Kapitel: die **bisherigen** Codes werden ausdrücklich auf mME in der Niederspannung begrenzt |
+
+Die letzten vier sind der unauffällige, aber wichtige Teil: Es werden nicht nur
+Codes ergänzt, sondern vorhandene inhaltlich **eingeschränkt**. Eine Codeliste,
+die bisher allgemein galt, gilt künftig nur für einen Teilfall.
+
+### Strang 2: Smart-Meter-Gateway auch jenseits der mME
+
+Zwei Änd-IDs, und darunter **die folgenschwerste der ganzen Konsolidierung**:
+
+* **27545 — UTILMD AHB Strom 2.2, „Alle Anwendungsfälle mit [215]".** Auch wenn
+  ein Zähler des Typs *intelligenter Lastgangzähler nach MsbG* verbaut ist, ist
+  das Smart-Meter-Gateway anzugeben.
+* **27562 — UTILMD MIG Strom S2.2.** Dasselbe für die *Messeinrichtung zur
+  registrierenden Leistungsmessung nach MsbG*, SG8/SG10 CAV Messtechnische
+  Einordnung.
+
+Warum das heraussticht, zeigt der Blick in die eigene Datenbasis. Bedingung [215]
+lautet dort heute:
+
+> „Wenn in derselben SG8 (Zähleinrichtungsdaten) SG10 CCI+++E13 CAV+MME
+> (Zählertyp: **mME**) vorhanden"
+
+Diese Bedingung steuert Felder in **172 der 189 Prüf-IDs** von UTILMD Strom 202610.
+Die Korrektur weitet ihren Anwendungsbereich über die mME hinaus — es ist also
+keine Einzelfallkorrektur, sondern eine Änderung an einer Bedingung, die fast das
+gesamte Formularwerk des Nachrichtentyps schaltet. **Das ist der Grund, mit
+UTILMD AHB Strom anzufangen.**
+
+### Strang 3: WiM/GeLi Gas — Zuständigkeiten zwischen NB, MSB und MSB
+
+Vier Änd-IDs zum Ableseturnus, zwei zur Kommunikation zwischen zwei MSB:
+
+* **27498, 27499, 27500, 27501 — UTILMD AHB Gas 1.2** und **27502 — UTILMD MIG
+  Gas G1.2**: In der GeLi Gas gibt **der MSB den Ableseturnus vor**. Folge: SG6
+  DTM+752 Turnusablesung wandert vom NB zum MSB, betroffen sind die
+  Anwendungsfälle **44140** (nicht bilanzierungsrelevante Änderung) und **44168**
+  (Verpflichtungsanfrage), dazu Kapitel 4.1.4 (Tabelle der Verantwortlichen und
+  Berechtigten) und 5.10.1; im MIG wird der DTM-Name angepasst.
+* **27776 — MSCONS AHB 3.2**, Kapitel 6.4.1: Zählerstände Gas werden **auch
+  zwischen MSB** ausgetauscht, weil der WiM-Gas-Use-Case „Gerätewechsel" das
+  erfordert.
+* **27777 — Anwendungsübersicht 4.0**, Tabelle 1 Lfd. Nr. 39490: die
+  **Gasbeschaffenheit** zwischen zwei MSB wird dagegen **nicht** ausgetauscht —
+  die Zeile entfällt.
+
+Die beiden letzten sind gegenläufig und tragen benachbarte Änd-IDs (27776/27777):
+dieselbe Sitzung, derselbe Gegenstand, einmal ergänzt, einmal gestrichen.
+
+### Außerhalb der Stränge
+
+* **27531 — ORDERS AHB 1.1b**, Kapitel 4.12 Änderung der Technik der Lokation
+  (Messlokationsänderung) Strom: Die Angabe des Produktcodes an der Netzlokation
+  fehlte im Anwendungsfall.
+* **27782 — Codeliste der Konfigurationen 1.4**, Kapitel 6.1 Produkte zur
+  Anmeldung einer Zuordnung des LFN (UTILMD): Detaillierung „auf Grund
+  unterschiedlicher Interpretationen im Markt".
+* **27785, 27786 — UTILMD AHB Strom 2.2**: Kapitelbezeichnung der Codeliste der
+  Konfigurationen richtiggestellt (redaktionell) und **Angabe einer Zeitraum-ID**
+  in der SG4 Vorgangs-Identifikation. Letztere berührt die Zeitscheiben-Schicht —
+  bei der Übernahme gilt der Zeitscheiben-Schutz der Pipeline (Fallstrick-Liste
+  der Übergabe).
+
+## 7.3 Das EBD: viele Änderungen, wenig Substanz
+
+Mit **28 Änd-IDs** ist das EBD der größte Posten — inhaltlich aber der kleinste:
+**26 sind redaktionell**, begründet mit „Aufräumen der Struktur" oder „Anpassung
+an Schreibweise des AD". Sachlich sind nur zwei:
+
+* **70411** — Kapitel 6.17.1 E_0595 Bestellung prüfen: Über den Produkt-Code
+  9991 00000 324 6 kann die Änderung der spezifischen Arbeit bestellt werden;
+  dieses Produkt war im EBD nicht berücksichtigt.
+* **70387** — „viele Kapitel", und der bemerkenswerteste Eintrag der ganzen
+  Konsolidierung: Eine in der letzten Konsultation geplante Änderung
+  (Änderungs-ID 70375) **wurde nicht umgesetzt** und wird nun über eine
+  Fehlerkorrektur nachgeschoben.
+
+Berührt sind 30 EBD-Schlüssel (E_0064, E_0100, E_0211, E_0219, E_0220, E_0251,
+E_0253, E_0452, E_0458, E_0595, E_0609, E_0615, E_0619, E_0620, E_0626, E_0801,
+E_2000, E_2002–E_2008, E_2010–E_2012, E_2017, E_3003, E_3037). Eine Neuextraktion
+ist also fällig — das Risiko echter Logikänderungen ist aber gering, und bei
+redaktionellen Umbauten der Struktur lohnt der Zeilenvergleich vor dem Einfrieren
+neuer Golden-Stände besonders.
+
+## 7.4 Die Prüf-ID-Frage, mit Zahlen
+
+Ausgewertet wurde das Blatt „Prüf-ID Prozessschritt" beider Fassungen
+(Ursprung 01.04.2026 gegen Korrektur 19.11.2026), je 1351 Datenzeilen, 1293 davon
+mit Prüf-ID.
+
+| | Prüf-IDs (verschieden) |
+|---|---|
+| Anwendungsübersicht 4.0, Ursprungsfassung 01.04.2026 | **482** |
+| Anwendungsübersicht 4.0, Fassung 19.11.2026 | **483** |
+
+Sechs Zeilen unterscheiden sich. **Vier davon sind Schreibfehler-Korrekturen** in
+der Beschreibung des Anwendungsfalls („Ablehung" → „Ablehnung" bei 55015,
+„Antowrt" → „Antwort" bei 55194, „zukünfitge" → „zukünftige" bei 44038,
+„Aktiveirung" → „Aktivierung" bei 55210). Sachlich sind zwei:
+
+* **Lfd. Nr. 39260: Prüf-ID 44170 „Ablehnung Verpflichtungsanfrage"** (gMSB → NB,
+  Gas) ist **neu** — das ist der Zugewinn von 482 auf 483. Er stammt allerdings
+  **nicht** aus dieser Korrektur, sondern aus der vom 29.06.2026 (Änd-ID 27363).
+* **Lfd. Nr. 39380:** Prüf-ID **44112 → 44113** und Kommunikation **gMSB → NB**
+  wird zu **NB → MSBA** (Änd-ID 27370, ebenfalls 29.06.2026).
+
+**Die Korrektur vom 19.11.2026 ändert den Prüf-ID-Bestand nicht.** Sie streicht
+eine von fünf Zeilen der Prüf-ID **13007** (MSCONS, Gasbeschaffenheit,
+MSBN → MSBA); die Prüf-ID selbst bleibt mit vier Zeilen bestehen.
+
+**Gegenprobe im Repository:** 44170, 44112, 44113, 13007 und 44038 liegen alle
+bereits in den Datendateien; für UTILMD Gas 202610 führt die `_form-meta.js` die
+441xx-Prüf-IDs einschließlich 44170. Die Extraktion aus der Fassung vom
+12.08.2026 hat die Korrekturen vom 29.06.2026 also vollständig mitgenommen —
+die Datenbasis ist an dieser Stelle stimmiger, als der reine Fassungsabgleich
+(Abschnitt 1) vermuten ließ.
+
+Zum Verhältnis zu den **489** aus der früheren Auswertung: Diese Zahl ist die
+entduplizierte Vereinigung der Anwendungsübersichten **3.3 und 4.0**; die 483 hier
+betreffen allein die 4.0. Beide Zahlen widersprechen sich nicht.
+
+## 7.5 Begründete Übernahmereihenfolge
+
+Abschnitt 6 bleibt gültig, bekommt aber eine Begründung aus der Sache:
+
+1. **UTILMD AHB Strom 2.2** (12362) — wegen 27545: Bedingung [215] schaltet Felder
+   in 172 von 189 Prüf-IDs. Keine andere Änderung hat diese Reichweite.
+2. **UTILMD AHB Gas 1.2** (12358) — 27498–27501 verschieben eine Zuständigkeit
+   (Ableseturnus NB → MSB) in zwei konkreten Anwendungsfällen, 44140 und 44168.
+3. **UTILMD MIG Strom S2.2 / MIG Gas G1.2** (12367, 12364) — 27562 ist das
+   MIG-Gegenstück zu 27545 und damit kein rein MIG-internes Thema, anders als die
+   MIG-Änderungen vom 06.08.2026 (BDEW-Status R→D).
+4. **Codeliste der Artikelnummern 5.6** (12341) und **Konfigurationen 1.4** (12343)
+   — die Einschränkung bestehender Codes auf mME/Niederspannung wirkt auf die
+   Codelistenprüfung.
+5. **QUOTES AHB 1.1a / MIG 1.3c** (12352, 12355) und **ORDERS AHB 1.1b** (12347) —
+   erste Korrektur seit der Ursprungsveröffentlichung.
+6. **EBD und Codelisten 4.3** (12370) — 28 Änd-IDs, davon 26 redaktionell.
+7. **MSCONS AHB 3.2** (12345) und **Anwendungsübersicht 4.0** (12350) — je eine
+   Änd-ID mit klar umrissener Wirkung.
+
+Die Anwendungsübersicht steht hier bewusst **hinten**, nicht wie in Abschnitt 6
+vorn: Ihre Korrektur ist ausgewertet und ändert den Prüf-ID-Bestand nicht. Die
+Frage, um derentwegen sie vorn stand, ist damit beantwortet.
+
+## 7.6 Stand der Nachführung
+
+`_engine/daten/dokumentenstand.js` ist nachgezogen: `aktualisiert` auf
+2026-12-01, `hoechsteMakoFileId` von 12277 auf **12370**, und 22 der 53 Änd-IDs
+sind als Einzeleinträge mit **`eingearbeitet: false`** hinterlegt (die 26
+redaktionellen EBD-Einträge und die fünf Parallelfälle der Artikelnummern-Codeliste
+sind dort zusammengefasst statt einzeln geführt). Die beiden Unstimmigkeiten aus
+Abschnitt 4 sind bereinigt: UTILMD AHB Strom 2.2 trägt jetzt Stand 29.06.2026
+(nicht 06.08.2026) und UTILMD MIG Gas G1.2 ebenso, und die `pdf`-Datei-IDs zeigen
+auf die konsolidierten Fassungen (12279, 12305, 12302, 12276) statt auf die
+Ursprungsveröffentlichungen.
+
+`docs/QUELLEN_MANIFEST.json` führt die zwölf Fassungen unter **`offeneFassungen`**
+samt `makoFileId` und den zugehörigen Änd-IDs. Bewusst **nicht** unter
+`dokumente`: Die Dokumente sind gelesen und ausgewertet, aber **noch nicht
+extrahiert**. `dokumente` nennt weiterhin die Fassungen, aus denen die Datenbasis
+tatsächlich erzeugt wurde — genau die Trennung, deren Verwischen Abschnitt 4 als
+Mangel benannt hat.

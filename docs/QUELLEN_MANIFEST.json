@@ -1,8 +1,8 @@
 {
  "titel": "Quellen-Manifest der BDEW-Dokumente des EdifactGenerators",
- "stand": "2026-08-04",
+ "stand": "2026-12-01",
  "erhoben": "Wissensdatenbank in Google Drive (Bestand 02.08.2026, 177 Dateien, Ordner mirror/edi_energy_de/, fv2610-migs/, regelwerk/) sowie Formatkonfiguration und Seiten dieses Repositorys",
- "hinweis": "Die Dokumente selbst liegen NICHT im Repository (.gitignore, Lizenzlage BDEW), sondern in der Wissensdatenbank. Die makoFileId ist die Download-ID der BDEW-MAKO-Plattform (/api/downloadFile/<id>). Die AHB-Fassungen des Formatstands 202610 wurden direkt von der Plattform gelesen (Reproduktionsweg: docs/Pruefid-Abgleich_20260728.md, Abschnitt 7) und liegen nicht im Spiegel; ihre Versionen stehen in der Zuordnung.",
+ "hinweis": "Die Dokumente selbst liegen NICHT im Repository (.gitignore, Lizenzlage BDEW), sondern in der Wissensdatenbank. Die makoFileId ist die Download-ID der BDEW-MAKO-Plattform (/api/downloadFile/<id>). Die AHB-Fassungen des Formatstands 202610 wurden direkt von der Plattform gelesen (Reproduktionsweg: docs/Pruefid-Abgleich_20260728.md, Abschnitt 7) und liegen nicht im Spiegel; ihre Versionen stehen in der Zuordnung. Stand 01.12.2026: Der Abgleich gegen die Plattform (docs/DOKUMENTENABGLEICH_20261201.md) hat eine Fehlerkorrektur-Konsolidierung vom 19.11.2026 ergeben. Die betroffenen Fassungen stehen unter \"offeneFassungen\" — sie sind gelesen und ihre Aend-IDs ausgewertet, aber NOCH NICHT in die Datenbasis extrahiert; \"dokumente\" nennt weiterhin die tatsaechlich verarbeiteten Fassungen.",
  "dokumente": [
   {
    "datei": "AHB_APERAK_1.0_20251001_20260930_20251001_ooox_11567.docx",
@@ -1194,5 +1194,151 @@
     "datenordner": "202610/Stammdaten/UTILMD/Gas"
    }
   }
+ },
+ "offeneFassungen": {
+  "erhoben": "2026-12-01, /api/documents (fileId 12245-12370) sowie die Aenderungshistorien der Dokumente selbst",
+  "standdatum": "2026-11-19",
+  "gueltigVon": "2026-11-19",
+  "abloestFassungenZum": "2026-11-18",
+  "downloadMuster": "https://bdew-mako.de/api/downloadFile/<makoFileId>",
+  "hinweis": "makoFileId zeigt jeweils auf die informatorische Lesefassung (DOCX, bei der Anwendungsuebersicht XLSX) der konsolidierten Fassung mit Fehlerkorrekturen Stand 19.11.2026.",
+  "dokumente": [
+   {
+    "titel": "UTILMD AHB Strom 2.2",
+    "art": "AHB",
+    "typ": "UTILMD Strom",
+    "version": "S2.2",
+    "makoFileId": 12362,
+    "aendIds": [
+     "27545",
+     "27453",
+     "27454",
+     "27785",
+     "27786"
+    ]
+   },
+   {
+    "titel": "UTILMD AHB Gas 1.2",
+    "art": "AHB",
+    "typ": "UTILMD Gas",
+    "version": "G1.2",
+    "makoFileId": 12358,
+    "aendIds": [
+     "27498",
+     "27499",
+     "27500",
+     "27501"
+    ]
+   },
+   {
+    "titel": "UTILMD MIG Strom S2.2",
+    "art": "MIG",
+    "typ": "UTILMD Strom",
+    "version": "S2.2",
+    "makoFileId": 12367,
+    "aendIds": [
+     "27562",
+     "27452"
+    ]
+   },
+   {
+    "titel": "UTILMD MIG Gas G1.2",
+    "art": "MIG",
+    "typ": "UTILMD Gas",
+    "version": "G1.2",
+    "makoFileId": 12364,
+    "aendIds": [
+     "27502"
+    ]
+   },
+   {
+    "titel": "QUOTES AHB 1.1a",
+    "art": "AHB",
+    "typ": "QUOTES",
+    "version": "1.1a",
+    "makoFileId": 12352,
+    "aendIds": [
+     "26313",
+     "27479"
+    ]
+   },
+   {
+    "titel": "QUOTES MIG 1.3c",
+    "art": "MIG",
+    "typ": "QUOTES",
+    "version": "1.3c",
+    "makoFileId": 12355,
+    "aendIds": [
+     "27478"
+    ]
+   },
+   {
+    "titel": "ORDERS AHB 1.1b",
+    "art": "AHB",
+    "typ": "ORDERS",
+    "version": "1.1b",
+    "makoFileId": 12347,
+    "aendIds": [
+     "27531"
+    ]
+   },
+   {
+    "titel": "MSCONS AHB 3.2",
+    "art": "AHB",
+    "typ": "MSCONS",
+    "version": "3.2",
+    "makoFileId": 12345,
+    "aendIds": [
+     "27776"
+    ]
+   },
+   {
+    "titel": "Anwendungsuebersicht der Pruefidentifikatoren 4.0",
+    "art": "Anwendungsuebersicht",
+    "typ": "alle",
+    "version": "4.0",
+    "makoFileId": 12350,
+    "aendIds": [
+     "27777"
+    ]
+   },
+   {
+    "titel": "Entscheidungsbaum-Diagramme und Codelisten 4.3",
+    "art": "EBD",
+    "typ": "Entscheidungsbaeume",
+    "version": "4.3",
+    "makoFileId": 12370,
+    "aendIds": [
+     "70387",
+     "70411",
+     "+26 redaktionelle (70376-70410)"
+    ]
+   },
+   {
+    "titel": "Codeliste der Konfigurationen 1.4",
+    "art": "Codeliste",
+    "typ": "Konfigurationen",
+    "version": "1.4",
+    "makoFileId": 12343,
+    "aendIds": [
+     "27782"
+    ]
+   },
+   {
+    "titel": "Codeliste der Artikelnummern und Artikel-ID 5.6",
+    "art": "Codeliste",
+    "typ": "Artikelnummern",
+    "version": "5.6",
+    "makoFileId": 12341,
+    "aendIds": [
+     "27455",
+     "27456",
+     "27457",
+     "27459",
+     "27460",
+     "27461"
+    ]
+   }
+  ]
  }
 }

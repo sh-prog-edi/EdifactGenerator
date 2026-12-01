@@ -2,8 +2,8 @@
 
 Stand: 01.12.2026 (Phasen 2–4 abgeschlossen; zuletzt: Ablehnungs-Abgleich CONTRL-
 UND APERAK-Modus Abschnitte 71–78, Code-Audit Abschnitt 79 — 12 Befunde behoben,
-davon einer sicherheitsrelevant —, **Dokumentenabgleich Abschnitt 80**: eine
-Fehlerkorrektur-Konsolidierung vom 19.11.2026 ist zu übernehmen) ·
+davon einer sicherheitsrelevant —, **Dokumentenabgleich Abschnitte 80/81**: die
+Fehlerkorrektur-Konsolidierung vom 19.11.2026 ist ausgewertet und zu übernehmen) ·
 Projekt: **EdifactGenerator** · Auftraggeber: Steffen Haense
 
 **Quelle der Wahrheit ist das Git-Repository**
@@ -162,8 +162,28 @@ liest den AHB-Status samt Bedingungen je Segment/Segmentgruppe/DE (u. a. SG2
 Es fehlt nur noch das Nachbearbeitungsskript, das diese Werte als `sgExpr`/`expr`
 in die CONTRL-Formular-Metas überträgt. Für APERAK steht die AHB-Auswertung noch aus.
 
-**Nächster konkreter Arbeitsschritt: Dokumentfassungen vom 19.11.2026 übernehmen
-(Abschnitt 80, vollständig in
+**Nächster konkreter Arbeitsschritt: Dokumentfassungen vom 19.11.2026 extrahieren.**
+Die Konsolidierung ist **inhaltlich ausgewertet** (Abschnitt 81): 53 Änd-IDs über
+zwölf Dokumente, drei Sachstränge, alle in `dokumentenstand.js` mit
+`eingearbeitet: false` hinterlegt und im Manifest unter `offeneFassungen` samt
+`makoFileId`. Die Prüfgrundlage selbst ist **unverändert** — extrahiert ist noch
+nichts.
+
+Anfangen bei **UTILMD AHB Strom 2.2** (fileId 12362), und zwar wegen **Änd-ID
+27545**: Das Smart-Meter-Gateway ist künftig auch bei intelligentem Lastgangzähler
+nach MsbG anzugeben, also wird Bedingung **[215]** über die mME hinaus erweitert —
+sie steuert Felder in **172 der 189 Prüf-IDs**. Keine andere Änderung der
+Konsolidierung hat diese Reichweite. Reihenfolge danach: Abgleich Abschnitt 7.5.
+Über `werkzeuge/pipeline.py` fahren, nie `baue_form_meta.py` einzeln.
+
+Zum Beschaffungsweg der Dokumente (Abschnitt 81.1): WebFetch liefert bei
+`/api/downloadFile/<id>` nur `[binary data]` und legt nichts ab — für Dokumente
+unbrauchbar. Der Google-Drive-Connector lädt nur bis **10 MB je Datei**. Tragfähig
+ist die **Ordnerfreigabe** auf dem Rechner des Auftraggebers (`device_stage_files`);
+dort laufen Dateien über ~30 MB in ein Zeitlimit, Themen-ZIPs also vorher entpacken.
+`device_bash` ist dort nicht verfügbar (Hardware-Virtualisierung im BIOS aus).
+
+**Frühere Fassung dieses Punkts (Abschnitt 80, vollständig in
 [`DOKUMENTENABGLEICH_20261201.md`](DOKUMENTENABGLEICH_20261201.md)).** Der
 Abgleich gegen die MaKo-Plattform vom 01.12.2026 zeigt **keinen neuen
 Formatstand** — alle 18 Nachrichtentypen führen unveränderte Versionsnummern —,
@@ -224,6 +244,15 @@ Abschnitt 40: vollständige GDA-Testnachrichten (Kap. 9.5) über
 `nutzdaten`-Neubelegung je Prüf-ID — exemplarisch mit 55194 begonnen.
 
 ## 7. Fallstricke aus der bisherigen Arbeit
+
+- **Browser-Tests laufen auf der echten Uhr — Zeitbomben.** Die Node-Tests binden ihr
+  „jetzt" über `harness.js` (`fixedNow`), die Golden-Regression ist nur deshalb
+  reproduzierbar. Von 19 Browser-Tests hatte bis 01.12.2026 **keiner** eine feste Uhr.
+  `test_zeitscheiben.js` schlug deshalb ab dem 01.10.2026 fehl, ohne Programmänderung
+  (Protokoll 82) — behoben mit `ctx.clock.setFixedTime(...)`. **`test_folgenachrichten`
+  ist die nächste**: heute grün, bricht nach dem 01.04.2027. Bei jedem neuen
+  Browser-Test die Uhr festnageln; bei einem unerklärlichen Fehlschlag zuerst die
+  Gegenprobe mit fester Uhr fahren, bevor man im Programm sucht.
 
 - **Formular-Metas nicht neu generieren.** `baue_form_meta.py` hat einmal alle 36
   `_form-meta.js` überschrieben und Zeitscheiben-Ergänzungen in 31 Prüf-IDs gelöscht.

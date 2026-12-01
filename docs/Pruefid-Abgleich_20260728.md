@@ -4257,3 +4257,224 @@ Strom/Gas (12362, 12358) über `werkzeuge/pipeline.py` (nie `baue_form_meta.py`
 einzeln, Fallstrick-Liste), dann EBD 4.3 (12370), dann QUOTES/ORDERS/MSCONS, dann
 die MIG und Codelisten. Zuletzt Manifest und `dokumentenstand.js` nachführen
 (`hoechsteMakoFileId` 12277 → 12370) und die volle Regression fahren.
+
+## 81. Die Konsolidierung vom 19.11.2026 inhaltlich aufgelöst (01.12.2026)
+
+Abschnitt 80 konnte nur sagen, *welche Fassung* überholt ist — die Dokumente lagen
+nicht vor. Nachdem sie bereitstanden (Drive-Ablage, dann Ordnerfreigabe
+`E:\BDEW-Mako`), ist die Konsolidierung jetzt inhaltlich ausgewertet: **53 Änd-IDs
+über zwölf Dokumente**. Vollständig in `docs/DOKUMENTENABGLEICH_20261201.md`
+Abschnitt 7; hier das Verwertbare.
+
+### 81.1 Zugang zu den Dokumenten — was geht und was nicht
+
+Der Reihe nach geprüft:
+
+* **WebFetch auf `/api/downloadFile/<id>`**: erreicht den Endpunkt (HTTP 200,
+  korrekter Content-Type), gibt aber nur den Platzhalter `[binary data]` zurück
+  und legt **nichts** ab. Für Dokumente also unbrauchbar. `curl`/`wget`/HTTP-
+  Bibliotheken bleiben nach Projektvorgabe ausgeschlossen.
+* **Google-Drive-Connector**: funktioniert, **aber mit 10-MB-Grenze je Datei**.
+  Sieben der elf Themen-ZIPs liegen darunter, die vier wichtigsten darüber.
+* **Ordnerfreigabe auf dem Rechner des Auftraggebers** (`device_stage_files`):
+  der tragfähige Weg. 11, 22 und 30 MB gingen durch; **66 MB lief reproduzierbar
+  in ein Zeitlimit** — nicht an der Größengrenze (400 MB je Datei), sondern an der
+  Übertragungsdauer. Abhilfe: das ZIP entpacken und die Einzeldateien (1–4 MB)
+  übertragen.
+* **`device_bash` auf dem Rechner**: nicht verfügbar, „the hypervisor is not
+  running" — Hardware-Virtualisierung ist im BIOS/UEFI aus. Deshalb ließ sich das
+  große ZIP nicht lokal entpacken; es bleiben reine Dateiübertragungen.
+
+**Merken für die nächste Fassung:** Themen-ZIPs über ~30 MB vorher entpacken.
+Die Benennung in den ZIPs ist verlässlich — `<TYP>_<ART>_<VERSION>_info_Fehlerkorrektur_<JJJJMMTT>.docx`
+—, die Korrekturfassungen sind also ohne Suche greifbar.
+
+### 81.2 Die Änderungshistorien verhalten sich nicht gleich
+
+Wichtig für jede Automatisierung: Beim **MSCONS-AHB** enthält die Korrekturfassung
+**nur das Delta** (Basis elf Änd-IDs, Korrektur genau eine). Bei der
+**Anwendungsübersicht** ist die Historie **kumulativ** — sie führt auch die
+Korrekturen vom 29.06. und 12.08.2026. Maßgeblich ist deshalb **allein das Feld
+Status** (`Fehler (19.11.2026)`), nicht die Anwesenheit in der Tabelle. Wer Zeilen
+zählt, schreibt sich alte Korrekturen als neue an.
+
+Die Auswertung selbst ist billig: python-docx, Tabelle mit Kopfspalte „Änd-ID",
+verbundene Zellen entdoppeln. Ein Nachbearbeitungsskript, das
+`dokumentenstand.js aenderungen[]` daraus füllt, wäre ein kleiner Schritt — bisher
+ist das Handarbeit.
+
+### 81.3 Drei Sachstränge, nicht 53 Einzelfälle
+
+1. **iMS-Rollout für größere Energiemengen und höhere Spannungsebenen** — neue
+   Zählertyp-Codes quer über UTILMD AHB/MIG Strom (27453, 27454, 27452), QUOTES
+   AHB/MIG (26313, 27479, 27478) und die Codeliste der Artikelnummern (27455,
+   27459). Der unauffällige Teil: 27456, 27457, 27460, 27461 **begrenzen bestehende
+   Codes** ausdrücklich auf mME in der Niederspannung — eine Codeliste, die bisher
+   allgemein galt, gilt künftig nur für einen Teilfall.
+2. **Smart-Meter-Gateway jenseits der mME** — und darin die folgenschwerste
+   Änderung der ganzen Konsolidierung, siehe 81.4.
+3. **WiM/GeLi Gas, Zuständigkeiten** — der MSB gibt den Ableseturnus vor
+   (27498–27502: SG6 DTM+752, Anwendungsfälle **44140** und **44168**), und beim
+   Austausch zwischen zwei MSB wird MSCONS ergänzt (27776: Zählerstände Gas,
+   Use Case Gerätewechsel), die Anwendungsübersicht aber gekürzt (27777:
+   Gasbeschaffenheit entfällt). Benachbarte Änd-IDs, derselbe Gegenstand,
+   gegenläufige Richtung.
+
+Daneben: 27531 (ORDERS AHB, Produktcode an der Netzlokation fehlte im Kapitel 4.12),
+27782 (Codeliste Konfigurationen, Kapitel 6.1 — „unterschiedliche Interpretationen
+im Markt") und 27786 (UTILMD AHB Strom, **Zeitraum-ID** in der SG4 — berührt die
+Zeitscheiben-Schicht, also den Zeitscheiben-Schutz der Pipeline).
+
+### 81.4 Änd-ID 27545: eine Bedingung, 172 Prüf-IDs
+
+**UTILMD AHB Strom 2.2, „Alle Anwendungsfälle mit [215]":** Auch bei verbautem
+*intelligenten Lastgangzähler nach MsbG* ist das Smart-Meter-Gateway anzugeben.
+27562 ist das MIG-Gegenstück für die *Messeinrichtung zur registrierenden
+Leistungsmessung*.
+
+Der Blick in die eigene Datenbasis zeigt die Tragweite. [215] lautet dort heute
+„Wenn in derselben SG8 (Zähleinrichtungsdaten) SG10 CCI+++E13 CAV+MME (Zählertyp:
+**mME**) vorhanden" — und steuert Felder in **172 der 189 Prüf-IDs** von UTILMD
+Strom 202610. Die Korrektur weitet den Anwendungsbereich über die mME hinaus. Das
+ist keine Einzelfallkorrektur, sondern eine Änderung an einer Bedingung, die fast
+das gesamte Formularwerk des Nachrichtentyps schaltet — und der Grund, die
+Übernahme mit UTILMD AHB Strom zu beginnen.
+
+### 81.5 Das EBD: 28 Änd-IDs, 2 sachlich
+
+**26 von 28 sind redaktionell** („Aufräumen der Struktur", „Anpassung an
+Schreibweise des AD"). Sachlich: **70411** (E_0595 Bestellung prüfen — Produkt-Code
+9991 00000 324 6 für die Änderung der spezifischen Arbeit war nicht berücksichtigt)
+und **70387**, der bemerkenswerteste Eintrag der Konsolidierung: Eine in der letzten
+Konsultation geplante Änderung (70375) **wurde nicht umgesetzt** und wird nun per
+Fehlerkorrektur nachgeschoben, „viele Kapitel".
+
+Berührt sind 30 EBD-Schlüssel. Neuextraktion fällig, Risiko echter Logikänderung
+gering — bei redaktionellen Strukturumbauten aber vor dem Einfrieren neuer
+Golden-Stände den Zeilenvergleich lesen.
+
+### 81.6 Die Prüf-ID-Frage, beantwortet
+
+Blatt „Prüf-ID Prozessschritt", je 1351 Datenzeilen, 1293 mit Prüf-ID:
+Ursprungsfassung 01.04.2026 **482** verschiedene Prüf-IDs, Fassung 19.11.2026
+**483**.
+
+Sechs Zeilen unterscheiden sich, **vier davon sind Schreibfehler** in der
+Beschreibung (55015, 55194, 44038, 55210). Sachlich sind zwei, und **beide stammen
+aus der Korrektur vom 29.06.2026**, nicht aus der neuen: Prüf-ID **44170**
+„Ablehnung Verpflichtungsanfrage" ist neu (Änd-ID 27363 — das ist der Zugewinn von
+482 auf 483), und bei Lfd. Nr. 39380 wird **44112 zu 44113** samt Kommunikation
+gMSB→NB auf NB→MSBA (27370).
+
+**Die Korrektur vom 19.11.2026 ändert den Prüf-ID-Bestand nicht.** Sie streicht
+eine von fünf Zeilen der Prüf-ID **13007** (MSCONS Gasbeschaffenheit, MSBN→MSBA);
+die Prüf-ID bleibt mit vier Zeilen bestehen.
+
+**Gegenprobe im Repository:** 44170, 44112, 44113, 13007 und 44038 liegen alle
+schon in den Datendateien, für UTILMD Gas 202610 einschließlich 44170 in der
+`_form-meta.js`. Die Extraktion aus der Fassung vom 12.08.2026 hat die Korrekturen
+vom 29.06.2026 vollständig mitgenommen — die Datenbasis ist hier stimmiger, als der
+reine Fassungsabgleich (Abschnitt 80) vermuten ließ.
+
+Zum Verhältnis zu den **489** aus Abschnitt 72: Das ist die entduplizierte
+Vereinigung der Anwendungsübersichten **3.3 und 4.0**; die 483 betreffen allein die
+4.0. Kein Widerspruch.
+
+### 81.7 Nachgeführt, und was bewusst nicht
+
+`dokumentenstand.js`: `aktualisiert` 2026-12-01, `hoechsteMakoFileId` 12277 →
+**12370**, 22 Änd-IDs als Einzeleinträge mit **`eingearbeitet: false`**. Die beiden
+Unstimmigkeiten aus 80.4 bereinigt — UTILMD AHB Strom 2.2 und MIG Gas G1.2 tragen
+jetzt Stand 29.06.2026 (die Plattform führt für diese beiden keine Fassung vom
+06.08.2026), und die `pdf`-IDs zeigen auf die konsolidierten Fassungen (12279,
+12305, 12302, 12276) statt auf die Ursprungsveröffentlichungen.
+
+`QUELLEN_MANIFEST.json`: die zwölf Fassungen unter **`offeneFassungen`** samt
+`makoFileId` und Änd-IDs — bewusst **nicht** unter `dokumente`. Die Dokumente sind
+gelesen und ausgewertet, aber **nicht extrahiert**; `dokumente` nennt weiterhin die
+Fassungen, aus denen die Datenbasis tatsächlich erzeugt wurde. Genau die Trennung,
+deren Verwischen 80.4 als Mangel benannt hat — sie hier selbst zu verwischen wäre
+der naheliegendste Fehler gewesen.
+
+**Die Prüfgrundlage ist unverändert.** Es wurde kein `_form-meta.js`, kein
+`_bedingungen.js` und keine Codeliste angefasst; die Regression ist unberührt. Der
+nächste Schritt ist die Extraktion in der Reihenfolge nach 7.5 des Abgleichs —
+beginnend mit UTILMD AHB Strom wegen [215], und über `werkzeuge/pipeline.py`, nie
+`baue_form_meta.py` einzeln.
+
+## 82. Eine Zeitbombe in der eigenen Regression (01.12.2026)
+
+Nebenbefund beim Abgleich, aber einer mit Folgen für die Verlässlichkeit der
+Absicherung: **`scripts/test_zeitscheiben.js` schlug fehl, ohne dass sich am
+Programm etwas geändert hatte.** 10 von 12 Prüfungen, zwei Fälle rot.
+
+### 82.1 Erst ausschließen, dann erklären
+
+Die Änderungen dieser Sitzung betrafen nur Dokumentation und
+`_engine/daten/dokumentenstand.js`. Letztere wird **ausschließlich von
+`index.html`** geladen (geprüft), während der Test mit `vollformular.html` und der
+kuratierten Maske arbeitet — als Ursache ausgeschlossen, nicht bloß für
+unwahrscheinlich erklärt.
+
+Der Nachweis der wahren Ursache dann durch Gegenprobe mit festgestellter Uhr:
+
+| Uhr | Ergebnis |
+|---|---|
+| echtes Datum (01.12.2026) | **10/12** |
+| `ctx.clock.setFixedTime('2026-08-13')` | **12/12** |
+
+### 82.2 Was der Test voraussetzte
+
+Geprüft wird, dass eine Folgenachricht zu Prüf-ID 55616 **zwei** Verwendungs-
+zeiträume erzeugt: die erste Scheibe von heute bis zum Lieferbeginn (Z53, ID 1),
+die zweite ab dem Lieferbeginn (Z49, ID 2). Der Lieferbeginn der Quellnachricht
+liegt bei 01.10.2026.
+
+Seit dem 01.10.2026 liegt dieser Lieferbeginn in der **Vergangenheit**. Die erste
+Scheibe wäre ein rückwärts laufendes Intervall — die Engine erzeugt deshalb zu
+Recht nur noch **eine** Scheibe ab dem Lieferbeginn. Erwartet wurden
+`RFF+Z53::1'` und `RFF+Z49::2'`, erzeugt wurde `RFF+Z49::1'`.
+
+**Das Programm verhält sich richtig; der Test hatte eine Annahme eingebacken, die
+die Zeit entwertet hat.** Genau die unangenehme Sorte Fehlalarm: Er tritt
+irgendwann ohne Anlass auf und kostet erst Vertrauen, dann Zeit.
+
+### 82.3 Behebung
+
+Die Uhr des Browser-Kontexts wird festgenagelt
+(`ctx.clock.setFixedTime('2026-08-13T08:00:00+02:00')`), mit Begründung im Test.
+Das Datum liegt bewusst **vor** dem Formatstandwechsel, damit beide
+Zuständigkeiten geprüft bleiben — 202604 als aktueller, 202610 als künftiger Stand.
+Danach 12/12.
+
+Bemerkenswert ist, dass das Projekt diese Lösung längst kennt: Die Node-Tests
+binden ihr „jetzt" über `harness.js` (`fixedNow`, `Date.UTC(2026, 9, 1, 8, 0, 0)`),
+und die Golden-Regression ist überhaupt nur deshalb reproduzierbar. **Die
+Browser-Tests liefen bis hier auf der echten Uhr** — die Konvention war da, nur
+nicht überall angewandt.
+
+### 82.4 Als Muster geprüft
+
+Nach Projektregel ist ein Einzelbefund als Muster über den ganzen Bestand zu
+prüfen. Von 19 Browser-Tests hatte **keiner** eine feste Uhr; 17 führen absolute
+Datumsangaben. Gegenprobe mit einer Uhr jenseits des nächsten
+Formatstandwechsels (01.06.2027) über die neun Kandidaten mit vier oder mehr
+Datumsbezügen:
+
+| Test | Uhr 01.06.2027 |
+|---|---|
+| test_ablehnung_abgleich, test_antwortketten, test_engine_pages, test_version_zustaendigkeit, test_validator_mehrfach, test_validator_komponenten | OK |
+| **test_folgenachrichten** | **FEHLER** — „eigene neue Vorgangsnummer, Dokumentennummer nicht übernommen" bei 55002, 55003 und 55616 in beiden Formatständen |
+| test_vorgangsnummer, test_ebd_abhaengigkeiten | nicht beurteilbar — die Kopien scheiterten an relativen Pfaden bzw. `require`, nicht an der Uhr |
+
+**`test_folgenachrichten` ist damit die nächste Zeitbombe**: Sie läuft heute grün
+und geht nach dem 01.04.2027 los. Bewusst **nicht** mitbehoben — der Test ist
+derzeit grün, und 19 Testdateien ungefragt umzustellen wäre eine große,
+ungeprüfte Änderung. Empfehlung: die Uhr beim Anlegen jedes neuen Browser-Tests
+festnageln und die vorhandenen bei der nächsten Gelegenheit nachziehen, zuerst
+`test_folgenachrichten`.
+
+Geprüft und **kein** Produktfehler: `_engine/stand.js` wählt den jüngsten
+Formatstand, dessen Beginn nicht in der Zukunft liegt, und liefert deshalb auch
+2027 korrekt 202610, solange kein 202704 hinterlegt ist. Die Zuständigkeitslogik
+läuft nicht aus.
