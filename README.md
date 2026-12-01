@@ -234,6 +234,22 @@ npm run paket          # Paketprüfung: nichts im Repo, was nicht hineingehört
 npm run referenz       # echte (lokale) Referenznachrichten prüfen, siehe docs/REFERENZNACHRICHTEN.md
 ```
 
+**Teilregression je Nachrichtentyp** — für die Arbeit an einer einzelnen
+AHB-MIG-Konstellation. Ausgewählt werden die Golden-Ziele des Typs, der
+typunabhängige Kern und jede Testdatei, die den Typnamen nennt:
+
+```bash
+npm run regression -- --typ MSCONS            # nur was MSCONS berührt
+npm run regression -- --typ UTILMD,QUOTES     # mehrere Typen
+npm run smoke -- --typ MSCONS                 # dasselbe ohne Browser, Sekunden
+node scripts/regression_alle.js --typen       # verfügbare Nachrichtentypen
+```
+
+Die Auswahl ist eine Heuristik über den Testquelltext: Ein Test, der einen Typ
+generisch mitprüft, ohne ihn zu nennen, fällt heraus. Eine Teilregression ist
+deshalb **keine Liefergrundlage** — die Ausgabe sagt das auch ausdrücklich, und
+vor dem Ausliefern gilt weiterhin der volle Lauf.
+
 Einzelläufe wie bisher:
 
 ```bash

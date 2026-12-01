@@ -5,6 +5,28 @@ Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschron
 `docs/Pruefid-Abgleich_20260728.md`.
 
 
+- **01.12.2026** – **Zwei Werkzeuge gegen die Komplexität statt eines Architekturschnitts.**
+  Zur Erwägung, das Projekt in Einzel-Tools je Nachrichtentyp zu zerlegen: Dagegen sprach,
+  dass die Änderungseinheiten des BDEW quer zu den Nachrichtentypen schneiden (die
+  Konsolidierung vom 19.11.2026 läuft in drei Strängen über je mehrere Typen, während die
+  folgenschwerste Einzeländerung mit 172 von 189 Prüf-IDs *innerhalb* eines Typs breit
+  ist), dass sich die Konstellation nicht zerlegt (EBD, Codelisten und
+  Anwendungsübersicht sind konstruktiv typübergreifend) und dass die geteilte Schicht mit
+  5,4 MB größer ist als die typgebundene — `prozessketten.js` allein 3,4 MB über 11 Typen.
+  Umgesetzt wurden dafür die beiden Werkzeuge, die den eigentlichen Druck nehmen:
+  **`werkzeuge/lies_aenderungshistorie.py`** liest die Änderungshistorie konsolidierter
+  Lesefassungen (DOCX und XLSX) und gibt Änd-ID, Ort, Bisher/Neu, Grund und Status als
+  Tabelle, JSON oder fertige Einträge für `dokumentenstand.js aenderungen[]` aus — mit
+  `--stand` gegen die Falle, dass manche Historien kumulativ und andere Delta sind;
+  Selbsttest ohne BDEW-Dokumente, und die Gegenprobe an den echten Dokumenten
+  reproduziert die Handauswertung zeichengenau (53 Änd-IDs über 12 Dokumente).
+  **`scripts/regression_alle.js --typ`** fährt nur, was einen Nachrichtentyp berührt:
+  MSCONS 12 statt 42 Läufe (rund 4 statt 11 Minuten), mit `--schnell` 5 Läufe in unter
+  einer Sekunde. Die Auswahl ist eine Heuristik über den Testquelltext, deshalb heißt der
+  Abschluss bewusst „TEILREGRESSION“ samt dem Hinweis, dass das keine Liefergrundlage ist.
+  → Protokoll Abschnitt 83.
+
+
 - **01.12.2026** – **Zeitbombe in der Regression entschärft.**
   `scripts/test_zeitscheiben.js` schlug fehl, ohne dass sich am Programm etwas geändert
   hatte: Der Test setzt voraus, dass der Lieferbeginn der Quellnachricht (01.10.2026) in

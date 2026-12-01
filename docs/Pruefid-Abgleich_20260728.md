@@ -4478,3 +4478,112 @@ Geprüft und **kein** Produktfehler: `_engine/stand.js` wählt den jüngsten
 Formatstand, dessen Beginn nicht in der Zukunft liegt, und liefert deshalb auch
 2027 korrekt 202610, solange kein 202704 hinterlegt ist. Die Zuständigkeitslogik
 läuft nicht aus.
+
+## 83. Zwei Werkzeuge gegen die Komplexität (01.12.2026)
+
+**Auftrag.** Der Auftraggeber erwog, das Projekt in Einzel-„Tools" je
+Nachrichtentyp zu zerlegen, die sich zu einer „Toolbox" bündeln lassen — um bei
+Änderungen die einzelnen AHB-MIG-EBD-Codelisten-Konstellationen angehen zu
+können. Nach Abwägung (Begründung unten) wurden daraus zwei Werkzeuge statt eines
+Architekturschnitts: Änderungsdossiers je Konstellation und eine Teilregression je
+Nachrichtentyp.
+
+### 83.1 Warum nicht geteilt wurde
+
+Drei Befunde sprachen dagegen, und zwei davon stammen aus der Arbeit derselben
+Woche:
+
+* **Die Änderungseinheiten des BDEW schneiden quer zu den Nachrichtentypen.** Die
+  Konsolidierung vom 19.11.2026 (Abschnitt 81) besteht aus drei Sachsträngen, und
+  jeder läuft über mehrere Typen: der iMS-Rollout über UTILMD, QUOTES und die
+  Codeliste der Artikelnummern; der Gas-Strang über UTILMD, MSCONS und die
+  Anwendungsübersicht. Die folgenschwerste Einzeländerung (27545) ist dagegen
+  *innerhalb* eines Typs breit: eine Bedingung, 172 von 189 Prüf-IDs. Ein Schnitt
+  nach Typ liefert also gerade das am wenigsten, wofür er gedacht war.
+* **Die Konstellation zerlegt sich nicht.** AHB und MIG sind typgebunden, EBD,
+  Codelisten und Anwendungsübersicht sind es konstruktiv nicht — ein EBD-Dokument,
+  eine Anwendungsübersicht für alles.
+* **Die geteilte Schicht ist größer als die typgebundene.** `_engine/` umfasst
+  5,4 MB (davon 5,0 MB geteilte Daten, allein `prozessketten.js` 3,4 MB, und die
+  nennt 11 der 18 Nachrichtentypen); je Thema stehen dem 80 KB bis 800 KB
+  gegenüber, nur Stammdaten fällt mit 5,1 MB heraus. 10 der 16 Engine-Dateien
+  nennen heute konkrete Typen. Achtzehn eigenständige Tools heißen also
+  achtzehnmal geteilte Basis — oder Tools, die nicht allein laufen.
+
+Dazu der Befund aus dem Audit (Abschnitt 79): Der schwerste Engine-Fehler war,
+dass **zwei Leser desselben Formats** auseinandergelaufen sind; die Empfehlung
+lautete, sie zusammenzuführen. Achtzehn Tools sind achtzehn Leser. Und der
+Muss-Falschbefund (Abschnitt 74) wurde einmal auf Regelebene behoben und mit einem
+Durchlauf über 925 Varianten belegt — dieses Instrument gibt es nach einem Split
+nicht mehr, und die Konvention „beispielhaft heißt alle Prüf-IDs" wäre nicht mehr
+erfüllbar.
+
+Der dritte Vorschlag — ein Export-Skript, das aus der einen Quelle eigenständige
+Tools je Typ und Suite-Bündel baut (Auslieferung teilen, nicht das Repository) —
+blieb auf Wunsch des Auftraggebers zunächst zurückgestellt.
+
+### 83.2 Werkzeug 1: Änderungsdossiers je Konstellation
+
+**`werkzeuge/lies_aenderungshistorie.py`** liest die Tabelle „Änderungshistorie"
+einer konsolidierten Lesefassung — aus DOCX (AHB/MIG/EBD/Codelisten) und aus XLSX
+(Anwendungsübersicht, Blatt „Änderungshistorie") — und gibt je Eintrag Änd-ID,
+Ort, Bisher/Neu, Grund und Status aus: als Tabelle, als JSON oder gleich als
+fertige Einträge für `dokumentenstand.js aenderungen[]`.
+
+Die Auswertung aus Abschnitt 81 war Handarbeit; bei jedem Formatstandwechsel und
+jeder Fehlerkorrektur fällt sie wieder an. Damit nicht mehr.
+
+**Eingebaut ist die Falle aus 81.2.** Die Historien verhalten sich nicht gleich:
+Beim MSCONS-AHB enthält die Korrekturfassung nur das Delta, bei der
+Anwendungsübersicht ist sie kumulativ. Maßgeblich ist allein das Feld Status —
+deshalb `--stand 19.11.2026`. Wer ohne diesen Schalter Zeilen zählt, schreibt sich
+alte Korrekturen als neue an; der Selbsttest prüft genau diesen Fall mit zwei
+synthetischen Dokumenten gegen.
+
+**Nachweis.** Der Selbsttest läuft ohne BDEW-Dokumente
+(`--selbsttest`, acht Prüfungen: DOCX und XLSX, verbundene Zellen, Trennung nach
+Status, Dokumentname aus dem Dateinamen, Gültigkeit und Maskierung der
+JS-Ausgabe). Die Gegenprobe an den echten Dokumenten reproduziert die
+Handauswertung **zeichengenau**: 53 Änd-IDs über 12 Dokumente, verteilt wie in
+81.3 ff. beschrieben (EBD 28, Artikelnummern 6, UTILMD AHB Strom 5, AHB Gas 4,
+MIG Strom 2, QUOTES AHB 2, je 1 bei MIG Gas, QUOTES MIG, ORDERS, MSCONS,
+Anwendungsübersicht und Codeliste Konfigurationen). Die `--js`-Ausgabe ist
+gültiges JavaScript — gegengeprüft durch Auswertung aller 53 Einträge.
+
+Bewusst **nicht** in die Regression aufgenommen: Der Treiber ruft ausschließlich
+`node`, und `python-docx`/`openpyxl` sind Voraussetzungen der Extraktionsstrecke,
+nicht der CI. Der Selbsttest wird wie bei `regeln_io.py` von Hand gefahren und ist
+in `werkzeuge/LIESMICH.md` vermerkt.
+
+### 83.3 Werkzeug 2: Teilregression je Nachrichtentyp
+
+`scripts/regression_alle.js` kennt jetzt **`--typ`**:
+
+```bash
+node scripts/regression_alle.js --typ MSCONS --schnell   # Sekunden
+node scripts/regression_alle.js --typ MSCONS             # einige Minuten
+node scripts/regression_alle.js --typ UTILMD,QUOTES
+node scripts/regression_alle.js --typen                  # verfügbare Typen
+npm run regression -- --typ MSCONS                       # über npm
+```
+
+Ausgewählt werden die Golden-Ziele des Typs, ein typunabhängiger **KERN**
+(Paket- und Datenwächter, `test_edi_zerlegung`, `test_bedingung_hart`,
+`test_muss_validierung`, `test_html_escaping`) und jede Testdatei, die den
+Typnamen im Quelltext nennt. Die Typliste wird aus der Ordnerstruktur
+(`<Thema>/<Typ>/`) abgeleitet, damit sie nicht neben neuen Generatorseiten
+veraltet; ein unbekannter Typ bricht mit Exit 2 und der Liste der verfügbaren ab.
+
+Wirkung gemessen: `--typ MSCONS` fährt 12 statt 42 Läufe (rund 4 statt 11
+Minuten), mit `--schnell` 5 Läufe in unter einer Sekunde. `--typ APERAK` meldet
+ausdrücklich, dass es für diesen Typ keine Golden-Ziele gibt — die existieren nur
+für UTILMD.
+
+**Die Grenze ist eingebaut und wird ausgesprochen.** Die Auswahl ist eine
+Heuristik über den Testquelltext: Ein Test, der einen Typ generisch mitprüft, ohne
+ihn zu nennen, fällt heraus. Eine Teilregression ist deshalb keine
+Liefergrundlage, und der Abschlusstext lautet bewusst anders als beim vollen Lauf
+— „TEILREGRESSION … GRÜN (12 Läufe, 30 übersprungen)" samt der Zeile „KEINE
+Liefergrundlage — vor dem Ausliefern: npm run regression". Ein grüner Teillauf
+darf nicht mit einem grünen Gesamtlauf verwechselt werden; das ist die einzige
+Gefahr dieses Werkzeugs, und sie ist adressiert.

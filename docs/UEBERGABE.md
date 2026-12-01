@@ -102,9 +102,14 @@ eigenen Erzeugungsweg (`generator.js`) gibt es nicht mehr (Abschnitt 40).
 npm install            # einmalig (Playwright 1.56.1, exakt gepinnt)
 npm run smoke          # Node-Kern ohne Browser (< 1 Minute)
 npm run regression     # volle Regression: 42 Läufe, rund 11 Minuten
+npm run regression -- --typ MSCONS   # TEILregression: nur was den Typ berührt
+node scripts/regression_alle.js --typen   # verfügbare Nachrichtentypen
 npm run paket          # nur die Paket-/Repo-Prüfung
 npm run golden:update  # Golden-Snapshots NEU einfrieren — nur bei GEWOLLTER Änderung
 ```
+
+**`--typ` ist eine Heuristik** über den Testquelltext und damit **keine Liefergrundlage** — die Ausgabe sagt das auch; vor dem Ausliefern gilt der volle
+Lauf (Protokoll Abschnitt 83.3).
 
 Die vier Golden-Ziele sind `2026{04,10}/Stammdaten/UTILMD/{Strom,Gas}`. Die CI fährt
 Smoke bei jedem Push/PR und die volle Suite auf `main`, per Hand (workflow_dispatch)

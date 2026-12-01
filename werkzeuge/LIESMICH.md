@@ -1,6 +1,6 @@
 # Extraktionswerkzeuge
 
-Stand: 02.08.2026
+Stand: 01.12.2026
 
 Diese Python-Skripte erzeugen die Datenbasis des EdifactGenerators **maschinell aus den
 Originaldokumenten** des BDEW (AHB, MIG, EBD, Codelisten, Allgemeine Festlegungen,
@@ -112,6 +112,7 @@ Zwei Eigenheiten sind hier wichtig:
 | `lies_nad_aufbau.py` | Liest den qualifierabhängigen NAD-Aufbau (benutzte Gruppen, Wiederholungen je DE3035-Qualifier) aus den MIG-Segmentlayouts → `nad-aufbau.js`. |
 | `lies_contrl_fehlercodes.py` | Liest die CONTRL-Codelisten DE0083/DE0085 **je Segment** (UCI/UCM/UCS/UCD) aus dem MIG CONTRL → `uci-fehlercodes.js`. Ersetzt die frühere handgepflegte Teilliste (Protokoll Abschnitt 74). |
 | `lies_aperak_ahb.py` | Liest die APERAK-Fehlercodes (SG4 ERC DE9321) samt Pflicht-Ortsangaben und Bedingungen aus dem AHB APERAK → `aperak-ahb.js` (Protokoll Abschnitt 78). |
+| `lies_aenderungshistorie.py` | Liest die Tabelle „Änderungshistorie“ einer konsolidierten Lesefassung (DOCX und XLSX) → Änd-ID, Ort, Bisher/Neu, Grund, Status. Gibt Tabelle, JSON oder fertige Einträge für `dokumentenstand.js aenderungen[]` aus (Protokoll Abschnitt 83). **`--stand TT.MM.JJJJ` ist Pflicht, wenn nur die neue Korrektur gemeint ist**: Manche Historien sind kumulativ (Anwendungsübersicht), andere enthalten nur das Delta (MSCONS-AHB) — maßgeblich ist allein das Feld Status. Selbsttest ohne BDEW-Dokumente: `python3 werkzeuge/lies_aenderungshistorie.py --selbsttest`. |
 | `lies_contrl_ahb.py` | Liest die tabellarische Darstellung des AHB CONTRL → `contrl-ahb.js`: Zulässigkeit der Codes **je Anwendungsfall**, AHB-Status samt Bedingungen je Segment/Segmentgruppe/DE und die Fließtextregeln zu einzelnen Fehlercodes (Protokoll Abschnitt 75). |
 | `ergaenze_zeitscheiben.py` | Verwendungszeitraum (SG6 RFF + DTM+Z25/Z26) in den UTILMD-Regeldateien. |
 | `aktualisiere_utilmd_regeln.py` | Gleicht die kuratierten UTILMD-Regeldateien gegen den AHB ab. |
@@ -145,6 +146,15 @@ node scripts/pruefe_pid_konsistenz.js
 node _engine/tests/golden.js            # Abweichungen zuerst lesen, dann ggf. --update
 node scripts/test_utilmd_seiten.js
 node scripts/test_engine_pages.js
+```
+
+Arbeitet man an EINER AHB-MIG-Konstellation, gibt es die Teilregression als
+schnelle Rückmeldung — sie ist aber **keine Liefergrundlage**:
+
+```bash
+node scripts/regression_alle.js --typ MSCONS --schnell   # Sekunden
+node scripts/regression_alle.js --typ MSCONS             # einige Minuten
+node scripts/regression_alle.js --typen                  # verfügbare Typen
 ```
 
 ## Feldauswahl-Datenschicht (seit 04.08.2026)

@@ -6,6 +6,19 @@
 //   node scripts/regression_alle.js --schnell    nur Node-Kern (ohne Browser, < 1 Minute)
 //   node scripts/regression_alle.js --golden-update   Golden-Snapshots NEU setzen (nur bei
 //                                                     GEWOLLTER Änderung — mit Bedacht!)
+//   node scripts/regression_alle.js --typ MSCONS      TEILregression: nur was diesen
+//                                                     Nachrichtentyp berührt (auch
+//                                                     "--typ UTILMD,QUOTES"; über npm:
+//                                                     npm run regression -- --typ MSCONS)
+//   node scripts/regression_alle.js --typen           verfügbare Nachrichtentypen auflisten
+//
+// Zu --typ: Gedacht als schnelle Rückmeldung während der Arbeit an EINER
+// AHB-MIG-Konstellation (Protokoll Abschnitt 83). Ausgewählt werden die
+// Golden-Ziele des Typs, der typunabhängige KERN und jede Testdatei, die den
+// Typnamen nennt. Das ist eine Heuristik: Ein Test, der einen Typ generisch
+// mitprüft, ohne ihn zu nennen, fällt heraus. Eine Teilregression ist deshalb
+// KEINE Liefergrundlage — dafür bleibt der volle Lauf verbindlich. Die Ausgabe
+// sagt das am Ende auch ausdrücklich.
 // Exit-Code 0 nur, wenn alle harten Prüfungen bestehen. Die Selbstvalidierung ist
 // informativ (dokumentierte Befunde, siehe docs/OFFENE_ASPEKTE.md Punkt D) und wird
 // mit ihrer Fehlerzahl gemeldet, bricht die Regression aber nicht.
@@ -13,8 +26,70 @@ const { spawnSync } = require('child_process');
 const path = require('path');
 const wurzel = path.join(__dirname, '..');
 
+const fs = require('fs');
 const schnell = process.argv.includes('--schnell');
 const goldenUpdate = process.argv.includes('--golden-update');
+const typenAuflisten = process.argv.includes('--typen');
+
+// --typ MSCONS | --typ=MSCONS | --typ UTILMD,QUOTES  (mehrfach angebbar)
+const typen = [];
+for (let i = 2; i < process.argv.length; i++) {
+    const a = process.argv[i];
+    if (a === '--typ' && process.argv[i + 1]) typen.push(...process.argv[++i].split(','));
+    else if (a.startsWith('--typ=')) typen.push(...a.slice('--typ='.length).split(','));
+}
+const TYPEN = typen.map(t => t.trim().toUpperCase()).filter(Boolean);
+
+// Vorhandene Nachrichtentypen aus der Ordnerstruktur ableiten (<Thema>/<Typ>/),
+// damit die Liste nicht neben neuen Generatorseiten veraltet.
+function vorhandeneTypen() {
+    const nichtThema = new Set(['_engine', 'scripts', 'werkzeuge', 'docs', 'node_modules']);
+    const gefunden = new Set();
+    for (const thema of fs.readdirSync(wurzel, { withFileTypes: true })) {
+        if (!thema.isDirectory() || nichtThema.has(thema.name)) continue;
+        if (!/^[A-Za-zÄÖÜ]/.test(thema.name)) continue;      // 202604/202610 sind Datenordner
+        if (thema.name.startsWith('.')) continue;
+        for (const typ of fs.readdirSync(path.join(wurzel, thema.name), { withFileTypes: true })) {
+            if (typ.isDirectory()) gefunden.add(typ.name.toUpperCase());
+        }
+    }
+    return [...gefunden].sort();
+}
+
+if (typenAuflisten) {
+    console.log('Nachrichtentypen für --typ:\n  ' + vorhandeneTypen().join('  '));
+    process.exit(0);
+}
+
+if (TYPEN.length) {
+    const bekannt = vorhandeneTypen();
+    const unbekannt = TYPEN.filter(t => !bekannt.includes(t));
+    if (unbekannt.length) {
+        console.error(`Unbekannte(r) Nachrichtentyp: ${unbekannt.join(', ')}\n` +
+                      `Verfügbar: ${bekannt.join('  ')}`);
+        process.exit(2);
+    }
+}
+
+// Typunabhängige Prüfungen — laufen bei --typ IMMER mit: Paket- und
+// Datenwächter sowie die Engine-Kerntests, die keinen Typ nennen.
+const KERN = new Set([
+    'scripts/pruefe_paket.js',
+    'scripts/pruefe_pid_konsistenz.js',
+    'scripts/test_edi_zerlegung.js',
+    'scripts/test_bedingung_hart.js',
+    'scripts/test_muss_validierung.js',
+    'scripts/test_html_escaping.js',
+]);
+
+// Eine Testdatei gilt als für den Typ zuständig, wenn ihr Quelltext ihn nennt.
+function betrifftTyp(skript) {
+    if (!TYPEN.length || KERN.has(skript)) return true;
+    let quelle = '';
+    try { quelle = fs.readFileSync(path.join(wurzel, skript), 'utf8').toUpperCase(); }
+    catch { return true; }   // im Zweifel laufen lassen
+    return TYPEN.some(t => quelle.includes(t));
+}
 
 // Die vier Ziele mit Golden-Snapshot (kuratierte UTILMD-Masken).
 const GOLDEN_ZIELE = [
@@ -94,10 +169,28 @@ function lauf(name, skript, opts = {}) {
     console.log(`${status.padEnd(38)} ${dauer.padStart(7)}s  ${name}`);
 }
 
-console.log(`Regression ${schnell ? '(schnell, ohne Browser)' : '(voll)'} — ${new Date().toISOString()}\n`);
+// Auswahl bei --typ: Golden-Ziele des Typs, KERN und jeder Test, der ihn nennt.
+const zieleLauf = TYPEN.length
+    ? GOLDEN_ZIELE.filter(z => TYPEN.some(t => z.toUpperCase().includes(t)))
+    : GOLDEN_ZIELE;
+const nodeLauf = NODE_TESTS.filter(betrifftTyp);
+const browserLauf = BROWSER_TESTS.filter(betrifftTyp);
+const uebersprungen = (GOLDEN_ZIELE.length - zieleLauf.length) * 3
+    + (NODE_TESTS.length - nodeLauf.length)
+    + (schnell ? 0 : BROWSER_TESTS.length - browserLauf.length);
+
+const art = TYPEN.length ? `TEILregression ${TYPEN.join('+')}` : 'Regression';
+console.log(`${art} ${schnell ? '(schnell, ohne Browser)' : '(voll)'} — ${new Date().toISOString()}\n`);
+if (TYPEN.length) {
+    console.log(`Ausgewählt: ${zieleLauf.length} Golden-Ziel(e), ${nodeLauf.length} Node-Test(s)`
+        + (schnell ? '' : `, ${browserLauf.length} Browser-Test(s)`)
+        + ` — ${uebersprungen} Lauf/Läufe übersprungen.`);
+    if (!zieleLauf.length) console.log('(Keine Golden-Ziele für diesen Typ — die gibt es nur für UTILMD.)');
+    console.log('');
+}
 
 // 1. Je Golden-Ziel: domsim, golden, selfvalidate.
-for (const ziel of GOLDEN_ZIELE) {
+for (const ziel of zieleLauf) {
     const env = { EDIGEN_TARGET: ziel };
     lauf(`domsim ${ziel}`, '_engine/tests/domsim.js', { env });
     lauf(`golden ${ziel}`, '_engine/tests/golden.js',
@@ -106,18 +199,26 @@ for (const ziel of GOLDEN_ZIELE) {
 }
 
 // 2. Globale Node-Tests (pruefe_pid_konsistenz deckt alle 32 Ziele ab).
-for (const t of NODE_TESTS) lauf(path.basename(t), t);
+for (const t of nodeLauf) lauf(path.basename(t), t);
 
 // 3. Browser-Tests.
 if (!schnell) {
-    for (const t of BROWSER_TESTS) lauf(path.basename(t), t);
+    for (const t of browserLauf) lauf(path.basename(t), t);
 } else {
     console.log('\n(Browser-Tests übersprungen — volle Regression: npm run regression)');
 }
 
 console.log('\n================ Zusammenfassung ================');
 for (const p of protokoll) console.log(`${p.status.padEnd(38)} ${p.dauer.padStart(7)}s  ${p.name}`);
-console.log(hart === 0
-    ? `\nREGRESSION GRÜN (${protokoll.length} Läufe).`
-    : `\nREGRESSION ROT: ${hart} harte(r) Fehler.`);
+if (hart !== 0) {
+    console.log(`\n${TYPEN.length ? 'TEILREGRESSION' : 'REGRESSION'} ROT: ${hart} harte(r) Fehler.`);
+} else if (TYPEN.length) {
+    // Bewusst anderer Wortlaut als beim vollen Lauf: Eine Teilregression darf
+    // nicht mit einer Liefergrundlage verwechselt werden.
+    console.log(`\nTEILREGRESSION ${TYPEN.join('+')} GRÜN (${protokoll.length} Läufe, `
+        + `${uebersprungen} übersprungen).`);
+    console.log('KEINE Liefergrundlage — vor dem Ausliefern: npm run regression');
+} else {
+    console.log(`\nREGRESSION GRÜN (${protokoll.length} Läufe).`);
+}
 process.exit(hart === 0 ? 0 : 1);
