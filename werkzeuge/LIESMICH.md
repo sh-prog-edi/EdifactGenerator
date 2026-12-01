@@ -98,7 +98,7 @@ Zwei Eigenheiten sind hier wichtig:
 |---|---|
 | `extrahiere_alle.py` | Klammer: bestimmt je AHB-DOCX das Tabellenlayout und ruft den passenden Leser. |
 | `tabs_ahb_reader.py` | Klassisches Layout mit tabulatorgetrennten Spalten. |
-| `nested_ahb_reader.py` | Verschachtelte Tabellen (ab FV2604/FV2610), liest über das Roh-XML. |
+| `nested_ahb_reader.py` | Verschachtelte Tabellen (ab FV2604/FV2610), liest über das Roh-XML. **Die Fassungen EINES Dokuments können verschiedene Layouts haben** — UTILMD AHB Strom 2.2 liegt als Korrekturfassung 19.11.2026 verschachtelt vor (189 Prüf-IDs), als Ursprungsfassung 01.04.2026 nicht (0 Prüf-IDs, braucht `tabs_ahb_reader`). Zwei Fassungen mit zwei verschiedenen Lesern zu vergleichen heißt, Leserunterschiede für Dokumentänderungen zu halten (Protokoll 84.1). |
 | `verifikation.py`, `vergleich.py`, `pruef_tabs.py` | Abgleich der eigenen Leser gegen die kohlrahbi-Referenz, mit Klassifikation jeder Abweichung. |
 
 ### Generator-Daten erzeugen
@@ -112,6 +112,8 @@ Zwei Eigenheiten sind hier wichtig:
 | `lies_nad_aufbau.py` | Liest den qualifierabhängigen NAD-Aufbau (benutzte Gruppen, Wiederholungen je DE3035-Qualifier) aus den MIG-Segmentlayouts → `nad-aufbau.js`. |
 | `lies_contrl_fehlercodes.py` | Liest die CONTRL-Codelisten DE0083/DE0085 **je Segment** (UCI/UCM/UCS/UCD) aus dem MIG CONTRL → `uci-fehlercodes.js`. Ersetzt die frühere handgepflegte Teilliste (Protokoll Abschnitt 74). |
 | `lies_aperak_ahb.py` | Liest die APERAK-Fehlercodes (SG4 ERC DE9321) samt Pflicht-Ortsangaben und Bedingungen aus dem AHB APERAK → `aperak-ahb.js` (Protokoll Abschnitt 78). |
+| `ziehe_bedingungstexte_nach.py` | Zieht Bedingungstexte in `_bedingungen.js` aus der AHB-DOCX nach (über `nested_ahb_reader`). Ersetzt **nur beweisbare** Fälle: Versatz (der Live-Text gehört zu einer anderen Nummer), Abschneidung, Schreibweise — letztere nur, wenn die DOCX nicht schlechter ist, denn sie bricht Wörter um. Bedingungen mit Prüflogik-Overlay nie automatisch; einzelne offene Fälle mit `--auch <nr>` freigeben. `--bericht` schreibt die Gegenüberstellung, `--trocken` ändert nichts, `--selbsttest` läuft ohne BDEW-Dokumente (Protokoll Abschnitt 84). |
+| `bedingungs_delta_live.py` | Reine Gegenüberstellung: Neuextraktion einer AHB-DOCX gegen die Texte in `_bedingungen.js`, ohne etwas zu ändern. Grundlage für die Beurteilung, bevor nachgezogen wird. |
 | `lies_aenderungshistorie.py` | Liest die Tabelle „Änderungshistorie“ einer konsolidierten Lesefassung (DOCX und XLSX) → Änd-ID, Ort, Bisher/Neu, Grund, Status. Gibt Tabelle, JSON oder fertige Einträge für `dokumentenstand.js aenderungen[]` aus (Protokoll Abschnitt 83). **`--stand TT.MM.JJJJ` ist Pflicht, wenn nur die neue Korrektur gemeint ist**: Manche Historien sind kumulativ (Anwendungsübersicht), andere enthalten nur das Delta (MSCONS-AHB) — maßgeblich ist allein das Feld Status. Selbsttest ohne BDEW-Dokumente: `python3 werkzeuge/lies_aenderungshistorie.py --selbsttest`. |
 | `lies_contrl_ahb.py` | Liest die tabellarische Darstellung des AHB CONTRL → `contrl-ahb.js`: Zulässigkeit der Codes **je Anwendungsfall**, AHB-Status samt Bedingungen je Segment/Segmentgruppe/DE und die Fließtextregeln zu einzelnen Fehlercodes (Protokoll Abschnitt 75). |
 | `ergaenze_zeitscheiben.py` | Verwendungszeitraum (SG6 RFF + DTM+Z25/Z26) in den UTILMD-Regeldateien. |

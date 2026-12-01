@@ -5,6 +5,30 @@ Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschron
 `docs/Pruefid-Abgleich_20260728.md`.
 
 
+- **01.12.2026** – **Erste Übernahme der Konsolidierung: Bedingungstexte UTILMD AHB
+  Strom 2.2 — und 40 Versatzfehler in der Datenbasis gefunden.** Gesucht war eine Bedingung
+  (Änd-ID 27545, [215]), gefunden wurden **82 abweichende Texte von 614**, der größere Teil
+  Fehler der bisherigen PDF-Klartext-Strecke. Schwerster Posten: ein **Versatz um eins** —
+  bei **40** Bedingungen trug die Datenbasis den Text einer anderen, meist der
+  vorhergehenden Nummer ([3] den von [2], [13] den von [12], [53] den von [52] …), also
+  zeigte die Hilfe im Programm dort die falsche Bedingung an. Dazu 6 abgeschnittene und 34
+  Schreibweisen. Nachgezogen wurden **81 Texte** mit dem neuen Nachbearbeitungsskript
+  `werkzeuge/ziehe_bedingungstexte_nach.py`, das nur beweisbare Fälle ersetzt. Vier
+  Abweichungen blieben bewusst stehen, weil die DOCX dort Wörter umbricht — beide Quellen
+  haben Fehler, in verschiedene Richtungen, deshalb gewinnt bei Orthografie nicht die
+  Quelle, sondern der sauberere Text (datengetriebene Wortnaht-Reparatur wie im Vorbild
+  `extract_bedingungen.py`; echte Artefakte 32 → 8 über die Datei, 24 → 0 in den geänderten
+  Texten). Unangetastet: 26 offene Fälle und die 3 Bedingungen mit Prüflogik-Overlay.
+  **[215]** lautet jetzt `CAV+MME/ MRL` statt `CAV+MME` und ist als `eingearbeitet`
+  geführt; da [215] kein Overlay trägt, ist die Änderung auf der modellierten Ebene
+  vollständig. Nachweis: Golden 189 Prüf-IDs **unverändert** (die Texte sind Anzeigeschicht),
+  2965 Bedingungsverweise weiterhin mit Klartext, 614 Texte und 20 Overlay-Einträge erhalten.
+  Nebenbefund: kohlrahbi 1.13.0 liest beide Fassungen nicht — das projekteigene
+  `nested_ahb_reader.py` schon, aber nur die Korrekturfassung; die Fassungen eines Dokuments
+  haben verschiedene Tabellenlayouts.
+  → Protokoll Abschnitt 84.
+
+
 - **01.12.2026** – **Zwei Werkzeuge gegen die Komplexität statt eines Architekturschnitts.**
   Zur Erwägung, das Projekt in Einzel-Tools je Nachrichtentyp zu zerlegen: Dagegen sprach,
   dass die Änderungseinheiten des BDEW quer zu den Nachrichtentypen schneiden (die

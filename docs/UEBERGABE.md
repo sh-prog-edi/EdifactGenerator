@@ -167,7 +167,28 @@ liest den AHB-Status samt Bedingungen je Segment/Segmentgruppe/DE (u. a. SG2
 Es fehlt nur noch das Nachbearbeitungsskript, das diese Werte als `sgExpr`/`expr`
 in die CONTRL-Formular-Metas überträgt. Für APERAK steht die AHB-Auswertung noch aus.
 
-**Nächster konkreter Arbeitsschritt: Dokumentfassungen vom 19.11.2026 extrahieren.**
+**Stand der Übernahme (Abschnitt 84): UTILMD AHB Strom ist nachgezogen.**
+81 Bedingungstexte berichtigt, darunter **40 Versatzfehler** der bisherigen
+PDF-Klartext-Strecke (die Datenbasis trug den Text einer anderen Nummer) und
+Änd-ID **27545** ([215] jetzt `CAV+MME/ MRL`). Golden unverändert — die Texte
+sind Anzeigeschicht. Werkzeug dafür: `werkzeuge/ziehe_bedingungstexte_nach.py`.
+
+**Beim Weiterarbeiten drei Fallstricke aus 84.1–84.3 beachten:**
+
+* **Die Fassungen EINES Dokuments haben verschiedene Tabellenlayouts.** UTILMD AHB
+  Strom 2.2 liegt als Korrekturfassung 19.11.2026 verschachtelt vor
+  (`nested_ahb_reader`: 189 Prüf-IDs), als Ursprungsfassung 01.04.2026 nicht
+  (0 Prüf-IDs, `tabs_ahb_reader`). Zwei Fassungen mit zwei Lesern zu vergleichen
+  heißt, Leserunterschiede für Dokumentänderungen zu halten. Verglichen wird
+  deshalb Neuextraktion gegen die Live-Daten.
+* **kohlrahbi 1.13.0 liest diese Dokumente nicht** (beide Fassungen scheitern,
+  mit verschiedenen Fehlern). Das Patch-README unter `E:\hf_tools_pkg` löst die
+  Datei-/Namensebene, nicht die Tabellenstruktur.
+* **Beide Quellen haben Fehler, in verschiedene Richtungen.** Die DOCX bricht
+  Wörter um, die PDF-Strecke hatte dafür eine Reparatur. Bei Orthografie gewinnt
+  nicht die Quelle, sondern der sauberere Text.
+
+**Nächster konkreter Arbeitsschritt: restliche Fassungen vom 19.11.2026 extrahieren.**
 Die Konsolidierung ist **inhaltlich ausgewertet** (Abschnitt 81): 53 Änd-IDs über
 zwölf Dokumente, drei Sachstränge, alle in `dokumentenstand.js` mit
 `eingearbeitet: false` hinterlegt und im Manifest unter `offeneFassungen` samt

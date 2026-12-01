@@ -4587,3 +4587,137 @@ Liefergrundlage, und der Abschlusstext lautet bewusst anders als beim vollen Lau
 Liefergrundlage — vor dem Ausliefern: npm run regression". Ein grüner Teillauf
 darf nicht mit einem grünen Gesamtlauf verwechselt werden; das ist die einzige
 Gefahr dieses Werkzeugs, und sie ist adressiert.
+
+## 84. Erste Übernahme: Bedingungstexte UTILMD AHB Strom 2.2 (01.12.2026)
+
+Erster Schritt der Extraktion nach Abschnitt 81, angesetzt wie dort begründet bei
+**UTILMD AHB Strom 2.2** wegen Änd-ID **27545** (Bedingung [215], 172 der 189
+Prüf-IDs). Der Weg dorthin war lehrreicher als das Ziel.
+
+### 84.1 Drei Leser, drei Ergebnisse
+
+Vier Anläufe, bis die Vergleichsgrundlage trug:
+
+1. **Eigener Ad-hoc-Leser über das Roh-XML**, an Absatzgrenzen getrennt: 571 von
+   631 Bedingungen „geändert". Unbrauchbar — die Ursprungsfassung bricht den
+   Bedingungstext innerhalb der Zelle über Absätze, die Korrekturfassung nicht.
+   Verglichen wurde also eine verkürzte gegen eine vollständige Extraktion.
+2. **Nur an Zellgrenzen getrennt**: besser, aber in einer Zelle stehen MEHRERE
+   Bedingungen hintereinander, und `[nnn]`-ähnliche Marken stehen auch in
+   Codetabellen und in der Änderungshistorie. Ergebnis mit Müll durchsetzt
+   ([8] trug eine DE7111-Codetabelle, [17] einen Satz aus der Änderungshistorie).
+3. **kohlrahbi 1.13.0** (Hochfrequenz, in der vom Auftraggeber gepatchten
+   Fassung): liest **beide Fassungen nicht**. Ursprungsfassung „No conditions
+   found", Korrekturfassung `ValueError: The last paragraph should start with
+   'Prüfidentifikator'`. Das deckt sich mit dem, was `nested_ahb_reader.py` im
+   Kopfkommentar seit Juli festhält — und mit der Reichweiten-Angabe im
+   Patch-README des Auftraggebers, das die Datei-/Namensebene löst, nicht die
+   Tabellenstruktur.
+4. **`werkzeuge/nested_ahb_reader.py`** (das projekteigene Werkzeug): liest die
+   Korrekturfassung mit **189 Prüf-IDs** — genau dem Bestand der Datenbasis.
+
+**Merksatz:** Die beiden Fassungen liegen in UNTERSCHIEDLICHEN Tabellenlayouts
+vor. Die Korrekturfassung nutzt die verschachtelten Tabellen (nested reader: 189
+Prüf-IDs), die Ursprungsfassung nicht (0 Prüf-IDs, sie braucht `tabs_ahb_reader`).
+Fassung gegen Fassung mit EINEM Leser ist damit unmöglich, und zwei verschiedene
+Leser gegeneinanderzustellen hieße, Leserunterschiede als Dokumentänderungen zu
+lesen. Verglichen wurde deshalb **Neuextraktion gegen die Live-Daten** — die
+stammen aus der Fassung, auf der die Datenbasis steht, und genau sie soll
+nachgezogen werden.
+
+### 84.2 Der eigentliche Befund: die Datenbasis war an 81 Stellen falsch
+
+Gesucht war eine Bedingung. Gefunden wurden **82 abweichende Texte von 614** — der
+grössere Teil davon keine Dokumentänderung, sondern Fehler der bisherigen
+PDF-Klartext-Strecke. Objektiv belegt, nicht geschätzt:
+
+| Befund | Zahl | Nachweis |
+|---|---|---|
+| **Versatz um eins** | **40** | Der Live-Text von [n] steht im Dokument unter einer ANDEREN Nummer, meist n−1: [3] trug den Text von [2], [13] den von [12], [53] den von [52], [115] den von [114], [162] den von [161] … |
+| Datenbasis abgeschnitten | 6 | Der Live-Text ist (normalisiert) ein Teilstück des Dokumenttextes |
+| nur Schreibweise, Dokument sauberer | 34 | gleiche Zeichenfolge bis auf Leerraum/Trennstrich/Trema |
+| nur Schreibweise, **Datenbasis** sauberer | 4 | die DOCX bricht hier Wörter um — nicht übernommen |
+| offen | 26 | beide Texte vollständig, aber unterschiedlich — Einzelprüfung nötig |
+| mit Prüflogik-Overlay | 3 | nie automatisch ersetzt (siehe 84.4) |
+
+Der Versatz um eins ist der schwerste Posten: Bei 40 Bedingungen zeigte die Hilfe
+im Programm den Text der *falschen* Bedingung an. Kein Fehler, der auffällt —
+genau deshalb stand er so lange.
+
+### 84.3 Beide Quellen haben Fehler, in verschiedene Richtungen
+
+Der erste Durchgang ersetzte alle 82 Texte aus der DOCX — und machte vier davon
+schlechter. Die DOCX-Zellen brechen Wörter um („tagesparameterabhängig e",
+„Gruppenartikel- ID", „Ü̈bertragungsweg" mit kombinierendem Trema), während die
+PDF-Strecke dafür eine Wortnaht-Reparatur besaß. Zurückgenommen und die Regel
+geändert: Bei rein orthografischen Unterschieden gewinnt nicht die Quelle,
+sondern **der sauberere Text**.
+
+Die Reparatur selbst arbeitet datengetrieben wie das Vorbild in
+`scripts/extract_bedingungen.py`: Ein Leerzeichen mitten im Wort wird nur
+geschlossen, wenn die zusammengezogene Form im Korpus aller Bedingungstexte
+VORKOMMT. Was sich nicht belegen lässt, bleibt stehen — ein falsch geschlossener
+Wortzwischenraum wäre schlimmer als ein sichtbarer Umbruch.
+
+**Und eine Falle, in die man dabei selbst tappt:** Das Vergleichsmass zählt
+Kleinbuchstabe-Leerzeichen-Kleinbuchstabe, und das trifft auch jede normale
+Wortgrenze. Über eine Datei summiert wächst es mit der Textlänge — die erste
+Messung meldete „+109 Artefakte", obwohl die Texte besser geworden waren. Richtig
+gemessen (nur Leerzeichen, deren Zusammenziehung ein Korpuswort ergibt):
+**32 → 8** über die Datei, **24 → 0** in den geänderten Texten. Die Warnung steht
+jetzt im Docstring des Masses.
+
+### 84.4 Was bewusst NICHT angefasst wurde
+
+* **Die 26 offenen Fälle.** Beide Texte vollständig, beide plausibel — eine
+  automatische Entscheidung wäre Raten. Sie stehen mit Gegenüberstellung im
+  Bericht des Werkzeugs.
+* **Die 3 Bedingungen mit Prüflogik-Overlay** ([479], [572], [2001]). Dort wurde
+  die maschinelle Logik aus dem Text abgeleitet; eine Textänderung kann die
+  Logik entwerten. Bei [2001] ist der Dokumenttext („Segmentgruppe ist mindestens
+  zweimal je SG4 IDE+24 anzugeben") sogar deutlich passender zum
+  Kardinalitäts-Overlay als der Live-Text — ein Hinweis darauf, dass der Versatz
+  auch Overlay-Nummern getroffen haben könnte. Das ist der nächste Stein, den man
+  umdrehen sollte, aber nicht nebenbei.
+* **Die 11 Nummern, die nur auf einer Seite vorkommen** (9 nur Datenbasis, 2 nur
+  Dokument). In `_form-meta.js` ist keine von ihnen referenziert — folgenlos,
+  deshalb unangetastet.
+
+### 84.5 Zu Änd-ID 27545
+
+Der Text lautet jetzt wörtlich wie im Dokument:
+
+> [215] Wenn in derselben SG8 (Zähleinrichtungsdaten) SG10 CCI+++E13 CAV+**MME/
+> MRL** (Zählertyp: moderne Messeinrichtung nach MsbG / Messeinrichtung zur
+> registrierenden Leistungsmessung nach MsbG) vorhanden
+
+Vorher nur `CAV+MME (Zählertyp: mME)`. **[215] trägt kein Prüflogik-Overlay**,
+wird also nicht maschinell ausgewertet — die Bedingung ist Anzeige- und
+Hilfeschicht. Damit ist 27545 auf der Ebene, die das Programm modelliert,
+vollständig umgesetzt, und in `dokumentenstand.js` als `eingearbeitet: true`
+geführt. Dass die Validierung dadurch nicht schärfer wird, ist keine Lücke dieser
+Übernahme, sondern der bekannte offene Punkt D (Bedingungen ohne maschinelle
+Auswertung).
+
+### 84.6 Nachweis
+
+* **Golden unverändert**: 189 Prüf-IDs zeichengenau gleich. Das ist der Beleg,
+  dass die Änderung reine Anzeigeschicht ist — hätte sie die Erzeugung berührt,
+  wären die Snapshots abgewichen.
+* **`domsim`**: alle Prüf-IDs erzeugen fehlerfrei.
+* **`test_bedingung_hilfe.js`**: 2965 aufgelöste Verweise, **0 ohne Klartext**,
+  1957 Bedingungen laut AHB, 0 nicht erreichbar — kein Text ist verloren gegangen.
+* **Textbestand**: 614 vor und nach dem Lauf, 20 Overlay-Einträge unberührt,
+  81 Texte geändert.
+* **Werkzeug**: `werkzeuge/ziehe_bedingungstexte_nach.py` mit Selbsttest
+  (14 Prüfungen, ohne BDEW-Dokumente), darunter Versatz, Abschneidung,
+  DOCX-Wortumbruch, Overlay-Schutz, Idempotenz.
+
+### 84.7 Offen für den nächsten Durchgang
+
+Die Datenbasis ist für UTILMD **Strom** nachgezogen. Es fehlen: UTILMD Gas 1.2
+(dort trägt weder kohlrahbi noch — nach dem Patch-README — der Stock-Parser; zu
+prüfen, ob `nested_ahb_reader` greift), die 26 offenen Fälle, die 3
+Overlay-Bedingungen, und die übrigen Änd-IDs der Konsolidierung (27453/27454
+brauchen `_form-meta.js`, nicht nur Texte — also die Pipeline, nicht dieses
+Nachbearbeitungsskript).

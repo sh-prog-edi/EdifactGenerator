@@ -106,8 +106,8 @@ var EdiDokumentenstand = {
     // Protokoll Abschnitt 81). Noch NICHT in die Datenbasis eingearbeitet —
     // die Dokumente sind gelesen, die Extraktion steht aus. Vollstaendige
     // Liste aller 53 Aend-IDs: docs/DOKUMENTENABGLEICH_20261201.md.
-    { id: "27545", stand: "202610", dok: "UTILMD AHB Strom 2.2", datum: "19.11.2026", eingearbeitet: false,
-      kurz: "Alle Anwendungsfaelle mit Bedingung [215]: Das Smart-Meter-Gateway ist auch bei verbautem intelligenten Lastgangzaehler nach MsbG anzugeben — [215] gilt bisher nur fuer mME. Betrifft 172 der 189 Pruef-IDs; die folgenschwerste Aenderung der Konsolidierung." },
+    { id: "27545", stand: "202610", dok: "UTILMD AHB Strom 2.2", datum: "19.11.2026", eingearbeitet: true,
+      kurz: "Bedingung [215] erweitert: CAV+MME wird zu CAV+MME/MRL (Zählertyp: moderne Messeinrichtung nach MsbG / Messeinrichtung zur registrierenden Leistungsmessung nach MsbG). Betrifft 172 der 189 Prüf-IDs. Eingearbeitet: Der Bedingungstext ist nachgezogen; [215] trägt kein Prüflogik-Overlay, wird also nicht maschinell ausgewertet — damit ist die Änderung auf der Ebene vollständig umgesetzt, die das Programm modelliert (Protokoll Abschnitt 84)." },
     { id: "27453", stand: "202610", dok: "UTILMD AHB Strom 2.2", datum: "19.11.2026", eingearbeitet: false,
       kurz: "SG4/SG8/SG10 CAV Zaehleinrichtung: neue Zaehlertyp-Codes samt Bedingungen fuer den iMS-Rollout (groessere Energiemengen, hoehere Spannungsebenen)." },
     { id: "27454", stand: "202610", dok: "UTILMD AHB Strom 2.2", datum: "19.11.2026", eingearbeitet: false,
