@@ -4721,3 +4721,112 @@ prüfen, ob `nested_ahb_reader` greift), die 26 offenen Fälle, die 3
 Overlay-Bedingungen, und die übrigen Änd-IDs der Konsolidierung (27453/27454
 brauchen `_form-meta.js`, nicht nur Texte — also die Pipeline, nicht dieses
 Nachbearbeitungsskript).
+
+## 85. Übernahme in die Prüfgrundlage: die iMS-Codes (03.12.2026)
+
+Auftrag: „sind die Fehlerkorrektur-Konsolidierung vom 19.11.2026 bereits im
+Coding zu den Edifact-Nachrichten und weiteren relevanten Stellen im Dashboard
+übernommen? wenn nicht, dann damit beginnen."
+
+**Antwort war nein**, und das liess sich beziffern: Von 22 verfolgten Änd-IDs war
+genau eine eingearbeitet (27545, der Bedingungstext [215] aus Abschnitt 84). Das
+Dashboard zeigte den Rückstand dabei korrekt an — es führt je Änd-ID ein
+Abzeichen „eingearbeitet", und das stand 1 von 22. Der sichtbarste Teil des
+Rückstands war mit einem Griff belegbar: **`MRL` kam in der UTILMD-Strom-
+Prüfgrundlage 0 mal vor**, `MME` 15 mal. Der neue Zählertyp war im Formular nicht
+auswählbar.
+
+### 85.1 Was fehlte
+
+Verglichen wurden die Code-Wertemengen der Korrekturfassung (über
+`nested_ahb_reader`) gegen `_form-meta.js`, je Prüf-ID und je Stelle. Ergebnis:
+**drei neue Codes, 39 Nennungen** über 15 Prüf-IDs.
+
+| Code | Bezeichnung | Stelle | Ausdruck | Prüf-IDs |
+|---|---|---|---|---|
+| `MRL` | Messeinrichtung zur registrierenden Leistungsmessung nach MsbG | SG10 CAV 7111, Zählertyp | `X [600]` | 15 |
+| `Z44` | Zähler mit CLS-Modul | SG10 CAV 7110, Zählertyp | `X [400]` | 12 |
+| `Z45` | Zähler mit LMN-Modul | SG10 CAV 7110, Zählertyp | `X [400]` | 12 |
+
+Damit schliesst sich ein Kreis aus Abschnitt 84: Dort fielen zwei
+Bedingungsnummern auf, die es **nur im Dokument** gab — [400] und [600]. Es sind
+genau die Bedingungen dieser drei Codes:
+
+* **[400]** „Wenn SG10 CCI+++E13 (Zählertyp) CAV+MRL … in dieser SG8 vorhanden" —
+  Z44 und Z45 (CLS-/LMN-Modul) sind nur bei Zählertyp MRL zulässig.
+* **[600]** „Hinweis: Gemäß Nachrichtenbeschreibung ist dieser Code erst
+  anzuwenden Wenn DTM+137 (Nachrichtendatum) im DE2380 ≥ 202703312200+00" —
+  **MRL gilt erst ab 01.04.2027.**
+
+Das zweite ist bemerkenswert: Der Code steht schon im AHB des Formatstands
+202610, ist aber **vorausdatiert** auf den nächsten Formatwechsel. Er gehört also
+in die Prüfgrundlage, und der Hinweis sagt dem Anwender, ab wann er ihn benutzen
+darf. Hätte man ihn weggelassen, wäre die Lücke erst im April 2027 aufgefallen.
+
+### 85.2 Die Falle beim Vergleich: der Abschnitt gehört in den Schlüssel
+
+Der erste Durchgang meldete 49 fehlende und 28 überzählige Codes — und beide
+Listen sassen auf derselben Stelle `SG10|CAV|7111`. Der Grund: **Diese Stelle
+trägt je Abschnitt verschiedene Wertemengen** (Zählertyp, Verbrauchsart,
+Verwendungszweck). Ohne den Abschnitt im Schlüssel vermischen sie sich, und man
+hält Verwendungszweck-Codes wie Z84 (Netznutzungsabrechnung) oder ZB5 für
+fehlende Zählertypen. Mit Abschnitt blieben 39 fehlende und 7 überzählige übrig —
+aus einem diffusen Befund wurde ein eindeutiger.
+
+### 85.3 Nur hinzufügen, nie entfernen
+
+Übrig blieb ein Code, der in der Prüfgrundlage steht und in der Extraktion nicht:
+**Z64 (Kraft/Licht)**, 7 Nennungen. Die Gegenprobe zeigt: Z64 steht im Dokument
+sechsmal, nur in anderen Prüf-IDs. Also **kein Wegfall, sondern eine
+Zuordnungsfrage** — und damit nichts, was man löschen darf.
+
+Das Skript entfernt deshalb grundsätzlich nichts. Die Begründung steht in seinem
+Kopfkommentar und ist einseitig: Ein überzähliger Code wird nur *angeboten*; ein
+zu Unrecht entfernter **nimmt dem Anwender eine gültige Angabe weg**. Bei
+unsicherer Datenlage ist die eine Richtung billig und die andere teuer.
+
+### 85.4 Angehängt, nicht einsortiert
+
+Neue Codes werden ans **Ende** der Wertemenge gehängt. Die Reihenfolge bestimmt
+die Vorbelegung des Formulars — ein neuer Code vorne drin hätte die erzeugten
+Nachrichten verändert und die Golden-Stände gebrochen. Dass das trägt, ist
+belegt: **Golden 189 Prüf-IDs unverändert.**
+
+### 85.5 Nachweis
+
+* **Golden**: 189 Prüf-IDs zeichengenau unverändert — die Codes sind
+  Auswahlmenge, nicht Vorbelegung.
+* **`domsim`**: alle Prüf-IDs erzeugen fehlerfrei.
+* **`pruefe_pid_konsistenz.js`**: 0 Befunde in 32 Zielen.
+* **`test_bedingung_hilfe.js`**: 2965 aufgelöste Verweise, 0 ohne Klartext — die
+  beiden neuen Bedingungen sind erreichbar und haben Text.
+* **Bestand**: 189 Prüf-IDs, Bedingungstexte 614 → **616** ([400], [600]).
+* **Werkzeug**: `werkzeuge/ergaenze_codes.py` mit Selbsttest (11 Prüfungen, ohne
+  BDEW-Dokumente), darunter Abschnittstrennung, Anhängen statt Einsortieren,
+  Idempotenz, Einsortieren der Bedingungstexte nach Nummer.
+
+### 85.6 Stand und nächste Schritte
+
+`dokumentenstand.js` führt jetzt **27452, 27453, 27454** als eingearbeitet (die
+drei Änd-IDs des iMS-Code-Blocks für UTILMD Strom), zusammen mit 27545 also vier
+von 22. Offen bleiben 18, in der Reihenfolge aus Abgleich 7.5:
+
+1. **27562** — UTILMD MIG Strom: das MIG-Gegenstück (SG8/SG10 CAV
+   Messtechnische Einordnung). MIG-Änderungen waren bisher überwiegend
+   MIG-intern; je Änd-ID neu zu beurteilen.
+2. **27498–27502** — UTILMD Gas: Ableseturnus SG6 DTM+752, Anwendungsfälle 44140
+   und 44168. Erst zu prüfen, ob `nested_ahb_reader` die Gas-DOCX trägt — laut
+   Patch-README des Auftraggebers liegt UTILMD Gas 1.2 im „kompakten" Layout.
+3. **26313, 27478, 27479** — QUOTES AHB/MIG: dieselben iMS-Codes in SG27/SG28
+   CAV, DE7111. Dasselbe Werkzeug sollte greifen.
+4. **27531** — ORDERS AHB, Kapitel 4.12: Produktcode an der Netzlokation.
+5. **27782, 27455ff** — Codelisten Konfigurationen und Artikelnummern.
+6. **27776, 27777** — MSCONS und Anwendungsübersicht (MSB↔MSB Gas).
+7. **70387, 70411** — EBD, über die EBD-Extraktionsstrecke.
+
+Ebenfalls offen und bewusst nicht mitgenommen: die 26 offenen Bedingungstexte und
+die 3 Overlay-Bedingungen aus Abschnitt 84.4, und im `staende`-Block von
+`dokumentenstand.js` die Standdaten — die zeigen weiter 29.06./06.08.2026,
+während Bedingungstexte und Codes nun aus der Fassung vom 19.11.2026 stammen. Das
+wird erst stimmig, wenn ein Dokument vollständig übernommen ist; vorher wäre die
+Angabe irreführender als jetzt.

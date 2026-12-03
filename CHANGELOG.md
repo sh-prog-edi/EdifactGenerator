@@ -5,6 +5,31 @@ Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschron
 `docs/Pruefid-Abgleich_20260728.md`.
 
 
+- **03.12.2026** – **iMS-Codes in die Prüfgrundlage übernommen: MRL, Z44, Z45.**
+  Auf die Frage, ob die Konsolidierung vom 19.11.2026 schon im Coding steckt: Sie steckte
+  es nicht — von 22 verfolgten Änd-IDs war genau eine eingearbeitet, und `MRL` kam in der
+  UTILMD-Strom-Prüfgrundlage **0 mal** vor (`MME` 15 mal), der neue Zählertyp war im
+  Formular also nicht auswählbar. Jetzt ergänzt: **MRL** (SG10 CAV DE7111 Zählertyp,
+  Ausdruck `X [600]`, 15 Prüf-IDs), **Z44** „Zähler mit CLS-Modul" und **Z45** „Zähler mit
+  LMN-Modul" (DE7110, `X [400]`, je 12 Prüf-IDs) — 39 Nennungen — samt den beiden
+  Bedingungen, die es bis dahin nur im Dokument gab: **[400]** (Z44/Z45 nur bei Zählertyp
+  MRL) und **[600]** (MRL ist **vorausdatiert** und erst ab `DTM+137 ≥ 202703312200+00`,
+  also ab 01.04.2027, anzuwenden). Damit schliesst sich der Kreis zu Abschnitt 84, wo [400]
+  und [600] als „nur im Dokument" auffielen.
+  Zwei Entscheidungen im neuen Werkzeug `werkzeuge/ergaenze_codes.py`: Es hängt Codes **an**
+  statt sie einzusortieren (die Reihenfolge bestimmt die Vorbelegung — Golden 189 Prüf-IDen
+  unverändert), und es **entfernt grundsätzlich nichts**, weil das Risiko einseitig ist: Ein
+  überzähliger Code wird nur angeboten, ein zu Unrecht entfernter nimmt eine gültige Angabe
+  weg. Konkreter Fall: Z64 (Kraft/Licht) fehlte in der Extraktion an sieben Stellen, steht
+  aber im Dokument an sechs anderen — kein Wegfall, sondern eine Zuordnungsfrage.
+  Beim Vergleich war der **Abschnitt** entscheidend: SG10 CAV 7111 trägt je Abschnitt
+  verschiedene Wertemengen (Zählertyp, Verbrauchsart, Verwendungszweck); ohne ihn meldete der
+  erste Durchgang 49 fehlende und 28 überzählige Codes, mit ihm 39 und 7.
+  `dokumentenstand.js` führt 27452/27453/27454 jetzt als eingearbeitet (4 von 22). Volle
+  Regression grün.
+  → Protokoll Abschnitt 85.
+
+
 - **01.12.2026** – **Erste Übernahme der Konsolidierung: Bedingungstexte UTILMD AHB
   Strom 2.2 — und 40 Versatzfehler in der Datenbasis gefunden.** Gesucht war eine Bedingung
   (Änd-ID 27545, [215]), gefunden wurden **82 abweichende Texte von 614**, der größere Teil
