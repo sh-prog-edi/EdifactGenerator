@@ -188,7 +188,25 @@ sind Anzeigeschicht. Werkzeug dafür: `werkzeuge/ziehe_bedingungstexte_nach.py`.
   Wörter um, die PDF-Strecke hatte dafür eine Reparatur. Bei Orthografie gewinnt
   nicht die Quelle, sondern der sauberere Text.
 
-**Nächster konkreter Arbeitsschritt: restliche Fassungen vom 19.11.2026 extrahieren.**
+**Stand der Übernahme (Abschnitte 85/86): 8 von 22 Änd-IDs eingearbeitet.**
+Nachgezogen sind die Bedingungstexte aller vier AHB (Strom 81, Gas 10, QUOTES 15,
+ORDERS 2), die iMS-Codes MRL/Z44/Z45 in UTILMD Strom und QUOTES, und der von
+27777 gestrichene Prozessschritt. Golden alle vier Ziele unverändert.
+
+**Was offen ist, steht mit Grund in Protokoll 86.6** — nicht als Liste von
+Versäumnissen, sondern je Eintrag mit dem Befund, der gegen eine schnelle
+Übernahme sprach. Die drei wichtigsten:
+
+* **UTILMD Gas 27498–27501**: Der Leser verliert bei Prüf-ID 44140 zwei
+  SG6-Instanzen. Extraktionslücke wahrscheinlicher als doppelte Streichung —
+  hier zuerst den Leser prüfen, nicht die Daten ändern.
+* **Die Ausdrucksebene** (27785/27786, 27531, teils Gas) braucht eine eigene
+  sorgfältige Runde. Ein schnell gebautes Vergleichswerkzeug dafür wurde
+  **verworfen**, weil es 12258 Scheinbefunde erzeugte (Zeilenmodell: das
+  Datenelement der Vorzeile wurde mitgeschleppt).
+* **EBD 70387/70411** braucht die EBD-Strecke (ebdamame, blockweise).
+
+**Nächster konkreter Arbeitsschritt: die restlichen Änd-IDs nach Protokoll 86.6.**
 Die Konsolidierung ist **inhaltlich ausgewertet** (Abschnitt 81): 53 Änd-IDs über
 zwölf Dokumente, drei Sachstränge, alle in `dokumentenstand.js` mit
 `eingearbeitet: false` hinterlegt und im Manifest unter `offeneFassungen` samt

@@ -60,7 +60,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-MINDESTZAHL = 300          # unterhalb davon ist die Extraktion unglaubwuerdig
+# Plausibilitaetsschwelle, RELATIV zum Ziel: Die Dokumente sind sehr
+# verschieden gross (UTILMD Strom 616 Bedingungen, UTILMD Gas 146). Ein
+# absoluter Wert war auf Strom geeicht und liess Gas zu Unrecht abbrechen.
+MINDESTANTEIL = 0.5       # mindestens die Haelfte des Bestands der Datenbasis
+MINDESTZAHL = 20          # und ein kleiner Boden gegen voelliges Scheitern
 
 
 # ------------------------------------------------------------------ Lesen
@@ -87,18 +91,45 @@ def aus_dokument(pfad: str | Path) -> dict[str, str]:
     return best
 
 
+# Zwei Aufbauformen kommen vor, je nachdem womit extrahiert wurde:
+#   UTILMD (eigene Strecke):   "215": "Wenn …",
+#   QUOTES/ORDERS/MSCONS (kohlrahbi):  "8": { text: "Wenn …", art: "…" },
+# Beide muessen gelesen UND geschrieben werden koennen.
 MUSTER_TEXT = re.compile(r'("(\d{1,4})"\s*:\s*)("(?:[^"\\]|\\.)*")')
+MUSTER_OBJ = re.compile(
+    r'"(\d{1,4})"\s*:\s*\{(?P<rumpf>[^{}]*(?:\{[^{}]*\}[^{}]*)*)\}')
+MUSTER_OBJ_TEXT = re.compile(r'(text\s*:\s*)("(?:[^"\\]|\\.)*")')
 
 
 def aus_js(quelle: str) -> dict[str, str]:
-    """Textwerte je Nummer. Die Eintraege der Form "nnn": { … } sind das
-    Pruefllogik-Overlay und tragen keinen Text — sie werden hier nicht erfasst."""
-    return {m.group(2): " ".join(json.loads(m.group(3)).split())
-            for m in MUSTER_TEXT.finditer(quelle)}
+    """Textwerte je Nummer, aus beiden Aufbauformen."""
+    raus: dict[str, str] = {}
+    for m in MUSTER_TEXT.finditer(quelle):
+        raus[m.group(2)] = " ".join(json.loads(m.group(3)).split())
+    for m in MUSTER_OBJ.finditer(quelle):
+        t = MUSTER_OBJ_TEXT.search(m.group("rumpf"))
+        if t:
+            raus[m.group(1)] = " ".join(json.loads(t.group(2)).split())
+    return raus
 
 
 def overlay_nummern(quelle: str) -> set[str]:
-    return set(re.findall(r'"(\d{1,4})"\s*:\s*\{', quelle))
+    """Nummern mit maschineller Pruefllogik — dort wird nie automatisch ersetzt.
+
+    In der UTILMD-Form ist jeder Objekteintrag Overlay (er traegt keinen Text).
+    In der kohlrahbi-Form traegt der Eintrag Text UND ggf. Logik; Overlay ist er
+    erst, wenn im Rumpf mehr steht als `text` und `art`.
+    """
+    raus: set[str] = set()
+    for m in MUSTER_OBJ.finditer(quelle):
+        rumpf = m.group("rumpf")
+        schluessel = set(re.findall(r'(?:^|,)\s*(\w+)\s*:', rumpf))
+        # Overlay ist der Eintrag, wenn er KEINEN Text traegt (UTILMD-Form: dort
+        # steht im Objekt nur Logik) oder wenn er neben text/art noch etwas
+        # anderes fuehrt (kohlrahbi-Form mit Logik, z. B. `check`).
+        if "text" not in schluessel or schluessel - {"text", "art"}:
+            raus.add(m.group(1))
+    return raus
 
 
 # --------------------------------------------------------------- Vergleich
@@ -212,7 +243,7 @@ SICHER = ("zeichen", "live_kurz", "verschoben")
 # ----------------------------------------------------------------- Schreiben
 
 def ersetze(quelle: str, neu: dict[str, str]) -> tuple[str, int]:
-    """Nur die Textwerte der genannten Nummern austauschen."""
+    """Nur die Textwerte der genannten Nummern austauschen, in beiden Formen."""
     zahl = 0
 
     def tausch(m: re.Match) -> str:
@@ -223,7 +254,22 @@ def ersetze(quelle: str, neu: dict[str, str]) -> tuple[str, int]:
         zahl += 1
         return m.group(1) + json.dumps(neu[nr], ensure_ascii=False)
 
-    return MUSTER_TEXT.sub(tausch, quelle), zahl
+    quelle = MUSTER_TEXT.sub(tausch, quelle)
+
+    def tausch_obj(m: re.Match) -> str:
+        nonlocal zahl
+        nr = m.group(1)
+        if nr not in neu:
+            return m.group(0)
+        rumpf, n = MUSTER_OBJ_TEXT.subn(
+            lambda t: t.group(1) + json.dumps(neu[nr], ensure_ascii=False),
+            m.group("rumpf"), count=1)
+        if not n:
+            return m.group(0)
+        zahl += 1
+        return m.group(0).replace(m.group("rumpf"), rumpf, 1)
+
+    return MUSTER_OBJ.sub(tausch_obj, quelle), zahl
 
 
 def bericht_schreiben(pfad: Path, gruppen: dict[str, list[str]],
@@ -306,6 +352,23 @@ def selbsttest() -> int:
            "Aufbau und Overlay-Abschnitt erhalten")
     pruefe(aus_js(ersetze(neu_js, nehmen)[0]) == nach, "idempotent")
 
+    # Zweite Aufbauform (kohlrahbi): "nnn": { text: "…", art: "…" }
+    js2 = ('var q = {\n'
+           '  "8": { text: "Wenn A vorhanden", art: "voraussetzung" },\n'
+           '  "9": { text: "Wenn B vorhanden", art: "voraussetzung" },\n'
+           '  "20": { text: "Wenn C", art: "voraussetzung", check: {"tag": "IMD"} },\n'
+           '};\n')
+    live2 = aus_js(js2)
+    pruefe(len(live2) == 3 and live2["8"] == "Wenn A vorhanden",
+           f"Objektform gelesen (sind {len(live2)})")
+    pruefe(overlay_nummern(js2) == {"20"},
+           f"nur der Eintrag MIT Logik gilt als Overlay (ist {overlay_nummern(js2)})")
+    neu2_js, z2 = ersetze(js2, {"9": "Wenn B jetzt anders"})
+    pruefe(z2 == 1 and aus_js(neu2_js)["9"] == "Wenn B jetzt anders",
+           "Text in der Objektform ersetzt")
+    pruefe('art: "voraussetzung"' in neu2_js and 'check: {"tag": "IMD"}' in neu2_js,
+           "Nebenfelder und Logik der Objektform bleiben erhalten")
+
     v = vokabular({"a": "tagesparameterabhaengige Marktlokation Gruppenartikel-ID"})
     pruefe(repariere_wortnaht("tagesparameterabhaengig e Marktlokation", v)
            == "tagesparameterabhaengige Marktlokation",
@@ -339,14 +402,19 @@ def main() -> int:
     if not a.docx or not a.ziel:
         p.error("DOCX und _bedingungen.js angeben (oder --selbsttest)")
 
-    dok = aus_dokument(a.docx)
-    if len(dok) < MINDESTZAHL:
-        print(f"ABBRUCH: nur {len(dok)} Bedingungen aus {a.docx.name} gelesen "
-              f"(erwartet >= {MINDESTZAHL}). Traegt der Leser dieses Layout?")
-        return 2
-
     quelle = a.ziel.read_text(encoding="utf-8")
     live, overlay = aus_js(quelle), overlay_nummern(quelle)
+    dok = aus_dokument(a.docx)
+    schwelle = max(MINDESTZAHL, int(MINDESTANTEIL * len(live)))
+    if len(dok) < schwelle:
+        print(f"ABBRUCH: nur {len(dok)} Bedingungen aus {a.docx.name} gelesen, "
+              f"die Datenbasis fuehrt {len(live)} (Schwelle {schwelle}). "
+              f"Traegt der Leser dieses Layout?")
+        return 2
+    if not live:
+        print(f"ABBRUCH: {a.ziel.name} fuehrt keine Bedingungstexte — hier ist "
+              f"nichts nachzuziehen (die Schicht ist fuer dieses Ziel leer).")
+        return 2
     g = einordnen(live, dok, overlay)
     print(f"Dokument: {len(dok)} Bedingungen · Datenbasis: {len(live)} Texte, "
           f"{len(overlay)} mit Prüflogik")

@@ -5,6 +5,36 @@ Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschron
 `docs/Pruefid-Abgleich_20260728.md`.
 
 
+- **03.12.2026** – **Konsolidierung der Reihe nach durchgearbeitet: 8 von 22 Änd-IDs
+  eingearbeitet.** Fortsetzung über die übrigen Dokumente. Vorab die Machbarkeit geprüft:
+  Der projekteigene `nested_ahb_reader` trägt **alle vier** AHB-Korrekturfassungen, und die
+  Prüf-ID-Zahlen stimmen genau (Strom 189, Gas 89, ORDERS 44, MSCONS 25, QUOTES 5) —
+  deutlich mehr als das Patch-README für kohlrahbi erwarten lässt. Nachgezogen:
+  Bedingungstexte in UTILMD Gas (10, davon **6 Versatzfehler**), QUOTES (15) und ORDERS (2);
+  die iMS-Codes **MRL, Z44, Z45** auch in QUOTES Prüf-ID 15001 (SG28 CAV); und der von
+  Änd-ID 27777 gestrichene Prozessschritt „Gasbeschaffenheit MSBN an MSBA" (Prüf-ID 13007)
+  aus `prozessketten.js`.
+  **Der Versatzfehler ist ein UTILMD-Problem:** Strom 40, Gas 6, QUOTES/ORDERS/MSCONS 0 —
+  er stammt aus der eigenen PDF-Klartext-Strecke, nicht aus den Dokumenten; die mit
+  kohlrahbi extrahierten Bedingungen sind in Ordnung.
+  Zwei Werkzeuge verallgemeinert: die Plausibilitätsschwelle ist jetzt **relativ** zum
+  Bestand (sie war auf Strom geeicht und liess Gas zu Unrecht abbrechen), und
+  `_bedingungen.js` wird in **beiden** Aufbauformen gelesen und geschrieben (UTILMD
+  `"215": "…"` gegen kohlrahbi `"8": { text: …, art: … }`).
+  Neu: `werkzeuge/entferne_prozessschritt.py`. Anders als bei Codes wird hier entfernt —
+  ein angebotener Schritt, den der Prozess nicht kennt, führt zu einer zurückgewiesenen
+  Nachricht; Stehenlassen ist das Risiko.
+  **Bewusst nicht angefasst**, mit Befund: UTILMD Gas 27498–27501 (der Leser verliert bei
+  Prüf-ID 44140 zwei SG6-Instanzen — Extraktionslücke wahrscheinlicher als doppelte
+  Streichung), sowie 27785/27786, 27502/27562, 27531, 27776, 27782, 27455ff und die
+  EBD-Änderungen; Gründe je Eintrag in Protokoll 86.6. Ein dafür gebautes Werkzeug zur
+  Ausdrucksebene wurde **verworfen**: Es meldete 12258 Abweichungen, weil mein Zeilenmodell
+  das Datenelement der Vorzeile mitschleppte — Rauschen statt Information, dieselbe Falle
+  wie beim ersten Bedingungsvergleich.
+  Golden alle vier Ziele unverändert, Prüf-ID-Konsistenz 0 Befunde, volle Regression grün.
+  → Protokoll Abschnitt 86.
+
+
 - **03.12.2026** – **iMS-Codes in die Prüfgrundlage übernommen: MRL, Z44, Z45.**
   Auf die Frage, ob die Konsolidierung vom 19.11.2026 schon im Coding steckt: Sie steckte
   es nicht — von 22 verfolgten Änd-IDs war genau eine eingearbeitet, und `MRL` kam in der

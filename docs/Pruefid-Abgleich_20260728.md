@@ -4830,3 +4830,154 @@ die 3 Overlay-Bedingungen aus Abschnitt 84.4, und im `staende`-Block von
 während Bedingungstexte und Codes nun aus der Fassung vom 19.11.2026 stammen. Das
 wird erst stimmig, wenn ein Dokument vollständig übernommen ist; vorher wäre die
 Angabe irreführender als jetzt.
+
+## 86. Die Konsolidierung der Reihe nach durchgearbeitet (03.12.2026)
+
+Auftrag: „bitte der Reihe nach alles durcharbeiten". Fortsetzung von Abschnitt 85
+(UTILMD Strom) über die übrigen Dokumente. Ergebnis: **8 von 22 Änd-IDs
+eingearbeitet**, 14 offen — jede mit benanntem Grund.
+
+### 86.1 Erst die Machbarkeit, dann die Arbeit
+
+Vor der Reihe stand die Frage, welcher Leser welche Korrekturfassung trägt. Das
+Patch-README unter `E:\hf_tools_pkg` nennt UTILMD Gas 1.2, IFTSTA, INVOIC und die
+Einzel-Prüf-ID-Layouts von ORDERS/MSCONS/QUOTES als für kohlrahbi unzugänglich.
+Für den **projekteigenen** `nested_ahb_reader` fiel die Probe deutlich besser aus:
+
+| Korrekturfassung | nested_ahb_reader | Bestand im Repo |
+|---|---|---|
+| UTILMD AHB Strom 2.2 | 189 | 189 ✓ |
+| UTILMD AHB Gas 1.2 | **89** | 89 ✓ |
+| ORDERS AHB 1.1b | **44** | 44 ✓ |
+| MSCONS AHB 3.2 | **25** | 25 ✓ |
+| QUOTES AHB 1.1a | **5** | 5 ✓ |
+| UTILMD MIG Strom/Gas, QUOTES MIG | 0 | — |
+
+Alle vier AHB tragen, und die Prüf-ID-Zahlen stimmen genau. Die MIG liefern 0 —
+erwartbar, sie führen keine Prüf-ID-Tabellen, sondern Segmentbeschreibungen.
+
+### 86.2 Zwei Werkzeuge mussten verallgemeinert werden
+
+**Die Plausibilitätsschwelle war auf Strom geeicht.** `ziehe_bedingungstexte_nach.py`
+brach bei Gas mit „nur 148 Bedingungen gelesen (erwartet ≥ 300)" ab. Die Zahl war
+richtig: Gas führt 146 Bedingungen, Strom 616. Die Schwelle ist jetzt **relativ**
+zum Bestand der Datenbasis (die Hälfte, mit einem kleinen absoluten Boden).
+
+**Es gibt zwei Aufbauformen von `_bedingungen.js`.** UTILMD führt
+`"215": "Wenn …"`, die mit kohlrahbi extrahierten QUOTES/ORDERS/MSCONS dagegen
+`"8": { text: "Wenn …", art: "voraussetzung" }`, teils mit `check: {…}` als
+Prüflogik. Das Werkzeug liest und schreibt nun beide. Dabei musste auch das
+Overlay-Kriterium geschärft werden: Ein Eintrag gilt als Overlay, wenn er
+**keinen Text** trägt (UTILMD-Form: dort steht im Objekt nur Logik) **oder**
+neben `text`/`art` noch etwas anderes führt (kohlrahbi-Form mit Logik).
+
+### 86.3 Der Versatzfehler ist ein UTILMD-Problem
+
+Der schwerste Befund aus Abschnitt 84 — 40 Bedingungen mit dem Text der
+Nachbarnummer — tritt **nur bei UTILMD** auf:
+
+| Ziel | nachgezogen | davon Versatz |
+|---|---|---|
+| UTILMD Strom | 81 | 40 |
+| UTILMD Gas | 10 | **6** |
+| QUOTES | 15 | 0 |
+| ORDERS | 2 | 0 |
+| MSCONS | 0 | 0 |
+
+Das passt zur Herkunft: UTILMD-Bedingungen kommen aus der eigenen
+PDF-Klartext-Strecke mit spaltentreuer Rekonstruktion, die übrigen aus kohlrahbi.
+**Der Versatz ist ein Fehler der PDF-Spaltenlogik, nicht der Dokumente.** Damit
+ist auch gesagt, wo eine Umstellung der Extraktionsstrecke den meisten Nutzen
+hätte — und wo gar keinen.
+
+Nebenbei: Die QUOTES-Bedingungen stammen laut Kopfzeile ihrer Datei aus **FV2604**.
+Das ist kein Fehler dieser Übernahme, aber ein offener Punkt für sich.
+
+### 86.4 Dieselben drei iMS-Codes auch in QUOTES
+
+`ergaenze_codes.py` fand in QUOTES dieselben Codes wie in UTILMD Strom —
+**MRL, Z44, Z45** — in Prüf-ID **15001** (Geräteübernahmeangebot), SG28 CAV
+DE7111/DE7110. Das ist genau, was Änd-ID 27479 beschreibt. Die Ausdrücke sind
+hier Paketverweise (`X [6P0..1]`, `X [7P0..1]`), keine Bedingungen, deshalb war
+nichts in `_bedingungen.js` zu ergänzen. Gas, ORDERS und MSCONS: keine fehlenden
+Codes.
+
+### 86.5 Ein Prozessschritt entfernt — und warum hier anders entschieden wird
+
+Änd-ID **27777** streicht in der Anwendungsübersicht die Zeile „Gasbeschaffenheit,
+Prüf-ID 13007, MSBN an MSBA" mit der Begründung „Die Gasbeschaffenheit zwischen
+zwei MSBs wird nicht ausgetauscht." In `prozessketten.js` stand sie als
+Folgenachricht und wurde dem Anwender angeboten.
+
+Bei Code-Wertemengen gilt die Regel „nur hinzufügen" (Abschnitt 85.3), weil ein
+überzähliger Code nur *angeboten* wird. **Beim Prozessschritt ist das Risiko
+umgekehrt:** Ein angebotener Schritt, den der Prozess nicht kennt, führt zu einer
+Nachricht, die der Empfänger zurückweist. Hier ist das Stehenlassen der Schaden.
+Deshalb entfernt — mit dem neuen `werkzeuge/entferne_prozessschritt.py`, das nur
+genau benannte Einträge nimmt und abbricht, wenn nicht **genau einer** passt.
+Getroffen wurde eine Stelle, nur im Zweig 202610; der Stand 202604 behält den
+Eintrag zu Recht.
+
+Der saubere Weg wäre ein Neulauf von `baue_prozessketten.py` aus der neuen
+Anwendungsübersicht. Der braucht die vollständige `ahbdaten/`-Extraktion aller
+Nachrichtentypen, die diese Sitzung nicht hat. Der gezielte Eingriff ist deshalb
+ein Zwischenschritt — der nächste vollständige Pipeline-Lauf erzeugt dasselbe
+Ergebnis, weil die Zeile in der Anwendungsübersicht nicht mehr steht.
+
+### 86.6 Was NICHT angefasst wurde, und warum
+
+**UTILMD Gas, Ableseturnus (27498–27501).** Der Befund war klar: Im Dokument heisst
+der Abschnitt jetzt „Turnusablesung" statt „Turnusablesung des NB", bei 44168 mit
+`Muss [512]`, und bei **44140 fehlt die SG6-DTM-Turnusablesung ganz**. Das würde zu
+den Änd-IDs passen („Stammdatum vom NB zum MSB übertragen").
+
+Die Gegenprobe hielt mich auf: Für 44140 fehlen dem Leser **zwei** SG6-Instanzen
+— auch die Referenz auf die Messlokation —, während 44168 strukturell vollständig
+ist. Zwei Instanzen auf einmal zu verlieren spricht für eine **Extraktionslücke**,
+nicht für eine doppelte Streichung; zumal 27501 von *Übertragen* spricht, nicht
+von Löschen. Ein Feld aus einem Anwendungsfall zu entfernen, weil der Leser es
+nicht gefunden hat, wäre genau der Fehler, den die Regel aus 85.3 verhindern soll.
+**Offen, mit Befund.**
+
+**Ein Werkzeug wurde verworfen.** Für diese Klasse von Änderungen (Ausdrücke statt
+Codes) hatte ich `ausdruecke_delta.py` gebaut. Es meldete für UTILMD Strom 1189
+geänderte Ausdrücke, 6822 nur im Dokument und 12258 nur in der Prüfgrundlage —
+Zahlen, die bei fünf Änd-IDs nicht stimmen können. Ursache: Mein Zeilenmodell
+schleppte das Datenelement der Vorzeile mit, sodass Segment-Ausdrücke an einem
+falschen DE hingen. **Nicht ins Repo übernommen.** Dieselbe Falle wie beim ersten
+Bedingungsvergleich (84.1): Wer eine Vergleichsgrundlage nicht versteht, erzeugt
+Rauschen und hält es für Information. Die Ausdrucksebene braucht eine eigene,
+sorgfältige Runde.
+
+**Weiter offen, je mit Grund:**
+
+| Änd-ID(s) | Dokument | Grund |
+|---|---|---|
+| 27785, 27786 | UTILMD AHB Strom | Kapitelbezeichnung (redaktionell) und Zeitraum-ID in der SG4 — Ausdrucks-/Strukturebene |
+| 27498–27501 | UTILMD AHB Gas | Extraktionslücke bei 44140, siehe oben |
+| 27502, 27562 | UTILMD MIG Gas/Strom | MIG legt Format und Zulässigkeit fest; die Codes und Bedingungen trägt die AHB-Seite. Je Änd-ID zu beurteilen, nicht pauschal |
+| 27531 | ORDERS AHB | „Produktcode an der Netzlokation fehlte" — eine Stelle, die der Anwendungsfall neu führt, also Strukturebene |
+| 27776 | MSCONS AHB | Gegenstück zu 27777: ein Prozessschritt soll HINZUkommen (Zählerstände MSB an MSB). Hinzufügen braucht mehr als eine Zeile — Richtung, Felder, Sequenz |
+| 27782 | Codeliste Konfigurationen | „Detaillierung" in Kapitel 6.1 (Produkte zur Anmeldung LFN) — braucht einen Leser für Codelisten-Tabellen gegen `_produkte-55001.js` |
+| 27455ff | Codeliste Artikelnummern | Kapitel 3.5.1/3.5.2 Abrechnung Messstellenbetrieb — betrifft die Abrechnungsseite, die das Werkzeug nicht in dieser Tiefe modelliert |
+| 70387, 70411 | EBD und Codelisten 4.3 | Braucht die EBD-Strecke (ebdamame, blockweise mit Zeitgrenze). Eigener Durchgang |
+
+### 86.7 Nachweis
+
+* **Golden**: alle vier Ziele unverändert — Bedingungstexte und Code-Wertemengen
+  sind Anzeige- und Auswahlschicht, keine Vorbelegung.
+* **`pruefe_pid_konsistenz.js`**: 0 Befunde in 32 Zielen.
+* **Volle Regression grün** (42 Läufe) nach allen Eingriffen.
+* **Selbsttests**: `ziehe_bedingungstexte_nach.py` 18 Prüfungen (jetzt inkl.
+  beider Aufbauformen), `ergaenze_codes.py` 11, `entferne_prozessschritt.py` 7 —
+  alle ohne BDEW-Dokumente lauffähig.
+
+### 86.8 Stand
+
+`dokumentenstand.js`: **8 von 22** eingearbeitet (27545, 27452, 27453, 27454,
+26313, 27478, 27479, 27777). Das Dashboard zeigt das je Änd-ID mit Abzeichen.
+
+Die Standdaten im `staende`-Block bleiben bei 29.06./06.08.2026: Bedingungstexte
+und Codes stammen nun aus der Fassung vom 19.11.2026, die Struktur aber noch
+nicht. Erst wenn ein Dokument vollständig übernommen ist, wird die Angabe
+stimmig; vorher wäre sie irreführender als jetzt.
