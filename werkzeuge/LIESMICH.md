@@ -172,6 +172,21 @@ geschrieben wird über **`werkzeuge/regeln_io.py`** — es serialisiert über No
 Format des Migrators (`scripts/baue_pid_regeln.js`), damit kein Format-Rauschen
 in die Git-Historie gerät (Selbsttest: `python3 werkzeuge/regeln_io.py <Repo>`).
 
+## Formatwache (automatische Übernahme neuer Fassungen)
+
+`werkzeuge/mako_wache.py` erkennt neue Fassungen auf der Plattform, auch reine
+Fehlerkorrekturen derselben Version. Es baut den Spiegel nach
+`werkzeuge/quellen.lock.json` nach und übernimmt Korrekturen samt Änd-IDs. Es läuft
+täglich über `.github/workflows/format-wache.yml` und endet in einem Pull Request.
+Einrichtung, Ablauf und offene Lücken (EBD-Kette, MIG-Leser mit festen Pfaden):
+[`docs/AUTOMATISCHE_AKTUALISIERUNG.md`](../docs/AUTOMATISCHE_AKTUALISIERUNG.md).
+
+```bash
+python3 werkzeuge/mako_wache.py --selbsttest       # ohne Netz
+python3 werkzeuge/mako_wache.py lock-aus-spiegel   # einmalig, im Arbeitsordner
+python3 werkzeuge/mako_wache.py pruefen            # Exit 0 / 10 Korrektur / 20 Formatwechsel
+```
+
 ## Quellen-Manifest
 
 Welche BDEW-Dokumente der Datenbasis zugrunde liegen (Name, Version, Gültigkeit,

@@ -20,10 +20,20 @@ from pathlib import Path
 import openpyxl
 
 GENERATOR = Path("edigen/EdifactGenerator")
-UEBERSICHT = {
-    "202604": Path("wdb/Wissensdatenbank/Wissensdatenbank/regelwerk/Anwendungsuebersicht_3.3_LF_12258.xlsx"),
-    "202610": Path("wdb/Wissensdatenbank/Wissensdatenbank/regelwerk/Anwendungsuebersicht_4.0_LF_12260.xlsx"),
-}
+REGELWERK = Path("wdb/Wissensdatenbank/Wissensdatenbank/regelwerk")
+#: Version der Anwendungsübersicht je Formatstand. Gelesen wird die jüngste Fassung
+#: (höchste fileId) — so greift eine Fehlerkorrektur, die mako_wache.py ablegt, ohne
+#: dass hier ein Dateiname nachgezogen werden muss.
+UEBERSICHT_VERSION = {"202604": "3.3", "202610": "4.0"}
+
+
+def _juengste_uebersicht(version: str) -> Path:
+    kandidaten = sorted(REGELWERK.glob(f"Anwendungsuebersicht_{version}_LF_*.xlsx"),
+                        key=lambda p: int(p.stem.rsplit("_", 1)[-1]))
+    return kandidaten[-1] if kandidaten else REGELWERK / f"Anwendungsuebersicht_{version}_LF_fehlt.xlsx"
+
+
+UEBERSICHT = {fs: _juengste_uebersicht(v) for fs, v in UEBERSICHT_VERSION.items()}
 
 
 def lade_bezeichnungen(formatstand: str) -> dict[str, str]:

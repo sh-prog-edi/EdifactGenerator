@@ -1,0 +1,98 @@
+# Automatische Aktualisierung bei neuen BDEW-Fassungen (Formatwache)
+
+Stand: 04.12.2026
+
+Ziel: Jede neue Fassung auf der BDEW-MaKo-Plattform wird **ohne Zutun** erkannt.
+Das gilt für eine Fehlerkorrektur derselben Version (z. B. UTILMD AHB Strom 2.2,
+Stand 19.11.2026) genauso wie für eine neue Version. Eine Fehlerkorrektur wird bis
+zum fertigen Pull Request automatisch eingearbeitet, auf Wunsch auch bis zum
+Zusammenführen.
+
+## Ablauf
+
+```
+täglich 04:23 UTC                         .github/workflows/format-wache.yml
+  │
+  ├─ pruefen        mako_wache.py pruefen   /api/documents  ⟷  werkzeuge/quellen.lock.json
+  │                   ├─ Fehlerkorrektur  (gleiche Familie, z. B. AHB_UTILMD_S2.2)  → aktualisieren
+  │                   ├─ neue Version     (gleiche Linie, andere Version)            → Issue
+  │                   └─ Konsultation / PDF / XML / fremde Dokumente                 → nur Bericht
+  │
+  └─ aktualisieren  mako_wache.py spiegel        Spiegel exakt nach Lock im Runner (SHA-256)
+                    mako_wache.py uebernehmen    neue DOCX/XLSX laden, ins Lock, Änd-IDs lesen,
+                                                 dokumentenstand.js (hoechsteMakoFileId)
+                    lies_sts_struktur.py + pipeline.py --ohne-regression
+                    npm run golden:update + mako_wache.py golden-bericht
+                    Smoke-Regression (muss grün sein)
+                    Pull Request: Änd-IDs, Golden-Abweichungen je Prüf-ID, Checkliste
+```
+
+**Erkennung.** Die API-Felder `isErrorCorrection`, `version` usw. sind auf der
+Plattform nicht gepflegt. Das Skript liest deshalb alles aus dem **Titel**, mit
+derselben Logik wie `edi_energy_scraper`, der den vorhandenen Spiegel erzeugt hat.
+Das ergibt dieselben Dateinamen; der Selbsttest prüft das an vier realen
+Spiegel-Dateien. Eine Fassung, die zwischenzeitlich schon wieder abgelöst wurde
+(z. B. Stand 06.08. → 19.11.), wird übersprungen.
+
+**Warum ein Lock.** `extrahiere_alle.py` wählt aus dem, was im Spiegel liegt. Ein
+Spiegel mit anderer Dateimenge ergäbe eine andere Extraktion, und der Pull Request
+enthielte Änderungen, die nichts mit der Fehlerkorrektur zu tun haben.
+`quellen.lock.json` hält den Spiegel deshalb fest: Ordner, Name, fileId und
+SHA-256. Die Dokumente selbst kommen nie ins Repository.
+
+## Einmalige Einrichtung
+
+1. **Lock erzeugen** (lokal im Arbeitsordner, einmalig):
+   ```bash
+   python3 edigen/EdifactGenerator/werkzeuge/mako_wache.py lock-aus-spiegel
+   ```
+   Das Skript erfasst `eem/edi_energy_de/FV*/` und `wdb/Wissensdatenbank/Wissensdatenbank/**`,
+   nur DOCX/XLSX mit fileId im Namen. Dateien ohne fileId werden aufgelistet und
+   bleiben draußen (die CI könnte sie nicht laden).
+   **Vorher** die Korrekturfassungen vom 19.11.2026 in den Spiegel legen, sonst
+   erkennt die Wache sie beim ersten Lauf als neu. Das ist auch eine Möglichkeit:
+   Dann übernimmt der erste Lauf sie automatisch.
+2. `werkzeuge/quellen.lock.json` committen.
+3. GitHub → Settings → Actions → General: **„Allow GitHub Actions to create and approve
+   pull requests"** einschalten.
+4. Optional: Variable `FORMATWACHE_AUTOMERGE` = `ohne-golden` oder `immer`; Secret
+   `FORMATWACHE_TOKEN` (PAT), damit `ci.yml` auch am Pull Request läuft.
+5. **Nulllauf** (Actions → Formatwache → Run workflow → „nulllauf"): Er baut den
+   Spiegel aus dem Lock nach und fährt die Pipeline **ohne** neue Fassung. Danach
+   darf **kein** Pull Request entstehen. Entsteht doch einer, ist der Repo-Stand
+   nicht vollständig aus den Dokumenten reproduzierbar (z. B. Ergebnisse gezielter
+   Skripte wie `ergaenze_codes.py`, die `baue_form_meta.py` überschreibt). Dann jede
+   automatische Übernahme vermeiden, bis der Nulllauf leer ist.
+
+## Was automatisch läuft — und was noch nicht
+
+| Bereich | automatisch? | Anmerkung |
+|---|---|---|
+| Erkennen neuer Fassungen | ja | täglich; Formatwechsel → Issue |
+| AHB (Formular-Meta, Regeln, Zeitscheiben, Bedingungstexte, Prozess-Meta, Folgenachrichten) | ja | `pipeline.py` |
+| Anwendungsübersicht (Bezeichnungen, Prozessschritte) | ja | `saeubere_beschreibungen.py`/`baue_prozessketten.py` lesen jetzt die jüngste Fassung je Version statt fester fileIds 12258/12260 |
+| Änd-IDs je Dokument | ja (als Bericht) | `lies_aenderungshistorie.py --stand` |
+| Golden-Abweichungen je Prüf-ID | ja (als Bericht) | Prüfliste: jede Abweichung ↔ eine Änd-ID |
+| **EBD** (`ebd-antwortcodes.js`, `ebd-pfade.js`) | **nein** | blockweise mit Zeitgrenzen, E_0406/E_0407 hängen — weiter von Hand |
+| **MIG-Leser** (`mig_formate_extractor.py`, `lies_nad_aufbau.py`, `codelisten_extractor.py`) | **nein** | feste Dateipfade; nächster Schritt: wie bei der Anwendungsübersicht auf „jüngste Fassung je Version" umstellen |
+| Bedingungen mit Prüflogik-Overlay | **nein**, bewusst | Logik-Übersetzung bleibt Review-Sache |
+| `dokumentenstand.js aenderungen[]`, `QUELLEN_MANIFEST.json` | teilweise | `hoechsteMakoFileId`/`aktualisiert` automatisch, Rest per Checkliste |
+| Formatwechsel (neuer Formatstand-Ordner) | **nein** | Issue mit Befund; Formatstand-Liste steht fest in den Werkzeugen (`FV2604`, `FV2610`) |
+
+## Erprobt am 04.12.2026
+
+* `--selbsttest` bestanden (Namensschema gegen den vorhandenen Spiegel, Einordnung,
+  Formatstand-Grenzen).
+* `pruefen` gegen die echte Plattform (1610 Dokumente), mit einem Lock aus
+  `QUELLEN_MANIFEST.json`: Die Fehlerkorrekturen vom 19.11.2026 werden erkannt,
+  dieselben Dokumente wie in `DOKUMENTENABGLEICH_20261201.md`. Die vorzeitig beendeten
+  Fassungen 11908, 12242 und 12277 werden gemeldet.
+* `uebernehmen` mit Teil-Lock: EBD 4.3 (12370) landet in `FV2610/` unter dem
+  Scraper-Namen, die Anwendungsübersicht (12350) neben 12260. Die Änd-IDs werden
+  gelesen: 70387, 70411 und 26 redaktionelle, dazu 27777. Das deckt sich mit dem
+  manuellen Abgleich.
+* `golden-bericht` an einer künstlich veränderten `messages.json` erprobt.
+* Smoke-Regression mit den Änderungen grün, **unter `TZ=UTC`**. Unter
+  `TZ=Europe/Berlin` ist sie auch ohne diese Änderungen rot (187 Golden-Abweichungen
+  in 202604 Strom): Die Snapshots sind zeitzonenabhängig. Der Workflow setzt deshalb
+  `TZ: UTC`.
