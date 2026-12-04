@@ -173,7 +173,7 @@ jobs:
         if: steps.offen.outputs.weiter == 'true'
         id: golden
         run: |
-          npm run golden:update
+          node scripts/regression_alle.js --golden-update --schnell
           python3 werkzeuge/mako_wache.py golden-bericht
 
       - name: Smoke-Regression (muss nach dem Golden-Update grün sein)
