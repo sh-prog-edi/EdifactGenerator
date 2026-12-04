@@ -136,7 +136,9 @@ def main() -> None:
             if not aktiv:
                 print(f"--- übersprungen: {name}")
                 continue
-            lauf([sys.executable] + befehl, ARBEITSORDNER)
+            # Skriptpfad absolut (aus dem Repository), Arbeitsverzeichnis = Arbeitsordner:
+            # so braucht der Arbeitsordner keinen verlinkten werkzeuge/-Ordner (CI, frische Klone).
+            lauf([sys.executable, str(REPO / befehl[0])] + befehl[1:], ARBEITSORDNER)
 
         befunde = pruefe_zeitscheiben(vorher)
         if befunde:
