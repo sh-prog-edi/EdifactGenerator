@@ -198,7 +198,12 @@ class Dokument:
     def formatstaende(self, behandelt: set[str]) -> list[str]:
         """Behandelte Formatstände (FVJJMM), in denen die Fassung gilt."""
         von = formatstand(self.gueltigAb)
-        bis = formatstand(self.gueltigBis) if self.gueltigBis and self.gueltigBis > self.gueltigAb else None
+        if self.gueltigBis is None:
+            bis = None                                   # unbefristet
+        elif self.gueltigBis <= self.gueltigAb:
+            bis = von                                    # API-Fehler „gültig bis < gültig ab" (wie Scraper)
+        else:
+            bis = formatstand(self.gueltigBis)
         return sorted(fv for fv in behandelt if fv >= von and (bis is None or fv <= bis))
 
 
@@ -319,8 +324,14 @@ def einordnen(lock: dict, docs: dict[int, Dokument], heute: date | None = None) 
             befund["formatwechsel"].append(eintrag)
         else:
             befund["unbeachtet"] += 1
+    neueste = {}
+    for fid in gesperrt:
+        if fid in docs:
+            neueste[docs[fid].familie] = max(neueste.get(docs[fid].familie, 0), fid)
     for fid in sorted(gesperrt):
         d = docs.get(fid)
+        if d and neueste.get(d.familie, 0) > fid:
+            continue                       # eine jüngere Fassung derselben Familie liegt schon im Lock
         # Nur VORZEITIG beendete Fassungen melden (abgelöst durch eine Korrektur oder
         # zurückgezogen) — das reguläre Ende eines Formatstands (31.03./30.09.) ist kein Befund.
         regulaer = d is not None and d.gueltigBis is not None and (d.gueltigBis.month, d.gueltigBis.day) in ((3, 31), (9, 30))
@@ -593,6 +604,11 @@ def selbsttest() -> int:
     b = einordnen(lock, neu, heute=date(2026, 12, 4))
     if [e["fileId"] for e in b["korrekturen"]] != [12370] or [e["fileId"] for e in b["formatwechsel"]] != [12400]:
         print("FEHLER Einordnung:", json.dumps(b, ensure_ascii=False))
+        fehler += 1
+    kaputt = Dokument.aus_api({"fileId": 10442, "isFree": True, "fileType": docx, "title": "UTILMD AHB 4.0",
+                               "validFrom": "2024-10-23T00:00:00", "validTo": "2024-10-23T00:00:00"})
+    if kaputt.formatstaende({"FV2604", "FV2610"}) != []:
+        print("FEHLER: gültig-bis <= gültig-ab darf nicht als unbefristet gelten")
         fehler += 1
     if neu[12370].formatstaende({"FV2604", "FV2610"}) != ["FV2610"]:
         print("FEHLER Formatstand der Korrektur")
