@@ -45,6 +45,8 @@ ARBEITSORDNER = Path(os.environ.get("EDIGEN_ARBEITSORDNER", REPO.parent.parent))
 SCHRITTE: list[tuple[str, list[str]]] = [
     ("extrahiere_alle",          ["werkzeuge/extrahiere_alle.py"]),
     ("baue_form_meta",           ["werkzeuge/baue_form_meta.py"]),
+    # Vorstufe: liest den STS-Aufbau aus den MIG (ahbdaten/sts_struktur.json + sts-struktur.js)
+    ("lies_sts_struktur",        ["werkzeuge/lies_sts_struktur.py"]),
     ("teile_sts_positionen",     ["werkzeuge/teile_sts_positionen.py"]),
     ("saeubere_beschreibungen",  ["werkzeuge/saeubere_beschreibungen.py"]),
     ("aktualisiere_utilmd_regeln", ["werkzeuge/aktualisiere_utilmd_regeln.py"]),
