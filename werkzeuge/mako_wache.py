@@ -1,0 +1,616 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+mako_wache.py — automatische Erkennung und Übernahme neuer Dokumentfassungen der
+BDEW-MaKo-Plattform (Fehlerkorrekturen UND Formatwechsel). Grundlage des Workflows
+`.github/workflows/format-wache.yml`; läuft genauso lokal.
+
+Warum ein Lock statt „alles von der Plattform holen":
+    `extrahiere_alle.py` wählt je Nachrichtentyp aus dem, was im Spiegel LIEGT
+    (jüngster Dokumentstand, Rest ergänzt). Ein Spiegel mit anderer Dateimenge
+    ergibt eine andere Extraktion — die Golden-Abweichungen kämen dann nicht aus der
+    Fehlerkorrektur, sondern aus der Dateiauswahl. Deshalb hält
+    `werkzeuge/quellen.lock.json` den Spiegel exakt fest (Ordner, Dateiname,
+    fileId, SHA-256). Die CI baut genau diesen Spiegel nach (`spiegel`), nimmt
+    neue Fassungen dazu (`uebernehmen`) und schreibt sie ins Lock — der Pull Request
+    enthält damit die Begründung jeder Änderung in einer Datei.
+
+    Die Dokumente selbst kommen NIE ins Repository (Lizenzlage BDEW, .gitignore):
+    der Spiegel entsteht im Runner-Arbeitsordner und verschwindet mit ihm.
+
+Befehle:
+    lock-aus-spiegel   EINMALIG lokal: Lock aus dem vorhandenen Arbeitsordner
+                       (eem/edi_energy_de/FV*/ + wdb/Wissensdatenbank/Wissensdatenbank/**,
+                       nur DOCX/XLSX mit fileId im Namen) erzeugen.
+    pruefen            Plattform gegen Lock: neue Fassungen erkennen und einordnen
+                       (Fehlerkorrektur / neue Version = Formatwechsel / unbeachtet).
+                       Exit 0 = nichts zu tun, 10 = Fehlerkorrektur, 20 = Formatwechsel.
+    spiegel            Den Lock-Bestand in den Arbeitsordner laden (SHA-256 geprüft).
+    uebernehmen        Fehlerkorrekturen herunterladen, in den Spiegel legen, ins Lock
+                       aufnehmen, Änderungshistorie (Änd-IDs) je Dokument auslesen,
+                       dokumentenstand.js (hoechsteMakoFileId) nachführen.
+    golden-bericht     Nach `npm run golden:update`: je Prüf-ID, welche Segmente sich in
+                       der erzeugten Nachricht geändert haben (Prüfliste fürs Review).
+    --selbsttest       Namensschema und Einordnung ohne Netz prüfen.
+
+Nur Standardbibliothek. Dateinamen nach dem Schema von edi_energy_scraper
+(Hochfrequenz), mit dem der vorhandene Spiegel erzeugt wurde:
+    {ART}_{FORMAT_}{VERSION}_{gültigAb}_{gültigBis}_{Stand}_{Flags}_{fileId}.{ext}
+Flags (x/o): Fehlerkorrektur, außerordentlich, konsolidiert, informatorisch — aus dem
+TITEL gelesen, weil die API-Felder isErrorCorrection usw. nicht gepflegt sind.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import urllib.request
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+BASIS = "https://bdew-mako.de/api"
+REPO = Path(__file__).resolve().parents[1]
+LOCK = REPO / "werkzeuge" / "quellen.lock.json"
+AUSGABE = REPO / "ausgabe" / "wache"
+DOKUMENTENSTAND = REPO / "_engine" / "daten" / "dokumentenstand.js"
+ARBEITSORDNER = Path(os.environ.get("EDIGEN_ARBEITSORDNER", REPO.parent.parent))
+SPIEGEL_REL = "eem/edi_energy_de"
+WDB_REL = "wdb/Wissensdatenbank/Wissensdatenbank"          # regelwerk/, fv2610-migs/ …
+REGELWERK_REL = f"{WDB_REL}/regelwerk"
+
+EXIT_NICHTS, EXIT_KORREKTUR, EXIT_FORMATWECHSEL = 0, 10, 20
+
+DATEITYPEN = {
+    "application/pdf": "pdf",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+    "text/xml": "xml",
+    "XSD": "xsd",
+}
+#: Nur diese Dateiarten verarbeitet die Pipeline (PDF ist Lesefassung, XML kostenpflichtig).
+AUSWERTBAR = {"docx", "xlsx"}
+
+RE_MIG = re.compile(r".*\b[A-Z]{6}\sMIG\b.*")
+RE_AHB = re.compile(r".*\bAHB\b.*")
+RE_FORMAT = re.compile(r".*\b(?P<format>[A-Z]{6})\b.*")
+RE_VERSION = re.compile(r"^.*?\b(?P<version>(?:Gas |Strom |[GS])?\d+\.\d+[a-z]?)\b.*$")
+RE_STAND = re.compile(r".*Stand:\s*(?P<t>\d{1,2})\.(?P<m>\d{1,2})\.(?P<j>\d{4}).*")
+RE_ALTNAME = re.compile(r"^(?P<name>\D+).*$")
+RE_FILEID = re.compile(r"_(\d{3,6})\.(?:docx|xlsx|pdf)$")
+
+
+# --------------------------------------------------------------------------- Plattform
+
+def _datum(wert: str | None) -> date | None:
+    """API-Zeitpunkte sind mal UTC (22:00/23:00 am Vortag), mal deutsche Ortszeit."""
+    if not wert:
+        return None
+    zeit = datetime.fromisoformat(wert.replace("Z", ""))
+    if zeit.hour in (22, 23):
+        zeit += timedelta(hours=2)
+    return zeit.date()
+
+
+@dataclass
+class Dokument:
+    fileId: int
+    titel: str
+    isFree: bool
+    gueltigAb: date
+    gueltigBis: date | None
+    dateityp: str | None
+
+    @classmethod
+    def aus_api(cls, d: dict) -> "Dokument":
+        return cls(d["fileId"], " ".join(d["title"].split()), bool(d.get("isFree")),
+                   _datum(d["validFrom"]), _datum(d.get("validTo")), d.get("fileType"))
+
+    # --- abgeleitete Merkmale (Logik wie edi_energy_scraper.apidocument) ---
+    @property
+    def endung(self) -> str | None:
+        return DATEITYPEN.get(self.dateityp or "")
+
+    @property
+    def art(self) -> str | None:
+        t = self.titel
+        if RE_MIG.match(t):
+            return "MIG"
+        if RE_AHB.match(t):
+            return "AHB"
+        if "entscheidungsbaum" in t.lower():
+            return "EBD"
+        if self.endung == "xsd":
+            return "XSD"
+        if self.endung == "xlsx":
+            return "EXCEL"
+        return None
+
+    @property
+    def ersatzname(self) -> str:
+        m = RE_ALTNAME.match(self.titel)
+        name = (m.group("name") if m else self.titel).replace(" ", "").lower()
+        return re.sub("[^A-Za-z]", "", name)
+
+    @property
+    def format(self) -> str | None:
+        m = RE_FORMAT.match(self.titel)
+        return m.group("format") if m else None
+
+    @property
+    def version(self) -> str | None:
+        m = RE_VERSION.match(self.titel)
+        if not m:
+            return None
+        v = m.group("version")
+        return v.replace("Gas ", "G").replace("Strom ", "S")
+
+    @property
+    def stand(self) -> date:
+        m = RE_STAND.match(self.titel)
+        if m:
+            return date(int(m["j"]), int(m["m"]), int(m["t"]))
+        return self.gueltigAb
+
+    @property
+    def flags(self) -> str:
+        t = self.titel.lower()
+        werte = ["fehler" in t,
+                 "außerordentlich" in t or "ausserordentlich" in t,
+                 "konsolidierte" in t,
+                 "informatorische" in t]
+        return "".join("x" if w else "o" for w in werte)
+
+    @property
+    def ist_konsultation(self) -> bool:
+        return "konsultation" in self.titel.lower()
+
+    @property
+    def familie(self) -> str:
+        """Dokument + Version, unabhängig von Stand und Dateiart: „AHB_UTILMD_S2.2"."""
+        art = self.art if self.art in ("AHB", "MIG", "EBD") else self.ersatzname
+        fmt = f"{self.format}_" if self.art in ("AHB", "MIG") and self.format else ""
+        return f"{art}_{fmt}{self.version or 'NV'}"
+
+    @property
+    def linie(self) -> str:
+        """Dokument ohne Version: „AHB_UTILMD_Strom" — erkennt den Formatwechsel."""
+        art = self.art if self.art in ("AHB", "MIG", "EBD") else self.ersatzname
+        fmt = f"_{self.format}" if self.art in ("AHB", "MIG") and self.format else ""
+        v = self.version or ""
+        sparte = "_Gas" if v.startswith("G") else "_Strom" if v.startswith("S") else ""
+        return f"{art}{fmt}{sparte}"
+
+    def dateiname(self) -> str:
+        """Name im Spiegel — identisch mit edi_energy_scraper.get_meaningful_file_name()."""
+        bis = self.gueltigBis or date(9999, 12, 31)
+        art = self.art or self.ersatzname
+        fmt = f"{self.format}_" if self.format and self.art in ("AHB", "MIG") else ""
+        return (f"{art}_{fmt}{self.version or 'NV'}_{self.gueltigAb:%Y%m%d}_{bis:%Y%m%d}_"
+                f"{self.stand:%Y%m%d}_{self.flags}_{self.fileId}.{self.endung}")
+
+    def formatstaende(self, behandelt: set[str]) -> list[str]:
+        """Behandelte Formatstände (FVJJMM), in denen die Fassung gilt."""
+        von = formatstand(self.gueltigAb)
+        bis = formatstand(self.gueltigBis) if self.gueltigBis and self.gueltigBis > self.gueltigAb else None
+        return sorted(fv for fv in behandelt if fv >= von and (bis is None or fv <= bis))
+
+
+def formatstand(tag: date) -> str:
+    """Formatstände wechseln zum 01.04. und 01.10."""
+    if tag.month >= 10:
+        return f"FV{tag.year % 100:02d}10"
+    if tag.month >= 4:
+        return f"FV{tag.year % 100:02d}04"
+    return f"FV{(tag.year - 1) % 100:02d}10"
+
+
+def hole(url: str, versuche: int = 3) -> bytes:
+    fehler: Exception | None = None
+    for i in range(versuche):
+        try:
+            anfrage = urllib.request.Request(url, headers={"User-Agent": "EdifactGenerator-Formatwache"})
+            with urllib.request.urlopen(anfrage, timeout=300) as antwort:
+                return antwort.read()
+        except Exception as e:  # noqa: BLE001 — Plattform bricht gelegentlich ab
+            fehler = e
+            time.sleep(2 ** i * 3)
+    raise RuntimeError(f"Abruf fehlgeschlagen: {url}: {fehler}")
+
+
+def plattform() -> dict[int, Dokument]:
+    daten = json.loads(hole(f"{BASIS}/documents"))["data"]
+    return {d["fileId"]: Dokument.aus_api(d) for d in daten if d.get("fileId") and d.get("fileType")}
+
+
+# --------------------------------------------------------------------------- Lock
+
+def sha256(pfad: Path) -> str:
+    h = hashlib.sha256()
+    with pfad.open("rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def lies_lock() -> dict:
+    if not LOCK.exists():
+        sys.exit(f"ABBRUCH: {LOCK.relative_to(REPO)} fehlt. Einmalig lokal erzeugen:\n"
+                 f"  python3 werkzeuge/mako_wache.py lock-aus-spiegel")
+    return json.loads(LOCK.read_text(encoding="utf-8"))
+
+
+def schreibe_lock(lock: dict) -> None:
+    lock["dateien"].sort(key=lambda e: (e["ordner"], e["datei"]))
+    LOCK.write_text(json.dumps(lock, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+
+
+def behandelte_staende(lock: dict) -> set[str]:
+    return {Path(e["ordner"]).name for e in lock["dateien"] if Path(e["ordner"]).name.startswith("FV")}
+
+
+def cmd_lock_aus_spiegel(_: argparse.Namespace) -> int:
+    eintraege, ohne_id = [], []
+    for wurzel in (ARBEITSORDNER / SPIEGEL_REL, ARBEITSORDNER / WDB_REL):
+        if not wurzel.is_dir():
+            print(f"Hinweis: {wurzel} fehlt — übersprungen")
+            continue
+        for pfad in sorted(wurzel.rglob("*")):
+            if not pfad.is_file() or pfad.suffix.lower() not in (".docx", ".xlsx"):
+                continue
+            m = RE_FILEID.search(pfad.name)
+            if not m:
+                ohne_id.append(str(pfad.relative_to(ARBEITSORDNER)))
+                continue
+            eintraege.append({
+                "ordner": pfad.parent.relative_to(ARBEITSORDNER).as_posix(),
+                "datei": pfad.name,
+                "fileId": int(m.group(1)),
+                "sha256": sha256(pfad),
+            })
+    lock = {"hinweis": "Erzeugt von werkzeuge/mako_wache.py — Bestand des Dokumentspiegels, "
+                       "den die Pipeline liest. Nicht von Hand pflegen.",
+            "erzeugt": date.today().isoformat(), "dateien": eintraege}
+    schreibe_lock(lock)
+    print(f"{len(eintraege)} Dateien ins Lock geschrieben: {LOCK.relative_to(REPO)}")
+    if ohne_id:
+        print(f"\n{len(ohne_id)} Datei(en) ohne erkennbare fileId — NICHT im Lock (in der CI "
+              f"nicht verfügbar; bei Bedarf mit fileId im Namen ablegen):")
+        for p in ohne_id:
+            print("  ", p)
+    return 0
+
+
+# --------------------------------------------------------------------------- Prüfen
+
+def einordnen(lock: dict, docs: dict[int, Dokument], heute: date | None = None) -> dict:
+    heute = heute or date.today()
+    gesperrt = {e["fileId"] for e in lock["dateien"]}
+    hoechste = max(gesperrt)
+    familien, linien = set(), set()
+    for fid in gesperrt:
+        if fid in docs:
+            familien.add(docs[fid].familie)
+            linien.add(docs[fid].linie)
+
+    befund = {"hoechsteGesperrt": hoechste, "korrekturen": [], "formatwechsel": [],
+              "konsultation": [], "abgelaufen": [], "unbeachtet": 0}
+    for fid, d in sorted(docs.items()):
+        if fid <= hoechste or fid in gesperrt:
+            continue
+        eintrag = {"fileId": fid, "titel": d.titel, "familie": d.familie, "datei": d.dateiname()
+                   if d.endung else None, "gueltigAb": d.gueltigAb.isoformat(),
+                   "stand": d.stand.isoformat(), "frei": d.isFree, "endung": d.endung}
+        if d.endung not in AUSWERTBAR or not d.isFree:
+            befund["unbeachtet"] += 1
+        elif d.gueltigBis and d.gueltigAb < d.gueltigBis < heute:
+            befund["unbeachtet"] += 1          # zwischenzeitliche, schon wieder abgelöste Fassung
+        elif d.ist_konsultation:
+            befund["konsultation"].append(eintrag)
+        elif d.familie in familien:
+            befund["korrekturen"].append(eintrag)
+        elif d.linie in linien:
+            befund["formatwechsel"].append(eintrag)
+        else:
+            befund["unbeachtet"] += 1
+    for fid in sorted(gesperrt):
+        d = docs.get(fid)
+        # Nur VORZEITIG beendete Fassungen melden (abgelöst durch eine Korrektur oder
+        # zurückgezogen) — das reguläre Ende eines Formatstands (31.03./30.09.) ist kein Befund.
+        regulaer = d is not None and d.gueltigBis is not None and (d.gueltigBis.month, d.gueltigBis.day) in ((3, 31), (9, 30))
+        if d and d.gueltigBis and d.gueltigAb < d.gueltigBis < heute and not regulaer:
+            befund["abgelaufen"].append({"fileId": fid, "titel": d.titel,
+                                         "gueltigBis": d.gueltigBis.isoformat()})
+    return befund
+
+
+def bericht_md(b: dict) -> str:
+    z = [f"# Formatwache — {date.today():%d.%m.%Y}", ""]
+    z.append(f"Höchste fileId im Lock: {b['hoechsteGesperrt']}")
+    z.append("")
+
+    def tabelle(titel: str, eintraege: list[dict]) -> None:
+        z.append(f"## {titel} ({len(eintraege)})")
+        z.append("")
+        if not eintraege:
+            z.extend(["keine", ""])
+            return
+        z.append("| fileId | Dokument | gültig ab | Stand |")
+        z.append("|---|---|---|---|")
+        for e in eintraege:
+            z.append(f"| {e['fileId']} | {e['titel']} | {e['gueltigAb']} | {e['stand']} |")
+        z.append("")
+
+    tabelle("Fehlerkorrekturen bestehender Fassungen — werden automatisch übernommen", b["korrekturen"])
+    tabelle("Neue Versionen (Formatwechsel) — brauchen einen neuen Formatstand-Ordner", b["formatwechsel"])
+    tabelle("Konsultationsfassungen — nur Vorschau", b["konsultation"])
+    if b["abgelaufen"]:
+        z.append(f"## Im Lock, auf der Plattform vorzeitig beendet ({len(b['abgelaufen'])})")
+        z.append("")
+        for e in b["abgelaufen"]:
+            z.append(f"* {e['fileId']} — {e['titel']} (gültig bis {e['gueltigBis']})")
+        z.append("")
+    z.append(f"Nicht ausgewertet (PDF/XML, kostenpflichtig oder nicht im Bestand): {b['unbeachtet']}")
+    return "\n".join(z) + "\n"
+
+
+def github_output(**werte: str) -> None:
+    ziel = os.environ.get("GITHUB_OUTPUT")
+    if ziel:
+        with open(ziel, "a", encoding="utf-8") as f:
+            for k, v in werte.items():
+                f.write(f"{k}={v}\n")
+
+
+def cmd_pruefen(_: argparse.Namespace) -> int:
+    lock = lies_lock()
+    befund = einordnen(lock, plattform())
+    AUSGABE.mkdir(parents=True, exist_ok=True)
+    (AUSGABE / "befund.json").write_text(json.dumps(befund, ensure_ascii=False, indent=1), encoding="utf-8")
+    (AUSGABE / "befund.md").write_text(bericht_md(befund), encoding="utf-8")
+    print(bericht_md(befund))
+    ids = [e["fileId"] for e in befund["korrekturen"] + befund["formatwechsel"]]
+    github_output(korrektur=str(bool(befund["korrekturen"])).lower(),
+                  formatwechsel=str(bool(befund["formatwechsel"])).lower(),
+                  kennung=str(max(ids)) if ids else "")
+    if befund["formatwechsel"]:
+        return EXIT_FORMATWECHSEL
+    return EXIT_KORREKTUR if befund["korrekturen"] else EXIT_NICHTS
+
+
+# --------------------------------------------------------------------------- Spiegel
+
+def lade(fid: int, ziel: Path, erwartet: str | None = None) -> str:
+    ziel.parent.mkdir(parents=True, exist_ok=True)
+    if ziel.exists() and erwartet and sha256(ziel) == erwartet:
+        return erwartet
+    tmp = ziel.with_suffix(ziel.suffix + ".tmp")
+    tmp.write_bytes(hole(f"{BASIS}/downloadFile/{fid}"))
+    pruef = sha256(tmp)
+    if erwartet and pruef != erwartet:
+        tmp.unlink()
+        raise RuntimeError(f"SHA-256 weicht ab für {ziel.name} (fileId {fid}) — die Plattform "
+                           f"liefert unter derselben ID eine andere Datei. Lock prüfen.")
+    tmp.replace(ziel)
+    return pruef
+
+
+def cmd_spiegel(_: argparse.Namespace) -> int:
+    lock = lies_lock()
+    fehler = 0
+    for e in lock["dateien"]:
+        try:
+            lade(e["fileId"], ARBEITSORDNER / e["ordner"] / e["datei"], e["sha256"])
+        except Exception as ex:  # noqa: BLE001
+            print("FEHLER:", ex)
+            fehler += 1
+    print(f"Spiegel: {len(lock['dateien']) - fehler}/{len(lock['dateien'])} Dateien unter {ARBEITSORDNER}")
+    return 1 if fehler else 0
+
+
+# --------------------------------------------------------------------------- Übernehmen
+
+def zielorte(d: Dokument, lock: dict, docs: dict[int, Dokument]) -> list[tuple[str, str]]:
+    """(Ordner, Dateiname) je Ablage — dort, wo die Pipeline die Familie schon sucht."""
+    if d.art in ("AHB", "MIG", "EBD"):
+        return [(f"{SPIEGEL_REL}/{fv}", d.dateiname()) for fv in d.formatstaende(behandelte_staende(lock))]
+    # übrige (Anwendungsübersicht, Codelisten): neben die bisherige Fassung derselben Familie
+    for e in lock["dateien"]:
+        alt = docs.get(e["fileId"])
+        if alt and alt.familie == d.familie:
+            if alt.ersatzname.startswith("anwendungs"):
+                return [(e["ordner"], f"Anwendungsuebersicht_{d.version}_LF_{d.fileId}.{d.endung}")]
+            return [(e["ordner"], d.dateiname())]
+    return []
+
+
+def lies_aenderungen(pfad: Path, stand: date) -> list[dict]:
+    """Änd-IDs der neuen Fassung über lies_aenderungshistorie.py (nur Einträge dieses Stands)."""
+    ziel = AUSGABE / f"aend_{pfad.stem}.json"
+    lauf = subprocess.run([sys.executable, str(REPO / "werkzeuge" / "lies_aenderungshistorie.py"),
+                           str(pfad), "--stand", f"{stand:%d.%m.%Y}", "--json", str(ziel)],
+                          capture_output=True, text=True)
+    if lauf.returncode != 0 or not ziel.exists():
+        return [{"fehler": (lauf.stderr or lauf.stdout).strip()[-400:]}]
+    daten = json.loads(ziel.read_text(encoding="utf-8"))
+    return daten if isinstance(daten, list) else daten.get("eintraege", [daten])
+
+
+def fuehre_dokumentenstand_nach(hoechste: int) -> None:
+    if not DOKUMENTENSTAND.exists():
+        return
+    text = DOKUMENTENSTAND.read_text(encoding="utf-8")
+    text = re.sub(r"hoechsteMakoFileId:\s*\d+", f"hoechsteMakoFileId: {hoechste}", text, count=1)
+    text = re.sub(r'aktualisiert:\s*"[\d-]+"', f'aktualisiert: "{date.today().isoformat()}"', text, count=1)
+    DOKUMENTENSTAND.write_text(text, encoding="utf-8")
+
+
+def cmd_uebernehmen(_: argparse.Namespace) -> int:
+    lock = lies_lock()
+    docs = plattform()
+    befund = einordnen(lock, docs)
+    AUSGABE.mkdir(parents=True, exist_ok=True)
+    protokoll = []
+    for e in befund["korrekturen"]:
+        d = docs[e["fileId"]]
+        orte = zielorte(d, lock, docs)
+        if not orte:
+            protokoll.append({**e, "status": "kein Ablageort ermittelbar"})
+            continue
+        aend: list[dict] = []
+        for ordner, name in orte:
+            ziel = ARBEITSORDNER / ordner / name
+            pruef = lade(d.fileId, ziel)
+            lock["dateien"].append({"ordner": ordner, "datei": name, "fileId": d.fileId,
+                                    "sha256": pruef, "uebernommen": date.today().isoformat()})
+            if not aend:
+                aend = lies_aenderungen(ziel, d.stand)
+        protokoll.append({**e, "status": "übernommen", "ablage": [f"{o}/{n}" for o, n in orte],
+                          "aenderungen": aend})
+        print(f"übernommen: {d.fileId} {d.titel[:70]} -> {len(orte)} Ablage(n), {len(aend)} Änd-ID(s)")
+    schreibe_lock(lock)
+    if befund["korrekturen"]:
+        fuehre_dokumentenstand_nach(max(e["fileId"] for e in lock["dateien"]))
+    (AUSGABE / "uebernahme.json").write_text(json.dumps(protokoll, ensure_ascii=False, indent=1), encoding="utf-8")
+    (AUSGABE / "uebernahme.md").write_text(uebernahme_md(protokoll), encoding="utf-8")
+    return 0
+
+
+def uebernahme_md(protokoll: list[dict]) -> str:
+    z = ["## Übernommene Fassungen", ""]
+    for p in protokoll:
+        z.append(f"### {p['titel']} (fileId {p['fileId']})")
+        z.append(f"Status: {p['status']}; Ablage: {', '.join(p.get('ablage', [])) or '—'}")
+        z.append("")
+        aend = p.get("aenderungen", [])
+        if aend and "fehler" not in aend[0]:
+            z.append("| Änd-ID | Ort | Grund |")
+            z.append("|---|---|---|")
+            for a in aend:
+                ort = " ".join(str(a.get("ort", a.get("Ort", ""))).split())[:80]
+                grund = " ".join(str(a.get("grund", a.get("Grund", ""))).split())[:120]
+                z.append(f"| {a.get('aendId', a.get('id', '?'))} | {ort} | {grund} |")
+        elif aend:
+            z.append(f"Änderungshistorie nicht lesbar: `{aend[0]['fehler']}`")
+        z.append("")
+    return "\n".join(z) + "\n"
+
+
+# --------------------------------------------------------------------------- Golden-Bericht
+
+def _segmente(nachricht: object) -> list[str]:
+    text = nachricht if isinstance(nachricht, str) else json.dumps(nachricht, ensure_ascii=False)
+    return [s.strip() for s in re.split(r"(?<!\?)'", text) if s.strip()]
+
+
+def cmd_golden_bericht(_: argparse.Namespace) -> int:
+    """Welche Prüf-IDs erzeugen nach der Übernahme eine andere Nachricht — und wo?
+
+    Vergleicht jede geänderte golden/messages.json mit ihrem Stand in HEAD. Ergebnis
+    ist die Prüfliste für das Review: Jede Abweichung muss sich einer Änd-ID zuordnen
+    lassen, sonst ist es ein Leser- oder Pipeline-Effekt (vgl. Protokoll 84.1).
+    """
+    lauf = subprocess.run(["git", "diff", "--name-only", "--", "*golden/messages.json"],
+                          cwd=REPO, capture_output=True, text=True, check=True)
+    dateien = [z for z in lauf.stdout.splitlines() if z.strip()]
+    z = ["## Golden-Abweichungen (erzeugte Nachrichten vorher → nachher)", ""]
+    gesamt = 0
+    for rel in dateien:
+        alt_text = subprocess.run(["git", "show", f"HEAD:{rel}"], cwd=REPO,
+                                  capture_output=True, text=True).stdout or "{}"
+        alt, neu = json.loads(alt_text), json.loads((REPO / rel).read_text(encoding="utf-8"))
+        geaendert = sorted(p for p in set(alt) | set(neu) if alt.get(p) != neu.get(p))
+        gesamt += len(geaendert)
+        z.append(f"### {rel.removesuffix('/golden/messages.json')} — {len(geaendert)} Prüf-ID(s)")
+        z.append("")
+        for pid in geaendert[:60]:
+            a, n = _segmente(alt.get(pid, "")), _segmente(neu.get(pid, ""))
+            weg = [s for s in a if s not in n][:3]
+            dazu = [s for s in n if s not in a][:3]
+            status = "neu" if pid not in alt else "entfallen" if pid not in neu else "geändert"
+            z.append(f"* **{pid}** ({status})"
+                     + (f" — entfällt: `{' | '.join(weg)}`" if weg else "")
+                     + (f" — kommt hinzu: `{' | '.join(dazu)}`" if dazu else ""))
+        if len(geaendert) > 60:
+            z.append(f"* … und {len(geaendert) - 60} weitere")
+        z.append("")
+    if not dateien:
+        z.append("Keine — die erzeugten Nachrichten sind unverändert (nur Texte/Metadaten betroffen).")
+    AUSGABE.mkdir(parents=True, exist_ok=True)
+    (AUSGABE / "golden.md").write_text("\n".join(z) + "\n", encoding="utf-8")
+    github_output(golden_geaendert=str(gesamt))
+    print("\n".join(z))
+    return 0
+
+
+# --------------------------------------------------------------------------- Selbsttest
+
+def selbsttest() -> int:
+    """Erwartete Namen stammen aus dem vorhandenen Spiegel (docs/QUELLEN_MANIFEST.json)."""
+    faelle = [
+        ({"fileId": 11567, "title": "APERAK AHB 1.0 - informatorische Lesefassung ",
+          "validFrom": "2025-10-01T00:00:00", "validTo": "2026-09-30T00:00:00"},
+         "AHB_APERAK_1.0_20251001_20260930_20251001_ooox_11567.docx"),
+        ({"fileId": 11886, "title": "APERAK AHB 1.0 - informatorische Lesefassung - konsolidierte "
+          "Lesefassung mit Fehlerkorrekturen Stand: 30.09.2025",
+          "validFrom": "2025-10-01T00:00:00", "validTo": "2026-09-30T00:00:00"},
+         "AHB_APERAK_1.0_20251001_20260930_20250930_xoxx_11886.docx"),
+        ({"fileId": 12271, "title": "UTILMD AHB Strom 2.1 - informatorische Lesefassung - konsolidierte "
+          "Lesefassung mit Fehlerkorrekturen Stand: 29.06.2026",
+          "validFrom": "2026-06-29T00:00:00", "validTo": "2026-09-30T00:00:00"},
+         "AHB_UTILMD_S2.1_20260629_20260930_20260629_xoxx_12271.docx"),
+        ({"fileId": 12141, "title": "Entscheidungsbaum-Diagramme und Codelisten 4.3 - informatorische Lesefassung",
+          "validFrom": "2026-10-01T00:00:00", "validTo": None},
+         "EBD_4.3_20261001_99991231_20261001_ooox_12141.docx"),
+    ]
+    docx = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    fehler = 0
+    for api, erwartet in faelle:
+        d = Dokument.aus_api({**api, "isFree": True, "fileType": docx})
+        if d.dateiname() != erwartet:
+            print(f"FEHLER Name: {d.dateiname()} != {erwartet}")
+            fehler += 1
+    assert formatstand(date(2026, 11, 19)) == "FV2610" and formatstand(date(2027, 2, 1)) == "FV2610"
+    assert formatstand(date(2026, 4, 1)) == "FV2604" and formatstand(date(2026, 3, 31)) == "FV2510"
+    # Einordnung: Korrektur derselben Version vs. neue Version
+    lock = {"dateien": [{"ordner": f"{SPIEGEL_REL}/FV2610", "datei": "x", "fileId": 12141, "sha256": ""}]}
+    neu = {
+        12141: Dokument.aus_api({**faelle[3][0], "isFree": True, "fileType": docx}),
+        12370: Dokument.aus_api({"fileId": 12370, "isFree": True, "fileType": docx,
+                                 "title": "Entscheidungsbaum-Diagramme und Codelisten 4.3 - informatorische "
+                                          "Lesefassung - konsolidierte Lesefassung mit Fehlerkorrekturen Stand: 19.11.2026",
+                                 "validFrom": "2026-11-19T00:00:00", "validTo": None}),
+        12400: Dokument.aus_api({"fileId": 12400, "isFree": True, "fileType": docx,
+                                 "title": "Entscheidungsbaum-Diagramme und Codelisten 4.4 - informatorische Lesefassung",
+                                 "validFrom": "2027-04-01T00:00:00", "validTo": None}),
+    }
+    b = einordnen(lock, neu, heute=date(2026, 12, 4))
+    if [e["fileId"] for e in b["korrekturen"]] != [12370] or [e["fileId"] for e in b["formatwechsel"]] != [12400]:
+        print("FEHLER Einordnung:", json.dumps(b, ensure_ascii=False))
+        fehler += 1
+    if neu[12370].formatstaende({"FV2604", "FV2610"}) != ["FV2610"]:
+        print("FEHLER Formatstand der Korrektur")
+        fehler += 1
+    print("Selbsttest", "bestanden" if not fehler else f"mit {fehler} Fehler(n)")
+    return 1 if fehler else 0
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description="Formatwache der BDEW-MaKo-Plattform")
+    p.add_argument("befehl", nargs="?", choices=["lock-aus-spiegel", "pruefen", "spiegel", "uebernehmen",
+                                                   "golden-bericht"])
+    p.add_argument("--selbsttest", action="store_true")
+    a = p.parse_args()
+    if a.selbsttest:
+        raise SystemExit(selbsttest())
+    if not a.befehl:
+        p.error("Befehl angeben")
+    raise SystemExit({"lock-aus-spiegel": cmd_lock_aus_spiegel, "pruefen": cmd_pruefen,
+                      "spiegel": cmd_spiegel, "uebernehmen": cmd_uebernehmen,
+                      "golden-bericht": cmd_golden_bericht}[a.befehl](a))

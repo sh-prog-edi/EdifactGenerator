@@ -5,6 +5,16 @@ Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschron
 `docs/Pruefid-Abgleich_20260728.md`.
 
 
+- **04.12.2026** – **Formatwache: neue BDEW-Fassungen automatisch erkennen und
+  übernehmen.** Neu sind `werkzeuge/mako_wache.py` und `.github/workflows/format-wache.yml`.
+  Der Workflow gleicht täglich die Plattform gegen das neue Spiegel-Lock
+  (`werkzeuge/quellen.lock.json`) ab. Bei einer **Fehlerkorrektur** baut er den Spiegel im
+  Runner nach, übernimmt die neue Fassung, fährt Pipeline, Golden-Update und Smoke und legt
+  einen Pull Request an, mit Änd-IDs und Golden-Abweichungen je Prüf-ID. Bei einer **neuen
+  Version** legt er ein Issue an. `saeubere_beschreibungen.py` und `baue_prozessketten.py`
+  lesen die jüngste Anwendungsübersicht je Version statt der festen fileIds 12258/12260.
+  Einrichtung und offene Lücken (EBD-Kette, MIG-Leser): `docs/AUTOMATISCHE_AKTUALISIERUNG.md`.
+
 - **03.12.2026** – **Konsolidierung der Reihe nach durchgearbeitet: 8 von 22 Änd-IDs
   eingearbeitet.** Fortsetzung über die übrigen Dokumente. Vorab die Machbarkeit geprüft:
   Der projekteigene `nested_ahb_reader` trägt **alle vier** AHB-Korrekturfassungen, und die

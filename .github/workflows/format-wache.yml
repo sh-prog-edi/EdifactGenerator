@@ -1,0 +1,238 @@
+# Formatwache: erkennt neue Fassungen auf der BDEW-MaKo-Plattform und übernimmt
+# Fehlerkorrekturen bestehender Formatversionen vollautomatisch bis zum Pull Request.
+#
+#   pruefen        täglich: Plattform gegen werkzeuge/quellen.lock.json abgleichen
+#   aktualisieren  bei Fehlerkorrektur: Spiegel im Runner nachbauen, neue Fassung
+#                  übernehmen, Pipeline + Golden-Update + Smoke, Pull Request mit
+#                  Änd-IDs und Golden-Abweichungen je Prüf-ID
+#   formatwechsel  bei neuer Version: Issue anlegen (neuer Formatstand-Ordner nötig)
+#
+# Die BDEW-Dokumente entstehen nur im Runner-Arbeitsordner ($RUNNER_TEMP) und
+# kommen nie ins Repository (.gitignore: *.docx, *.pdf).
+#
+# Repository-Variable FORMATWACHE_AUTOMERGE (Settings → Variables):
+#   aus          (Standard) Pull Request bleibt zum Review offen
+#   ohne-golden  automatisch zusammenführen, wenn sich KEINE erzeugte Nachricht ändert
+#   immer        automatisch zusammenführen, sobald Smoke grün ist
+#
+# Hinweis: Pull Requests, die mit GITHUB_TOKEN angelegt werden, starten ci.yml nicht.
+# Smoke läuft deshalb hier im Job; wer die volle CI am PR will, hinterlegt ein PAT als
+# Secret FORMATWACHE_TOKEN (Rechte: contents, pull-requests).
+name: Formatwache
+
+on:
+  schedule:
+    - cron: '23 4 * * *'   # täglich 04:23 UTC (05:23/06:23 deutscher Zeit)
+  workflow_dispatch:
+    inputs:
+      nulllauf:
+        description: >-
+          Nulllauf: Spiegel aus dem Lock + Pipeline OHNE neue Fassungen. Der Pull Request
+          muss leer bleiben — sonst ist die Pipeline nicht reproduzierbar und jede
+          automatische Übernahme brächte fremde Änderungen mit.
+        type: boolean
+        default: false
+
+env:
+  TZ: UTC   # die Golden-Snapshots sind zeitzonenabhängig (lokal unter Europe/Berlin rot)
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: formatwache
+  cancel-in-progress: false
+
+jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    outputs:
+      korrektur: ${{ steps.wache.outputs.korrektur }}
+      formatwechsel: ${{ steps.wache.outputs.formatwechsel }}
+      kennung: ${{ steps.wache.outputs.kennung }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Plattform gegen Lock abgleichen
+        id: wache
+        run: |
+          set +e
+          python3 werkzeuge/mako_wache.py pruefen
+          rc=$?
+          set -e
+          cat ausgabe/wache/befund.md >> "$GITHUB_STEP_SUMMARY"
+          # 0 = nichts, 10 = Fehlerkorrektur, 20 = Formatwechsel; alles andere ist ein Fehler
+          case $rc in 0|10|20) exit 0 ;; *) exit $rc ;; esac
+      - uses: actions/upload-artifact@v4
+        with:
+          name: befund
+          path: ausgabe/wache/
+
+  formatwechsel:
+    needs: pruefen
+    if: needs.pruefen.outputs.formatwechsel == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: befund
+          path: ausgabe/wache/
+      - name: Issue anlegen (einmal je Plattformstand)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KENNUNG: ${{ needs.pruefen.outputs.kennung }}
+        run: |
+          titel="Formatwache: neue Dokumentversion erkannt (bis fileId $KENNUNG)"
+          if gh issue list --state all --search "\"$titel\" in:title" --json number --jq 'length' | grep -qv '^0$'; then
+            echo "Issue existiert bereits."; exit 0
+          fi
+          {
+            echo "Die Formatwache hat Dokumente in einer **neuen Version** gefunden. Das ist kein"
+            echo "Fehlerkorrektur-Fall: Es braucht einen neuen Formatstand-Ordner (z. B. 202704/),"
+            echo "die Formatstand-Liste in den Werkzeugen und eine Änderungsbewertung"
+            echo "(Vorbild: docs/AENDERUNGSBEWERTUNG_202610.md)."
+            echo
+            cat ausgabe/wache/befund.md
+          } > issue.md
+          gh label create formatwache --color 1D76DB 2>/dev/null || true
+          gh issue create --title "$titel" --body-file issue.md --label formatwache
+
+  aktualisieren:
+    needs: pruefen
+    if: needs.pruefen.outputs.korrektur == 'true' || inputs.nulllauf
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      ZWEIG: ${{ inputs.nulllauf && format('formatwache/nulllauf-{0}', github.run_id) || format('formatwache/fk-{0}', needs.pruefen.outputs.kennung) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.FORMATWACHE_TOKEN || github.token }}
+
+      - name: Schon in Arbeit?
+        id: offen
+        run: |
+          if git ls-remote --exit-code --heads origin "$ZWEIG" >/dev/null; then
+            echo "Zweig $ZWEIG existiert bereits — kein zweiter Pull Request."
+            echo "weiter=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "weiter=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/download-artifact@v4
+        if: steps.offen.outputs.weiter == 'true'
+        with:
+          name: befund
+          path: ausgabe/wache/
+      - uses: actions/setup-python@v5
+        if: steps.offen.outputs.weiter == 'true'
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        if: steps.offen.outputs.weiter == 'true'
+        with:
+          node-version: 22
+
+      - name: Werkzeuge und Arbeitsordner
+        if: steps.offen.outputs.weiter == 'true'
+        run: |
+          pip install --quiet python-docx openpyxl
+          ARBEIT="$RUNNER_TEMP/arbeit"
+          mkdir -p "$ARBEIT/edigen"
+          ln -s "$GITHUB_WORKSPACE" "$ARBEIT/edigen/EdifactGenerator"
+          echo "EDIGEN_ARBEITSORDNER=$ARBEIT" >> "$GITHUB_ENV"
+
+      - name: Spiegel aus dem Lock nachbauen
+        if: steps.offen.outputs.weiter == 'true'
+        run: python3 werkzeuge/mako_wache.py spiegel
+
+      - name: Fehlerkorrekturen übernehmen (Lock, Änd-IDs, dokumentenstand.js)
+        if: steps.offen.outputs.weiter == 'true'
+        run: |
+          if [ "${{ inputs.nulllauf }}" = "true" ]; then
+            mkdir -p ausgabe/wache
+            echo "## Nulllauf — keine Fassung übernommen" > ausgabe/wache/uebernahme.md
+          else
+            python3 werkzeuge/mako_wache.py uebernehmen
+          fi
+
+      - name: Pipeline
+        if: steps.offen.outputs.weiter == 'true'
+        run: |
+          # Vorstufe für teile_sts_positionen (ahbdaten/sts_struktur.json)
+          (cd "$EDIGEN_ARBEITSORDNER" && python3 edigen/EdifactGenerator/werkzeuge/lies_sts_struktur.py \
+              --ziel edigen/EdifactGenerator/_engine/daten/sts-struktur.js)
+          python3 werkzeuge/pipeline.py --ohne-regression
+
+      - name: Golden aktualisieren und Abweichungen je Prüf-ID auflisten
+        if: steps.offen.outputs.weiter == 'true'
+        id: golden
+        run: |
+          npm run golden:update
+          python3 werkzeuge/mako_wache.py golden-bericht
+
+      - name: Smoke-Regression (muss nach dem Golden-Update grün sein)
+        if: steps.offen.outputs.weiter == 'true'
+        run: node scripts/regression_alle.js --schnell
+
+      - name: Beschreibung des Pull Requests
+        if: steps.offen.outputs.weiter == 'true'
+        run: |
+          {
+            echo "Automatisch erzeugt von der Formatwache (\`.github/workflows/format-wache.yml\`)."
+            echo
+            cat ausgabe/wache/uebernahme.md
+            cat ausgabe/wache/golden.md
+            echo
+            echo "## Review-Checkliste"
+            echo
+            echo "- [ ] Jede Golden-Abweichung lässt sich einer Änd-ID oben zuordnen"
+            echo "      (sonst Leser-/Pipeline-Effekt, vgl. Protokoll 84.1 — z. B. Layoutwechsel tabs ↔ nested)."
+            echo "- [ ] Bedingungen mit Prüflogik-Overlay geprüft (werden nie automatisch nachgezogen)."
+            echo "- [ ] EBD-Korrektur? EBD-Kette läuft weiterhin von Hand (werkzeuge/LIESMICH.md, Abschnitt EBD)."
+            echo "- [ ] MIG-Korrektur? mig_formate_extractor / lies_nad_aufbau lesen feste Dateien — nachziehen."
+            echo "- [ ] \`dokumentenstand.js aenderungen[]\` und \`docs/QUELLEN_MANIFEST.json\` nachgeführt"
+            echo "      (\`python3 werkzeuge/lies_aenderungshistorie.py <DOCX> --stand TT.MM.JJJJ --js\`)."
+            echo
+            cat ausgabe/wache/befund.md
+          } > pr.md
+
+      - name: Pull Request anlegen
+        if: steps.offen.outputs.weiter == 'true'
+        id: pr
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.FORMATWACHE_TOKEN || github.token }}
+          branch: ${{ env.ZWEIG }}
+          commit-message: |
+            Formatwache: Fehlerkorrektur der BDEW-Dokumente übernommen (bis fileId ${{ needs.pruefen.outputs.kennung }})
+          title: "${{ inputs.nulllauf && 'Formatwache: Nulllauf (muss leer sein)' || format('Formatwache: Fehlerkorrektur übernommen (bis fileId {0})', needs.pruefen.outputs.kennung) }}"
+          body-path: pr.md
+          labels: formatwache
+          delete-branch: true
+
+      - name: Automatisch zusammenführen (nach FORMATWACHE_AUTOMERGE)
+        if: >-
+          steps.pr.outputs.pull-request-number && !inputs.nulllauf &&
+          (vars.FORMATWACHE_AUTOMERGE == 'immer' ||
+           (vars.FORMATWACHE_AUTOMERGE == 'ohne-golden' && steps.golden.outputs.golden_geaendert == '0'))
+        env:
+          GH_TOKEN: ${{ secrets.FORMATWACHE_TOKEN || github.token }}
+        run: gh pr merge "${{ steps.pr.outputs.pull-request-number }}" --squash --delete-branch
+
+      - name: Bei Fehler Issue anlegen
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh label create formatwache --color 1D76DB 2>/dev/null || true
+          gh issue create --label formatwache \
+            --title "Formatwache: Übernahme fehlgeschlagen (bis fileId ${{ needs.pruefen.outputs.kennung }})" \
+            --body "Lauf: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+          $(cat ausgabe/wache/befund.md 2>/dev/null)"
