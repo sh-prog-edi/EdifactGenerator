@@ -401,3 +401,16 @@ if (typeof window !== 'undefined') {
         window.EdiBedingungen[nr] = eintrag;
     });
 }
+
+// --- Nachtrag 04.12.2026 -------------------------------------------------
+// Diese Bedingungen werden in den Formularen referenziert, fehlten aber in der
+// Bedingungsdatei; die Texte stammen aus der AHB-Extraktion desselben Stands.
+if (typeof window !== 'undefined') {
+    window.EdiBedingungen = window.EdiBedingungen || {};
+    var _nachtrag = {
+        "44": { text: "Wenn im selben Segment im DE2379 der Code 106 vorhanden ist", art: "voraussetzung" },
+    };
+    Object.keys(_nachtrag).forEach(function (nr) {
+        if (!window.EdiBedingungen[nr]) window.EdiBedingungen[nr] = _nachtrag[nr];
+    });
+}
