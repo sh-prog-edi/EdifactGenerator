@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import json
 import os
+from datetime import date
 import re
 import subprocess
 import sys
@@ -157,7 +158,7 @@ def bearbeite_ordner(ordner: Path, formatstand: str) -> dict:
 
     zeilen = [
         "",
-        "// --- Nachtrag 28.07.2026 -------------------------------------------------",
+        f"// --- Nachtrag {date.today():%d.%m.%Y} -------------------------------------------------",
         "// Diese Bedingungen werden in den Formularen referenziert, fehlten aber in der",
         "// Bedingungsdatei; die Texte stammen aus der AHB-Extraktion desselben Stands.",
         "if (typeof window !== 'undefined') {",

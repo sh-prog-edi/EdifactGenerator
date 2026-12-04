@@ -200,7 +200,7 @@ jobs:
             echo "      (\`python3 werkzeuge/lies_aenderungshistorie.py <DOCX> --stand TT.MM.JJJJ --js\`)."
             echo
             cat ausgabe/wache/befund.md
-          } > pr.md
+          } > ausgabe/wache/pr.md
 
       - name: Pull Request anlegen
         if: steps.offen.outputs.weiter == 'true'
@@ -212,7 +212,7 @@ jobs:
           commit-message: |
             Formatwache: Fehlerkorrektur der BDEW-Dokumente übernommen (bis fileId ${{ needs.pruefen.outputs.kennung }})
           title: "${{ inputs.nulllauf && 'Formatwache: Nulllauf (muss leer sein)' || format('Formatwache: Fehlerkorrektur übernommen (bis fileId {0})', needs.pruefen.outputs.kennung) }}"
-          body-path: pr.md
+          body-path: ausgabe/wache/pr.md
           labels: formatwache
           delete-branch: true
 
