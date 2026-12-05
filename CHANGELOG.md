@@ -5,6 +5,17 @@ Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschron
 `docs/Pruefid-Abgleich_20260728.md`.
 
 
+- **05.12.2026** – **Dokumentenstand nachgeführt (Einstiegsseite).**
+  `_engine/daten/dokumentenstand.js` nennt für FV2610 jetzt die verarbeiteten Fassungen
+  vom 19.11.2026: UTILMD AHB Strom 2.2 (PDF 12361), MIG S2.2 (12366), AHB Gas 1.2 (12357),
+  MIG G1.2 (12363), MSCONS AHB 3.2 (12344), ORDERS AHB 1.1b (12346), QUOTES AHB 1.1a
+  (12351), QUOTES MIG 1.3c (12354). CONTRL/INSRPT verweisen auf die PDF der außerordentlichen
+  Veröffentlichung, die auch gelesen wird; UTILTS MIG 1.1e auf die Fassung vom 13.12.2024.
+  Änderungen 27499, 27501 (UTILMD Gas DTM+752), 27531 (ORDERS 17011) und 27785 ([292]) als
+  eingearbeitet markiert — sie kamen mit dem Neubau der Formularstruktur. Offen: REQOTE AHB
+  1.2 Korrektur 29.06.2026 (PDF 12261) wird wegen der Auswahlregel nach Stand-Datum noch
+  nicht gelesen; `_bedingungen.js` führt bei [292] den alten Wortlaut.
+
 - **05.12.2026** – **IMD: Freitext DE7008 und Beschreibungsformat DE7077.** Befund aus
   dem Referenzlauf conuti (PRICAT 27002): `IMD+F++:::Einbau kME / rLM` meldete der
   Validator als „Wert an Komponente 4 ohne beschriebenes Datenelement" — der Decoder
