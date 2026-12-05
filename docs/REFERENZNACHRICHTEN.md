@@ -55,6 +55,20 @@ Nachrichten liegen je Formatstand und Prüf-ID unter `inbound/v<Formatstand>/<fo
   25 Fehler-Befunde; FV2610 349 fehlerfrei, 35 Fehler-Befunde. Weggefallen sind nur
   Fehlalarme (Pflichtsegmente bedingter Gruppen, die in der Nachricht nicht vorkommen).
 
+### Bewertete Befunde (conuti, Stand 05.12.2026)
+
+| Befund | Prüf-ID | Bewertung | Ergebnis |
+|---|---|---|---|
+| Fehlendes Muss-Segment in bedingter Gruppe (RFF+Z20, RFF+Z32, DTM+171 …) | UTILMD, IFTSTA, INVOIC | Validator | behoben (Gruppenblöcke) |
+| AGR „DE7433 '9' nicht zulässig" | 55042, 44042 | Validator + Generator | behoben (C543 = 7431:7433) |
+| STS+Z15 „E_0286 fehlt" zu Z74/Z75 | 21025, 21027 | Validator | behoben ([103] „DE1131 nicht vorhanden") |
+| STS-Code Z66 / A99 „nicht vorgesehen" | 21011, 21025, 21027 | Validator | behoben (Codeliste/EBD aus DE1131) |
+| Antwortcode A01 nicht im EBD E_0218 | 25010 | **Nachricht** — E_0218 führt A01 nicht (fachlich bestätigt) | Befund bleibt, Validator korrekt |
+
+Noch nicht bewertet: CAV/PRI/LOC ohne Wert, GLN-Prüfziffer (PARTIN), 11-stellige
+MP-ID (ORDERS 17103), IFTSTA 2.0f im UNH (21024), SEQ+ZE4 (55035), CCI ohne DE7059
+(55043), NAD+MS doppelt, DTM-Formatcode 610 (MSCONS 13016), IMD (PRICAT 27002).
+
 ## Vertraulichkeit — Ablage strikt außerhalb des Repositorys
 
 Echte Nachrichten enthalten Marktpartner- und ggf. Endkundendaten. Sie gehören
