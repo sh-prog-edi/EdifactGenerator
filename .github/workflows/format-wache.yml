@@ -141,7 +141,7 @@ jobs:
       - name: Werkzeuge und Arbeitsordner
         if: steps.offen.outputs.weiter == 'true'
         run: |
-          pip install --quiet python-docx openpyxl
+          pip install --quiet python-docx openpyxl ebdamame
           ARBEIT="$RUNNER_TEMP/arbeit"
           mkdir -p "$ARBEIT/edigen"
           ln -s "$GITHUB_WORKSPACE" "$ARBEIT/edigen/EdifactGenerator"
