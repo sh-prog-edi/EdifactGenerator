@@ -5,6 +5,21 @@ Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschron
 `docs/Pruefid-Abgleich_20260728.md`.
 
 
+- **05.12.2026** – **EBD-Kette automatisch (`werkzeuge/ebd_kette.py`, Pipeline-Schritt
+  `ebd_kette`).** Bisher von Hand und bei E_0406/E_0407 stundenlang hängend. Ursache war
+  nicht ebdamame, sondern die Wegesuche in `ebd_docx_leser.py`: Sie zählte alle Wege durch
+  den Baum auf und suchte auch nach Erreichen der Obergrenze weiter (exponentiell). Neu:
+  notwendige Antworten je Code über Kanten-Entfernung (linear, exakt). Die Kette liest
+  blockweise in eigenen Prozessen (~3 min für 362 Schlüssel), nur wenn eine neuere
+  EBD-DOCX im Spiegel liegt. Erster Lauf: FV2610 von EBD 4.3 (01.10.2026, fileId 12141)
+  auf die Fassung vom 19.11.2026 (12370) — damit auch die Korrektur vom 23.06.2026.
+  251 Bäume gelesen (E_0406 jetzt mit 124 Codes aus der DOCX), 99 Codelisten-Kapitel
+  übernommen. 89 Hinweistexte geändert (u. a. „Nutzungsmöglichkeit Ende" 01.04.2027 →
+  01.10.2027), E_0264 A96 Cluster Zustimmung → Ablehnung, E_0595 Schritt 90 (+ spezifische
+  Arbeit, Änd-ID 70411), E_0622 Schritt 630; 9 Antwortcodes mit jetzt exakten
+  Pflichtantworten (vorher wegen >400 Wegen unbeschränkt). Regression grün,
+  Referenzlauf conuti unverändert. Formatwache: `pip install ebdamame` im Workflow nötig.
+
 - **05.12.2026** – **AHB/EBD: jüngste Fassung = höchste fileId.** `extrahiere_alle.py` und
   `ebd_docx_leser.py` wählten nach dem Stand-Datum im Dateinamen und übersahen
   Fehlerkorrekturen, die vor Gültigkeitsbeginn erscheinen (ihr Stand-Datum ist älter als

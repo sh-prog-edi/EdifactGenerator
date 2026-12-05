@@ -183,43 +183,55 @@ def wege(tabelle) -> tuple[dict, dict, dict]:
 
     verzweigungen = {nr: [[a, w, c] for a, w, c in eintraege] for nr, eintraege in folge.items()}
     start = min(schritte, key=lambda x: (len(x), x)) if schritte else None
-    bedingungen: dict[str, list | None] = {}
     if not start:
         return schritte, verzweigungen, {}
+    return schritte, verzweigungen, notwendige_antworten(start, folge)
 
-    GRENZE = 400          # Wege je Code, danach gilt der Code als unbeschränkt
-    zaehler: dict[str, int] = {}
 
-    def merke(code: str, weg: list) -> None:
-        anzahl = zaehler.get(code, 0) + 1
-        zaehler[code] = anzahl
-        if bedingungen.get(code, "") is None:      # bereits als unbeschränkt vermerkt
-            return
-        if anzahl > GRENZE:
-            bedingungen[code] = None
-            return
-        if code not in bedingungen:
-            bedingungen[code] = list(weg)
-            return
-        # Schnittmenge: nur behalten, was auch dieser Weg trägt
-        aktuell = {tuple(x) for x in weg}
-        bedingungen[code] = [b for b in bedingungen[code] if tuple(b) in aktuell]
+def notwendige_antworten(start: str, folge: dict[str, list[tuple[bool, str, str]]]) -> dict[str, list]:
+    """Je Antwortcode die Antworten (Schritt, ja/nein), die auf JEDEM Weg dorthin liegen.
 
-    def lauf(nr: str, weg: list, gesehen: frozenset) -> None:
-        if nr not in folge or nr in gesehen:
-            return
-        for antwort, weiter, code in folge[nr]:
-            neuerWeg = weg + [[nr, antwort]]
-            # Ein Prüfschritt kann beides tragen: einen Antwortcode und einen
-            # Folgeschritt (E_0043 Schritt 11 antwortet A01/A04 und prüft in
-            # Schritt 12 weiter). Deshalb kein „elif".
-            if code:
-                merke(code, neuerWeg)
-            if weiter and weiter in folge:
-                lauf(weiter, neuerWeg, gesehen | {nr})
+    Eine Antwort ist notwendig, wenn der Code unerreichbar wird, sobald man genau diese
+    Kante aus dem Baum nimmt. Das ist die in werkzeuge/LIESMICH.md beschriebene
+    Dominator-Analyse: je Code und Kante eine Erreichbarkeitssuche, also linear in der
+    Baumgröße statt exponentiell. Die frühere Aufzählung aller Wege lief bei E_0406
+    (211 Zeilen) stundenlang — die Zeitgrenze deckte nur die Konvertierung ab, nicht die
+    Wegesuche, und auch nach Erreichen der Obergrenze von 400 Wegen wurde weitergesucht.
+    Das Ergebnis ist exakt (Schnittmenge ALLER Wege), nicht mehr auf 400 Wege begrenzt.
+    """
+    kanten = [(nr, antwort, weiter, code)
+              for nr, eintraege in folge.items() for antwort, weiter, code in eintraege]
+    codes = sorted({c for _, _, _, c in kanten if c})
 
-    lauf(start, [], frozenset())
-    return schritte, verzweigungen, {c: (b or []) for c, b in bedingungen.items()}
+    def erreichbar(code: str, ohne: tuple[str, bool] | None) -> bool:
+        gesehen, offen = {start}, [start]
+        while offen:
+            nr = offen.pop()
+            for antwort, weiter, c in folge.get(nr, []):
+                if ohne == (nr, antwort):
+                    continue
+                if c == code:
+                    return True
+                if weiter and weiter in folge and weiter not in gesehen:
+                    gesehen.add(weiter)
+                    offen.append(weiter)
+        return False
+
+    ergebnis: dict[str, list] = {}
+    for code in codes:
+        if not erreichbar(code, None):
+            ergebnis[code] = []
+            continue
+        notwendig = []
+        for nr, antwort, _, _ in kanten:
+            paar = (nr, antwort)
+            if [nr, antwort] in notwendig:
+                continue
+            if not erreichbar(code, paar):
+                notwendig.append([nr, antwort])
+        # Reihenfolge wie auf dem Weg: nach Schrittnummer
+        ergebnis[code] = sorted(notwendig, key=lambda x: (len(x[0]), x[0]))
+    return ergebnis
 
 
 def main() -> None:

@@ -22,9 +22,9 @@ bestimmt, Standard: zwei Ebenen über dem Repository):
     python3 werkzeuge/pipeline.py --nur-pruefen   # nur Zeitscheiben-Bestand + Smoke
     python3 werkzeuge/pipeline.py --volle-regression
 
-Die EBD-Kette (ebd_docx_leser blockweise, fuege_ebd_teile, baue_ebd_daten) ist
-bewusst NICHT Teil der Pipeline — sie läuft wegen der Zeitgrenzen je Block
-weiterhin von Hand (werkzeuge/LIESMICH.md, Abschnitt EBD).
+Die EBD-Kette läuft seit 05.12.2026 als Schritt `ebd_kette` mit (werkzeuge/ebd_kette.py):
+blockweise in eigenen Prozessen, nur wenn im Spiegel eine neuere EBD-DOCX liegt als die
+verarbeitete. Ohne das Paket ebdamame bleibt der EBD-Stand unverändert (Warnung).
 """
 
 from __future__ import annotations
@@ -56,6 +56,8 @@ SCHRITTE: list[tuple[str, list[str]]] = [
     ("ergaenze_zeitscheiben",    ["werkzeuge/ergaenze_zeitscheiben.py"]),
     ("repariere_bedingungen",    ["werkzeuge/repariere_bedingungen.py"]),
     ("ergaenze_bedingungstexte", ["werkzeuge/ergaenze_bedingungstexte.py"]),
+    # EBD: Antwortcodes und Prüfschritt-Wege (vor dem Abgleich der Prozess-Meta)
+    ("ebd_kette",                ["werkzeuge/ebd_kette.py"]),
     ("korrigiere_prozess_meta",  ["werkzeuge/korrigiere_prozess_meta.py"]),
     ("baue_prozessketten",       ["werkzeuge/baue_prozessketten.py"]),
 ]

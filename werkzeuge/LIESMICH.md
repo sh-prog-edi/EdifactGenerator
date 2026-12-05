@@ -73,24 +73,27 @@ python3 scripts/baue_validator_registry.py      # Registry folgt der neuen Meta
 ## Entscheidungsbaum-Diagramme (EBD)
 
 ```bash
-# blockweise lesen — ebdamame öffnet das Dokument je Schlüssel neu
-python3 werkzeuge/ebd_docx_leser.py --stand 202604 --von 0 --bis 25 --ziel teil_0.json
-python3 werkzeuge/fuege_ebd_teile.py            # Teilergebnisse zusammenführen
-python3 werkzeuge/baue_ebd_daten.py             # -> ebd-antwortcodes.js + ebd-pfade.js
+python3 werkzeuge/ebd_kette.py                  # läuft auch in pipeline.py mit
+python3 werkzeuge/ebd_kette.py --erzwingen      # auch wenn die Fassung schon verarbeitet ist
 python3 werkzeuge/ebd_baum_bericht.py           # lesbare Aufschlüsselung je Kapitel
 ```
 
-Zwei Eigenheiten sind hier wichtig:
+`ebd_kette.py` wählt je Formatstand die jüngste EBD-DOCX (höchste fileId), liest sie
+mit `ebd_docx_leser.py` in Blöcken zu 30 Schlüsseln, jeder in einem eigenen Prozess
+(python-docx gibt den Speicher je Schlüssel nicht frei; am Stück über 6 GB), und schreibt
+`ebd-antwortcodes.js` und `ebd-pfade.js`. Ist die Fassung schon verarbeitet, passiert
+nichts. Die früheren Einzelschritte (`fuege_ebd_teile.py`, `baue_ebd_daten.py`) bleiben
+für Sonderfälle.
 
-* **Zeitgrenze je Block.** E_0406 und E_0407 bringen die Konvertierung der aktuellen
-  ebdamame-Fassung zum Stillstand; ohne Grenze läuft der Lauf fest. Ihre Antwortcodes
-  stammen deshalb aus der letzten vollständigen Auswertung (`ahbdaten/ebd_nachtrag.json`),
-  eine Baumstruktur liegt für sie nicht vor.
+* **Codelisten-Kapitel.** Kapitel ohne Baum (S_/G_-Codelisten der Servicenachrichten)
+  liefert ebdamame nicht. Sie werden aus der vorigen Auswertung übernommen; eine
+  Änderung dort muss weiter von Hand nachgezogen werden (`ebd_pdf_leser.py`).
 * **Zwingende Antworten statt aller Wege.** Je Antwortcode wird nicht jeder Pfad
-  gespeichert — deren Zahl wächst exponentiell (ein erster Versuch erzeugte 1,6 GB) —,
-  sondern die Schnittmenge aller Wege, ermittelt über eine **Dominator-Analyse**: Ein
-  Schritt liegt auf jedem Weg zu einem Code, wenn der Code unerreichbar wird, sobald man
-  den Schritt ausspart. Linear statt kombinatorisch und bewusst konservativ.
+  gespeichert, sondern die Antworten, die auf JEDEM Weg liegen: Eine Antwort ist
+  notwendig, wenn der Code unerreichbar wird, sobald man genau diese Kante entfernt
+  (`notwendige_antworten`). Linear statt kombinatorisch und exakt. Die frühere
+  Aufzählung aller Wege lief bei E_0406/E_0407 stundenlang — das war der eigentliche
+  Grund für die „hängenden" Kapitel, nicht ebdamame.
 
 ## Die Skripte im Einzelnen
 
