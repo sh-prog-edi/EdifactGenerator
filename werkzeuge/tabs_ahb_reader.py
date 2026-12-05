@@ -256,6 +256,14 @@ def parse_body(cell, head: TableHead) -> list[BodyEntry]:
 
     for e in entries:
         e.name = " ".join(e.name.split())
+        # Ein über den Zeilenumbruch getrennter Codewert, dessen Rest in der Bezeich-
+        # nungsspalte gelandet ist: Code „E_028", Bezeichnung „EBD Nr. E_0286 6"
+        # (IFTSTA 2.0h). Steht Code + letztes Wort vollständig in der Bezeichnung,
+        # gehört das letzte Wort zum Code.
+        woerter = e.name.split()
+        if e.value_pool_entry and len(woerter) >= 2 and e.value_pool_entry + woerter[-1] in woerter[:-1]:
+            e.value_pool_entry += woerter[-1]
+            e.name = " ".join(woerter[:-1])
         e.expressions = [" ".join(x.split()) for x in e.expressions]
     return entries
 

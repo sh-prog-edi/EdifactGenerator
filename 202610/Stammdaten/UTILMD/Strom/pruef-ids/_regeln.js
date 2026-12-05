@@ -2391,7 +2391,7 @@ const ahbRulesByPrufId = {
     "id": "LOC_Z20",
     "name": "SG5 LOC+Z20: Technische Ressource",
     "status": "Bedingt",
-    "ahbExpr": "[689] ∧ [694]",
+    "ahbExpr": "Soll [46] ∧ [689] ∧ [694]",
     "rule": "AHB: [689] ∧ [694]"
    },
    {
@@ -3192,7 +3192,7 @@ const ahbRulesByPrufId = {
     "id": "LOC_Z18",
     "name": "SG5 LOC+Z18: Netzlokation",
     "status": "Bedingt",
-    "ahbExpr": "[670]",
+    "ahbExpr": "Soll [46] ∧ [670]",
     "rule": "AHB: [670]"
    },
    {
@@ -3240,7 +3240,7 @@ const ahbRulesByPrufId = {
     "id": "DTM_752",
     "name": "SG4 DTM+752: Turnusablesung des MSB",
     "status": "Muss-bedingt",
-    "ahbExpr": "Muss [78] ∧ [234] ∧ [618]",
+    "ahbExpr": "Muss [78] ∧ [271] ∧ [618]",
     "rule": "AHB: Muss [78] ∧ [234] ∧ [618]"
    },
    {
@@ -3818,7 +3818,7 @@ const ahbRulesByPrufId = {
     "id": "LOC_Z20",
     "name": "SG5 LOC+Z20: Technische Ressource",
     "status": "Bedingt",
-    "ahbExpr": "[672] ∧ [694] ∧ [698]",
+    "ahbExpr": "Soll [46] ∧ [672] ∧ [694] ∧ [698]",
     "rule": "AHB: [672] ∧ [694] ∧ [698]"
    },
    {
@@ -5512,7 +5512,7 @@ const ahbRulesByPrufId = {
     "id": "LOC_Z20",
     "name": "SG5 LOC+Z20: Technische Ressource",
     "status": "Bedingt",
-    "ahbExpr": "[689] ∧ [694] ∧ [698]",
+    "ahbExpr": "Soll [46] ∧ [689] ∧ [694] ∧ [698]",
     "rule": "AHB: [689] ∧ [694] ∧ [698]"
    },
    {
@@ -6716,7 +6716,7 @@ const ahbRulesByPrufId = {
     "id": "DTM_752",
     "name": "SG4 DTM+752: Turnusablesung des MSB",
     "status": "Muss-bedingt",
-    "ahbExpr": "Muss [78] ∧ [234] ∧ [618]",
+    "ahbExpr": "Muss [78] ∧ [271] ∧ [618]",
     "rule": "AHB: Muss [78] ∧ [234] ∧ [618]"
    },
    {
@@ -6927,7 +6927,7 @@ const ahbRulesByPrufId = {
     "id": "DTM_752",
     "name": "SG4 DTM+752: Turnusablesung des MSB",
     "status": "Muss-bedingt",
-    "ahbExpr": "Muss [234]",
+    "ahbExpr": "Muss [271]",
     "rule": "AHB: Muss [234]"
    },
    {
@@ -7277,7 +7277,7 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z34",
     "name": "SG6 RFF+Z34: Referenz auf die ID der vorgelagerten Netzlokation / Messlokation",
     "status": "Muss-bedingt",
-    "ahbExpr": "Muss ([176] ∧ (([173] ∧ [179]) ⊻ ([174] ∧ [196]))) ⊻ ([177] ∧ [178] ∧ [229])",
+    "ahbExpr": "Muss ([176] ∧ (([173] ∧ [160]) ⊻ ([174] ∧ [196]))) ⊻ ([177] ∧ [178] ∧ [229])",
     "rule": "AHB: Muss ([176] ∧ (([173] ∧ [179]) ⊻ ([174] ∧ [196]))) ⊻ ([177] ∧ [178] ∧ [229])"
    },
    {
@@ -7477,7 +7477,7 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z34",
     "name": "SG6 RFF+Z34: Referenz auf die ID der vorgelagerten Netzlokation / Messlokation",
     "status": "Muss-bedingt",
-    "ahbExpr": "Muss ([176] ∧ (([173] ∧ [179]) ⊻ ([174] ∧ [196]))) ⊻ ([177] ∧ [178] ∧ [229])",
+    "ahbExpr": "Muss ([176] ∧ (([173] ∧ [160]) ⊻ ([174] ∧ [196]))) ⊻ ([177] ∧ [178] ∧ [229])",
     "rule": "AHB: Muss ([176] ∧ (([173] ∧ [179]) ⊻ ([174] ∧ [196]))) ⊻ ([177] ∧ [178] ∧ [229])"
    },
    {
@@ -7704,7 +7704,7 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z34",
     "name": "SG6 RFF+Z34: Referenz auf die ID der vorgelagerten Netzlokation / Messlokation",
     "status": "Muss-bedingt",
-    "ahbExpr": "Muss ([176] ∧ (([173] ∧ [179]) ⊻ ([174] ∧ [196]))) ⊻ ([177] ∧ [178] ∧ [229])",
+    "ahbExpr": "Muss ([176] ∧ (([173] ∧ [160]) ⊻ ([174] ∧ [196]))) ⊻ ([177] ∧ [178] ∧ [229])",
     "rule": "AHB: Muss ([176] ∧ (([173] ∧ [179]) ⊻ ([174] ∧ [196]))) ⊻ ([177] ∧ [178] ∧ [229])"
    },
    {
@@ -7931,7 +7931,7 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z34",
     "name": "SG6 RFF+Z34: Referenz auf die ID der vorgelagerten Netzlokation / Messlokation",
     "status": "Muss-bedingt",
-    "ahbExpr": "Muss ([176] ∧ (([173] ∧ [179]) ⊻ ([174] ∧ [196]))) ⊻ ([177] ∧ [178] ∧ [229])",
+    "ahbExpr": "Muss ([176] ∧ (([173] ∧ [160]) ⊻ ([174] ∧ [196]))) ⊻ ([177] ∧ [178] ∧ [229])",
     "rule": "AHB: Muss ([176] ∧ (([173] ∧ [179]) ⊻ ([174] ∧ [196]))) ⊻ ([177] ∧ [178] ∧ [229])"
    },
    {
@@ -9455,7 +9455,7 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z47",
     "name": "SG6 RFF+Z47: Verwendungszeitraum der Daten",
     "status": "Soll",
-    "ahbExpr": "Soll [8] ∧ [301] ∧ [707] · Codes: Z47 [5P0..n], Z48 [2P0..n], Z54 [4P0..n], Z55 [2P0..n]",
+    "ahbExpr": "Muss [315] ∧ [707] Soll [8] ∧ [301] ∧ [707] · Codes: Z47 [5P0..n], Z48 [2P0..n], Z54 [4P0..n], Z55 [2P0..n]",
     "rule": "AHB: Soll [8] ∧ [301] ∧ [707]"
    },
    {
@@ -10104,7 +10104,7 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z49",
     "name": "SG6 RFF+Z49: Verwendungszeitraum der Daten",
     "status": "Bedingt",
-    "ahbExpr": "[534] · Codes: Z49 [1P0..n], Z53 [1P0..n]",
+    "ahbExpr": "Muss [707] ∧ [534] · Codes: Z49 [1P0..n], Z53 [1P0..n]",
     "rule": "AHB: [534]"
    },
    {
@@ -10247,7 +10247,7 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z47",
     "name": "SG6 RFF+Z47: Verwendungszeitraum der Daten",
     "status": "Bedingt",
-    "ahbExpr": "[707] Soll [8] ∧ [301] ∧ [707] · Codes: Z47 [5P0..n], Z48 [2P0..n], Z54 [4P0..n], Z55 [2P0..n]",
+    "ahbExpr": "Muss [315] ∧ [707] Soll [8] ∧ [301] ∧ [707] · Codes: Z47 [5P0..n], Z48 [2P0..n], Z54 [4P0..n], Z55 [2P0..n]",
     "rule": "AHB: [707] Soll [8] ∧ [301] ∧ [707]"
    },
    {
@@ -12039,7 +12039,13 @@ const ahbRulesByPrufId = {
     "name": "SG5 LOC+Z17: Messlokation",
     "status": "Muss-bedingt",
     "ahbExpr": "Muss [483] ∧ [623]",
-    "rule": "AHB: Muss [483] ∧ [623]"
+    "rule": "AHB: Muss [483] ∧ [623]",
+    "abhaengig": {
+     "feld": "STS_7",
+     "code": "ZW7",
+     "negiert": false,
+     "bedingung": "483"
+    }
    },
    {
     "id": "RFF_Z60",
@@ -16782,7 +16788,7 @@ const ahbRulesByPrufId = {
     "id": "DTM_Z25",
     "name": "SG4 DTM+Z25: Verwendung der Daten ab",
     "status": "Bedingt",
-    "ahbExpr": "[401]",
+    "ahbExpr": "Muss [131] ⊻ [401]",
     "rule": "AHB: [401]"
    },
    {
@@ -17536,7 +17542,7 @@ const ahbRulesByPrufId = {
     "id": "DTM_Z25",
     "name": "SG4 DTM+Z25: Verwendung der Daten ab",
     "status": "Bedingt",
-    "ahbExpr": "[134] ⊻ [135]",
+    "ahbExpr": "Muss [131] ⊻ [134] ⊻ [135]",
     "rule": "AHB: [134] ⊻ [135]"
    },
    {
@@ -18349,7 +18355,7 @@ const ahbRulesByPrufId = {
     "id": "DTM_Z25",
     "name": "SG4 DTM+Z25: Verwendung der Daten ab",
     "status": "Bedingt",
-    "ahbExpr": "[401]",
+    "ahbExpr": "Muss [131] ⊻ [401]",
     "rule": "AHB: [401]"
    },
    {
@@ -19104,7 +19110,7 @@ const ahbRulesByPrufId = {
     "id": "DTM_Z25",
     "name": "SG4 DTM+Z25: Verwendung der Daten ab",
     "status": "Bedingt",
-    "ahbExpr": "[134] ⊻ [135]",
+    "ahbExpr": "Muss [131] ⊻ [134] ⊻ [135]",
     "rule": "AHB: [134] ⊻ [135]"
    },
    {
@@ -19918,7 +19924,7 @@ const ahbRulesByPrufId = {
     "id": "DTM_Z25",
     "name": "SG4 DTM+Z25: Verwendung der Daten ab",
     "status": "Bedingt",
-    "ahbExpr": "[401]",
+    "ahbExpr": "Muss [131] ⊻ [401]",
     "rule": "AHB: [401]"
    },
    {
@@ -20672,7 +20678,7 @@ const ahbRulesByPrufId = {
     "id": "DTM_Z25",
     "name": "SG4 DTM+Z25: Verwendung der Daten ab",
     "status": "Bedingt",
-    "ahbExpr": "[134] ⊻ [135]",
+    "ahbExpr": "Muss [131] ⊻ [134] ⊻ [135]",
     "rule": "AHB: [134] ⊻ [135]"
    },
    {
@@ -21693,7 +21699,7 @@ const ahbRulesByPrufId = {
     "id": "DTM_Z25",
     "name": "SG6 DTM+Z25: Verwendung der Daten ab (Verwendungszeitraum-Beginn)",
     "status": "Muss",
-    "ahbExpr": "[146]) ⊻ ([132] ∧ [145]) ⊻ [401]"
+    "ahbExpr": "Muss ([131] ∧ [146]) ⊻ ([132] ∧ [145]) ⊻ [401]"
    },
    {
     "id": "DTM_Z26",
@@ -21942,7 +21948,7 @@ const ahbRulesByPrufId = {
     "id": "DTM_Z25",
     "name": "SG4 DTM+Z25: Verwendung der Daten ab",
     "status": "Bedingt",
-    "ahbExpr": "[135]",
+    "ahbExpr": "Muss [131] ⊻ [134] ⊻ [135]",
     "rule": "AHB: [135]"
    },
    {
@@ -22076,7 +22082,7 @@ const ahbRulesByPrufId = {
     "id": "DTM_Z25",
     "name": "SG6 DTM+Z25: Verwendung der Daten ab (Verwendungszeitraum-Beginn)",
     "status": "Muss",
-    "ahbExpr": "[146]) ⊻ ([132] ∧ [145]) ⊻ [401]"
+    "ahbExpr": "Muss ([131] ∧ [146]) ⊻ ([132] ∧ [145]) ⊻ [401]"
    },
    {
     "id": "DTM_Z26",
@@ -22327,7 +22333,7 @@ const ahbRulesByPrufId = {
     "id": "DTM_Z25",
     "name": "SG4 DTM+Z25: Verwendung der Daten ab",
     "status": "Bedingt",
-    "ahbExpr": "[135]",
+    "ahbExpr": "Muss [131] ⊻ [134] ⊻ [135]",
     "rule": "AHB: [135]"
    },
    {
@@ -22468,7 +22474,7 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z49",
     "name": "SG6 RFF+Z49: Verwendungszeitraum der Daten",
     "status": "Bedingt",
-    "ahbExpr": "∧ [534] · Codes: Z49 [1P0..n], Z53 [1P0..n]",
+    "ahbExpr": "Muss [707] ∧ [534] · Codes: Z49 [1P0..n], Z53 [1P0..n]",
     "rule": "AHB: ∧ [534]"
    },
    {
@@ -22611,7 +22617,7 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z47",
     "name": "SG6 RFF+Z47: Verwendungszeitraum der Daten",
     "status": "Bedingt",
-    "ahbExpr": "∧ [707] Soll [8] ∧ [301] ∧ [707] · Codes: Z47 [5P0..n], Z48 [2P0..n], Z54 [4P0..n], Z55 [2P0..n]",
+    "ahbExpr": "Muss [315] ∧ [707] Soll [8] ∧ [301] ∧ [707] · Codes: Z47 [5P0..n], Z48 [2P0..n], Z54 [4P0..n], Z55 [2P0..n]",
     "rule": "AHB: ∧ [707] Soll [8] ∧ [301] ∧ [707]"
    },
    {
@@ -22759,7 +22765,7 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z49",
     "name": "SG6 RFF+Z49: Verwendungszeitraum der Daten",
     "status": "Bedingt",
-    "ahbExpr": "∧ [534] · Codes: Z49 [1P0..n], Z53 [1P0..n]",
+    "ahbExpr": "Muss [707] ∧ [534] · Codes: Z49 [1P0..n], Z53 [1P0..n]",
     "rule": "AHB: ∧ [534]"
    },
    {
@@ -22902,7 +22908,7 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z47",
     "name": "SG6 RFF+Z47: Verwendungszeitraum der Daten",
     "status": "Bedingt",
-    "ahbExpr": "∧ [707] Soll [8] ∧ [301] ∧ [707] · Codes: Z47 [5P0..n], Z48 [2P0..n], Z54 [4P0..n], Z55 [2P0..n]",
+    "ahbExpr": "Muss [315] ∧ [707] Soll [8] ∧ [301] ∧ [707] · Codes: Z47 [5P0..n], Z48 [2P0..n], Z54 [4P0..n], Z55 [2P0..n]",
     "rule": "AHB: ∧ [707] Soll [8] ∧ [301] ∧ [707]"
    },
    {
@@ -23479,7 +23485,7 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z34",
     "name": "SG6 RFF+Z34: Referenz auf die ID der vorgelagerten Netzlokation / Messlokation",
     "status": "Muss-bedingt",
-    "ahbExpr": "Muss ([176] ∧ (([173] ∧ [179]) ⊻ ([174] ∧ [196]))) ⊻ ([177] ∧ [178] ∧ [229])",
+    "ahbExpr": "Muss ([176] ∧ (([173] ∧ [160]) ⊻ ([174] ∧ [196]))) ⊻ ([177] ∧ [178] ∧ [229])",
     "rule": "AHB: Muss ([176] ∧ (([173] ∧ [179]) ⊻ ([174] ∧ [196]))) ⊻ ([177] ∧ [178] ∧ [229])"
    },
    {
@@ -23707,7 +23713,7 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z47",
     "name": "SG6 RFF+Z47: Verwendungszeitraum der Daten",
     "status": "Muss-bedingt",
-    "ahbExpr": "Muss [315] ∧ [2080] Soll [8] ∧ [301] ∧ [2080]] · Codes: Z47 [5P0..1], Z48 [2P0..1], Z54 [4P0..1], Z55 [2P0..1]",
+    "ahbExpr": "Muss [315] ∧ [2080] Soll [8] ∧ [301] ∧ [2080] · Codes: Z47 [5P0..1], Z48 [2P0..1], Z54 [4P0..1], Z55 [2P0..1]",
     "rule": "AHB: Muss [315] ∧ [2080] Soll [8] ∧ [301] ∧ [2080]]"
    },
    {

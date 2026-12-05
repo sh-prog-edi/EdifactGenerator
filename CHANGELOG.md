@@ -5,6 +5,22 @@ Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschron
 `docs/Pruefid-Abgleich_20260728.md`.
 
 
+- **05.12.2026** – **Formularstruktur wieder automatisch aus den AHB.**
+  `werkzeuge/baue_form_meta.py` suchte seit dem Feldauswahl-Umbau Einzeldateien `<PID>.js`,
+  fand keine und baute nichts — AHB-Korrekturen an Status, Codes und Bedingungen kamen nie
+  im Formular an. Jetzt liest es die Prüf-IDs aus der vorhandenen `_form-meta.js`
+  (965 Prüf-IDs in 36 Ordnern); Prüf-IDs ohne AHB-Daten behalten ihren Eintrag, neue werden
+  gemeldet. AHB-Ausdrücke und Bezeichnungen werden von Zeilenumbrüchen/Doppel-Leerzeichen
+  bereinigt. `extrahiere_alle.py` liest jedes Dokument in einem eigenen Prozess (vorher
+  > 6 GB Speicher, Abbruch auf 8-GB-Rechnern; jetzt Spitze ≈ 2,4 GB bei UTILMD Strom).
+  `tabs_ahb_reader.py`: über den Zeilenumbruch getrennter Code („E_028" + „6") wird
+  zusammengesetzt (IFTSTA 2.0h, 21025/21027). Ergebnis des ersten Laufs: FV2610 übernimmt
+  die Fehlerkorrekturen vom 19.11.2026 (UTILMD S2.2/G1.2, ORDERS 1.1b, QUOTES 1.1a);
+  UTILMD Strom FV2610 verliert dabei 53 Bruchstück-Instanzen aus Seitenumbrüchen
+  (z. B. „Muss [131] ⊻" + „[401]" als zwei Segmente) und erhält [2061] u. a. zurück.
+  Golden: 6 UTILMD-Gas-Prüf-IDs (SG6 RFF+Z19 laut G1.2 vom 19.11. von 44113/44140/44142
+  nach 44159/44166/44167 verschoben). Smoke-Regression grün.
+
 - **05.12.2026** – **MIG-Leser lesen die jüngste Fassung aus dem Spiegel.** Neu ist
   `werkzeuge/spiegel.py`: ein gemeinsamer Ort für „welche Fassung gilt?" — Regel: höchste
   fileId im Ordner `eem/edi_energy_de/FV…` (nicht das Stand-Datum: Fehlerkorrekturen, die

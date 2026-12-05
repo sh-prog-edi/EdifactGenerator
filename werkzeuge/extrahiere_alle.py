@@ -98,22 +98,42 @@ def waehle_dateien(ordner: Path) -> list[Path]:
     return auswahl
 
 
+def _lies_dokument(pfad_text: str) -> tuple[str, dict]:
+    """Layout bestimmen und ein AHB-Dokument lesen (läuft in einem eigenen Prozess)."""
+    pfad = Path(pfad_text)
+    layout = layout_bestimmen(pfad)
+    if layout == "nested":
+        return layout, NESTED.read_document(pfad)
+    if layout == "tabs":
+        return layout, TABS.read_document(pfad)
+    return layout, {}
+
+
+def _leser():
+    """Jedes Dokument in einem frischen Prozess lesen.
+
+    python-docx gibt den Speicher großer AHB (UTILMD Strom ≈ 2,4 GB je Dokument) im
+    selben Prozess nicht zuverlässig frei; nacheinander gelesen stieg der Bedarf auf
+    über 6 GB (Abbruch auf Rechnern mit 8 GB). Ein Prozess je Dokument hält die Spitze
+    bei einem Dokument. Das Ergebnis ist unverändert.
+    """
+    from concurrent.futures import ProcessPoolExecutor
+    return ProcessPoolExecutor(max_workers=1, max_tasks_per_child=1)
+
+
 def extrahiere(ordner: Path, ziel: Path) -> dict:
     ziel.mkdir(parents=True, exist_ok=True)
     bericht: dict = {"dateien": [], "pruefids": 0}
     gesammelt: dict[str, dict] = {}
 
+    leser = _leser()
     for pfad in waehle_dateien(ordner):
-        layout = layout_bestimmen(pfad)
         try:
-            if layout == "nested":
-                daten = NESTED.read_document(pfad)
-            elif layout == "tabs":
-                daten = TABS.read_document(pfad)
-            else:
-                daten = {}
+            layout, daten = leser.submit(_lies_dokument, str(pfad)).result()
         except Exception as fehler:  # pragma: no cover
-            bericht["dateien"].append({"datei": pfad.name, "layout": layout, "fehler": str(fehler)})
+            bericht["dateien"].append({"datei": pfad.name, "layout": "?", "fehler": str(fehler)})
+            leser.shutdown(cancel_futures=True)
+            leser = _leser()
             continue
 
         for pruefi, inhalt in daten.items():
@@ -132,12 +152,11 @@ def extrahiere(ordner: Path, ziel: Path) -> dict:
     for pfad in sorted(ordner.glob("AHB_*.docx")):
         if pfad.name in gewaehlt:
             continue
-        layout = layout_bestimmen(pfad)
         try:
-            daten = NESTED.read_document(pfad) if layout == "nested" else (
-                TABS.read_document(pfad) if layout == "tabs" else {}
-            )
+            layout, daten = leser.submit(_lies_dokument, str(pfad)).result()
         except Exception:
+            leser.shutdown(cancel_futures=True)
+            leser = _leser()
             continue
         ergaenzt = 0
         for pruefi, inhalt in daten.items():
@@ -152,6 +171,7 @@ def extrahiere(ordner: Path, ziel: Path) -> dict:
             bericht["dateien"].append({"datei": pfad.name, "layout": layout, "ergaenzt": ergaenzt})
             print(f"   + {pfad.name[:52]:52s} {layout:8s} {ergaenzt:4d} ergänzt", flush=True)
 
+    leser.shutdown()
     for pruefi, inhalt in gesammelt.items():
         (ziel / f"{pruefi}.json").write_text(json.dumps(inhalt, ensure_ascii=False, indent=1), encoding="utf-8")
 

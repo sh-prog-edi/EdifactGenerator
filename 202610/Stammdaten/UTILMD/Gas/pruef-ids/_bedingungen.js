@@ -414,3 +414,16 @@ if (typeof window !== 'undefined') {
         if (!window.EdiBedingungen[nr]) window.EdiBedingungen[nr] = _nachtrag[nr];
     });
 }
+
+// --- Nachtrag 05.12.2026 -------------------------------------------------
+// Diese Bedingungen werden in den Formularen referenziert, fehlten aber in der
+// Bedingungsdatei; die Texte stammen aus der AHB-Extraktion desselben Stands.
+if (typeof window !== 'undefined') {
+    window.EdiBedingungen = window.EdiBedingungen || {};
+    var _nachtrag = {
+        "512": { text: "Hinweis: Der MSB bekommt hier den bisherigen Termin der Turnusablesung mitgeteilt", art: "voraussetzung" },
+    };
+    Object.keys(_nachtrag).forEach(function (nr) {
+        if (!window.EdiBedingungen[nr]) window.EdiBedingungen[nr] = _nachtrag[nr];
+    });
+}

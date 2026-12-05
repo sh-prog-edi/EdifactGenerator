@@ -61,7 +61,9 @@ python3 werkzeuge/baue_prozessketten.py         # Folgenachrichten
 python3 scripts/baue_validator_registry.py      # Registry folgt der neuen Meta
 ```
 
-> **(!) `baue_form_meta.py` überschreibt alle 36 `_form-meta.js`.** Es hat einmal die
+> **(!) `baue_form_meta.py` überschreibt alle 36 `_form-meta.js`.** Welche Prüf-IDs ein
+> Ordner führt, liest es aus der vorhandenen `_form-meta.js`; Prüf-IDs ohne AHB-Daten
+> bleiben unverändert, neue Prüf-IDs der AHB werden nur gemeldet. Es hat einmal die
 > Zeitscheiben-Ergänzungen in 31 Prüf-IDs gelöscht. Strukturelle Nachbesserungen deshalb
 > immer als eigenes Nachbearbeitungsskript fahren (Vorbild: `teile_sts_positionen.py`),
 > nie in den Generator einbauen. Die Pipeline sichert das zusätzlich ab: Sie hält vor

@@ -75,7 +75,7 @@ SHA-256. Die Dokumente selbst kommen nie ins Repository.
 | Golden-Abweichungen je Prüf-ID | ja (als Bericht) | Prüfliste: jede Abweichung ↔ eine Änd-ID |
 | **EBD** (`ebd-antwortcodes.js`, `ebd-pfade.js`) | **nein** | blockweise mit Zeitgrenzen, E_0406/E_0407 hängen — weiter von Hand |
 | MIG-Leser (`mig-formate.js`, `nad-aufbau.js`, `sts-struktur.js`) | ja | seit 05.12.2026: `werkzeuge/spiegel.py` wählt je Format die jüngste Fassung (höchste fileId) aus `eem/edi_energy_de/FV…`; `mig_formate_extractor.py` und `lies_nad_aufbau.py` laufen in der Pipeline |
-| **Formularstruktur** (`_form-meta.js` aus den AHB) | **nein** | `baue_form_meta.py` findet seit dem Feldauswahl-Umbau keine Prüf-IDs mehr (sucht Einzeldateien `<PID>.js`) und baut nichts — AHB-Änderungen an Status/Codes/Bedingungszuordnung kommen nicht automatisch an |
+| **Formularstruktur** (`_form-meta.js` aus den AHB) | **ja** | `baue_form_meta.py` liest die Prüf-IDs je Ordner aus der vorhandenen `_form-meta.js` und baut alle 36 Dateien aus `ahbdaten/` neu (Stand 05.12.2026: 965 Prüf-IDs). Prüf-IDs ohne AHB-Daten behalten ihren Eintrag; neue Prüf-IDs der AHB werden nur gemeldet, nicht aufgenommen |
 | Auswahlregel AHB/EBD (`extrahiere_alle.py`, `ebd_docx_leser.py`) | offen | wählt noch nach Stand-Datum; Fehlerkorrekturen, die vor Gültigkeitsbeginn erscheinen, werden dadurch übergangen (FV2604: z. B. MSCONS 3.1g, UTILMD G1.1). Umstellung auf `spiegel.py` ändert FV2604-Ergebnisse — eigener Schritt |
 | Bedingungen mit Prüflogik-Overlay | **nein**, bewusst | Logik-Übersetzung bleibt Review-Sache |
 | `dokumentenstand.js aenderungen[]`, `QUELLEN_MANIFEST.json` | teilweise | `hoechsteMakoFileId`/`aktualisiert` automatisch, Rest per Checkliste |

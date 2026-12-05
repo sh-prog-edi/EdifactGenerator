@@ -3110,7 +3110,8 @@ const ahbRulesByPrufId = {
     "id": "DTM_752",
     "name": "SG4 DTM+752: Turnusablesung des NB",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Muss [512]"
    },
    {
     "id": "RFF_MG",
@@ -4321,13 +4322,6 @@ const ahbRulesByPrufId = {
     "name": "SG6 RFF+Z19: Referenz auf die ID der Messlokation",
     "status": "Muss",
     "rule": "AHB: Muss"
-   },
-   {
-    "id": "DTM_752",
-    "name": "SG4 DTM+752: Turnusablesung des NB",
-    "status": "Soll",
-    "ahbExpr": "Soll [92]",
-    "rule": "AHB: Soll [92]"
    }
   ]
  },
@@ -5257,12 +5251,6 @@ const ahbRulesByPrufId = {
     "name": "SG6 RFF+Z19: Referenz auf die ID der Messlokation",
     "status": "Muss",
     "rule": "AHB: Muss"
-   },
-   {
-    "id": "DTM_752",
-    "name": "SG4 DTM+752: Turnusablesung des NB",
-    "status": "Kann",
-    "rule": "AHB: Kann"
    }
   ]
  },
@@ -5376,13 +5364,6 @@ const ahbRulesByPrufId = {
     "name": "SG6 RFF+Z19: Referenz auf die ID der Messlokation",
     "status": "Muss",
     "rule": "AHB: Muss"
-   },
-   {
-    "id": "DTM_752",
-    "name": "SG4 DTM+752: Turnusablesung des NB",
-    "status": "Soll",
-    "ahbExpr": "Soll [336] ∧ [202]",
-    "rule": "AHB: Soll [336] ∧ [202]"
    },
    {
     "id": "RFF_Z10",
@@ -6313,6 +6294,12 @@ const ahbRulesByPrufId = {
     "name": "SG6 RFF+Z19: Referenz auf die ID einer Messlokation",
     "status": "Muss",
     "rule": "AHB: Muss"
+   },
+   {
+    "id": "DTM_752",
+    "name": "SG4 DTM+752: Turnusablesung",
+    "status": "Muss",
+    "rule": "AHB: Muss"
    }
   ]
  },
@@ -6828,6 +6815,12 @@ const ahbRulesByPrufId = {
     "name": "SG6 RFF+Z19: Referenz auf die ID einer Messlokation",
     "status": "Muss",
     "rule": "AHB: Muss"
+   },
+   {
+    "id": "DTM_752",
+    "name": "SG4 DTM+752: Turnusablesung",
+    "status": "Muss",
+    "rule": "AHB: Muss"
    }
   ]
  },
@@ -6913,6 +6906,12 @@ const ahbRulesByPrufId = {
     "name": "SG6 RFF+Z19: Referenz auf die ID einer Messlokation",
     "status": "Muss",
     "rule": "AHB: Muss"
+   },
+   {
+    "id": "DTM_752",
+    "name": "SG4 DTM+752: Turnusablesung",
+    "status": "Muss",
+    "rule": "AHB: Muss"
    }
   ]
  },
@@ -6994,7 +6993,8 @@ const ahbRulesByPrufId = {
     "id": "DTM_752",
     "name": "SG4 DTM+752: Turnusablesung des NB",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Muss [512]"
    },
    {
     "id": "RFF_MG",

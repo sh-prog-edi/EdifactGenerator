@@ -5,7 +5,8 @@ baue_form_meta.py — erzeugt aus der neuen AHB-Datenbasis für jeden Generator-
 die Datei `pruef-ids/_form-meta.js` (Formular-Meta der zentralen Engine).
 
 Ablauf je Ordner:
-  1. Prüf-IDs des Ordners aus den vorhandenen <PID>.js ermitteln
+  1. Prüf-IDs des Ordners aus der vorhandenen `_form-meta.js` ermitteln (seit dem
+     Feldauswahl-Umbau gibt es keine einzelnen <PID>.js mehr)
   2. zugehörige AHB-Daten laden und in das Zeilenformat überführen, das
      `scripts/ahb_form_meta.py` erwartet (Feld `zeilentyp`)
   3. das Projektwerkzeug `ahb_form_meta.py` unverändert aufrufen
@@ -27,13 +28,56 @@ from pathlib import Path
 
 import bedingungen
 
-GENERATOR = Path("edigen/EdifactGenerator")
-AHBDATEN = {"202604": Path("ahbdaten/FV2604"), "202610": Path("ahbdaten/FV2610")}
+from spiegel import ARBEITSORDNER, REPO
+
+GENERATOR = REPO
+AHBDATEN = {"202604": ARBEITSORDNER / "ahbdaten" / "FV2604",
+            "202610": ARBEITSORDNER / "ahbdaten" / "FV2610"}
 SKRIPT = GENERATOR / "scripts" / "ahb_form_meta.py"
 
 
+def lies_form_meta(datei: Path) -> tuple[str, dict]:
+    """Variablenname und Inhalt einer vorhandenen `_form-meta.js`."""
+    if not datei.exists():
+        return "formMeta", {}
+    treffer = re.search(r"^var\s+(\w+)\s*=\s*(\{.*\});", datei.read_text(encoding="utf-8"), re.S | re.M)
+    if not treffer:
+        return "formMeta", {}
+    return treffer.group(1), json.loads(treffer.group(2))
+
+
 def pruefids_des_ordners(ordner: Path) -> list[str]:
-    return sorted(p.stem for p in ordner.glob("*.js") if re.fullmatch(r"\d+", p.stem))
+    """Die Prüf-IDs, die der Ordner bereits führt (Schlüssel der `_form-meta.js`).
+
+    Neue Prüf-IDs werden bewusst nicht automatisch aufgenommen: Ein neuer
+    Anwendungsfall braucht mehr als Formular-Meta (Prozessbeschreibung, Verweise,
+    Tests). Sie werden in `neue_pruefids` gemeldet.
+    """
+    _, meta = lies_form_meta(ordner / "_form-meta.js")
+    return sorted(k for k in meta if re.fullmatch(r"\d{5}", k))
+
+
+def ordnerkennung(ordner: Path) -> tuple[str, str | None]:
+    """Format und ggf. Sparte (S/G) eines pruef-ids-Ordners, z. B. ('UTILMD', 'S')."""
+    teile = ordner.parent.parts
+    if teile[-2] == "UTILMD":
+        return "UTILMD", {"Strom": "S", "Gas": "G"}[teile[-1]]
+    return teile[-1], None
+
+
+def neue_pruefids(ordner: Path, formatstand: str) -> list[str]:
+    """Prüf-IDs, die die AHB-Daten für dieses Format führen, der Ordner aber nicht."""
+    fmt, sparte = ordnerkennung(ordner)
+    muster = re.compile(rf"^AHB_{fmt}_{sparte or ''}")
+    vorhanden = set(pruefids_des_ordners(ordner))
+    neu = []
+    for datei in sorted(AHBDATEN[formatstand].glob("*.json")):
+        if datei.stem in vorhanden or not re.fullmatch(r"\d{5}", datei.stem):
+            continue
+        quelle = json.loads(datei.read_text(encoding="utf-8"))["meta"].get("quelle", "")
+        if muster.match(quelle):
+            neu.append(datei.stem)
+    return neu
 
 
 def als_zeilenformat(daten: dict) -> dict:
@@ -52,8 +96,10 @@ def als_zeilenformat(daten: dict) -> dict:
             "segment_code": z.get("segment_code"),
             "data_element": z.get("data_element"),
             "value_pool_entry": z.get("value_pool_entry"),
-            "name": z.get("name") or "",
-            "ahb_expression": z.get("ahb_expression") or "",
+            "name": " ".join((z.get("name") or "").split()),
+            # Zeilenumbrüche und doppelte Leerzeichen aus der Tabellenzelle tragen keine
+            # Bedeutung („Muss [52]\nSoll [53]", „[505]  ∧ [565]").
+            "ahb_expression": " ".join((z.get("ahb_expression") or "").split()),
             "conditions": z.get("conditions") or "",
         }
         zeilen.append(eintrag)
@@ -118,6 +164,7 @@ def ergaenze_schalter(instanzen: list[dict]) -> None:
 
 
 def baue(ordner: Path, formatstand: str) -> tuple[int, int]:
+    name, bisher = lies_form_meta(ordner / "_form-meta.js")
     pruefids = pruefids_des_ordners(ordner)
     if not pruefids:
         return 0, 0
@@ -149,14 +196,18 @@ def baue(ordner: Path, formatstand: str) -> tuple[int, int]:
     for eintrag in meta.values():
         ergaenze_schalter(eintrag["instanzen"])
 
+    # Prüf-IDs ohne AHB-Daten (Quelle fehlt oder nicht lesbar) behalten ihren
+    # bisherigen Eintrag, statt still aus dem Formular zu verschwinden.
+    fehlend = [p for p in pruefids if p not in meta]
+    for pruefi in fehlend:
+        meta[pruefi] = bisher[pruefi]
+    if fehlend:
+        print(f"   Hinweis {ordner.relative_to(GENERATOR)}: ohne AHB-Daten, unverändert: {', '.join(fehlend)}")
+    meta = {k: meta[k] for k in sorted(meta)}
+
     ziel = ordner / "_form-meta.js"
-    # Den bisherigen Variablennamen beibehalten (MSCONS nutzt z. B. msconsFormMeta),
+    # Der bisherige Variablenname bleibt (MSCONS nutzt z. B. msconsFormMeta),
     # sonst finden die Seiten ihre Formular-Meta nicht mehr.
-    name = "formMeta"
-    if ziel.exists():
-        treffer = re.search(r"^var\s+(\w+)\s*=", ziel.read_text(encoding="utf-8"), re.M)
-        if treffer:
-            name = treffer.group(1)
     rumpf = json.dumps(meta, ensure_ascii=False, separators=(",", ":"))
     # U+2028/U+2029 sind in JSON erlaubt, beenden in JavaScript aber die Zeile
     # und führen zu "Invalid or unexpected token" beim Laden der Datei.
@@ -164,7 +215,7 @@ def baue(ordner: Path, formatstand: str) -> tuple[int, int]:
     inhalt = (
         "// _form-meta.js - Formular-Meta (zentrale AHB-Formular-Engine).\n"
         "// Maschinell erzeugt mit scripts/ahb_form_meta.py - nicht von Hand pflegen.\n"
-        "// Datengrundlage: vollständige AHB-Extraktion beider Tabellenlayouts (28.07.2026).\n"
+        "// Datengrundlage: vollständige AHB-Extraktion beider Tabellenlayouts (werkzeuge/extrahiere_alle.py).\n"
         f"var {name} = " + rumpf + ";\n"
         f"if (typeof module !== 'undefined') module.exports = {name};\n"
     )
@@ -175,12 +226,21 @@ def baue(ordner: Path, formatstand: str) -> tuple[int, int]:
 
 if __name__ == "__main__":
     gesamt_pid = gesamt_inst = 0
+    neu_gemeldet: list[str] = []
     for formatstand in ("202604", "202610"):
         for ordner in sorted((GENERATOR / formatstand).rglob("pruef-ids")):
             n_pid, n_inst = baue(ordner, formatstand)
+            for pruefi in neue_pruefids(ordner, formatstand):
+                neu_gemeldet.append(f"{ordner.relative_to(GENERATOR)}: {pruefi}")
             if n_pid:
                 rel = ordner.relative_to(GENERATOR)
                 print(f"{str(rel):58s} {n_pid:4d} Prüf-IDs {n_inst:6d} Segmentinstanzen")
                 gesamt_pid += n_pid
                 gesamt_inst += n_inst
     print(f"\nGesamt: {gesamt_pid} Prüf-IDs, {gesamt_inst} Segmentinstanzen")
+    if neu_gemeldet:
+        print(f"\nNeue Prüf-IDs in den AHB-Daten, im Generator noch nicht geführt ({len(neu_gemeldet)}):")
+        for zeile in neu_gemeldet:
+            print("   ", zeile)
+    if gesamt_pid == 0:
+        sys.exit("FEHLER: keine Prüf-IDs gebaut — Generatorordner oder AHB-Daten fehlen")
