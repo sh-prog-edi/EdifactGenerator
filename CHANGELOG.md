@@ -5,6 +5,15 @@ Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschron
 `docs/Pruefid-Abgleich_20260728.md`.
 
 
+- **05.12.2026** – **Validator: Pflicht-DE darf fehlen, wenn der gewählte Code es so
+  verlangt.** Befund aus dem Referenzlauf conuti (IFTSTA 21025/21027): Zu
+  `STS+Z15+Z13+Z74` („kein Zugang") verlangte der Validator die EBD-Nummer E_0286
+  (DE1131, im AHB „X"). Z74/Z75 gelten aber laut [103] gerade „wenn in diesem STS DE1131
+  nicht vorhanden"; E_0286 gehört nur zu den Prüfschritt-Codes ([153]). Neu: Bezieht sich
+  die Bedingung des im Segment gewählten Codes auf „DE<n> nicht vorhanden", wird das
+  Fehlen von DE<n> nicht gemeldet. Referenzlauf FV2604: 24 → 20 Fehler-Befunde.
+  Regression grün.
+
 - **05.12.2026** – **AGR: Vereinbarungsart-Code (DE7433) richtig gelesen und geschrieben.**
   Befund aus dem Referenzlauf conuti (UTILMD 55042, Gas 44042): Der Validator las DE7433
   an der Position von DE7431 und meldete an korrektem `AGR+9:Z04` „DE7433 '9' nicht

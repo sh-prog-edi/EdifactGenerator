@@ -721,6 +721,7 @@
           if (!codeListe.length && deE.pos == null && posPaar[0] > 3) continue;
           const roh = wert(seg, posPaar[0], posPaar[1]).replace(/\?(.)/g, "$1").trim();
           if (roh) continue;
+          if (fehlenErlaubtDurchCode(seg, inst, deE.de)) continue;
           const wo = deE.name ? ` (${deE.name})` : "";
           // Statt „im AHB nachschauen" die konkret erwartete Angabe nennen:
           // bei codierten DE die zulässigen Codes mit Klartext und — je Code —
@@ -890,6 +891,32 @@
       // Instanz-eigene Bedingungstexte („[519] Hinweis: …") aus dem Freitextfeld
       // inst.bedingungen als Nummernkarte lesen — sie ergänzen die globale
       // Bedingungsliste bei prüf-ID-lokalen Hinweisen.
+      // Ein DE mit unbedingtem „X" darf trotzdem fehlen, wenn der in DIESEM Segment
+      // gewählte Code eines anderen DE genau das zur Bedingung hat: IFTSTA 21025
+      // STS+Z15+Z13+Z74 — Z74 „kein Zugang" gilt „[103] Wenn in diesem STS DE1131
+      // nicht vorhanden", die EBD-Nummer E_0286 (DE1131) gehört nur zu den
+      // Prüfschritt-Codes ([153]). Der AHB führt die Alternative nur über die
+      // Bedingungen; ohne diese Prüfung verlangte der Validator E_0286 auch zu Z74
+      // (Referenzlauf conuti 05.12.2026).
+      function fehlenErlaubtDurchCode(seg, inst, de) {
+        const muster = new RegExp("DE\\s*" + de + "\\s+nicht\\s+vorhanden", "i");
+        const lokal = lokaleBedingungen(inst.bedingungen);
+        for (const andere of inst.des) {
+          if (andere.de === de || !(andere.codes || []).length) continue;
+          const pp = andere.pos != null ? [andere.pos, andere.sub || 0]
+                                        : (DECODER[seg.tag] || {})[andere.de];
+          if (!pp) continue;
+          const w = wert(seg, pp[0], pp[1]).replace(/\?(.)/g, "$1").trim();
+          const code = w && andere.codes.find(c => c[0] === w);
+          if (!code) continue;
+          for (const n of (String(code[2] || "").match(/\[(\d+)\]/g) || []).map(b => b.slice(1, -1))) {
+            const bd = ctx.bedingungen && ctx.bedingungen[n];
+            const txt = String((bd && bd.text) || lokal[n] || "").replace(/\s+/g, " ");
+            if (muster.test(txt)) return true;
+          }
+        }
+        return false;
+      }
       function lokaleBedingungen(text) {
         const karte = {};
         const re = /\[(\d+)\]\s*([\s\S]*?)(?=(?:\n\s*\n\s*\[\d+\])|(?:\n\s*\[\d+\])|$)/g;
