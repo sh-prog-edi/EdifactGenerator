@@ -16,7 +16,7 @@ Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschron
   Seitenumbruch-Bruchstücke), IFTSTA 21029 (Aufbau laut Korrektur), MSCONS 13008/13018
   (Ausdrücke), PARTIN (Gruppenstatus „Kann" der SG RFF), REQOTE (ein Ausdruck). Golden
   unverändert, Regression grün, Referenzlauf conuti unverändert. Dokumentenstand für
-  FV2604 und REQOTE auf die gelesenen Fassungen nachgeführt.
+  FV2604 und REQOTE auf die gelesenen Fassungen nachgeführt; INSRPT MIG 1.1a zeigt auf die PDF der außerordentlichen Veröffentlichung vom 26.07.2024 (9352), die zur gelesenen DOCX 9355 gehört.
 
 - **05.12.2026** – **Bedingungstexte: geänderter Wortlaut wird übernommen.**
   `werkzeuge/ergaenze_bedingungstexte.py` ergänzte bisher nur fehlende Bedingungen; ein
