@@ -140,13 +140,28 @@ if (!dateien.length) {
     process.exit(0);
 }
 
+// ---- Platzhalter in Testdateien -------------------------------------------
+// Öffentliche Testsammlungen (z. B. conuti-gmbh/maco-edi-testfiles) lassen
+// Übertragungsdatum und -zeit im UNB offen: „UNB+…+{{date}}:{{time}}+…".
+// Ohne Ersatz meldete jede Datei denselben Formatfehler in UNB S004 und
+// verdeckte die echten Befunde. Ersetzt wird durch einen festen, gültigen Wert
+// (JJMMTT:HHMM); andere Platzhalter bleiben stehen und fallen damit auf.
+const PLATZHALTER = { '{{date}}': '261001', '{{time}}': '0800' };
+function ersetzePlatzhalter(text) {
+    let ergebnis = text;
+    for (const [platzhalter, wert] of Object.entries(PLATZHALTER)) {
+        ergebnis = ergebnis.split(platzhalter).join(wert);
+    }
+    return ergebnis;
+}
+
 let hart = 0, befundSumme = 0, hinweisSumme = 0;
 let dateienErkannt = 0, einheitenGesamt = 0, einheitenErkannt = 0, einheitenSauber = 0;
 console.log(`Referenz-Testsuite: ${dateien.length} Datei(en) aus ${ORDNER}\n`);
 
 for (const datei of dateien) {
     const rel = path.relative(ORDNER, datei);
-    const text = fs.readFileSync(datei, 'utf8');
+    const text = ersetzePlatzhalter(fs.readFileSync(datei, 'utf8'));
     let teile;
     try {
         teile = einheiten(text);

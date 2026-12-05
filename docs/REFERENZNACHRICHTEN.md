@@ -36,6 +36,22 @@ Die Referenz-Testsuite dafür ist gebaut und wartet auf Material.
    MaKo-Prüfdienst o. Ä.) — dann werden dieselben Testnachrichten des Generators
    dort gegengeprüft und die Abweichungen verglichen.
 
+## Öffentliche Testsammlung: conuti-gmbh/maco-edi-testfiles
+
+Seit 05.12.2026 als erste Quelle genutzt: https://github.com/conuti-gmbh/maco-edi-testfiles
+(Testdateien zur MACO APP, Doku https://dokumentation.macoapp.de/). Eingehende
+Nachrichten liegen je Formatstand und Prüf-ID unter `inbound/v<Formatstand>/<format>/<PID>/*.edi`
+(Stand 19.08.2026: FV2604 517 Dateien/365 Prüf-IDs, FV2610 372/266). Die Dateien sind
+**konstruiert**, nicht im Markt gelaufen — Befunde können auch an der Testdatei liegen.
+
+- **Keine Lizenzdatei im Repository** → nur lokal verwenden, nicht ins Repo kopieren.
+- Ablage: `<Arbeitsordner>/referenznachrichten/conuti/` (Git-Klon, mit `git pull` aktuell halten).
+- `{{date}}`/`{{time}}` im UNB ersetzt die Suite selbst (fester Wert 261001:0800).
+- Aufruf je Formatstand, z. B. PowerShell:
+  `$env:EDIGEN_REFERENZEN="E:\EdiGen\referenznachrichten\conuti\inbound\v202610"; node scripts/referenz_validierung.js`
+- Erster Lauf (05.12.2026): FV2604 516/517 erkannt, 483 fehlerfrei, 44 Fehler-Befunde;
+  FV2610 372/372 erkannt, 346 fehlerfrei, 48 Fehler-Befunde.
+
 ## Vertraulichkeit — Ablage strikt außerhalb des Repositorys
 
 Echte Nachrichten enthalten Marktpartner- und ggf. Endkundendaten. Sie gehören

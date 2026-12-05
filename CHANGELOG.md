@@ -5,6 +5,12 @@ Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschron
 `docs/Pruefid-Abgleich_20260728.md`.
 
 
+- **05.12.2026** – **Referenz-Testsuite mit öffentlichen Testnachrichten.**
+  `scripts/referenz_validierung.js` ersetzt die Platzhalter `{{date}}`/`{{time}}` im UNB,
+  wie sie die Testsammlung conuti-gmbh/maco-edi-testfiles verwendet (sonst ein
+  Formatfehler je Datei). Ablage und Aufruf in `docs/REFERENZNACHRICHTEN.md`. Erster Lauf:
+  FV2604 483 von 516 erkannten Nachrichten fehlerfrei, FV2610 346 von 372.
+
 - **05.12.2026** – **Formularstruktur wieder automatisch aus den AHB.**
   `werkzeuge/baue_form_meta.py` suchte seit dem Feldauswahl-Umbau Einzeldateien `<PID>.js`,
   fand keine und baute nichts — AHB-Korrekturen an Status, Codes und Bedingungen kamen nie
