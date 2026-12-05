@@ -5,6 +5,14 @@ Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschron
 `docs/Pruefid-Abgleich_20260728.md`.
 
 
+- **05.12.2026** – **Validator: STS-Code gegen die referenzierte Codeliste bzw. das
+  EBD prüfen.** Befund aus dem Referenzlauf conuti: `STS+Z10+Z13+Z66:S_0057` (IFTSTA
+  21011) und `STS+Z15+Z13+A99:E_0286` (21025/21027) wurden als „Code nicht vorgesehen"
+  gemeldet, weil der Validator nur die Beispielcodes aus dem MIG kannte (E17/ZI1/ZI2 bzw.
+  Z74/Z75). Steht der Code in der Liste, auf die DE1131 verweist (Codeliste S_0057:
+  Z66; EBD E_0286: A01/A02/A03/A99), ist er jetzt zulässig. Referenzlauf FV2604:
+  20 → 17 Fehler-Befunde. Regression grün.
+
 - **05.12.2026** – **Validator: Pflicht-DE darf fehlen, wenn der gewählte Code es so
   verlangt.** Befund aus dem Referenzlauf conuti (IFTSTA 21025/21027): Zu
   `STS+Z15+Z13+Z74` („kein Zugang") verlangte der Validator die EBD-Nummer E_0286

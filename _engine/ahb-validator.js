@@ -509,6 +509,11 @@
         // oder dort gar keine Codeliste hat (freier Antwortcode des EBD)
         const passt = kandidaten.some(w => !w[r] || !Object.keys(w[r].codes).length || (v in w[r].codes));
         if (passt) continue;
+        // Verweist die Gruppe in DE1131 auf eine Codeliste bzw. ein EBD („Z66:S_0057"),
+        // gilt dessen Codeliste: Das MIG nennt bei STS+Z10 nur Beispielcodes
+        // (E17/ZI1/ZI2), S_0057 führt Z66 „MSB-Scheitermeldung liegt vor"
+        // (Referenzlauf conuti 05.12.2026, IFTSTA 21011).
+        if (codeInReferenzliste(v, (seg.elemente[el][1] || "").trim())) continue;
         const richtig = [];
         kandidaten.forEach(w => w.forEach((eintrag, j) => {
           if (j !== r && (v in eintrag.codes)) richtig.push({ el: j + 3, name: eintrag.name });
@@ -519,6 +524,13 @@
         else
           F(i, `STS+${q}: Code "${v}" ist in Element ${el + 1} (${(kandidaten[0][r] || {}).name || "Statusanlass"}) nicht vorgesehen.`);
       }
+    }
+
+    function codeInReferenzliste(code, ref) {
+      if (!ctx.ebd || !ref) return false;
+      let e = ctx.ebd[ref];
+      if (e && e.alias) e = ctx.ebd[e.alias];
+      return !!(e && e.codes && Object.prototype.hasOwnProperty.call(e.codes, code));
     }
 
     function pruefeEbd(i, seg, inst) {
