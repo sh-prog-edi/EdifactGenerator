@@ -22,7 +22,12 @@ name: Formatwache
 
 on:
   schedule:
-    - cron: '23 4 * * *'   # täglich 04:23 UTC (05:23/06:23 deutscher Zeit)
+    # GitHub startet Zeitpläne nach Auslastung, oft mit Stunden Verspätung; einzelne
+    # Termine entfallen auch ganz. Zwei Termine plus externer Auslöser (cron-job.org,
+    # workflow_dispatch) machen den täglichen Lauf verlässlich. Doppelte Läufe sind
+    # harmlos: concurrency reiht sie ein, Pull Request und Issue entstehen nur einmal.
+    - cron: '23 4 * * *'    # 04:23 UTC (05:23/06:23 deutscher Zeit)
+    - cron: '47 13 * * *'   # 13:47 UTC (14:47/15:47 deutscher Zeit)
   workflow_dispatch:
     inputs:
       nulllauf:
