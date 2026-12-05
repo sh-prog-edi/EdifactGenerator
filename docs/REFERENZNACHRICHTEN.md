@@ -70,8 +70,10 @@ Nachrichten liegen je Formatstand und Prüf-ID unter `inbound/v<Formatstand>/<fo
 | SEQ+ZE4 „Qualifier nicht vorgesehen" | 55035, 55095 (FV2610) | **Nachricht** — ZE4 ist der FV2604-Code (S2.1); S2.2 führt in 55035 ZH9, in 55095 keinen (fachlich bestätigt) | Befund bleibt, Validator korrekt |
 | CCI „DE7059 fehlt", CAV+Z84/Z85 „DE7110 fehlt" unter SEQ+Z27 | 55043 (FV2610) | **Nachricht** — AHB S2.2 Änd-ID 27313 (Fehler, 29.06.2026): SG10 „Messprodukt für Netzbetreiber/Lieferant/ÜNB relevant" (CCI ZA8/ZA7/ZA9) in SEQ+Z27 gelöscht für 55043/55060/55168/55169, Verwendungszweck jetzt im PIA. Testdatei nutzt den alten Aufbau | Befund bleibt; Meldetext irreführend (ordnet CCI+++ZA8 der Aggregationsverantwortung zu) |
 
-Noch nicht bewertet: PRI/LOC ohne Wert, GLN-Prüfziffer (PARTIN), 11-stellige
-MP-ID (ORDERS 17103), IFTSTA 2.0f im UNH (21024).
+Als Fehler der Testdateien eingeordnet (05.12.2026, ohne Einzelbeleg): PRI+CAL ohne
+Betrag (QUOTES), LOC ohne Objekt-ID (MSCONS 13006), GLN-Prüfziffer falsch (PARTIN),
+11-stellige MP-ID (ORDERS 17103), IFTSTA 2.0f im UNH (21024, nicht registrierte Version).
+Damit sind alle Befunde des ersten conuti-Laufs bewertet.
 
 ## Vertraulichkeit — Ablage strikt außerhalb des Repositorys
 
