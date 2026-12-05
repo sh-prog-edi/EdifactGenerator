@@ -64,12 +64,13 @@ Nachrichten liegen je Formatstand und Prüf-ID unter `inbound/v<Formatstand>/<fo
 | STS+Z15 „E_0286 fehlt" zu Z74/Z75 | 21025, 21027 | Validator | behoben ([103] „DE1131 nicht vorhanden") |
 | STS-Code Z66 / A99 „nicht vorgesehen" | 21011, 21025, 21027 | Validator | behoben (Codeliste/EBD aus DE1131) |
 | NAD+MS „2× in der Nachricht" | 23001 | Validator — INSRPT führt NAD+MS zweimal (SG2 MP-ID, SG5 Ansprechpartner) | behoben (Anzahl laut AHB) |
+| DTM „20250901" passt nicht zu Formatcode 610 | 13016 | **Nachricht** — 610 = CCYYMM, richtig wäre `DTM+306:202509:610` oder `:102` mit TT (fachlich bestätigt) | Befund bleibt, Validator korrekt |
 | Antwortcode A01 nicht im EBD E_0218 | 25010 | **Nachricht** — E_0218 führt A01 nicht (fachlich bestätigt) | Befund bleibt, Validator korrekt |
 | SEQ+ZE4 „Qualifier nicht vorgesehen" | 55035, 55095 (FV2610) | **Nachricht** — ZE4 ist der FV2604-Code (S2.1); S2.2 führt in 55035 ZH9, in 55095 keinen (fachlich bestätigt) | Befund bleibt, Validator korrekt |
 | CCI „DE7059 fehlt", CAV+Z84/Z85 „DE7110 fehlt" unter SEQ+Z27 | 55043 (FV2610) | **Nachricht** — AHB S2.2 Änd-ID 27313 (Fehler, 29.06.2026): SG10 „Messprodukt für Netzbetreiber/Lieferant/ÜNB relevant" (CCI ZA8/ZA7/ZA9) in SEQ+Z27 gelöscht für 55043/55060/55168/55169, Verwendungszweck jetzt im PIA. Testdatei nutzt den alten Aufbau | Befund bleibt; Meldetext irreführend (ordnet CCI+++ZA8 der Aggregationsverantwortung zu) |
 
 Noch nicht bewertet: PRI/LOC ohne Wert, GLN-Prüfziffer (PARTIN), 11-stellige
-MP-ID (ORDERS 17103), IFTSTA 2.0f im UNH (21024), DTM-Formatcode 610 (MSCONS 13016), IMD (PRICAT 27002).
+MP-ID (ORDERS 17103), IFTSTA 2.0f im UNH (21024), IMD (PRICAT 27002).
 
 ## Vertraulichkeit — Ablage strikt außerhalb des Repositorys
 
