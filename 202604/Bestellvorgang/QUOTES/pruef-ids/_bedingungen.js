@@ -133,3 +133,26 @@ var quotesBedingungen = {
 };
 if (typeof window!=='undefined') window.EdiBedingungen = Object.assign(window.EdiBedingungen||{}, quotesBedingungen);
 if (typeof module!=='undefined') module.exports = quotesBedingungen;
+
+// --- Aktualisierung aus der AHB-Extraktion (maschinell, nicht von Hand pflegen) ---
+// Wortlaut dieser Bedingungen weicht in der aktuellen AHB-Fassung ab (Fehlerkorrektur
+// oder Lesefehler der früheren Extraktion); die Texte stammen aus der AHB-Extraktion
+// desselben Formatstands und ersetzen den Text oben. Art und Prüflogik bleiben.
+if (typeof window !== 'undefined') {
+    window.EdiBedingungen = window.EdiBedingungen || {};
+    var _aktualisierung = {
+        "59": "Es sind nur die Konfigurations-Produkte erlaubt, die in der Codeliste der",
+        "71": "Wenn innerhalb derselben SG27 LIN im PIA+5 DE7140 (Erforderliches Produkt Konfigurationserlaubnis für Werte nach Typ 2 aus SMGW) ein Produkt angegeben ist, das in der Codeliste der Konfigurationen im Kapitel 4.4 „Messprodukte mit Konfigurationserlaubnis für Werte nach Typ 2 aus SMGW“ in der Spalte \"Auslöser\" mit dem Wert \"Bei Schwellwertunter- / -",
+        "91": "Es sind nur die Produkt-Codes erlaubt, die in der Codeliste der Konfigurationen im Kapitel 7",
+        "503": "Hinweis: Es ist die MP-ID des",
+        "2070": "Pro SG27 LIN ist die SG31 PRI zweimal anzugeben. Dabei muss genau eine SG31 PRI mit Preis- und Mengenangabe und dem Code H87 (Stück) im DE6411 und genau eine SG31 PRI mit Preis- und Mengenangabe und",
+        "2071": "Diese SG31 PRI (Preisangabe zur Position) ist bis zu dreimal anzugeben. Es ist so oft",
+    };
+    Object.keys(_aktualisierung).forEach(function (nr) {
+        var alt = window.EdiBedingungen[nr] || {};
+        var neu = {}; Object.keys(alt).forEach(function (k) { neu[k] = alt[k]; });
+        neu.text = _aktualisierung[nr];
+        window.EdiBedingungen[nr] = neu;
+    });
+}
+// --- Ende Aktualisierung ---

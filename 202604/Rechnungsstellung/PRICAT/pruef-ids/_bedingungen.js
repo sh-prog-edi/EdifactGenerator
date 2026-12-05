@@ -110,3 +110,35 @@ if (typeof window !== 'undefined') {
         if (!window.EdiBedingungen[nr]) window.EdiBedingungen[nr] = _nachtrag[nr];
     });
 }
+
+// --- Aktualisierung aus der AHB-Extraktion (maschinell, nicht von Hand pflegen) ---
+// Wortlaut dieser Bedingungen weicht in der aktuellen AHB-Fassung ab (Fehlerkorrektur
+// oder Lesefehler der früheren Extraktion); die Texte stammen aus der AHB-Extraktion
+// desselben Formatstands und ersetzen den Text oben. Art und Prüflogik bleiben.
+if (typeof window !== 'undefined') {
+    window.EdiBedingungen = window.EdiBedingungen || {};
+    var _aktualisierung = {
+        "2": "Wenn in dieser SG36 LIN in DE7140 9990001000813 vorhanden",
+        "4": "Wenn SG36 IMD+C in diesem IMD vorhanden",
+        "10": "Wenn eine weitere SG36 vorhanden ist, bei der sich der Inhalt von LIN DE7140 von LIN DE7140 dieser SG36 nur in der Ziffer nach dem letzten \"-\" unterscheidet und die Ziffer dort größer ist als in dieser SG36 (also eine Artikel-ID zur selben Gruppenartikel-ID vorhanden ist)",
+        "31": "wenn BGM DE1001 = Z32 (Preisblatt Messstellenbetrieb)",
+        "34": "wenn BGM DE1001 = Z77 (Preisblatt Konfigurationen)",
+        "45": "Es sind nur Werte aus der EDI@Energy Codeliste der Artikelnummern und Artikel-ID erlaubt, die in dieser in Kapitel \"Abrechnung Messstellenbetrieb für die Sparte Strom\" für die jeweilige Marktrolle genannt sind",
+        "46": "Es sind nur Werte aus der EDI@Energy Codeliste der Artikelnummern und Artikel-ID erlaubt, die in dieser in Kapitel \"Artikel-ID für die Bestellprozesse beim MSB\" genannt sind",
+        "57": "wenn BGM DE1001 = Z94 (Preisblatt Technik)",
+        "61": "Wenn in dieser SG36 der Wert der Zahl nach dem \"-\" aus LIN DE7140 > 01",
+        "65": "wenn in dieser SG36 der Teil des Codes in LIN DE7140 nach dem \"-\" von \"01\" abweicht",
+        "66": "wenn im DE7140 des LIN dieser SG36 der Teil des Codes nach dem \"-\" den Wert 02 hat, muss dieses DE = 0 sein und in allen anderen RNG zu Artikel-ID, bei denen der Teil des Codes vor dem \"-\" mit dem DE7140 des LIN dieser SG36 übereinstimmt, muss der Wert dieses DE mit dem Wert des DE6152 eines anderen RNG zu einer Artikel-ID bei dem der Teil des Codes vor dem \"-\" mit dem DE7140 des LIN dieser SG36 übereinstimmt, identisch sein",
+        "67": "wenn in dieser SG17 ein weiteres LIN vorhanden ist, in dem der Teil des Codes vor dem \"-\" des DE7140 mit dem des DE7140 des LIN dieser SG36 identisch ist und in dem der Wert nach dem \"-\" um eins größer ist, als der Wert nach dem \"-\" im DE7140 des LIN dieser SG36",
+        "72": "Wenn in dieser SG36 die letzte Ziffer von LIN DE7140 >1 ist, dann muss es eine SG36 geben dessen Inhalt von LIN DE7140 sich von dem in dieser SG36 nur in der letzten Ziffer unterscheidet und in der der Wert von RNG DE6152 mit dem Wert dieses DE6162 übereinstimmt",
+        "492": "wenn MP-ID in NAD+MR aus Sparte Strom",
+        "511": "Hinweis: 1. Der genannte Wert gehört nicht zum Intervall. 2. Die untere Wertegrenze zu der Artikel-ID, deren Zahl an der letzten Stelle den Wert n hat, muss kleiner sein, als die untere Wertegrenze zu der Artikel-ID, deren Zahl an der letzten Stelle den Wert n+1 hat.",
+    };
+    Object.keys(_aktualisierung).forEach(function (nr) {
+        var alt = window.EdiBedingungen[nr] || {};
+        var neu = {}; Object.keys(alt).forEach(function (k) { neu[k] = alt[k]; });
+        neu.text = _aktualisierung[nr];
+        window.EdiBedingungen[nr] = neu;
+    });
+}
+// --- Ende Aktualisierung ---

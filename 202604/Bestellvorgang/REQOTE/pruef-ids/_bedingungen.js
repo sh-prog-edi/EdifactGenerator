@@ -94,3 +94,25 @@ var reqoteBedingungen = {
 };
 if (typeof window!=='undefined') window.EdiBedingungen = Object.assign(window.EdiBedingungen||{}, reqoteBedingungen);
 if (typeof module!=='undefined') module.exports = reqoteBedingungen;
+
+// --- Aktualisierung aus der AHB-Extraktion (maschinell, nicht von Hand pflegen) ---
+// Wortlaut dieser Bedingungen weicht in der aktuellen AHB-Fassung ab (Fehlerkorrektur
+// oder Lesefehler der früheren Extraktion); die Texte stammen aus der AHB-Extraktion
+// desselben Formatstands und ersetzen den Text oben. Art und Prüflogik bleiben.
+if (typeof window !== 'undefined') {
+    window.EdiBedingungen = window.EdiBedingungen || {};
+    var _aktualisierung = {
+        "29": "Es sind nur die",
+        "50": "Es sind nur die Produkt-Codes erlaubt, die in der Codeliste der Konfigurationen im Kapitel 7 \"Produkte zur Bestellung einer",
+        "53": "wenn der LF der Marktlokation der genannten Lokation im gewünschten",
+        "2066": "Diese SG28 ist so oft zu wiederholen, wie zu den unterschiedlichen Messprodukt-",
+        "2067": "Die SG12 RFF+Z37 Referenz auf ID der Technischen Ressource ist so oft zu wiederholen, bis alle IDs der Technischen Ressourcen",
+    };
+    Object.keys(_aktualisierung).forEach(function (nr) {
+        var alt = window.EdiBedingungen[nr] || {};
+        var neu = {}; Object.keys(alt).forEach(function (k) { neu[k] = alt[k]; });
+        neu.text = _aktualisierung[nr];
+        window.EdiBedingungen[nr] = neu;
+    });
+}
+// --- Ende Aktualisierung ---

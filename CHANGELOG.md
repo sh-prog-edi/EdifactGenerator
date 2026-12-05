@@ -5,6 +5,20 @@ Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschron
 `docs/Pruefid-Abgleich_20260728.md`.
 
 
+- **05.12.2026** – **Bedingungstexte: geänderter Wortlaut wird übernommen.**
+  `werkzeuge/ergaenze_bedingungstexte.py` ergänzte bisher nur fehlende Bedingungen; ein
+  geänderter Wortlaut (Fehlerkorrektur, z. B. UTILMD [292], Änd-ID 27785) kam nie im
+  Katalog an. Neu (Schritt 3): Weicht der AHB-Text wesentlich ab, steht er im Block
+  „Aktualisierung aus der AHB-Extraktion“ am Ende der `_bedingungen.js`; der Block wird bei
+  jedem Lauf neu geschrieben, Art und Prüflogik bleiben. Dazu liest das Werkzeug die
+  Bedingungszellen sauberer: Eine neue Bedingung beginnt nur am Zeilenanfang (bzw. nach
+  einem Satzende), nicht bei jedem „[nn]“ im Text — vorher wurde aus „Bedingungen [266] ∧
+  [479] an der …“ eine falsche Bedingung [479]; bei mehreren Fassungen gewinnt die häufigste.
+  Erster Lauf: 221 Texte in 25 Ordnern, überwiegend Reparaturen alter PDF-Lesefehler
+  (eingestreute Ausdrücke wie „∧ [2061]“, angehängte „X“, „Text im AHB nicht gefunden“ bei
+  PRICAT) und Korrekturfassungen. Liste: `docs/BEDINGUNGSTEXTE_AKTUALISIERUNG_20261205.md`.
+  Regression grün, Referenzlauf conuti unverändert.
+
 - **05.12.2026** – **Dokumentenstand nachgeführt (Einstiegsseite).**
   `_engine/daten/dokumentenstand.js` nennt für FV2610 jetzt die verarbeiteten Fassungen
   vom 19.11.2026: UTILMD AHB Strom 2.2 (PDF 12361), MIG S2.2 (12366), AHB Gas 1.2 (12357),

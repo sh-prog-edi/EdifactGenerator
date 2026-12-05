@@ -757,3 +757,52 @@ if (typeof window !== 'undefined') {
         if (!window.EdiBedingungen[nr]) window.EdiBedingungen[nr] = _nachtrag[nr];
     });
 }
+
+// --- Aktualisierung aus der AHB-Extraktion (maschinell, nicht von Hand pflegen) ---
+// Wortlaut dieser Bedingungen weicht in der aktuellen AHB-Fassung ab (Fehlerkorrektur
+// oder Lesefehler der früheren Extraktion); die Texte stammen aus der AHB-Extraktion
+// desselben Formatstands und ersetzen den Text oben. Art und Prüflogik bleiben.
+if (typeof window !== 'undefined') {
+    window.EdiBedingungen = window.EdiBedingungen || {};
+    var _aktualisierung = {
+        "51": "Wenn die Marktlokations-ID im SG8 RFF+Z18 derselben SG8 SEQ+Z98 (Informative Daten der Marktlokation) mit derselben Zeitraum-ID im DE1050 nicht auf ein SG8 SEQ+Z78 (Referenz auf die Lokationsbündelstruktur) verweist, welches im SG8 RFF+Z31 (Referenz auf die Lokationsbündelstruktur) den Code der Lokationsbündelstruktur mit der ID 9992 00000 001 8 (Verbrauch ohne Messlokation (Pauschal)) vorhanden ist",
+        "67": "Wenn in keinem SG8 SEQ+Z79 (Bestandteil eine Produktpakets) CCI+Z66/CAV+ZH9 (Produkteigenschaft/ Code der Produkteigenschaft) der Code 9991000002933 (Marktlokation soll als ruhende Marktlokation zu einer Marktlokation „Kundenanlage“ nach §20 Abs. 1d EnWG (welche in diesem Fall neu auszuprägen ist), hinzugefügt werden (Bildung) vorhanden ist.",
+        "77": "Wenn SG8 SEQ+Z03 (Zähleinrichtungsdaten) CAV+Z30 (Identifikation/Nummer des Gerätes) nicht vorhanden",
+        "78": "Wenn SG4 STS+7++E02 (Transaktionsgrund: Einzug in Neuanlage) nicht vorhanden",
+        "151": "Wenn bei der Bestellung ein Messprodukt der Codeliste der Konfigurationen aus dem Kapitel 4.4 mit dem Ü̈bertragungsweg \"aus dem SMGW\" bestellt wurde. Der Empfänger der Werte kann dadurch seine Firewall genau Konfigurieren",
+        "198": "Wenn SG4 STS+7++E03(Transaktionsgrund: Wechsel) vorhanden",
+        "209": "Wenn im selben Segment im DE2379 der Code 303 vorhanden ist",
+        "272": "Wenn im selben Segment im DE2379 der Code 106 vorhanden ist",
+        "276": "Zulässig sind ausschließlich Codes aus der Spalte „Code“ der Codeliste der Verwendungszwecke (Kapitel 2), sofern in derselben Zeile sowohl in der Spalte „Lokation/Tranche“ als auch in der Spalte „Verwendbar für Marktrolle/ÜNB“ jeweils ein „X“ gesetzt ist und die Aussagen der Spalte „Erläuterung“ zur im DE7140 genannten Produkt-Code desselben PIA passen",
+        "292": "Es sind nur die Produkt-Codes erlaubt, die in der Codeliste der Konfigurationen im Kapitel 6.1 \"Produkte zur Anmeldung einer Zuordnung des LFN (UTILMD)\", durch Nennung des Prüfidentifikators für diesen Anwendungsfall gekennzeichnet sind",
+        "328": "Wenn die Marktlokation stillgelegt wird",
+        "346": "Wenn SG10 CCI+++E13 (Zählertyp) CAV+MME (moderne Messeinrichtung nach MsbG) in dieser SG8 vorhanden",
+        "356": "Wenn SG4 STS+E01++A50 (Status der Antwort) vorhanden",
+        "363": "Wenn SG4 STS+E01++A50 (Status der Antwort) vorhanden",
+        "367": "Wenn SG4 STS+E01++A05/ A14 (Status der Antwort) vorhanden",
+        "402": "Wenn in derselben SG8 (OBIS-Daten der Zähleinrichtung / Smartmeter-Gateway) eine OBIS-Kennzahl der Werteart \"Zählerstand\" im PIA+5 vorhanden",
+        "471": "Wenn im selben SG6 RFF+Z49/ Z53 (Verwendungszeitraum der Daten: Gültige Daten/ Keine Daten) im DE1156 (Zeitraum-ID) eine Zeitraum ID genannt ist, die kleiner ist als in einem anderen SG6 RFF+Z49/ Z53 (Verwendungszeitraum der Daten: Gültige Daten/ Keine Daten) DE1156 (Zeitraum-ID)",
+        "516": "Hinweis: Es ist der Änderungszeitpunkt anzugeben an dem das Zuordnungsende des NBA und der Zuordnungsbeginn des NBN zu einer Marktlokation fallen",
+        "560": "Hinweis: Dies entspricht dem Geschäftsvorfall A",
+        "561": "Hinweis: Dies entspricht dem Geschäftsvorfall B",
+        "572": "Hinweis: Kundenname aus Anmeldung Lieferant neu",
+        "618": "Hinweis: Bisheriges Datum des MSBA. Sollte der MSBN ein abweichendes Datum verwenden wollen, so teilt er das neue Datum mit einer Stammdatenänderung mit",
+        "640": "Hinweis: Wenn Antwort auf Aktivierung",
+        "686": "Hinweis: Zu verwenden bei der Abmeldung der Übergangsversorgung.",
+        "695": "Hinweis: Verwendung, wenn Rolle LF einem Unternehmen NB zugeordnet ist",
+        "715": "Hinweis: Dieser Transaktionsgrund darf für die betroffene Lokation nur angewendet werden, wenn zuvor vom LF eine Anfrage Abr.-Daten BK-Abr. in die Vergangenheit erfolgte oder eine Korrektur zuvor mit dem LF bilateral abgestimmt wurde (darunter fällt auch eine vom LF bestätigte rückwirkende E/G)",
+        "2001": "Segmentgruppe ist mindestens zweimal je SG4 IDE+24 (Vorgang) anzugeben",
+        "2006": "Segmentgruppe ist genau einmal für jede SG8 SEQ+Z01 (Daten der Marktlokation) anzugeben, bei der die Bedingung [199] an der Segmentgruppe erfüllt ist. Dabei ist die selbe Zeitraum-ID im nachfolgenden SEQ DE1050 anzugeben",
+        "2007": "Segmentgruppe ist genau einmal für jede SG8 SEQ+Z01 (Daten der Marktlokation) anzugeben, bei der die Bedingungen [199] an der Segmentgruppe erfüllt ist. Dabei ist die selbe Zeitraum-ID im nachfolgenden SEQ DE1050 anzugeben",
+        "2008": "Segmentgruppe ist genau einmal für jede SG8 SEQ+Z01 (Daten der Marktlokation) anzugeben, bei der die Bedingung [89] an der Segmentgruppe erfüllt ist. Dabei ist die selbe Zeitraum-ID im nachfolgenden SEQ DE1050 anzugeben",
+        "2009": "Segmentgruppe ist genau einmal für jede SG8 SEQ+Z01 (Daten der Marktlokation) anzugeben, bei der die Bedingungen [89] an der Segmentgruppe erfüllt ist. Dabei ist die selbe Zeitraum-ID im nachfolgenden SEQ DE1050 anzugeben",
+        "2018": "Segmentgruppe ist genau einmal für jede SG8 SEQ+Z01 (Daten der Marktlokation) anzugeben, bei der die Bedingungen [266] an der Segmentgruppe erfüllt ist. Dabei ist die selbe Zeitraum-ID im nachfolgenden SEQ DE1050 anzugeben",
+    };
+    Object.keys(_aktualisierung).forEach(function (nr) {
+        var alt = window.EdiBedingungen[nr] || {};
+        var neu = {}; Object.keys(alt).forEach(function (k) { neu[k] = alt[k]; });
+        neu.text = _aktualisierung[nr];
+        window.EdiBedingungen[nr] = neu;
+    });
+}
+// --- Ende Aktualisierung ---

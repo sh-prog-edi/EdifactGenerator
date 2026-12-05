@@ -173,3 +173,23 @@ var msconsBedingungen = {
 };
 if (typeof window!=='undefined') window.EdiBedingungen = Object.assign(window.EdiBedingungen||{}, msconsBedingungen);
 if (typeof module!=='undefined') module.exports = msconsBedingungen;
+
+// --- Aktualisierung aus der AHB-Extraktion (maschinell, nicht von Hand pflegen) ---
+// Wortlaut dieser Bedingungen weicht in der aktuellen AHB-Fassung ab (Fehlerkorrektur
+// oder Lesefehler der früheren Extraktion); die Texte stammen aus der AHB-Extraktion
+// desselben Formatstands und ersetzen den Text oben. Art und Prüflogik bleiben.
+if (typeof window !== 'undefined') {
+    window.EdiBedingungen = window.EdiBedingungen || {};
+    var _aktualisierung = {
+        "127": "wenn ein Korrekturgrund anzugeben ist [541] Hinweis: Ein Korrekturgrund ist anzugeben, wenn: 1. ein bereits an den MP übermittelter vorläufiger Wert nach Stornierung durch einen Ersatzwert ersetzt wird, oder 2. ein bereits an den MP übermittelter Ersatzwert nach Stornierung durch einen Ersatzwert ersetzt wird, oder 3. ein bereits an den MP übermittelter wahrer Wert nach Stornierung durch einen Ersatzwert ersetzt wird, oder 4. ein bereits an den MP übermittelter wahrer Wert nach Stornierung durch einen wahren Wert ersetzt wird.",
+        "492": "wenn MP-ID in NAD+MR aus Sparte Strom",
+        "581": "Hinweis: Wenn es sich um die Übermittlung des Monatsmaximum gemäß WiM handelt.",
+    };
+    Object.keys(_aktualisierung).forEach(function (nr) {
+        var alt = window.EdiBedingungen[nr] || {};
+        var neu = {}; Object.keys(alt).forEach(function (k) { neu[k] = alt[k]; });
+        neu.text = _aktualisierung[nr];
+        window.EdiBedingungen[nr] = neu;
+    });
+}
+// --- Ende Aktualisierung ---

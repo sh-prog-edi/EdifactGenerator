@@ -157,3 +157,22 @@ var iftstaBedingungen = {
 };
 if (typeof window!=='undefined') window.EdiBedingungen = Object.assign(window.EdiBedingungen||{}, iftstaBedingungen);
 if (typeof module!=='undefined') module.exports = iftstaBedingungen;
+
+// --- Aktualisierung aus der AHB-Extraktion (maschinell, nicht von Hand pflegen) ---
+// Wortlaut dieser Bedingungen weicht in der aktuellen AHB-Fassung ab (Fehlerkorrektur
+// oder Lesefehler der früheren Extraktion); die Texte stammen aus der AHB-Extraktion
+// desselben Formatstands und ersetzen den Text oben. Art und Prüflogik bleiben.
+if (typeof window !== 'undefined') {
+    window.EdiBedingungen = window.EdiBedingungen || {};
+    var _aktualisierung = {
+        "155": "Wenn dieser Anwendungsfall im Rahmen des Use-Cases \"Messlokationsänderung vom NB an MSB\" oder \"Messlokationsänderung vom LF an MSB\" der Anwendungshilfe \"Prozesse zur Änderung der Technik an Lokationen\" oder der WiM verwendet wird.",
+        "538": "Hinweis: An dieser Stelle wird der Code aus dem EBD übermittelt",
+    };
+    Object.keys(_aktualisierung).forEach(function (nr) {
+        var alt = window.EdiBedingungen[nr] || {};
+        var neu = {}; Object.keys(alt).forEach(function (k) { neu[k] = alt[k]; });
+        neu.text = _aktualisierung[nr];
+        window.EdiBedingungen[nr] = neu;
+    });
+}
+// --- Ende Aktualisierung ---

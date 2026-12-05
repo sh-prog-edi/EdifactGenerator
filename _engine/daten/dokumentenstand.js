@@ -113,7 +113,7 @@ var EdiDokumentenstand = {
     { id: "27454", stand: "202610", dok: "UTILMD AHB Strom 2.2", datum: "19.11.2026", eingearbeitet: true,
       kurz: "Ein weiterer Code für denselben Zweck (iMS-Rollout) — mit 27453 zusammen eingearbeitet." },
     { id: "27785", stand: "202610", dok: "UTILMD AHB Strom 2.2", datum: "19.11.2026", eingearbeitet: true,
-      kurz: "Diverse Anwendungsfaelle: Kapitelbezeichnung der Codeliste der Konfigurationen richtiggestellt. Redaktionell. Eingearbeitet in der Formularstruktur (Bedingungstext [292] am Feld, 05.12.2026); der Bedingungskatalog _bedingungen.js führt noch den alten Wortlaut." },
+      kurz: "Diverse Anwendungsfaelle: Kapitelbezeichnung der Codeliste der Konfigurationen richtiggestellt. Redaktionell. Eingearbeitet in der Formularstruktur (Bedingungstext [292] am Feld, 05.12.2026); seit 05.12.2026 auch im Bedingungskatalog (Aktualisierungsblock der _bedingungen.js)." },
     { id: "27786", stand: "202610", dok: "UTILMD AHB Strom 2.2", datum: "19.11.2026", eingearbeitet: false,
       kurz: "SG4 Vorgangs-Identifikation: Angabe einer Zeitraum-ID. Beruehrt die Zeitscheiben-Datenschicht — bei der Uebernahme den Zeitscheiben-Schutz der Pipeline beachten." },
     { id: "27562", stand: "202610", dok: "UTILMD MIG Strom S2.2", datum: "19.11.2026", eingearbeitet: false,

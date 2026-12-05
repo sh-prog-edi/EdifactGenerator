@@ -52,24 +52,65 @@ if (typeof window !== 'undefined') {
 """
 
 
+RE_ZEILENKOPF = re.compile(r"^\[(\d+[A-Za-z]?|UB\d+)\]\s*(.*)$")
+
+
+def zerlege_bedingungen(roh: str) -> list[tuple[str, str]]:
+    """Zerlegt den Inhalt einer AHB-Bedingungszelle in (Nummer, Text).
+
+    Eine neue Bedingung beginnt nur dort, wo eine Zeile mit „[nn]" anfängt — nicht bei
+    jedem „[nn]" im Fließtext. Sonst wird ein Verweis wie „… bei der die Bedingungen
+    [266] ∧ [479] an der Segmentgruppe erfüllt ist" (UTILMD [2010]) zu einer eigenen,
+    falschen Bedingung [479] mit dem Rest des Satzes als Text. Ebenfalls kein Neubeginn:
+    auf die Nummer folgt ein Operator (∧ ∨ ⊻), oder die Vorzeile endet mit „Bedingung(en)".
+    """
+    roh = roh or ""
+    # Einige Lesepfade (verschachteltes Tabellenlayout, z. B. REQOTE) liefern die Zelle
+    # ohne Zeilenumbrüche: „[26] Wenn … angegeben ist. [2068] Diese SG27 …". Dort beginnt
+    # eine neue Bedingung nach einem Satzende.
+    if "\n" not in roh.strip():
+        roh = re.sub(r"(?<=[.!?\"“”)])\s+(?=\[(?:\d+[A-Za-z]?|UB\d+)\]\s)", "\n", roh)
+    eintraege: list[list[str]] = []
+    vorzeile = ""
+    for zeile in roh.splitlines():
+        z = zeile.strip()
+        if not z:
+            vorzeile = ""
+            continue
+        kopf = RE_ZEILENKOPF.match(z)
+        neu_beginn = bool(kopf) and not re.match(r"^[∧∨⊻]", kopf.group(2)) \
+            and not re.search(r"Bedingung(en)?$", vorzeile)
+        if neu_beginn:
+            eintraege.append([kopf.group(1), kopf.group(2)])
+        elif eintraege:
+            eintraege[-1][1] += " " + z
+        vorzeile = z
+    return [(nr, " ".join(text.split())) for nr, text in eintraege if text.strip()]
+
+
 def texte_aus_ahbdaten(pruefids: list[str], formatstand: str) -> dict[str, str]:
-    """Sammelt Bedingungstexte aus den extrahierten AHB-Daten der Prüf-IDs."""
+    """Sammelt Bedingungstexte aus den extrahierten AHB-Daten der Prüf-IDs.
+
+    Dieselbe Bedingung steht in vielen Zeilen. Gewählt wird die häufigste Fassung
+    (Konsens), bei Gleichstand die längere — so setzen sich einzelne Lesefehler einer
+    Zelle (abgeschnitten, Seitenumbruch) nicht durch.
+    """
+    from collections import Counter
     quelle = AHBDATEN[formatstand]
-    texte: dict[str, str] = {}
+    zaehler: dict[str, Counter] = {}
     for pruefi in pruefids:
         datei = quelle / f"{pruefi}.json"
         if not datei.exists():
             continue
         daten = json.loads(datei.read_text(encoding="utf-8"))
+        gesehen: set[tuple[str, str]] = set()
         for zeile in daten["lines"]:
-            roh = zeile.get("conditions") or ""
-            if not roh:
-                continue
-            for nr, text in RE_BEDINGUNG.findall(roh):
-                text = " ".join(text.split())
-                if text and (nr not in texte or len(text) > len(texte[nr])):
-                    texte[nr] = text
-    return texte
+            for nr, text in zerlege_bedingungen(zeile.get("conditions") or ""):
+                if (nr, text) in gesehen:
+                    continue
+                gesehen.add((nr, text))
+                zaehler.setdefault(nr, Counter())[text] += 1
+    return {nr: max(c.items(), key=lambda kv: (kv[1], len(kv[0])))[0] for nr, c in zaehler.items()}
 
 
 def vorhandene_nummern(bed_datei: Path) -> set[str]:
@@ -89,6 +130,53 @@ def vorhandene_nummern(bed_datei: Path) -> set[str]:
         return set(json.loads(ergebnis.stdout))
     except json.JSONDecodeError:
         return set()
+
+
+def vorhandene_texte(js_text: str) -> dict[str, str]:
+    """Texte aller Bedingungen, wie die Seite sie sieht (window.EdiBedingungen)."""
+    import tempfile
+    with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as tmp:
+        tmp.write(js_text)
+        pfad = tmp.name
+    try:
+        ergebnis = subprocess.run(
+            ["node", "-e", f"""
+                global.window = {{}};
+                require({json.dumps(pfad)});
+                const b = global.window.EdiBedingungen || {{}};
+                const o = {{}};
+                for (const k of Object.keys(b)) if (b[k] && typeof b[k].text === 'string') o[k] = b[k].text;
+                process.stdout.write(JSON.stringify(o));"""],
+            capture_output=True, text=True,
+        )
+    finally:
+        os.unlink(pfad)
+    try:
+        return json.loads(ergebnis.stdout or "{}")
+    except json.JSONDecodeError:
+        return {}
+
+
+def wesentlich_anders(alt: str, neu: str) -> bool:
+    """Unterscheiden sich zwei Texte über Leerraum, Trennstriche, Groß-/Kleinschreibung
+    und einen Schlusspunkt hinaus?"""
+    norm = lambda s: re.sub(r"[\s\-‐.]+", "", s or "").lower()
+    return norm(alt) != norm(neu)
+
+
+def plausibel(neu: str) -> bool:
+    """Grobe Plausibilität eines gelesenen Textes, bevor er einen vorhandenen ersetzt."""
+    if len(neu) < 12:
+        return False
+    if re.match(r"^[∧∨⊻\])]", neu):                      # beginnt mitten im Ausdruck
+        return False
+    if re.search(r"\[\d+[A-Za-z]?\]\s*$", neu):          # endet auf einen Verweis
+        return False
+    return True
+
+
+AKT_ANFANG = "// --- Aktualisierung aus der AHB-Extraktion (maschinell, nicht von Hand pflegen) ---"
+AKT_ENDE = "// --- Ende Aktualisierung ---"
 
 
 def referenzierte_nummern(meta_datei: Path) -> set[str]:
@@ -140,21 +228,71 @@ def bearbeite_ordner(ordner: Path, formatstand: str) -> dict:
         bed_datei.write_text(inhalt, encoding="utf-8")
         bericht["bruecke"] = True
 
-    # 2. Fehlende Texte aus den AHB-Daten nachtragen
-    vorhanden = vorhandene_nummern(bed_datei)
-    referenzen = referenzierte_nummern(meta_datei)
-    fehlend = sorted(referenzen - vorhanden, key=lambda x: (len(x), x))
-    if not fehlend:
-        return bericht
-
     # Prüf-IDs des Ordners aus der Formular-Meta (die Regel-Einzeldateien <PID>.js
     # existieren seit dem Feldauswahl-Umbau nicht mehr).
     meta_treffer = re.search(r"var \w+ = (\{.*\});", meta_datei.read_text(encoding="utf-8"), re.S)
     pruefids = sorted(json.loads(meta_treffer.group(1)).keys()) if meta_treffer else []
     texte = texte_aus_ahbdaten(pruefids, formatstand)
+
+    # 2. Fehlende Texte aus den AHB-Daten nachtragen
+    vorhanden = vorhandene_nummern(bed_datei)
+    referenzen = referenzierte_nummern(meta_datei)
+    fehlend = sorted(referenzen - vorhanden, key=lambda x: (len(x), x))
     nachtrag = {nr: texte[nr] for nr in fehlend if nr in texte}
-    if not nachtrag:
-        return bericht
+    if nachtrag:
+        inhalt = schreibe_nachtrag(bed_datei, inhalt, nachtrag)
+        bericht["ergaenzt"] = sorted(nachtrag)
+        bericht["ohne_text"] = sorted(set(fehlend) - set(nachtrag))
+
+    # 3. Geänderte Texte übernehmen. Bisher kamen nur FEHLENDE Bedingungen hinzu; eine
+    # Fehlerkorrektur, die den Wortlaut einer vorhandenen Bedingung ändert (z. B. UTILMD
+    # [292], Änd-ID 27785), erreichte den Katalog nie. Der Block wird bei jedem Lauf
+    # vollständig neu geschrieben (Grundlage: die Datei OHNE diesen Block).
+    bericht["aktualisiert"] = schreibe_aktualisierung(bed_datei, inhalt, texte)
+    return bericht
+
+
+def schreibe_aktualisierung(bed_datei: Path, inhalt: str, texte: dict[str, str]) -> list[str]:
+    i, j = inhalt.find(AKT_ANFANG), inhalt.find(AKT_ENDE)
+    basis = (inhalt[:i].rstrip() + "\n" + inhalt[j + len(AKT_ENDE):].lstrip()) if i >= 0 and j > i else inhalt
+    basis_texte = vorhandene_texte(basis)
+    neu = {nr: text for nr, text in texte.items()
+           if nr in basis_texte and wesentlich_anders(basis_texte[nr], text) and plausibel(text)}
+    if not neu:
+        ergebnis = basis.rstrip() + "\n"
+    else:
+        zeilen = [
+            "", AKT_ANFANG,
+            "// Wortlaut dieser Bedingungen weicht in der aktuellen AHB-Fassung ab (Fehlerkorrektur",
+            "// oder Lesefehler der früheren Extraktion); die Texte stammen aus der AHB-Extraktion",
+            "// desselben Formatstands und ersetzen den Text oben. Art und Prüflogik bleiben.",
+            "if (typeof window !== 'undefined') {",
+            "    window.EdiBedingungen = window.EdiBedingungen || {};",
+            "    var _aktualisierung = {",
+        ]
+        for nr, text in sorted(neu.items(), key=lambda x: (len(x[0]), x[0])):
+            zeilen.append(f"        {json.dumps(nr)}: {json.dumps(text, ensure_ascii=False)},")
+        zeilen += [
+            "    };",
+            "    Object.keys(_aktualisierung).forEach(function (nr) {",
+            "        var alt = window.EdiBedingungen[nr] || {};",
+            "        var neu = {}; Object.keys(alt).forEach(function (k) { neu[k] = alt[k]; });",
+            "        neu.text = _aktualisierung[nr];",
+            "        window.EdiBedingungen[nr] = neu;",
+            "    });",
+            "}",
+            AKT_ENDE, "",
+        ]
+        ergebnis = basis.rstrip() + "\n" + "\n".join(zeilen)
+    if ergebnis != inhalt:
+        bed_datei.write_text(ergebnis, encoding="utf-8")
+    return sorted(neu, key=lambda x: (len(x), x))
+
+
+def schreibe_nachtrag(bed_datei: Path, inhalt: str, nachtrag: dict[str, str]) -> str:
+    # Ein vorhandener Aktualisierungsblock bleibt am Dateiende; der Nachtrag kommt davor.
+    i = inhalt.find(AKT_ANFANG)
+    kopf, fuss = (inhalt[:i], inhalt[i:]) if i >= 0 else (inhalt, "")
 
     zeilen = [
         "",
@@ -176,10 +314,9 @@ def bearbeite_ordner(ordner: Path, formatstand: str) -> dict:
         "}",
         "",
     ]
-    bed_datei.write_text(inhalt.rstrip() + "\n" + "\n".join(zeilen), encoding="utf-8")
-    bericht["ergaenzt"] = sorted(nachtrag)
-    bericht["ohne_text"] = sorted(set(fehlend) - set(nachtrag))
-    return bericht
+    neu_inhalt = kopf.rstrip() + "\n" + "\n".join(zeilen) + ("\n" + fuss if fuss else "")
+    bed_datei.write_text(neu_inhalt, encoding="utf-8")
+    return neu_inhalt
 
 
 if __name__ == "__main__":
@@ -187,10 +324,11 @@ if __name__ == "__main__":
     for formatstand in ("202604", "202610"):
         for ordner in sorted((GENERATOR / formatstand).rglob("pruef-ids")):
             b = bearbeite_ordner(ordner, formatstand)
-            if b["bruecke"] or b["ergaenzt"]:
+            if b["bruecke"] or b["ergaenzt"] or b.get("aktualisiert"):
                 berichte.append(b)
                 print(f"{b['ordner']:56s} Brücke={'ja' if b['bruecke'] else '--'} "
-                      f"ergänzt={len(b['ergaenzt']):3d} ohne Text={len(b.get('ohne_text', []))}")
+                      f"ergänzt={len(b['ergaenzt']):3d} ohne Text={len(b.get('ohne_text', [])):2d} "
+                      f"aktualisiert={len(b.get('aktualisiert', [])):3d}")
     Path("protokoll_bedingungstexte.json").write_text(
         json.dumps(berichte, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"\n{len(berichte)} Dateien angepasst")
