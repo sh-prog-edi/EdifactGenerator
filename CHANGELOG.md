@@ -5,6 +5,13 @@ Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschron
 `docs/Pruefid-Abgleich_20260728.md`.
 
 
+- **05.12.2026** – **IMD: Freitext DE7008 und Beschreibungsformat DE7077.** Befund aus
+  dem Referenzlauf conuti (PRICAT 27002): `IMD+F++:::Einbau kME / rLM` meldete der
+  Validator als „Wert an Komponente 4 ohne beschriebenes Datenelement" — der Decoder
+  kannte DE7008 (4. Komponente von C273) nicht. Der Generator schrieb `IMD++<7081>+<7009>'`
+  und ließ DE7077 und den Freitext weg. Beides ergänzt. Regression grün (Golden betrifft
+  nur UTILMD; IMD-Formate laufen in der vollen Browser-Regression).
+
 - **05.12.2026** – **Validator: NAD+MS/MR mehrfach, wenn das AHB es vorsieht.** Befund
   aus dem Referenzlauf conuti (INSRPT 23001): Das AHB führt neben der MP-ID des Absenders
   (SG2) den „Ansprechpartner beim Nachrichtenabsender" erneut als NAD+MS (SG5, Muss); der

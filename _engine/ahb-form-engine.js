@@ -1071,9 +1071,13 @@
         return;
       }
       case "IMD": {
-        const c72 = g("7081"), c73 = g("7009");
-        if (!c72 && !c73) { if (pflicht) errors.push(`IMD (${inst.section || ""}): Code wählen.`); return; }
-        out.push(`IMD++${c72 || ""}${c73 ? "+" + c73 : ""}'`); return;
+        // IMD+7077+C272(7081)+C273(7009:1131:3055:7008). Bisher fehlten DE7077
+        // (Beschreibungsformat C/F/X) und der Freitext DE7008 — eine PRICAT-Position
+        // mit „IMD+F++:::Einbau kME / rLM" ließ sich nicht erzeugen.
+        const fmt = g("7077"), c72 = g("7081"), c73 = g("7009"), txt = g("7008");
+        if (!c72 && !c73 && !txt) { if (pflicht) errors.push(`IMD (${inst.section || ""}): Code wählen.`); return; }
+        const c273 = (c73 || "") + (txt ? ":::" + edi(txt) : "");
+        out.push(`IMD+${fmt || ""}+${c72 || ""}${c273 ? "+" + c273 : ""}'`); return;
       }
       case "FTX": {
         const q = g("4451"), txt = g("4440"), c1131 = g("1131");
