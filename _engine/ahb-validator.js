@@ -806,8 +806,15 @@
       // nicht an, fehlende Muss-Segmente aktiver Gruppen schon.
       const blockVon = new Array(instanzen.length).fill(-1);
       let blockId = -1, prevSg = "__";
+      // Ein Block ist EINE Segmentgruppe: Er beginnt beim Wechsel der Gruppe und
+      // zusätzlich bei jedem Segment, das einen eigenen Gruppenstatus (sgExpr)
+      // trägt — das ist im AHB das gruppeneröffnende Segment (11 869 von 11 870
+      // Fällen). Ohne diese Trennung bildeten aufeinanderfolgende Gruppen gleicher
+      // Nummer einen gemeinsamen Block: In UTILMD 55074 war SG8 SEQ+Z15 (Tranche,
+      // „Muss [2307]") mit der vorhandenen SG8 SEQ+Z02 verschmolzen, und der
+      // Validator verlangte RFF+Z20 auch ohne Tranche (Referenzlauf conuti 05.12.2026).
       instanzen.forEach((inst, idx) => {
-        if (inst.sg !== prevSg) { blockId++; prevSg = inst.sg; }
+        if (inst.sg !== prevSg || (inst.sg && inst.sgExpr)) { blockId++; prevSg = inst.sg; }
         blockVon[idx] = blockId;
       });
       const aktiveBloecke = new Set();

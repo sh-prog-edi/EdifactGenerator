@@ -5,6 +5,14 @@ Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschron
 `docs/Pruefid-Abgleich_20260728.md`.
 
 
+- **05.12.2026** – **Validator: jede Segmentgruppe ist ein eigener Block.** Der
+  AHB-Validator fasste aufeinanderfolgende Gruppen gleicher Nummer zu einem Block
+  zusammen (z. B. SG8 SEQ+Z02 und SG8 SEQ+Z15 „Tranche"). War eine davon in der
+  Nachricht, galten die Muss-Segmente aller als verlangt — Fehlalarme wie „Fehlendes
+  Muss-Segment RFF+Z20" ohne Tranche. Jetzt beginnt ein Block auch bei jedem Segment mit
+  eigenem Gruppenstatus. Referenzlauf conuti: Fehler-Befunde FV2604 44 → 25, FV2610
+  48 → 35; Selbstvalidierung UTILMD 130/105/130/107 → 103/89/103/90 Befunde. Regression grün.
+
 - **05.12.2026** – **Referenz-Testsuite mit öffentlichen Testnachrichten.**
   `scripts/referenz_validierung.js` ersetzt die Platzhalter `{{date}}`/`{{time}}` im UNB,
   wie sie die Testsammlung conuti-gmbh/maco-edi-testfiles verwendet (sonst ein

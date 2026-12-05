@@ -51,6 +51,9 @@ Nachrichten liegen je Formatstand und Prüf-ID unter `inbound/v<Formatstand>/<fo
   `$env:EDIGEN_REFERENZEN="E:\EdiGen\referenznachrichten\conuti\inbound\v202610"; node scripts/referenz_validierung.js`
 - Erster Lauf (05.12.2026): FV2604 516/517 erkannt, 483 fehlerfrei, 44 Fehler-Befunde;
   FV2610 372/372 erkannt, 346 fehlerfrei, 48 Fehler-Befunde.
+- Nach Korrektur der Gruppenblöcke im Validator (05.12.2026): FV2604 497 fehlerfrei,
+  25 Fehler-Befunde; FV2610 349 fehlerfrei, 35 Fehler-Befunde. Weggefallen sind nur
+  Fehlalarme (Pflichtsegmente bedingter Gruppen, die in der Nachricht nicht vorkommen).
 
 ## Vertraulichkeit — Ablage strikt außerhalb des Repositorys
 
