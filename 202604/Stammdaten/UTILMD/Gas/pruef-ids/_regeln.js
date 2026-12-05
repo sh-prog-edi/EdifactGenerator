@@ -491,9 +491,13 @@ const ahbRulesByPrufId = {
      {
       "v": "ZT5",
       "t": "ZT5 - Ende wegen Kündigung durch Kunde/LFN"
+     },
+     {
+      "v": "ZZD",
+      "t": "ZZD - Übergangsversorgung"
      }
     ],
-    "ahbExpr": "Muss [2061] · Codes: Z41 [510]",
+    "ahbExpr": "Muss [2061] · Codes: Z41 [510], ZZD [511]",
     "rule": "AHB: Muss [2061]"
    }
   ]
@@ -606,9 +610,13 @@ const ahbRulesByPrufId = {
      {
       "v": "ZT5",
       "t": "ZT5 - Ende wegen Kündigung durch Kunde/LFN"
+     },
+     {
+      "v": "ZZD",
+      "t": "ZZD - Übergangsversorgung"
      }
     ],
-    "ahbExpr": "Muss [2061]",
+    "ahbExpr": "Muss [2061] · Codes: ZZD [511]",
     "rule": "AHB: Muss [2061]"
    }
   ]
@@ -701,9 +709,13 @@ const ahbRulesByPrufId = {
      {
       "v": "ZT5",
       "t": "ZT5 - Ende wegen Kündigung durch Kunde/LFN"
+     },
+     {
+      "v": "ZZD",
+      "t": "ZZD - Übergangsversorgung"
      }
     ],
-    "ahbExpr": "Muss [2061]",
+    "ahbExpr": "Muss [2061] · Codes: ZZD [511]",
     "rule": "AHB: Muss [2061]"
    }
   ]
@@ -1242,7 +1254,7 @@ const ahbRulesByPrufId = {
      },
      {
       "v": "Z02",
-      "t": "Z02 - Kündigung Lieferantenrahmenvertra g"
+      "t": "Z02 - Kündigung Lieferantenrahmenvertrag"
      },
      {
       "v": "Z36",
@@ -1262,7 +1274,7 @@ const ahbRulesByPrufId = {
      },
      {
       "v": "ZC7",
-      "t": "ZC7 - EoG aufgrund Erlöschen der Zuordnungsermächtigun g"
+      "t": "ZC7 - EoG aufgrund Erlöschen der Zuordnungsermächtigung"
      },
      {
       "v": "ZT6",
@@ -1271,9 +1283,13 @@ const ahbRulesByPrufId = {
      {
       "v": "ZT7",
       "t": "ZT7 - EoG wegen Kündigung durch Kunde/LFN"
+     },
+     {
+      "v": "ZZD",
+      "t": "ZZD - Übergangsversorgung"
      }
     ],
-    "ahbExpr": "Muss [2061] · Codes: E06 [502]",
+    "ahbExpr": "Muss [2061] · Codes: E06 [502], ZZD [505]",
     "rule": "AHB: Muss [2061]"
    },
    {
@@ -1419,7 +1435,7 @@ const ahbRulesByPrufId = {
      },
      {
       "v": "Z02",
-      "t": "Z02 - Kündigung Lieferantenrahmenvertra g"
+      "t": "Z02 - Kündigung Lieferantenrahmenvertrag"
      },
      {
       "v": "Z36",
@@ -1439,7 +1455,7 @@ const ahbRulesByPrufId = {
      },
      {
       "v": "ZC7",
-      "t": "ZC7 - EoG aufgrund Erlöschen der Zuordnungsermächtigun g"
+      "t": "ZC7 - EoG aufgrund Erlöschen der Zuordnungsermächtigung"
      },
      {
       "v": "ZT6",
@@ -1448,9 +1464,13 @@ const ahbRulesByPrufId = {
      {
       "v": "ZT7",
       "t": "ZT7 - EoG wegen Kündigung durch Kunde/LFN"
+     },
+     {
+      "v": "ZZD",
+      "t": "ZZD - Übergangsversorgung"
      }
     ],
-    "ahbExpr": "Muss [2061] · Codes: E06 [502]",
+    "ahbExpr": "Muss [2061] · Codes: E06 [502], ZZD [505]",
     "rule": "AHB: Muss [2061]"
    },
    {
@@ -1576,7 +1596,7 @@ const ahbRulesByPrufId = {
      },
      {
       "v": "Z02",
-      "t": "Z02 - Kündigung Lieferantenrahmenvertra g"
+      "t": "Z02 - Kündigung Lieferantenrahmenvertrag"
      },
      {
       "v": "Z36",
@@ -1596,7 +1616,7 @@ const ahbRulesByPrufId = {
      },
      {
       "v": "ZC7",
-      "t": "ZC7 - EoG aufgrund Erlöschen der Zuordnungsermächtigun g"
+      "t": "ZC7 - EoG aufgrund Erlöschen der Zuordnungsermächtigung"
      },
      {
       "v": "ZT6",
@@ -1605,9 +1625,13 @@ const ahbRulesByPrufId = {
      {
       "v": "ZT7",
       "t": "ZT7 - EoG wegen Kündigung durch Kunde/LFN"
+     },
+     {
+      "v": "ZZD",
+      "t": "ZZD - Übergangsversorgung"
      }
     ],
-    "ahbExpr": "Muss [2061] · Codes: E06 [502]",
+    "ahbExpr": "Muss [2061] · Codes: E06 [502], ZZD [505]",
     "rule": "AHB: Muss [2061]"
    }
   ]
@@ -1664,7 +1688,7 @@ const ahbRulesByPrufId = {
     "id": "LOC_172",
     "name": "SG5 LOC+172: Meldepunkt (Marktlokations-ID/Zählpunkt)",
     "status": "Muss-bedingt",
-    "ahbExpr": "[165] ∧ [2061] ∧ ([583] ∨ [584])",
+    "ahbExpr": "Muss [2061] ∧ [328] ∧ [583] Soll [333] ∧ [165] ∧ [2061] ∧ ([583] ∨ [584])",
     "bedingungen": [
      "2061",
      "2284",

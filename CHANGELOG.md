@@ -5,6 +5,19 @@ Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschron
 `docs/Pruefid-Abgleich_20260728.md`.
 
 
+- **05.12.2026** – **AHB/EBD: jüngste Fassung = höchste fileId.** `extrahiere_alle.py` und
+  `ebd_docx_leser.py` wählten nach dem Stand-Datum im Dateinamen und übersahen
+  Fehlerkorrekturen, die vor Gültigkeitsbeginn erscheinen (ihr Stand-Datum ist älter als
+  das der Originalfassung). Jetzt gilt dieselbe Regel wie für die MIG (`spiegel.py`).
+  Neu gelesen: FV2604 APERAK 1.0 (Stand 30.09.2025), IFTSTA 2.0h (23.06.2025), MSCONS
+  3.1g (02.03.2026), ORDRSP 1.1a (27.03.2026), PARTIN 1.0f (02.03.2026), UTILMD G1.1
+  (27.03.2026); FV2610 REQOTE 1.2 (29.06.2026). Wirkung in der Formularstruktur:
+  UTILMD Gas FV2604 (Bezeichnungen und Bedingungen vollständiger, Abschnittsnamen ohne
+  Seitenumbruch-Bruchstücke), IFTSTA 21029 (Aufbau laut Korrektur), MSCONS 13008/13018
+  (Ausdrücke), PARTIN (Gruppenstatus „Kann" der SG RFF), REQOTE (ein Ausdruck). Golden
+  unverändert, Regression grün, Referenzlauf conuti unverändert. Dokumentenstand für
+  FV2604 und REQOTE auf die gelesenen Fassungen nachgeführt.
+
 - **05.12.2026** – **Bedingungstexte: geänderter Wortlaut wird übernommen.**
   `werkzeuge/ergaenze_bedingungstexte.py` ergänzte bisher nur fehlende Bedingungen; ein
   geänderter Wortlaut (Fehlerkorrektur, z. B. UTILMD [292], Änd-ID 27785) kam nie im

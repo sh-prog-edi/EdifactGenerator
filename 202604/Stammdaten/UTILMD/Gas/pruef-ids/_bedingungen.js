@@ -410,12 +410,8 @@ if (typeof window !== 'undefined') {
 if (typeof window !== 'undefined') {
     window.EdiBedingungen = window.EdiBedingungen || {};
     var _aktualisierung = {
-        "26": "Wenn der Meldepunkt im SG5 LOC+172 (Meldepunkt)",
-        "65": "Wenn Marktgebietsüber-",
         "77": "Wenn SG8 SEQ+Z03 (Zähleinrichtungsdaten) CAV+Z30 (Identifikation/Nummer des Gerätes) nicht vorhanden",
-        "203": "Wenn STS+7++E06 / Z39 / ZC6 / ZC7 / ZT6 /",
         "205": "Wenn SG9 QTY+Y02 (TUM Kundenwert) nicht vorhanden",
-        "283": "Wenn Empfänger der Nachricht der zum",
         "362": "Wenn STS+E01++A03/ A17 nicht vorhanden",
         "527": "Hinweis: Es ist die ID der Marktlokation und alle Identifikatoren der Messlokationen anzugeben",
         "530": "Hinweis: Es sind alle an dem Meldepunkt vorhandenen Daten, die mit dieser Segmentgruppe übermittelt werden und zum Datum „Änderung zum“ Gültigkeit haben, anzugeben. Dies kann zur Folge haben, dass Segmentgruppen bzw. Segmente zu wiederholen sind",

@@ -65,15 +65,15 @@ def dokumentenstand(name: str) -> str:
 
 
 def waehle_docx(ordner: Path) -> Path | None:
-    """EBD-DOCX mit dem jüngsten Dokumentstand; bei Gleichstand die Lesefassung.
-
-    Gleiche Regel wie bei den AHB (werkzeuge/extrahiere_alle.py): Die konsolidierte
-    Lesefassung ist nicht immer die aktuellste — maßgeblich ist der Dokumentstand.
-    """
+    """EBD-DOCX in der jüngsten Fassung: höchste fileId (gleiche Regel wie spiegel.py
+    und extrahiere_alle.py; das Stand-Datum übersieht vorzeitige Fehlerkorrekturen)."""
     kandidaten = list(ordner.glob("EBD_*.docx"))
     if not kandidaten:
         return None
-    return max(kandidaten, key=lambda p: (dokumentenstand(p.name), "_ooox_" in p.name, p.name))
+    def file_id(p: Path) -> int:
+        m = re.search(r"_(\d+)\.docx$", p.name)
+        return int(m.group(1)) if m else -1
+    return max(kandidaten, key=lambda p: (file_id(p), p.name))
 
 
 def lies(pfad: Path, von: int = 0, bis: int | None = None) -> dict:

@@ -6,15 +6,16 @@ Groß-/Kleinschreibung und Schlusspunkt zählen nicht). Der neue Text steht im B
 „Aktualisierung aus der AHB-Extraktion“ am Ende der `_bedingungen.js`; der alte bleibt darüber
 unverändert stehen. Zum Prüfen: Liste überfliegen, Auffälliges melden.
 
-## 202604/Berichte/IFTSTA (5)
+## 202604/Berichte/IFTSTA (6)
 
 | Nr. | bisher | neu |
 |---|---|---|
-| [6] | Wenn für das 3-Tupel (MaBiS-ZP, Betrachtungszeitraum,Version der Summenzeitreihe) dem BIKO der Prüfstatus vorliegt, so ist dieser immer zusammen mit dem Datenstatus zu übertragen. | Wenn für das 3-Tupel (MaBiS-ZP, Betrachtungszeitraum, |
-| [23] | Wenn SG15 STS+Z25+Z31+A06 / A09 / A10 /A11 / A13 / A14 / A15 / A16 vorhanden. | Wenn SG15 STS+Z25+Z31+A06 / A09 / A10 / |
-| [94] | Wenn STS+Z37+Z14 vorhanden, dann sind nur Codes aus dem EBD-Cluster "erfolgreich"möglich. | Wenn STS+Z37+Z14 vorhanden, dann sind nur Codes aus dem EBD-Cluster "erfolgreich" |
-| [130] | Wenn STS+Z20+Z32+A99:E_0531 indieser SG14 vorhanden | Wenn STS+Z20+Z32+A99:E_0531 in |
-| [138] | Wenn in diesem STS DE1131= E_1020 | Wenn in diesem STS DE1131 |
+| [6] | Wenn für das 3-Tupel (MaBiS-ZP, Betrachtungszeitraum,Version der Summenzeitreihe) dem BIKO der Prüfstatus vorliegt, so ist dieser immer zusammen mit dem Datenstatus zu übertragen. | Wenn für das 3-Tupel (MaBiS-ZP, Betrachtungszeitraum, Version der Summenzeitreihe) dem |
+| [23] | Wenn SG15 STS+Z25+Z31+A06 / A09 / A10 /A11 / A13 / A14 / A15 / A16 vorhanden. | Wenn SG15 STS+Z25+Z31+A06 / A09 / A10 / A11 / A13 / A14 / A15 / A16 |
+| [107] | Wenn STS+Z37+Z32 vorhanden, dann sind nur Codes aus dem EBD-Cluster "Ablehnung" möglich. | Wenn STS+Z37+Z32 |
+| [144] | Wenn RFF+Z45 in dieser SG15 nicht vorhanden | Wenn RFF+Z45 in dieser SG15 nicht |
+| [155] | Text im AHB nicht gefunden (bitte prüfen). | Wenn dieser Anwendungsfall im Rahmen des Use- Cases "Messlokationsänderu ng vom NB an MSB" oder |
+| [538] | Text im AHB nicht gefunden (bitte prüfen). | Hinweis: An dieser Stelle wird der Code aus dem EBD übermittelt |
 
 ## 202604/Berichte/INSRPT (1)
 
@@ -110,16 +111,12 @@ unverändert stehen. Zum Prüfen: Liste überfliegen, Auffälliges melden.
 | [537] | Hinweis: Diese SG7 ist sooft mit AJT DE4465 = AC5 zu wiederholen, bis alle Rechnungsnummern im RFF Segment dieser SG7 genannt sind, die in der INVOIC berücksichtigt werden sollten, die in diesem SG5 DOC DE1004 genannt ist, aber mindestens eine davon offensichtlich nicht berücksichtigt wurde. | Hinweis: Diese SG7 ist so |
 | [538] | Hinweis: Jede Positionsnummer eines Angebotes muss in einem separaten DE4440 angegebenwerden. Reichen die fünf DE4440 für die Positionsnummern aller anzugebenden Angebote nicht aus, ist das SG7 FTX+Z16 zu wiederholen. | Hinweis: Jede Positionsnummer eines Angebotes muss in einem separaten DE4440 angegeben |
 
-## 202604/Stammdaten/UTILMD/Gas (11)
+## 202604/Stammdaten/UTILMD/Gas (7)
 
 | Nr. | bisher | neu |
 |---|---|---|
-| [26] | Wenn der Meldepunkt im SG5 LOC+172 (Meldepunkt) DE3225 das Format der Zählpunktbezeichnung hat | Wenn der Meldepunkt im SG5 LOC+172 (Meldepunkt) |
-| [65] | Wenn Marktgebietsüberlappung besteht, sind alle Bilanzkreise des LF zu melden in denen freie Kapazitäten beim NB bestehen | Wenn Marktgebietsüber- |
 | [77] | Wenn SG8 SEQ+Z03 ∧ [584] (Zähleinrichtungsdaten) CAV+Z30 (Identifikation/Nummer des Gerätes) nicht vorhanden | Wenn SG8 SEQ+Z03 (Zähleinrichtungsdaten) CAV+Z30 (Identifikation/Nummer des Gerätes) nicht vorhanden |
-| [203] | Wenn STS+7++E06 / Z39 / ZC6 / ZC7 / ZT6 / ZT7 / Z02 / ZZD | Wenn STS+7++E06 / Z39 / ZC6 / ZC7 / ZT6 / |
 | [205] | SEQ+Z01 SG10 CCI+++ZA6 (Prognosegrundlage der Marktlokation: Prognose auf Basis von Profilen) vorhanden | Wenn SG9 QTY+Y02 (TUM Kundenwert) nicht vorhanden |
-| [283] | Wenn Empfänger der Nachricht der zum Nachrichtendatum aktuell zugeordnete Lieferant ist | Wenn Empfänger der Nachricht der zum |
 | [362] | IMD++Z36+Z12 (Identifikationslogik: Marktlokations-ID) vorhanden | Wenn STS+E01++A03/ A17 nicht vorhanden |
 | [527] | Hinweis: Es ist die ∧ [583] ID der Marktlokation und alle Identifikatoren der Messlokationen anzugeben | Hinweis: Es ist die ID der Marktlokation und alle Identifikatoren der Messlokationen anzugeben |
 | [530] | Hinweis: Es sind alle an dem Meldepunkt vorhandenen Daten, die mit dieser Segmentgruppe übermittelt werden und zum Datum „Änderung zum“ Gültigkeit haben, anzugeben. Dies kann zur Folge haben, dass Segmentgruppen bzw. Segmente zu wiederholen sind. Der Verteiler sowie der Berechtigte übernimmt immer das gesamte Datenpaket der Segmentgruppe einer Stammdatenänderung und überschreibt die bisher hinterlegten Daten zu dieser Segmentgruppe ab dem Datum „Änderung zum“. | Hinweis: Es sind alle an dem Meldepunkt vorhandenen Daten, die mit dieser Segmentgruppe übermittelt werden und zum Datum „Änderung zum“ Gültigkeit haben, anzugeben. Dies kann zur Folge haben, dass Segmentgruppen bzw. Segmente zu wiederholen sind |

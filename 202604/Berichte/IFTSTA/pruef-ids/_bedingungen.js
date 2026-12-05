@@ -165,11 +165,12 @@ if (typeof module!=='undefined') module.exports = iftstaBedingungen;
 if (typeof window !== 'undefined') {
     window.EdiBedingungen = window.EdiBedingungen || {};
     var _aktualisierung = {
-        "6": "Wenn für das 3-Tupel (MaBiS-ZP, Betrachtungszeitraum,",
-        "23": "Wenn SG15 STS+Z25+Z31+A06 / A09 / A10 /",
-        "94": "Wenn STS+Z37+Z14 vorhanden, dann sind nur Codes aus dem EBD-Cluster \"erfolgreich\"",
-        "130": "Wenn STS+Z20+Z32+A99:E_0531 in",
-        "138": "Wenn in diesem STS DE1131",
+        "6": "Wenn für das 3-Tupel (MaBiS-ZP, Betrachtungszeitraum, Version der Summenzeitreihe) dem",
+        "23": "Wenn SG15 STS+Z25+Z31+A06 / A09 / A10 / A11 / A13 / A14 / A15 / A16",
+        "107": "Wenn STS+Z37+Z32",
+        "144": "Wenn RFF+Z45 in dieser SG15 nicht",
+        "155": "Wenn dieser Anwendungsfall im Rahmen des Use- Cases \"Messlokationsänderu ng vom NB an MSB\" oder",
+        "538": "Hinweis: An dieser Stelle wird der Code aus dem EBD übermittelt",
     };
     Object.keys(_aktualisierung).forEach(function (nr) {
         var alt = window.EdiBedingungen[nr] || {};

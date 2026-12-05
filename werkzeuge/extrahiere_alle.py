@@ -77,25 +77,22 @@ def dokumentenstand(name: str) -> str:
 
 
 def waehle_dateien(ordner: Path) -> list[Path]:
-    """Je Nachrichtentyp und Version die Fassung mit dem jüngsten Dokumentstand.
+    """Je Nachrichtentyp und Version die jüngste Fassung: höchste fileId (spiegel.py).
 
-    Wichtig: die konsolidierte Lesefassung (`_ooox_`) ist nicht immer die aktuellste.
-    Für UTILMD Strom S2.1 etwa liegt die Lesefassung auf dem Stand 06.06.2025, während
-    die Änderungsfassung vom 29.06.2026 den maßgeblichen Stand trägt und 44 Prüf-IDs
-    mehr enthält. Deshalb entscheidet zuerst der Dokumentstand, erst bei Gleichstand
-    die Lesefassung.
+    Bis 05.12.2026 entschied das Stand-Datum im Dateinamen. Das übersah
+    Fehlerkorrekturen, die vor Gültigkeitsbeginn erscheinen: Ihr Stand-Datum ist
+    älter als das der Originalfassung, deren Stand der Scraper mit dem
+    Gültigkeitsbeginn füllt (FV2604: MSCONS 3.1g Stand 02.03.2026, UTILMD G1.1,
+    IFTSTA 2.0h, ORDRSP 1.1a, PARTIN 1.0f, APERAK 1.0; FV2610: REQOTE 1.2 Stand
+    29.06.2026). Die Plattform vergibt fileIds fortlaufend — die zuletzt
+    veröffentlichte Fassung hat die höchste.
     """
+    from spiegel import file_id
     kandidaten: dict[str, list[Path]] = defaultdict(list)
     for pfad in sorted(ordner.glob("AHB_*.docx")):
         typ, version = typ_und_version(pfad.name)
         kandidaten[f"{typ}_{version}"].append(pfad)
-
-    auswahl: list[Path] = []
-    for _, pfade in sorted(kandidaten.items()):
-        auswahl.append(
-            max(pfade, key=lambda p: (dokumentenstand(p.name), "_ooox_" in p.name, p.name))
-        )
-    return auswahl
+    return [max(pfade, key=lambda p: (file_id(p), p.name)) for _, pfade in sorted(kandidaten.items())]
 
 
 def _lies_dokument(pfad_text: str) -> tuple[str, dict]:
