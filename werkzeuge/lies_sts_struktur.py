@@ -31,9 +31,13 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import sys
 from pathlib import Path
 
 import docx
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from spiegel import STAENDE, juengste_fassung  # noqa: E402
 
 SPIEGEL = Path("eem/edi_energy_de")
 ZIEL = Path("edigen/EdifactGenerator/_engine/daten/sts-struktur.js")
@@ -49,7 +53,6 @@ NACHRICHTEN = {
     "ORDRSP": "MIG_ORDRSP_*.docx",
     "COMDIS": "MIG_COMDIS_*.docx",
 }
-STAENDE = {"202604": "FV2604", "202610": "FV2610"}
 
 SEGKOPF_RE = re.compile(r"^\d{4}\s+\d{5}$")
 CODE_RE = re.compile(r"^\t?([A-Z0-9][A-Z0-9_]{0,6})\t(.*)$")
@@ -58,19 +61,13 @@ KOMPOSITA = {"C601", "C555", "C556"}
 DATENELEMENTE = {"9015", "4405", "9013", "9012", "1131", "3055", "4404", "4295"}
 
 
-def dokumentenstand(name: str) -> str:
-    teile = name.rsplit(".", 1)[0].split("_")
-    if len(teile) >= 3 and re.fullmatch(r"\d{8}", teile[-3]):
-        return teile[-3]
-    return "00000000"
-
-
 def waehle_docx(ordner: Path, muster: str) -> Path | None:
-    """Jüngster Dokumentstand; bei Gleichstand die Lesefassung (gleiche Regel wie EBD/AHB)."""
-    kandidaten = list(ordner.glob(muster))
-    if not kandidaten:
-        return None
-    return max(kandidaten, key=lambda p: (dokumentenstand(p.name), "_ooox_" in p.name, p.name))
+    """Jüngste Fassung (höchste fileId) — gemeinsame Regel aus werkzeuge/spiegel.py.
+
+    Früher: jüngstes Stand-Datum. Das wählte bei Fehlerkorrekturen, die vor
+    Gültigkeitsbeginn erscheinen, die ältere Originalfassung (z. B. UTILTS 1.1e).
+    """
+    return juengste_fassung(ordner.name, muster)
 
 
 def zeilen(dok: docx.Document) -> list[list[str]]:

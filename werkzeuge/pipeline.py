@@ -48,6 +48,9 @@ SCHRITTE: list[tuple[str, list[str]]] = [
     # Vorstufe: liest den STS-Aufbau aus den MIG (ahbdaten/sts_struktur.json + sts-struktur.js)
     ("lies_sts_struktur",        ["werkzeuge/lies_sts_struktur.py"]),
     ("teile_sts_positionen",     ["werkzeuge/teile_sts_positionen.py"]),
+    # MIG-Leser (jüngste Fassung je Format aus dem Spiegel, werkzeuge/spiegel.py)
+    ("mig_formate",              ["scripts/mig_formate_extractor.py"]),
+    ("lies_nad_aufbau",          ["werkzeuge/lies_nad_aufbau.py"]),
     ("saeubere_beschreibungen",  ["werkzeuge/saeubere_beschreibungen.py"]),
     ("aktualisiere_utilmd_regeln", ["werkzeuge/aktualisiere_utilmd_regeln.py"]),
     ("ergaenze_zeitscheiben",    ["werkzeuge/ergaenze_zeitscheiben.py"]),

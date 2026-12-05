@@ -10,55 +10,13 @@ from pathlib import Path
 import docx
 
 REPO = Path(__file__).resolve().parents[1]
-# Arbeitsordner (Ordner oberhalb des Repositorys, siehe werkzeuge/LIESMICH.md),
-# überschreibbar per Umgebungsvariable EDIGEN_ARBEITSORDNER.
-BASIS = Path(os.environ.get("EDIGEN_ARBEITSORDNER", REPO.parent.parent))
-M604 = BASIS / "mirror/edi_energy_de/FV2604"
-M610 = BASIS / "fv2610-migs"
+sys.path.insert(0, str(REPO / "werkzeuge"))
+from spiegel import ARBEITSORDNER as BASIS, MIG_MUSTER, STAENDE, mig  # noqa: E402
 
-# Format+Stand -> MIG-Quelldatei (bei validTo offen dieselbe Datei in beiden Ständen)
-QUELLEN = {
-    "202604": {
-        "APERAK": M604 / "MIG_APERAK_2.1i_20250606_20260930_20250606_ooox_8671.docx",
-        "CONTRL": M604 / "MIG_CONTRL_2.0b_20221001_99991231_20251211_oxox_12006.docx",
-        "COMDIS": M604 / "MIG_COMDIS_1.0g_20260401_99991231_20260401_ooox_11925.docx",
-        "IFTSTA": M604 / "MIG_IFTSTA_2.0g_20251001_20260930_20251001_ooox_11585.docx",
-        "INSRPT": M604 / "MIG_INSRPT_1.1a_20230330_99991231_20240726_oxox_9355.docx",
-        "INVOIC": M604 / "MIG_INVOIC_2.8e_20251001_99991231_20251001_ooox_11591.docx",
-        "MSCONS": M604 / "MIG_MSCONS_2.4c_20240403_20260930_20240726_oxox_9650.docx",
-        "ORDCHG": M604 / "MIG_ORDCHG_1.1_20231001_20260930_20240726_oxox_9701.docx",
-        "ORDERS": M604 / "MIG_ORDERS_1.4b_20251001_20260930_20251001_ooox_11597.docx",
-        "ORDRSP": M604 / "MIG_ORDRSP_1.4b_20260401_20260930_20260401_ooox_11940.docx",
-        "PARTIN": M604 / "MIG_PARTIN_1.0f_20260401_20260930_20260401_ooox_11946.docx",
-        "PRICAT": M604 / "MIG_PRICAT_2.0e_20251001_20260930_20250930_xoxx_11898.docx",
-        "QUOTES": M604 / "MIG_QUOTES_1.3b_20260130_20260930_20260130_xoxx_12049.docx",
-        "REMADV": M604 / "MIG_REMADV_2.9e_20260401_99991231_20260401_ooox_11954.docx",
-        "REQOTE": M604 / "MIG_REQOTE_1.3c_20251001_99991231_20251001_ooox_11625.docx",
-        "UTILMD_STROM": M604 / "MIG_UTILMD_S2.1_20260302_20260930_20260302_xoxx_12112.docx",
-        "UTILMD_GAS": M604 / "MIG_UTILMD_G1.1_20260401_20260930_20251211_oxox_12022.docx",
-        "UTILTS": M604 / "MIG_UTILTS_1.1e_20250606_99991231_20241213_xoxx_11171.docx",
-    },
-    "202610": {
-        "APERAK": M610 / "MIG_APERAK_12152_12152.docx",
-        "CONTRL": M604 / "MIG_CONTRL_2.0b_20221001_99991231_20251211_oxox_12006.docx",
-        "COMDIS": M604 / "MIG_COMDIS_1.0g_20260401_99991231_20260401_ooox_11925.docx",
-        "IFTSTA": M610 / "MIG_IFTSTA_12167_12167.docx",
-        "INSRPT": M604 / "MIG_INSRPT_1.1a_20230330_99991231_20240726_oxox_9355.docx",
-        "INVOIC": M604 / "MIG_INVOIC_2.8e_20251001_99991231_20251001_ooox_11591.docx",
-        "MSCONS": M610 / "MIG_MSCONS_12174_12174.docx",
-        "ORDCHG": M610 / "MIG_ORDCHG_12183_12183.docx",
-        "ORDERS": M610 / "MIG_ORDERS_12188_12188.docx",
-        "ORDRSP": M610 / "MIG_ORDRSP_12195_12195.docx",
-        "PARTIN": M610 / "MIG_PARTIN_12201_12201.docx",
-        "PRICAT": M610 / "MIG_PRICAT_12207_12207.docx",
-        "QUOTES": M610 / "MIG_QUOTES_12213_12213.docx",
-        "REMADV": M604 / "MIG_REMADV_2.9e_20260401_99991231_20260401_ooox_11954.docx",
-        "REQOTE": M604 / "MIG_REQOTE_1.3c_20251001_99991231_20251001_ooox_11625.docx",
-        "UTILMD_STROM": M610 / "MIG_UTILMDS_12270_12270.docx",
-        "UTILMD_GAS": M610 / "MIG_UTILMDG_12277_12277.docx",
-        "UTILTS": M604 / "MIG_UTILTS_1.1e_20250606_99991231_20241213_xoxx_11171.docx",
-    },
-}
+# Format+Stand -> MIG-Quelldatei: jeweils die jüngste Fassung im Dokumentspiegel
+# (werkzeuge/spiegel.py). Fehlerkorrekturen, die die Formatwache ablegt, greifen so
+# ohne Code-Änderung; fehlt ein Format im Spiegel, wird es übersprungen (Meldung).
+QUELLEN = {stand: {fmt: mig(stand, fmt) for fmt in MIG_MUSTER} for stand in STAENDE}
 
 SEG_RE = re.compile(r"^(UN[A-Z]|[A-Z]{3})$")
 DE_RE = re.compile(r"^\d{4}$")
@@ -142,8 +100,8 @@ if __name__ == "__main__":
     for stand, quellen in QUELLEN.items():
         ergebnis[stand] = {}
         for fmt, pfad in quellen.items():
-            if not pfad.exists():
-                print(f"!! fehlt: {pfad}")
+            if pfad is None or not pfad.exists():
+                print(f"!! fehlt: {stand} {fmt}")
                 continue
             formate, maxwdh = extrahiere(pfad)
             ergebnis[stand][fmt] = {"quelle": pfad.name, "felder": formate, "maxWdh": maxwdh}

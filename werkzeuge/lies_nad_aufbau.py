@@ -29,24 +29,20 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 from pathlib import Path
 
 import docx
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from spiegel import STAENDE, mig  # noqa: E402
+
 GENERATOR = Path("edigen/EdifactGenerator")
+#: Quelle je Formatstand und Sparte: jüngste MIG-Fassung im Dokumentspiegel
+#: (werkzeuge/spiegel.py) — Fehlerkorrekturen greifen ohne Code-Änderung.
 QUELLEN = {
-    "202604": {
-        "UTILMD": {
-            "S": "eem/edi_energy_de/FV2604/MIG_UTILMD_S2.1_20250606_20260930_20250606_ooox_10660.docx",
-            "G": "eem/edi_energy_de/FV2604/MIG_UTILMD_G1.1_20260401_20260930_20260401_ooox_11961.docx",
-        },
-    },
-    "202610": {
-        "UTILMD": {
-            "S": "wdb/Wissensdatenbank/Wissensdatenbank/fv2610-migs/MIG_UTILMDS_12270_12270.docx",
-            "G": "wdb/Wissensdatenbank/Wissensdatenbank/fv2610-migs/MIG_UTILMDG_12277_12277.docx",
-        },
-    },
+    stand: {"UTILMD": {"S": mig(stand, "UTILMD_STROM"), "G": mig(stand, "UTILMD_GAS")}}
+    for stand in STAENDE
 }
 
 #: Zulässige Qualifier-Tokens (DE3035) — gegen das Code-Universum der AHB-Formular-
@@ -164,6 +160,9 @@ if __name__ == "__main__":
         for format_, sparten in formate.items():
             for sparte, pfad in sparten.items():
                 schluessel = f"{format_}_{ 'STROM' if sparte == 'S' else 'GAS' }"
+                if pfad is None:
+                    print(f"!! fehlt: {stand} {format_} {sparte}")
+                    continue
                 bloecke = lies_bloecke(Path(pfad), universum)
                 alles[stand][schluessel] = bloecke
                 print(f"{stand} {schluessel}: {len(bloecke)} NAD-Qualifier "

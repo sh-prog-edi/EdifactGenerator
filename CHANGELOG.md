@@ -5,6 +5,19 @@ Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschron
 `docs/Pruefid-Abgleich_20260728.md`.
 
 
+- **05.12.2026** – **MIG-Leser lesen die jüngste Fassung aus dem Spiegel.** Neu ist
+  `werkzeuge/spiegel.py`: ein gemeinsamer Ort für „welche Fassung gilt?" — Regel: höchste
+  fileId im Ordner `eem/edi_energy_de/FV…` (nicht das Stand-Datum: Fehlerkorrekturen, die
+  vor Gültigkeitsbeginn erscheinen, tragen ein älteres Stand-Datum als das Original).
+  `scripts/mig_formate_extractor.py` (bisher feste Pfade auf `mirror/` und `fv2610-migs/`,
+  die es seit dem Umzug nicht mehr gibt) und `werkzeuge/lies_nad_aufbau.py` nutzen die
+  Regel und laufen jetzt in `pipeline.py` mit; `lies_sts_struktur.py` ebenso. Ergebnis:
+  `mig-formate.js` und `nad-aufbau.js` inhaltlich unverändert (nur Quellnamen; FV2610 liest
+  jetzt QUOTES/UTILMD Strom/Gas vom 19.11.2026), `sts-struktur.js` mit den
+  Korrekturfassungen UTILMD G1.1 (12022: neuer Code ZZD „Übergangsversorgung") und UTILTS
+  1.1e (11171: Codes der STS-Segmente jetzt vollständig statt als Name gelesen).
+  Smoke-Regression grün.
+
 - **04.12.2026** – **Formatwache: neue BDEW-Fassungen automatisch erkennen und
   übernehmen.** Neu sind `werkzeuge/mako_wache.py` und `.github/workflows/format-wache.yml`.
   Der Workflow gleicht täglich die Plattform gegen das neue Spiegel-Lock

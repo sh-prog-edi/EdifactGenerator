@@ -172,6 +172,13 @@ geschrieben wird über **`werkzeuge/regeln_io.py`** — es serialisiert über No
 Format des Migrators (`scripts/baue_pid_regeln.js`), damit kein Format-Rauschen
 in die Git-Historie gerät (Selbsttest: `python3 werkzeuge/regeln_io.py <Repo>`).
 
+## Welche Fassung gilt? (`spiegel.py`)
+
+`werkzeuge/spiegel.py` ist der gemeinsame Ort für die Dokumentauswahl: je Formatstand und
+Dateimuster die **jüngste Fassung = höchste fileId** im Spiegel `eem/edi_energy_de/FV…`.
+Die MIG-Leser (`mig_formate_extractor.py`, `lies_nad_aufbau.py`, `lies_sts_struktur.py`)
+nutzen ihn; `python3 werkzeuge/spiegel.py` zeigt die aktuelle Auswahl je Format.
+
 ## Formatwache (automatische Übernahme neuer Fassungen)
 
 `werkzeuge/mako_wache.py` erkennt neue Fassungen auf der Plattform, auch reine
