@@ -5,6 +5,13 @@ Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschron
 `docs/Pruefid-Abgleich_20260728.md`.
 
 
+- **05.12.2026** – **Validator: NAD+MS/MR mehrfach, wenn das AHB es vorsieht.** Befund
+  aus dem Referenzlauf conuti (INSRPT 23001): Das AHB führt neben der MP-ID des Absenders
+  (SG2) den „Ansprechpartner beim Nachrichtenabsender" erneut als NAD+MS (SG5, Muss); der
+  Validator meldete das zweite NAD+MS als Verstoß gegen die Allg. Festlegungen. Jetzt
+  sind so viele NAD+MS/MR zulässig, wie das AHB der Prüf-ID führt (mindestens eins).
+  Ein Duplikat in UTILMD wird weiter gemeldet. Regression grün.
+
 - **05.12.2026** – **Validator: STS-Code gegen die referenzierte Codeliste bzw. das
   EBD prüfen.** Befund aus dem Referenzlauf conuti: `STS+Z10+Z13+Z66:S_0057` (IFTSTA
   21011) und `STS+Z15+Z13+A99:E_0286` (21025/21027) wurden als „Code nicht vorgesehen"

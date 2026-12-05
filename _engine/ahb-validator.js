@@ -806,13 +806,21 @@
       // Vorgangsschleife (SG2) und dürfen unabhängig von ihrer SG-Zuordnung in
       // der AHB-Extraktion nicht mehrfach vorkommen; ein Duplikat blieb bislang
       // unbeanstandet, weil beide Vorkommen derselben Instanz zugeordnet wurden.
+      // Ausnahme: Führt das AHB selbst mehrere NAD+MS/MR-Instanzen, sind entsprechend
+      // viele zulässig — INSRPT nennt neben der MP-ID des Absenders (SG2) den
+      // „Ansprechpartner beim Nachrichtenabsender" erneut als NAD+MS (SG5, Muss)
+      // (Referenzlauf conuti 05.12.2026, INSRPT 23001).
       for (const q of ["MS", "MR"]) {
         let n = 0;
         for (let i = a; i <= b; i++) {
           if (segs[i].tag === "NAD" && deWert(segs[i], "3035") === q) n++;
         }
-        if (n > 1) global_.meldungen.push(`NAD+${q}: ${n}× in der Nachricht — laut Allg. `
-          + `Festlegungen (Kap. 2.13) ist je Nachricht nur ein NAD+${q} (Marktpartner-Identität) vorgesehen.`);
+        const imAhb = instanzen.filter(inst => inst.seg === "NAD" && (inst.des || []).some(
+          d => d.de === "3035" && (d.codes || []).some(c => c[0] === q))).length;
+        const erlaubt = Math.max(1, imAhb);
+        if (n > erlaubt) global_.meldungen.push(`NAD+${q}: ${n}× in der Nachricht — laut Allg. `
+          + `Festlegungen (Kap. 2.13) ist je Nachricht nur ein NAD+${q} (Marktpartner-Identität) vorgesehen`
+          + (erlaubt > 1 ? ` (das AHB dieser Prüf-ID führt ${erlaubt})` : "") + `.`);
       }
 
       // Fehlende Muss-Instanzen: auf Nachrichtenebene (ohne SG) immer, innerhalb
