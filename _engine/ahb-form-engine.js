@@ -1286,9 +1286,11 @@
         out.push(`MOA+${q || "9"}:${String(betrag).replace(",", ".")}'`); return;
       }
       case "AGR": {
-        const c = g("7431") || g("7433");
-        if (!c) { if (pflicht) errors.push("AGR: Code wählen."); return; }
-        out.push(`AGR+${c}'`); return;
+        // C543 = 7431:7433 („AGR+9:Z04"). Bisher wurde nur EIN Code geschrieben und
+        // DE7433 ging verloren, obwohl das MIG ihn mit R führt (UTILMD 55042/44042).
+        const art = g("7431"), code = g("7433");
+        if (!art && !code) { if (pflicht) errors.push("AGR: Code wählen."); return; }
+        out.push(`AGR+${art || ""}${code ? ":" + code : ""}'`); return;
       }
       case "MEA": {
         const q = g("6311"), attr = g("6313"), einheit = g("6411"), w = g("6314");

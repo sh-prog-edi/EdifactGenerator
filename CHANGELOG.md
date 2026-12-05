@@ -5,6 +5,13 @@ Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschron
 `docs/Pruefid-Abgleich_20260728.md`.
 
 
+- **05.12.2026** – **AGR: Vereinbarungsart-Code (DE7433) richtig gelesen und geschrieben.**
+  Befund aus dem Referenzlauf conuti (UTILMD 55042, Gas 44042): Der Validator las DE7433
+  an der Position von DE7431 und meldete an korrektem `AGR+9:Z04` „DE7433 '9' nicht
+  zulässig". Der Generator schrieb nur einen Code (`AGR+9'`); ein im Formular gewählter
+  Code Z04/Z06 ging verloren. Jetzt C543 = 7431:7433 in beiden Richtungen. Golden
+  unverändert (DE7433 ist dort nicht vorbelegt). Regression grün.
+
 - **05.12.2026** – **Validator: jede Segmentgruppe ist ein eigener Block.** Der
   AHB-Validator fasste aufeinanderfolgende Gruppen gleicher Nummer zu einem Block
   zusammen (z. B. SG8 SEQ+Z02 und SG8 SEQ+Z15 „Tranche"). War eine davon in der
