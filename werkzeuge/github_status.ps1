@@ -57,7 +57,7 @@ function Api([string]$Pfad) {
 function ZuUtc($iso) {
   if ($iso -is [datetime]) { return $iso.ToUniversalTime() }
   [datetime]::Parse([string]$iso, [Globalization.CultureInfo]::InvariantCulture,
-    [Globalization.DateTimeStyles]::AdjustToUniversal -bor [Globalization.DateTimeStyles]::AssumeUniversal)
+    ([Globalization.DateTimeStyles]::AdjustToUniversal -bor [Globalization.DateTimeStyles]::AssumeUniversal))
 }
 function Zeit($iso) {
   if (-not $iso) { return "—" }
