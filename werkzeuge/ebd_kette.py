@@ -11,10 +11,12 @@ baue_ebd_daten.py. Dieses Werkzeug fasst das zusammen:
    bleibt der Formatstand unverändert — außer mit --erzwingen.
 2. Lesen in Blöcken, jeder in einem eigenen Prozess: python-docx gibt den Speicher
    je Schlüssel nicht frei; das ganze Dokument in einem Prozess braucht über 6 GB.
-3. Kapitel, die ebdamame nicht als Baum liefert (reine Codelisten S_/G_ der
-   Servicenachrichten), übernimmt es aus der bisherigen Auswertung desselben
-   Formatstands. Deren Änderungen kommen damit NICHT automatisch — sie stehen im
-   Bericht als „übernommen".
+3. Kapitel, die ebdamame nicht als Baum liefert (reine Codelisten S_/G_/GS_),
+   liest ebd_codelisten_leser.py aus derselben DOCX (seit 06.12.2026; vorher wurden
+   sie aus der vorigen Auswertung übernommen und damit von Hand gepflegt). Nur was
+   weder als Baum noch als Codeliste im Dokument steht, wird noch aus der bisherigen
+   Auswertung übernommen — es steht im Bericht als „übernommen" (z. B. ein Kapitel,
+   das die neue Fassung gestrichen hat, auf das ein AHB aber noch verweist).
 4. Schreibt _engine/daten/ebd-antwortcodes.js und ebd-pfade.js; andere Formatstände
    bleiben, wie sie sind.
 
@@ -113,6 +115,7 @@ def main() -> int:
 
     try:
         import ebd_docx_leser
+        import ebd_codelisten_leser
     except ImportError as fehler:
         print(f"WARNUNG: EBD-Kette übersprungen, Paket fehlt ({fehler.name}). "
               "Installation: pip install ebdamame — der EBD-Stand bleibt unverändert.")
@@ -152,6 +155,12 @@ def main() -> int:
             if schritte and bedingungen is not None and (not referenziert or key in referenziert):
                 pfade[key] = {"schritte": schritte, "verzweigungen": verzweigungen or {},
                               "bedingungen": bedingungen}
+        codelisten = ebd_codelisten_leser.lies(datei)
+        neu_cl = 0
+        for key, e in codelisten.items():
+            if key not in ebds:
+                ebds[key] = e
+                neu_cl += 1
         uebernommen = sorted(k for k in alt_ebds if k not in ebds)
         for key in uebernommen:
             ebds[key] = alt_ebds[key]
@@ -161,12 +170,14 @@ def main() -> int:
                 pfade[key] = pfade_alt[stand][key]
 
         n_codes = sum(len(e["codes"]) for e in ebds.values())
-        print(f"   {len(daten['ebds'])} EBD gelesen, {len(uebernommen)} aus der bisherigen "
-              f"Auswertung übernommen, {n_codes} Codes, {len(pfade)} Bäume mit Prüfschritt-Wegen")
+        print(f"   {len(daten['ebds'])} EBD gelesen, {neu_cl} Codelisten gelesen, "
+              f"{len(uebernommen)} aus der bisherigen Auswertung übernommen"
+              + (f" ({', '.join(uebernommen)})" if uebernommen else "")
+              + f", {n_codes} Codes, {len(pfade)} Bäume mit Prüfschritt-Wegen")
         codes_alt[stand] = {
-            "quelle": f"{datei.name} (ebdamame)"
+            "quelle": f"{datei.name} (ebdamame + Codelisten-Leser)"
                       + (f" + {len(uebernommen)} Kapitel aus der vorigen Auswertung "
-                         f"(Codelisten ohne Baum, unverändert übernommen)" if uebernommen else ""),
+                         f"(nicht mehr im Dokument: {', '.join(uebernommen)})" if uebernommen else ""),
             "ebds": dict(sorted(ebds.items())),
         }
         pfade_alt[stand] = dict(sorted(pfade.items()))

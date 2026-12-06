@@ -91,9 +91,13 @@ mit `ebd_docx_leser.py` in Blöcken zu 30 Schlüsseln, jeder in einem eigenen Pr
 nichts. Die früheren Einzelschritte (`fuege_ebd_teile.py`, `baue_ebd_daten.py`) bleiben
 für Sonderfälle.
 
-* **Codelisten-Kapitel.** Kapitel ohne Baum (S_/G_-Codelisten der Servicenachrichten)
-  liefert ebdamame nicht. Sie werden aus der vorigen Auswertung übernommen; eine
-  Änderung dort muss weiter von Hand nachgezogen werden (`ebd_pdf_leser.py`).
+* **Codelisten-Kapitel.** Kapitel ohne Baum (S_/G_/GS_-Codelisten) liefert ebdamame
+  nicht. Seit 06.12.2026 liest sie `ebd_codelisten_leser.py` aus derselben DOCX
+  (Überschrift „S_0059_…", Tabelle Code | Nutzung | [Bedingung |] Name; über einen
+  Seitenumbruch geteilte Tabellen werden zusammengesetzt, Verweis-Kapitel wie G_0088
+  „Es ist die Codeliste G_0079 zu nutzen." werden zu `alias`). Aus der vorigen
+  Auswertung übernommen wird nur noch, was die neue Fassung gar nicht mehr führt.
+  Einzeln: `python3 werkzeuge/ebd_codelisten_leser.py <EBD.docx> [--ziel x.json]`.
 * **Zwingende Antworten statt aller Wege.** Je Antwortcode wird nicht jeder Pfad
   gespeichert, sondern die Antworten, die auf JEDEM Weg liegen: Eine Antwort ist
   notwendig, wenn der Code unerreichbar wird, sobald man genau diese Kante entfernt

@@ -1,0 +1,66 @@
+// test_ebd_codelisten.js — Codelisten-Kapitel (S_/G_/GS_) in ebd-antwortcodes.js.
+// Seit 06.12.2026 liest werkzeuge/ebd_codelisten_leser.py sie aus der EBD-DOCX
+// (vorher Übernahme aus einer PDF-Auswertung, von Hand gepflegt). Geprüft wird am
+// Formatstand 202610 (EBD 4.3, Fehlerkorrektur 19.11.2026):
+//   - numerische Antwortcodes (5, 9, 14, 28, 53) sind enthalten — die PDF-Auswertung
+//     verlor sie,
+//   - über einen Seitenumbruch geteilte Tabellen sind vollständig (G_0005),
+//   - Verweis-Kapitel („Es ist die Codeliste G_0079 zu nutzen.") lösen auf,
+//   - keine Seitenkopf-Reste im Text, Cluster aus dem Codenamen,
+//   - jede S_/G_-Nummer, die ein AHB im STS/AJT nennt, ist vorhanden.
+// Aufruf: node scripts/test_ebd_codelisten.js
+const fs = require('fs');
+const path = require('path');
+const E = require('../_engine/daten/ebd-antwortcodes.js');
+
+let fails = 0;
+const ok = (b, t) => { console.log((b ? '  OK  ' : ' FAIL ') + t); if (!b) fails++; };
+const ebds = E['202610'].ebds;
+const codes = k => Object.keys((ebds[k] || {}).codes || {});
+const aufgeloest = k => { let e = ebds[k]; if (e && e.alias) e = ebds[e.alias]; return e; };
+
+ok(/Codelisten-Leser/.test(E['202610'].quelle), '202610: Quelle nennt den Codelisten-Leser');
+ok(['14', '28', '5', '53', '9'].every(c => codes('G_0080').includes(c)), 'G_0080 enthält 5, 9, 14, 28, 53');
+ok(['28', '5', '9'].every(c => codes('S_0103').includes(c)), 'S_0103 enthält 5, 9, 28');
+ok(['E14', 'Z12', 'Z29', 'Z34', 'A03', 'A04'].every(c => codes('G_0005').includes(c)),
+   'G_0005 über Seitenumbruch vollständig (E14 … A04)');
+ok(/zuerst durchzuführen/.test(ebds.G_0005.hinweis || ''), 'G_0005: Hinweis unter der Tabelle übernommen');
+ok(codes('S_0109').join(',') === 'Z58,Z59,Z60,Z61,Z62,A99', 'S_0109 genau wie im Dokument (Z58 … A99)');
+ok(ebds.G_0088 && ebds.G_0088.alias === 'G_0079' && codes('G_0079').includes('28'),
+   'G_0088 verweist auf G_0079 (Code 28)');
+ok(/^X \[7\]$/.test(ebds.G_0057.codes.E17.nutzung || '') && /^\[7\]/.test(ebds.G_0057.codes.E17.bedingung || ''),
+   'G_0057 E17: Nutzung „X [7]" und Bedingung [7]');
+// Kapitel, die die neue Fassung nicht mehr führt, stammen aus der vorigen Auswertung
+// (Quelle: „nicht mehr im Dokument: …") — sie bleiben außen vor.
+const alt = new Set(((/nicht mehr im Dokument: ([^)]*)/.exec(E['202610'].quelle) || [])[1] || '').split(/,\s*/));
+const texte = Object.entries(ebds).filter(([k]) => /^(S|G|GS)_/.test(k) && !alt.has(k))
+  .flatMap(([, e]) => Object.values(e.codes).map(c => c.text));
+ok(!texte.some(t => /Codelisten für die Antwortnachrichten/.test(t)), 'keine Seitenkopf-Reste in den Codetexten');
+const clusterFalsch = Object.entries(ebds).filter(([k]) => /^(S|G|GS)_/.test(k))
+  .flatMap(([k, e]) => Object.entries(e.codes).filter(([, c]) =>
+    (/^Zustimmung/.test(c.text) && c.cluster !== 'Zustimmung') || (/^Ablehnung/.test(c.text) && c.cluster !== 'Ablehnung'))
+    .map(([c]) => k + ' ' + c));
+ok(!clusterFalsch.length, 'Cluster folgt dem Codenamen' + (clusterFalsch.length ? ': ' + clusterFalsch.slice(0, 5).join(', ') : ''));
+
+// Jede S_/G_/GS_-Nummer aus STS/AJT DE1131 der 202610-Formulare ist vorhanden.
+const ROOT = path.join(__dirname, '..');
+const fehlt = new Set();
+(function lauf(dir) {
+  for (const f of fs.readdirSync(dir)) {
+    const p = path.join(dir, f);
+    if (fs.statSync(p).isDirectory()) { lauf(p); continue; }
+    if (f !== '_form-meta.js') continue;
+    const meta = require(p);
+    for (const e of Object.values(meta))
+      for (const inst of e.instanzen || [])
+        if (inst.seg === 'STS' || inst.seg === 'AJT')
+          for (const de of inst.des || [])
+            if (de.de === '1131')
+              for (const c of de.codes || [])
+                if (/^(S|G)_\d{4}$|^GS_\d{3}$/.test(c[0]) && !aufgeloest(c[0])) fehlt.add(c[0]);
+  }
+})(path.join(ROOT, '202610'));
+ok(!fehlt.size, 'alle vom AHB genannten Codelisten vorhanden' + (fehlt.size ? ': fehlt ' + [...fehlt].join(', ') : ''));
+
+console.log(`\n${fails === 0 ? 'ALLE TESTS OK' : fails + ' FEHLER'}`);
+process.exit(fails ? 1 : 0);

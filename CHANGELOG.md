@@ -5,6 +5,20 @@ Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschron
 `docs/Pruefid-Abgleich_20260728.md`.
 
 
+- **06.12.2026** – **EBD-Codelisten automatisch aus der DOCX.** Neues Werkzeug
+  `werkzeuge/ebd_codelisten_leser.py` liest die ~100 reinen Codelisten-Kapitel (S_/G_/GS_),
+  die ebdamame nicht liefert, aus der EBD-DOCX; `ebd_kette.py` nutzt es, die Formatwache
+  ist damit für das EBD vollständig. Bisher stammten diese Kapitel aus einer
+  PDF-Auswertung und wurden unverändert übernommen. Neu gegenüber dem bisherigen Stand
+  (FV2610, EBD 4.3 vom 19.11.2026): die numerischen Antwortcodes 5/9/14/28/53 in 13
+  Kapiteln (z. B. G_0080, S_0103 — die PDF-Auswertung verlor sie), S_0109 genau wie im
+  Dokument (Z59 ergänzt; A01/A02/A13/A14/A15/A34 waren aus dem Nachbarbaum E_0406
+  hineingeraten), neue Kapitel S_0108 und G_0079, G_0088 als Verweis auf G_0079,
+  Seitenkopf-Reste in Texten entfernt. Zusätzlich je Code, wo belegt: Nutzung („X [7]"),
+  Bedingung, Hinweis unter der Tabelle. Entscheidungsbäume (E_) und Prüfschritt-Wege
+  unverändert; FV2604 unverändert (keine EBD-DOCX im Spiegel). Neu
+  `scripts/test_ebd_codelisten.js`.
+
 - **06.12.2026** – **Feste Befundkennungen und Export des Prüfberichts** (Anregung aus dem
   Vergleich mit edi-converter.de). Jede Meldung des Validators trägt eine Kennung `EG-…`
   (R Rahmen, M MIG, A AHB, S STS/EBD, C Codelisten, Z Zeitangaben; 56 Befundarten), die
