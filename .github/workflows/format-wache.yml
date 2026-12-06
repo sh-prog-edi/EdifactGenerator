@@ -58,8 +58,8 @@ jobs:
       formatwechsel: ${{ steps.wache.outputs.formatwechsel }}
       kennung: ${{ steps.wache.outputs.kennung }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
       - name: Plattform gegen Lock abgleichen
@@ -72,7 +72,7 @@ jobs:
           cat ausgabe/wache/befund.md >> "$GITHUB_STEP_SUMMARY"
           # 0 = nichts, 10 = Fehlerkorrektur, 20 = Formatwechsel; alles andere ist ein Fehler
           case $rc in 0|10|20) exit 0 ;; *) exit $rc ;; esac
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: befund
           path: ausgabe/wache/
@@ -82,8 +82,8 @@ jobs:
     if: needs.pruefen.outputs.formatwechsel == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v8
         with:
           name: befund
           path: ausgabe/wache/
@@ -115,7 +115,7 @@ jobs:
     env:
       ZWEIG: ${{ inputs.nulllauf && format('formatwache/nulllauf-{0}', github.run_id) || format('formatwache/fk-{0}', needs.pruefen.outputs.kennung) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           token: ${{ secrets.FORMATWACHE_TOKEN || github.token }}
 
@@ -129,16 +129,16 @@ jobs:
             echo "weiter=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         if: steps.offen.outputs.weiter == 'true'
         with:
           name: befund
           path: ausgabe/wache/
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         if: steps.offen.outputs.weiter == 'true'
         with:
           python-version: '3.11'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         if: steps.offen.outputs.weiter == 'true'
         with:
           node-version: 22
@@ -212,7 +212,7 @@ jobs:
       - name: Pull Request anlegen
         if: steps.offen.outputs.weiter == 'true'
         id: pr
-        uses: peter-evans/create-pull-request@v7
+        uses: peter-evans/create-pull-request@v8
         with:
           token: ${{ secrets.FORMATWACHE_TOKEN || github.token }}
           branch: ${{ env.ZWEIG }}
