@@ -5,6 +5,14 @@ Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschron
 `docs/Pruefid-Abgleich_20260728.md`.
 
 
+- **06.12.2026** – **Speichern: typografische Apostrophe werden freigestellt.** Die Wandlung
+  nach ISO 8859-1 (`_engine/nachricht-speichern.js`) machte aus „’", „‘" und „‚" ein rohes
+  „'" — das EDIFACT-Segmentende. Ein Freitext wie „Müller’s Anschluss" erzeugte so in der
+  gespeicherten Datei ein zusätzliches Segment, der Rest der Nachricht war verschoben, im
+  Editor war nichts zu sehen. Jetzt „?'". Das Freistellungszeichen „?" entstand schon
+  bisher nie als Ersatzzeichen (offener Punkt aus dem Ablehnungs-Abgleich damit erledigt).
+  Neu `scripts/test_zeichensatz.js` (ohne Browser, in der schnellen Regression).
+
 - **06.12.2026** – **conuti-Testsammlung nicht mehr als Referenz.** Die Dateien aus
   conuti-gmbh/maco-edi-testfiles sind in Teilen fehlerhaft oder nicht auf dem aktuellen
   Formatstand; sie werden nicht mehr zur Bewertung von Validator oder Extraktion

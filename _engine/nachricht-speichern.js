@@ -92,8 +92,12 @@
   // Latin-1 gewandelt. Typografische Zeichen, die eine Tastatur leicht einstreut, werden
   // vorher auf ihre ASCII-Entsprechung gebracht; alles darüber hinaus wird zu einem
   // Bindestrich — nie zu „?", denn das ist in EDIFACT das Freistellungszeichen.
-  var ERSATZ = { "–": "-", "—": "-", "‘": "'", "’": "'",
-                 "‚": "'", "“": "\"", "”": "\"", "„": "\"",
+  // Typografische Apostrophe werden zu „?'" (freigestellter Apostroph): Ein rohes „'"
+  // ist das Segmentende — aus „Müller’s" in einem FTX würde sonst mitten im Text ein
+  // neues Segment, und der Rest der Nachricht wäre verschoben. Der Generator stellt
+  // nur das ASCII-Apostroph frei (edi()), die typografischen kommen erst hier dazu.
+  var ERSATZ = { "–": "-", "—": "-", "‘": "?'", "’": "?'",
+                 "‚": "?'", "“": "\"", "”": "\"", "„": "\"",
                  "…": "...", " ": " ", "−": "-", "˝": "\"" };
   function alsLatin1(text) {
     var aus = [];
