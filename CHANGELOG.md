@@ -5,6 +5,23 @@ Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschron
 `docs/Pruefid-Abgleich_20260728.md`.
 
 
+- **06.12.2026** – **Generatorseiten gegen fehlende Pflichtsegmente geprüft.** Alle Prüf-IDs
+  der Engine-Seiten (14 Nachrichtentypen + UTILMD-Vollformular, beide Formatstände, 961
+  Erzeugungen) wurden befüllt, erzeugt und mit dem Validator gegengeprüft
+  (Werkzeug `scripts/analyse_seiten_pflichtgruppen.js`). Ergebnis: keine ganz fehlenden
+  Pflichtgruppen; behoben wurden drei Lücken der Engine:
+  - **COMDIS 29001/29002:** Ansprechpartner (CTA+IC/COM) fehlte, obwohl der AHB ihn als
+    „Muss" führt — der Gruppenstatus steht am NAD+MS, nicht am CTA.
+  - **MSCONS 13006 (Storno):** Ohne Positionsgruppe entstand „UNS+S" statt „UNS+D"; jetzt
+    entscheidet der AHB-Code am UNS.
+  - **UTILMD:** Merkmalswerte, die der AHB nur mit DE7110 führt (Gas „Zählergröße",
+    Strom „Vor- und Nachkommastellen des Zählwerks", „Empfänger der Vergütung"), fielen
+    weg; jetzt `CAV+:::<Wert>`.
+  Die Vollformulare selbst lassen keine Lücke durch: Fehlen Pflichtangaben, entsteht keine
+  Nachricht. Außerdem nutzt die UTILMD-Maske für die Antwortcode-Auswahl jetzt denselben
+  Formatstand wie für Validierung und MIG-Formate (vorher nur über einen Rückfall richtig).
+  Test `scripts/test_seiten_pflichtgruppen.js`.
+
 - **06.12.2026** – **UTILMD-Masken: keine stillen Lücken bei Pflichtgruppen mehr.** Bisher
   ließ die Maske Segmentgruppen ohne kuratiertes Feld beim Erzeugen weg — auch AHB-Pflicht-
   gruppen (z. B. 55001 NAD+Z09 „Kunde des Lieferanten", 55017 QTY+Z09) —, ohne Hinweis und

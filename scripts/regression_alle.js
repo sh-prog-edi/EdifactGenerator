@@ -142,6 +142,7 @@ const BROWSER_TESTS = [
     'scripts/test_validator_mehrfach.js',
     'scripts/test_pruefbericht_export.js',
     'scripts/test_ablehnung_abgleich.js',
+    'scripts/test_seiten_pflichtgruppen.js',
 ];
 
 let hart = 0, weich = 0;

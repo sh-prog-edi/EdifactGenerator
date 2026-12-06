@@ -297,7 +297,11 @@
         if (!ebds.length && meta.ebd) ebds = [meta.ebd];
         const cluster = meta.antwortcluster === 'ablehnung' ? 'Ablehnung'
             : (meta.antwortcluster === 'zustimmung' ? 'Zustimmung' : '');
-        const stand = fmt().stand || '';
+        // Formatstand wie überall in der Maske (formatConfig, sonst EdiStand). Bisher
+        // stand hier fmt().stand — das setzt _format.js nicht; die Antwortcode-Auswahl
+        // fiel dann auf ihre eigene Standermittlung zurück (EdiStand, sonst Seitenpfad,
+        // sonst den ERSTEN Stand der Daten) — im Browser richtig, aber nur zufällig.
+        const stand = standAktuell();
         const kontext = global.AhbFormEngine.ebdKontext();
         const a = A.auswahl(ebds, cluster, meta.antwortcode, stand, kontext);
         return (a && a.optionen.length) ? a : null;
@@ -1036,7 +1040,7 @@
     function migFormat(seg, de) {
         const alle = (typeof migFormate !== 'undefined') ? migFormate : global.migFormate;
         if (!alle) return null;
-        const stand = fmt().stand || (global.EdiStand && global.EdiStand.aktiv()) || '';
+        const stand = standAktuell();
         const schluessel = (String(fmt().sparte).toUpperCase() === 'GAS') ? 'UTILMD_GAS' : 'UTILMD_STROM';
         const felder = ((alle[stand] || {})[schluessel] || {}).felder || {};
         const f = felder[`${seg} ${de}`];

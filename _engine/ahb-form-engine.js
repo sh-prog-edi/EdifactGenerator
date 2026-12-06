@@ -1311,7 +1311,10 @@
         // MP-ID frei im DE1131 und die Art im DE7110 (CAV+Z91:<MP-ID>::Z39 —
         // quellengeprüft am AHB S2.1, Entscheidungsliste Phase 2, Muster E4).
         const c = g("7111"), id1131 = g("1131"), z = g("7110");
-        if (!c) return;
+        // Manche Merkmalswerte führt der AHB ohne DE7111, nur mit dem Wert im DE7110
+        // (Gas „Zählergröße", Strom „Vor- und Nachkommastellen des Zählwerks",
+        // „Empfänger der Vergütung zur Einspeisung") — diese CAV fielen bisher weg.
+        if (!c && !z && !id1131) return;
         const komp = [c, id1131 || "", "", z || ""].map(x => edi(String(x)));
         while (komp.length && !komp[komp.length - 1]) komp.pop();
         out.push(`CAV+${komp.join(":")}'`); return;
@@ -1501,9 +1504,20 @@
     // Der Ansprechpartner ist in den meisten Prüf-IDs eine Kann-Angabe (SG3 „Kann").
     // Pflicht ist er nur in den Gruppen, die der AHB als „Muss" führt — welche das
     // sind, steht am CTA-Segment der jeweiligen Segmentgruppe.
-    const kontaktPflichtSg = (meta.instanzen || [])
-      .filter(i => i.seg === "CTA" && /^Muss/.test(i.sgExpr || ""))
-      .map(i => i.sg || "");
+    // Der Gruppenstatus steht am gruppeneröffnenden Segment: In COMDIS gehört der
+    // CTA zur SG1 des Absenders (NAD+MS „Muss") und trägt selbst keine sgExpr —
+    // bisher blieb der Ansprechpartner dort weg, obwohl der AHB CTA/COM als „Muss"
+    // führt (29001/29002). Maßgeblich ist daher die sgExpr des CTA oder, wenn sie
+    // fehlt, die des letzten Gruppenöffners derselben Gruppe davor — und der CTA
+    // selbst muss unbedingt „Muss" sein.
+    const kontaktPflichtSg = [];
+    let letzteSgExpr = {};
+    (meta.instanzen || []).forEach(i => {
+      if (i.sg && i.sgExpr) letzteSgExpr[i.sg] = i.sgExpr;
+      if (i.seg !== "CTA") return;
+      const gruppe = i.sgExpr || letzteSgExpr[i.sg || ""] || "";
+      if (/^Muss/.test(gruppe) && (i.sgExpr || istMuss(i.expr))) kontaktPflichtSg.push(i.sg || "");
+    });
     if (kontaktName && !mail && (meta.instanzen || []).some(i => i.seg === "COM"))
       errors.push("Zum Ansprechpartner gehört laut AHB eine Kommunikationsverbindung (COM) — E-Mail angeben.");
 
@@ -1534,7 +1548,12 @@
     // ORDERS-artige: UNS+S nach dem Positionsteil. Entscheidung über die UNS-Position im AHB:
     const unsIdx = (meta.instanzen || []).findIndex(i => i.seg === "UNS");
     const posIdx = (meta.instanzen || []).findIndex(i => CFG.posSgRegex.test(i.sg || ""));
-    const unsVorPositionen = unsIdx >= 0 && posIdx >= 0 && unsIdx < posIdx;
+    // Ohne Positionsgruppe (z. B. MSCONS 13006 Storno: nur SG5/SG6 nach dem UNS)
+    // entscheidet der AHB-Code am UNS selbst (DE0081 „D" bzw. „S") — bisher entstand
+    // dort „UNS+S" statt „UNS+D".
+    const unsInst = unsIdx >= 0 ? meta.instanzen[unsIdx] : null;
+    const unsCodes = unsInst ? (((unsInst.des || []).find(d => d.de === "0081") || {}).codes || []).map(c => c[0]) : [];
+    const unsVorPositionen = unsIdx >= 0 && (posIdx >= 0 ? unsIdx < posIdx : unsCodes.length === 1 && unsCodes[0] === "D");
 
     const nachInstanz = (SICHT && typeof SICHT.zusatzSegmente === "function") ? SICHT.zusatzSegmente : null;
     // Instanzen, die die Sicht selbst bedient oder bewusst nicht erzeugt
