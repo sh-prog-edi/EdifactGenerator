@@ -5,6 +5,12 @@ Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschron
 `docs/Pruefid-Abgleich_20260728.md`.
 
 
+- **06.12.2026** – **conuti-Testsammlung nicht mehr als Referenz.** Die Dateien aus
+  conuti-gmbh/maco-edi-testfiles sind in Teilen fehlerhaft oder nicht auf dem aktuellen
+  Formatstand; sie werden nicht mehr zur Bewertung von Validator oder Extraktion
+  herangezogen (`docs/REFERENZNACHRICHTEN.md`). Maßstab bleiben die BDEW-Dokumente und
+  echte Marktnachrichten.
+
 - **06.12.2026** – **SEQ-Bindung in Validator und Generator; Referenzbefunde vollständig belegt.**
   Validator: CCI/CAV/QTY … einer SG9/SG10 werden der SEQ zugeordnet, unter der sie stehen
   (Block aus der Instanzreihenfolge der `_form-meta.js`, die dem AHB folgt). Falsch

@@ -38,7 +38,17 @@ Die Referenz-Testsuite dafür ist gebaut und wartet auf Material.
 
 ## Öffentliche Testsammlung: conuti-gmbh/maco-edi-testfiles
 
-Seit 05.12.2026 als erste Quelle genutzt: https://github.com/conuti-gmbh/maco-edi-testfiles
+> **Seit 06.12.2026 nicht mehr als Referenz verwenden** (Entscheidung Auftraggeber). Die
+> Sammlung ist in Teilen fehlerhaft oder nicht auf dem aktuellen Formatstand: falsche
+> Tagesgrenzen, S2.1-Aufbau in FV2610-Dateien (SEQ+ZE4, SEQ+Z27-Messprodukt, technische
+> Einrichtungen unter SEQ+ZF0), veraltete UNH-Version (IFTSTA 2.0f), fehlerhafte MP-IDs.
+> Befunde an diesen Dateien sind kein Maßstab für Validator oder Extraktion. Der Abschnitt
+> bleibt als Dokumentation der Läufe vom 05./06.12.2026 stehen; die daraus gewonnenen
+> Validator-Korrekturen (Gruppenblöcke, AGR, STS-Codelisten, SEQ-Bindung) sind jeweils an
+> AHB/MIG belegt und gelten unabhängig davon. Als Referenz zählen nur echte, im Markt
+> gelaufene Nachrichten (oben) und die BDEW-Dokumente selbst.
+
+Vom 05. bis 06.12.2026 als erste Quelle genutzt: https://github.com/conuti-gmbh/maco-edi-testfiles
 (Testdateien zur MACO APP, Doku https://dokumentation.macoapp.de/). Eingehende
 Nachrichten liegen je Formatstand und Prüf-ID unter `inbound/v<Formatstand>/<format>/<PID>/*.edi`
 (Stand 19.08.2026: FV2604 517 Dateien/365 Prüf-IDs, FV2610 372/266). Die Dateien sind
