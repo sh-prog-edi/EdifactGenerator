@@ -5,6 +5,19 @@ Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschron
 `docs/Pruefid-Abgleich_20260728.md`.
 
 
+- **06.12.2026** – **Feste Befundkennungen und Export des Prüfberichts** (Anregung aus dem
+  Vergleich mit edi-converter.de). Jede Meldung des Validators trägt eine Kennung `EG-…`
+  (R Rahmen, M MIG, A AHB, S STS/EBD, C Codelisten, Z Zeitangaben; 56 Befundarten), die
+  unabhängig vom Wortlaut bleibt und nie wiederverwendet wird — Katalog
+  `BEFUND_KATALOG` in `_engine/ahb-validator.js`, Übersicht `docs/BEFUNDKENNUNGEN.md`
+  (erzeugt von `scripts/baue_befundkennungen.js`). `validator.html` zeigt die Kennung vor
+  jeder Meldung (Tooltip mit Befundart) und exportiert den Prüfbericht als CSV (Semikolon,
+  BOM, für Excel) oder JSON — Einzel- und Mehrfachansicht; Modul `_engine/pruefbericht.js`.
+  Tests: `scripts/test_befund_ids.js` (ohne Browser, Beispieltext je Kennung, Doku
+  vollständig, CSV/JSON-Aufbau), `scripts/test_pruefbericht_export.js` (Browser, Anzeige
+  und Download). Merkliste: neuer Punkt G (Marktpartner-Verzeichnis, Todo Steffen) in
+  `docs/OFFENE_ASPEKTE.md`.
+
 - **06.12.2026** – **Tagesgrenzen auch in Alternativen geprüft.** Die 35 DE-Ausdrücke, in
   denen UB1/UB2/UB3 nicht an erster Stelle steht (z. B. `X ([UB2] ∧ [209]) ⊻ [44]`,
   `X [931] [506] ∧ [UB1]`, MSCONS `X ((([UB1] ∧ [119]) ⊻ ([931] [38]) …) ∧ [495])`), werden

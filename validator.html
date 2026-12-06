@@ -46,6 +46,9 @@
   .seg.rot{background:var(--warn-bg);color:var(--warn-text);}
   .seg .meld{display:block;font-family:inherit;font-size:12.5px;margin-top:4px;
     padding-left:14px;font-weight:600;}
+  .bid{font-family:ui-monospace,Consolas,monospace;font-size:11px;padding:0 4px;border-radius:3px;
+       border:1px solid currentColor;opacity:.8;margin-right:2px;white-space:nowrap;}
+  .exportnav{margin-left:12px;white-space:nowrap;}
   .seg .hin{display:block;font-size:12px;margin-top:2px;padding-left:14px;opacity:.85;font-weight:400;}
   .seg .segnr{display:inline-block;min-width:30px;margin-right:10px;text-align:right;
     opacity:.65;font-weight:400;user-select:none;}
@@ -167,6 +170,7 @@
 <script src="_engine/daten/ahb-ergaenzungen.js"></script>
 <script src="_engine/nachricht-speichern.js"></script>
 <script src="_engine/ahb-validator.js"></script>
+<script src="_engine/pruefbericht.js"></script>
 <script src="_engine/umbau.js"></script>
 <script src="_engine/daten/bedingung-eval.js"></script>
 <script src="_engine/bedingung-hilfe.js"></script>
@@ -300,24 +304,47 @@ function segListeHtml(parsed, res, opts){
     if (tag === 'UNT') segNr = 0;
     const cls = z.status === 'fehler' ? 'rot' : 'ok';
     let inner = `<span class="segnr">${nummer}</span>` + esc(z.raw);
-    z.meldungen.forEach(m => { inner += `<span class="meld">✗ ${esc(m)}</span>`; });
-    z.hinweise.forEach(m => { inner += `<span class="hin">ℹ ${esc(m)}</span>`; });
+    z.meldungen.forEach(m => { inner += `<span class="meld">✗ ${bidHtml(m)}${esc(m)}</span>`; });
+    z.hinweise.forEach(m => { inner += `<span class="hin">ℹ ${bidHtml(m)}${esc(m)}</span>`; });
     html += `<div class="seg ${cls}">${inner}</div>`;
   });
   return html;
 }
 
+// Feste Befundkennung (EG-…) vor dem Meldungstext; Erläuterung im Tooltip.
+function bidHtml(text, art){
+  if (typeof AhbValidator === 'undefined' || !AhbValidator.befundId) return '';
+  const k = AhbValidator.befundId(text, art);
+  return `<span class="bid" title="${esc(k.titel)} — Befundkennung, siehe docs/BEFUNDKENNUNGEN.md">${k.id}</span> `;
+}
+
+// Prüfbericht exportieren: letzte Prüfung (Einzel- oder Mehrfachansicht).
+let letzteBerichte = [];
+function exportiereBericht(art){
+  if (!letzteBerichte.length || typeof EdiPruefbericht === 'undefined') return;
+  const B = EdiPruefbericht, liste = AhbValidator.befundListe;
+  if (art === 'json')
+    B.herunterladen(B.alsJson(letzteBerichte, liste), B.dateiname(letzteBerichte, 'json'), 'application/json');
+  else
+    B.herunterladen(B.alsCsv(letzteBerichte, liste), B.dateiname(letzteBerichte, 'csv'), 'text/csv;charset=utf-8');
+}
+function exportHtml(){
+  return `<span class="exportnav">Prüfbericht: ` +
+    `<button class="go secondary klein" onclick="exportiereBericht('csv')" title="Alle Befunde mit Kennung als Tabelle (Excel)">CSV</button>` +
+    `<button class="go secondary klein" onclick="exportiereBericht('json')" title="Alle Befunde mit Kennung als JSON">JSON</button></span>`;
+}
+
 // Globale Meldungsboxen (Fehler, fehlende/bedingte Muss, Hinweise) einer Einheit.
 function globalHtml(res){
   let g = '';
-  res.global.meldungen.forEach(m => { g += `<div class="globalbox rot">${esc(m)}</div>`; });
+  res.global.meldungen.forEach(m => { g += `<div class="globalbox rot">${bidHtml(m)}${esc(m)}</div>`; });
   const exprSpan = s => `<span class="expr">${esc(s)}</span>`;
   if (res.fehlendeMuss.length)
-    g += `<div class="globalbox rot">Fehlende Muss-Segmente laut AHB: ${res.fehlendeMuss.map(exprSpan).join('; ')}</div>`;
+    g += `<div class="globalbox rot">Fehlende Muss-Segmente laut AHB: ${res.fehlendeMuss.map(s => bidHtml(s, 'fehlendeMuss') + exprSpan(s)).join('; ')}</div>`;
   const bmAnz = res.bedingteMuss ? res.bedingteMuss.length : 0;
   if (bmAnz)
-    g += `<div class="globalbox warn">Bedingte Muss-Segmente (nur unter Bedingung Pflicht – bitte fachlich prüfen): ${res.bedingteMuss.map(exprSpan).join('; ')}</div>`;
-  res.global.hinweise.forEach(m => { g += `<div class="globalbox info">${esc(m)}</div>`; });
+    g += `<div class="globalbox warn">Bedingte Muss-Segmente (nur unter Bedingung Pflicht – bitte fachlich prüfen): ${res.bedingteMuss.map(s => bidHtml(s, 'bedingteMuss') + exprSpan(s)).join('; ')}</div>`;
+  res.global.hinweise.forEach(m => { g += `<div class="globalbox info">${bidHtml(m)}${esc(m)}</div>`; });
   return g;
 }
 
@@ -373,6 +400,11 @@ async function starteMehrfach(einheiten, gesamtText){
     : `<span class="badge ok">alle ${einheiten.length} Nachrichten fehlerfrei</span>`;
   let out = '';
   befundBloecke = [];
+  letzteBerichte = ergebnisse.map((r, i) => ({
+    label: einheiten[i].label || `Nachricht ${i + 1}`,
+    format: r.det ? `${r.det.typ || ''}${r.e && r.e.sparte ? ' ' + r.e.sparte : ''}` : '',
+    pruefi: r.det ? r.det.pruefi || '' : '', stand: r.e ? r.e.stand || '' : '',
+    res: (r.det && r.det.fehler) ? null : r.res, fehler: r.det ? r.det.fehler : '' }));
   ergebnisse.forEach((r, i) => {
     // label kann aus der Nachricht selbst stammen (BGM-Dokumentennummer,
     // baueEinheiten) — wie jeder andere Meldungsinhalt escapen.
@@ -412,7 +444,7 @@ async function starteMehrfach(einheiten, gesamtText){
   let cnBox = '';
   try { cnBox = codenummernBoxHtml(AhbValidator.parse(gesamtText || '')); } catch (ex){}
   $('segmentListe').innerHTML = out;
-  $('werkzeugLeiste').innerHTML = werkzeugHtml(befundNav);
+  $('werkzeugLeiste').innerHTML = werkzeugHtml(befundNav + exportHtml());
   $('globalMeldungen').innerHTML = cnBox;
   sucheZuruecksetzen();
 }
@@ -646,7 +678,10 @@ async function starteEinzeln(text){
         ? `<span class="badge warn">fehlerfrei · ${bmAnz} bedingte Muss offen</span>`
         : `<span class="badge ok">fehlerfrei</span>`);
   $('segmentListe').innerHTML = segListeHtml(r.parsed, res, {});
-  $('werkzeugLeiste').innerHTML = werkzeugHtml('');   // Suche (Einzelansicht ohne Befund-Navigation)
+  letzteBerichte = [{ label: 'Nachricht 1',
+    format: `${r.det.typ || ''}${r.e && r.e.sparte ? ' ' + r.e.sparte : ''}`,
+    pruefi: r.det.pruefi || '', stand: r.e ? r.e.stand || '' : '', res }];
+  $('werkzeugLeiste').innerHTML = werkzeugHtml(exportHtml());   // Suche + Export (ohne Befund-Navigation)
   $('globalMeldungen').innerHTML = codenummernBoxHtml(r.parsed) + globalHtml(res);
   sucheZuruecksetzen();
   baueAntwortPanel(r.det, r.e, r.parsed, res);

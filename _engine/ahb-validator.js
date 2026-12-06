@@ -344,6 +344,98 @@
     return varianten.some(x => liste.includes(x));
   }
 
+  // ---- Befundkennungen -------------------------------------------------------
+  // Feste Kennung je Befundart, damit Befunde unabhängig vom Wortlaut referenzierbar
+  // sind (Ticket, Rückfrage beim Marktpartner, Vergleich zweier Prüfläufe). Die
+  // Meldungen bleiben Text; die Kennung ergibt sich aus diesem Katalog (erste
+  // passende Zeile gewinnt, Reihenfolge ist deshalb wichtig). Kennungen werden nie
+  // umnummeriert oder wiederverwendet — eine wegfallende Befundart bleibt als Lücke.
+  //   R = Rahmen (UNA/UNB/UNH/UNT/UNZ, MP-ID)   M = MIG-Aufbau und Formate
+  //   A = AHB (Segmente, Codes, Pflichtangaben) S = STS und Antwortcodes (EBD)
+  //   C = Codelisten                             Z = Zeitangaben (DTM)
+  const BEFUND_KATALOG = [
+    ["R01", /^Unvollständiges Segment am Ende/,                "Segment ohne Endezeichen"],
+    ["R02", /^UNA weicht vom Standard/,                        "UNA abweichend"],
+    ["R03", /^UNB DE0001\/0002/,                               "Syntaxkennung/-version"],
+    ["R04", /^MP-ID .*13-stellig/,                             "MP-ID nicht 13-stellig"],
+    ["R05", /^MP-ID .*Prüfziffer/,                             "MP-ID Prüfziffer falsch"],
+    ["R06", /^UNB: unübliche Codevergabestelle/,               "Codevergabestelle unüblich"],
+    ["R07", /^UNB S004/,                                       "UNB Datum/Zeit"],
+    ["R08", /^UNB DE0020/,                                     "Datenaustauschreferenz fehlt"],
+    ["R09", /^Kein UNB-Segment/,                               "UNB fehlt"],
+    ["R10", /^UNZ DE0036/,                                     "UNZ Nachrichtenzahl"],
+    ["R11", /^UNZ DE0020/,                                     "UNZ Referenz"],
+    ["R12", /^Kein UNZ-Segment/,                               "UNZ fehlt"],
+    ["R13", /^UNH ohne abschließendes UNT/,                    "UNT fehlt"],
+    ["R14", /^UNH-Kennung/,                                    "UNH-Kennung/Version"],
+    ["R15", /^UNT DE0074/,                                     "UNT Segmentzahl"],
+    ["R16", /^UNT DE0062/,                                     "UNT Referenz"],
+    ["R17", /^NAD\+M[SR] .* ≠ UNB-/,                           "NAD+MS/MR ≠ UNB"],
+    ["R18", /^NAD\+\w+: \d+× in der Nachricht/,                "NAD+MS/MR mehrfach"],
+    ["M01", /: Wert ".*" steht in Wiederholung \d+/,           "Wert in falscher Wiederholung"],
+    ["M02", /: Wert ".*" steht an Komponente \d+/,             "Wert an falscher Komponente"],
+    ["M03", /^NAD\+\w+: Element \d+ ist laut MIG/,             "NAD-Element nicht vorgesehen"],
+    ["M04", /ist laut MIG bei diesem Qualifier nicht benutzt/, "NAD-Gruppe nicht benutzt"],
+    ["M05", /übersteigt die im MIG vorgesehenen/,              "NAD zu viele Angaben"],
+    ["M06", /— DE\d+ \(Komponente \d+\) ist laut MIG nicht/,   "NAD-Datenelement nicht benutzt"],
+    ["M07", /Wiederholung 1 ist leer/,                         "NAD erste Wiederholung leer"],
+    ["M08", /laut MIG "Nicht benutzt"/,                        "Datenelement nicht benutzt"],
+    ["M09", /laut MIG ist an dieser Stelle nur 1 Wiederholung/, "Segment zu oft wiederholt"],
+    ["S01", /Statusanlass-Gruppe\(n\) vor/,                    "STS zu viele Gruppen"],
+    ["S02", /^STS\+.*steht in Element \d+, gehört laut MIG/,   "STS-Code im falschen Element"],
+    ["S03", /^STS\+.*ist in Element \d+ .*nicht vorgesehen/,   "STS-Code nicht vorgesehen"],
+    ["S04", /^Antwortcode .* nicht vorgesehen/,                "Antwortcode nicht im EBD"],
+    ["S05", /^Antwortcode .* gehört im EBD/,                   "Antwortcode falscher Cluster"],
+    ["C01", /^NAD DE3207/,                                     "Ländercode unbekannt"],
+    ["C02", /^DE7140 fehlt/,                                   "DE7140 fehlt"],
+    ["C03", /OBIS-Kennzahl nicht in der Codeliste/,            "OBIS-Kennzahl unbekannt"],
+    ["C04", /^DE7140 ".*": nicht in den hinterlegten/,         "Code nicht in Codelisten"],
+    ["C05", /Artikel-ID nicht in der Codeliste/,               "Artikel-ID unbekannt"],
+    ["C06", /Codeliste der Verwendungszwecke/,                 "Verwendungszweck unbekannt"],
+    ["A01", /nicht in der Prüf-ID-Tabelle, belegt durch/,      "AHB-Ergänzung (Hinweis)"],
+    ["A02", /sieht der AHB der Prüf-ID .* dieses Segment nicht vor/, "Segment unter falscher SEQ"],
+    ["A03", /: Qualifier ist im AHB der Prüf-ID .* nicht vorgesehen/, "Qualifier nicht vorgesehen"],
+    ["A04", /^Segment \w+ ist im AHB der Prüf-ID .* nicht vorgesehen/, "Segment nicht vorgesehen"],
+    ["A05", /^RFF\+Z13: Prüf-ID/,                              "Prüf-ID abweichend"],
+    ["A06", /: laut AHB zulässig sind/,                        "Code laut AHB unzulässig"],
+    ["A07", /Pflichtangabe DE\d+.* fehlt/,                     "Pflicht-Datenelement fehlt"],
+    ["A08", /— Bedingung erfüllt \(/,                          "Muss-Segment fehlt (Bedingung erfüllt)"],
+    ["A09", /— bedingtes Muss|Pflicht nicht entscheidbar/,     "Bedingtes Muss-Segment"],
+    ["Z01", /^DTM: Wert .* passt nicht zum Formatcode/,        "DTM-Wert passt nicht zum Format"],
+    ["Z02", /^DTM: Format 303 verlangt/,                       "DTM ohne UTC-Suffix"],
+    ["Z03", /\[UB[123]\]/,                                     "Tagesgrenze verletzt"],
+    ["Z04", /Wert muss identisch mit DTM/,                     "DTM abweichend vom Bezugsdatum"],
+    ["M10", /^DE\d+ ".*": /,                                   "Datenelement-Format (MIG)"],
+  ];
+  // Kennung und Kurztitel zu einem Befundtext. Fehlende Muss-Segmente (Liste
+  // fehlendeMuss) haben keinen eigenen Satzbau — dafür art = "fehlendeMuss".
+  function befundId(text, art) {
+    if (art === "fehlendeMuss" && !/— Bedingung erfüllt \(/.test(text))
+      return { id: "EG-A10", titel: "Muss-Segment fehlt" };
+    for (const [id, re, titel] of BEFUND_KATALOG)
+      if (re.test(text)) return { id: "EG-" + id, titel };
+    return { id: "EG-X00", titel: "sonstiger Befund" };
+  }
+  // Alle Befunde eines Prüfergebnisses als flache Liste — Grundlage für Anzeige der
+  // Kennung und den Export (CSV/JSON). stufe: Fehler | Hinweis | Warnung.
+  function befundListe(res) {
+    const out = [];
+    const add = (stufe, text, z, art) => {
+      const k = befundId(text, art);
+      out.push({ id: k.id, titel: k.titel, stufe, segment: z ? z.index + 1 : null,
+                 roh: z ? z.raw : "", text });
+    };
+    (res.global.meldungen || []).forEach(m => add("Fehler", m, null));
+    (res.zeilen || []).forEach(z => {
+      (z.meldungen || []).forEach(m => add("Fehler", m, z));
+      (z.hinweise || []).forEach(m => add("Hinweis", m, z));
+    });
+    (res.fehlendeMuss || []).forEach(m => add("Fehler", m, null, "fehlendeMuss"));
+    (res.bedingteMuss || []).forEach(m => add("Warnung", m, null, "bedingteMuss"));
+    (res.global.hinweise || []).forEach(m => add("Hinweis", m, null));
+    return out;
+  }
+
   // ---- Kernvalidierung -----------------------------------------------------
   // kontext: { meta, pruefi, stand, format, unhSoll, migFormat, ebd, codelisten,
   //            afRegeln, gs1Pruefziffer }
@@ -1362,7 +1454,8 @@
   }
 
   const api = { parse, erkenne, validiere, besteVariante, DECODER, QUAL_DE, formatOk,
-                ub: { deutscheZeit, ubPflicht, pruefeUb, ubBaum, kleene, ubNummer } };
+                ub: { deutscheZeit, ubPflicht, pruefeUb, ubBaum, kleene, ubNummer },
+                befundId, befundListe, BEFUND_KATALOG };
   global.AhbValidator = api;
   if (typeof module !== "undefined") module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

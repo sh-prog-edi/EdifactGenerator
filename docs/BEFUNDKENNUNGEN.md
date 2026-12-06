@@ -1,0 +1,98 @@
+# Befundkennungen des Validators
+
+Jeder Befund des Validators trägt eine feste Kennung `EG-…`. Sie bleibt gleich, auch wenn
+sich der Wortlaut der Meldung ändert, und wird nie für eine andere Befundart wiederverwendet.
+Die Kennungen stehen in der Anzeige vor jeder Meldung und im Prüfbericht (Export CSV/JSON).
+
+Maschinell erzeugt aus `BEFUND_KATALOG` in `_engine/ahb-validator.js`
+(`node scripts/baue_befundkennungen.js`) — nicht von Hand pflegen.
+
+## R — Rahmen (UNA, UNB, UNH, UNT, UNZ, Marktpartner-ID)
+
+| Kennung | Befundart |
+|---|---|
+| `EG-R01` | Segment ohne Endezeichen |
+| `EG-R02` | UNA abweichend |
+| `EG-R03` | Syntaxkennung/-version |
+| `EG-R04` | MP-ID nicht 13-stellig |
+| `EG-R05` | MP-ID Prüfziffer falsch |
+| `EG-R06` | Codevergabestelle unüblich |
+| `EG-R07` | UNB Datum/Zeit |
+| `EG-R08` | Datenaustauschreferenz fehlt |
+| `EG-R09` | UNB fehlt |
+| `EG-R10` | UNZ Nachrichtenzahl |
+| `EG-R11` | UNZ Referenz |
+| `EG-R12` | UNZ fehlt |
+| `EG-R13` | UNT fehlt |
+| `EG-R14` | UNH-Kennung/Version |
+| `EG-R15` | UNT Segmentzahl |
+| `EG-R16` | UNT Referenz |
+| `EG-R17` | NAD+MS/MR ≠ UNB |
+| `EG-R18` | NAD+MS/MR mehrfach |
+
+## M — MIG-Aufbau und Datenelementformate
+
+| Kennung | Befundart |
+|---|---|
+| `EG-M01` | Wert in falscher Wiederholung |
+| `EG-M02` | Wert an falscher Komponente |
+| `EG-M03` | NAD-Element nicht vorgesehen |
+| `EG-M04` | NAD-Gruppe nicht benutzt |
+| `EG-M05` | NAD zu viele Angaben |
+| `EG-M06` | NAD-Datenelement nicht benutzt |
+| `EG-M07` | NAD erste Wiederholung leer |
+| `EG-M08` | Datenelement nicht benutzt |
+| `EG-M09` | Segment zu oft wiederholt |
+| `EG-M10` | Datenelement-Format (MIG) |
+
+## S — STS und Antwortcodes (Entscheidungsbäume)
+
+| Kennung | Befundart |
+|---|---|
+| `EG-S01` | STS zu viele Gruppen |
+| `EG-S02` | STS-Code im falschen Element |
+| `EG-S03` | STS-Code nicht vorgesehen |
+| `EG-S04` | Antwortcode nicht im EBD |
+| `EG-S05` | Antwortcode falscher Cluster |
+
+## C — Codelisten
+
+| Kennung | Befundart |
+|---|---|
+| `EG-C01` | Ländercode unbekannt |
+| `EG-C02` | DE7140 fehlt |
+| `EG-C03` | OBIS-Kennzahl unbekannt |
+| `EG-C04` | Code nicht in Codelisten |
+| `EG-C05` | Artikel-ID unbekannt |
+| `EG-C06` | Verwendungszweck unbekannt |
+
+## A — AHB (Segmente, Codes, Pflichtangaben)
+
+| Kennung | Befundart |
+|---|---|
+| `EG-A01` | AHB-Ergänzung (Hinweis) |
+| `EG-A02` | Segment unter falscher SEQ |
+| `EG-A03` | Qualifier nicht vorgesehen |
+| `EG-A04` | Segment nicht vorgesehen |
+| `EG-A05` | Prüf-ID abweichend |
+| `EG-A06` | Code laut AHB unzulässig |
+| `EG-A07` | Pflicht-Datenelement fehlt |
+| `EG-A08` | Muss-Segment fehlt (Bedingung erfüllt) |
+| `EG-A09` | Bedingtes Muss-Segment |
+| `EG-A10` | Muss-Segment fehlt (Liste „Fehlende Muss-Segmente") |
+
+## Z — Zeitangaben (DTM)
+
+| Kennung | Befundart |
+|---|---|
+| `EG-Z01` | DTM-Wert passt nicht zum Format |
+| `EG-Z02` | DTM ohne UTC-Suffix |
+| `EG-Z03` | Tagesgrenze verletzt |
+| `EG-Z04` | DTM abweichend vom Bezugsdatum |
+
+## Sonstige
+
+| Kennung | Befundart |
+|---|---|
+| `EG-R00` | Nachricht nicht erkannt (nur im Prüfbericht) |
+| `EG-X00` | Befund ohne eigene Kennung (Katalog ergänzen) |

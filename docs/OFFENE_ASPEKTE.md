@@ -1,6 +1,6 @@
 # EdifactGenerator – offene Aspekte
 
-Stand: 02.08.2026 · Bezug: beide Formatstände `202604` und `202610`
+Stand: 06.12.2026 · Bezug: beide Formatstände `202604` und `202610`
 
 Dieser Merker hält fest, was **erledigt** ist und welche **Aspekte offen** bleiben. Die
 Arbeitschronik steht in `Pruefid-Abgleich_20260728.md` (fortlaufend) und
@@ -74,3 +74,16 @@ ausschließlich über `AhbFormEngine.generate`, `generator.js` ist entfernt.
 gegen die Meta (Meta-Vollständigkeits-Check der Sicht). Fachliche Folgearbeit
 daraus: vollständige GDA-Testnachrichten (Kap. 9.5) über die inhaltliche
 `nutzdaten`-Neubelegung je Prüf-ID — exemplarisch mit 55194 umgesetzt.
+
+### G. Marktpartner-Verzeichnis (MP-ID → Marktrolle) — Todo Steffen (06.12.2026)
+Steffen kümmert sich um Listen der Codenummern mit Marktrolle vom BDEW (bdew-codes.de,
+Strom, 99…) und vom DVGW (Gas, 98…). Hintergrund: Einige Bedingungen hängen an der Rolle
+eines Marktpartners, die nicht in der Nachricht steht — z. B. IFTSTA 21010 DTM
+`X ([UB3] [26] ∧ ([521] ⊻ [522])) ⊻ ([931] [117])` ([26] Empfänger NB, [117] MSB); die
+Tagesgrenze ist dort deshalb noch nicht prüfbar. Mit einer Liste ließen sich außerdem
+prüfen: MP-ID vergeben, Rolle von NAD+MS/MR passend zur Prüf-ID.
+Randbedingungen: Nutzungsbedingungen der Vergabestelle (Daten nur für die
+Marktkommunikation, nicht für andere Zwecke) — deshalb **nicht ins Repository**, sondern
+als lokale Datei im Arbeitsordner (Vorschlag `mpid-rollen.json`), die der Validator
+nutzt, wenn sie vorhanden ist. Der automatische Abruf ist über den kostenpflichtigen
+Webservice der Vergabestelle vorgesehen (für Inhaber einer BDEW-Codenummer/EIC).
