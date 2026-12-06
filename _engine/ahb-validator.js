@@ -305,6 +305,7 @@
     if (node.op === "or")  return vals.some(v => v === true)  ? true  : (vals.some(v => v === null) ? null : false);
     return vals.some(v => v === null) ? null : (vals.filter(v => v === true).length === 1);
   }
+  const GLEICH_RE = /identisch mit DE2380 aus dem SG4 DTM\+(\w+)/;
   function ubNummer(expr) {
     const m = /\[UB([123])\]/.exec(expr || "");
     return m ? m[1] : null;
@@ -934,8 +935,16 @@
             // damit sicher nicht erfüllt (Kleene „falsch"), ist das ein Fehler. Bleibt er
             // offen, weil eine Alternative von nicht auswertbaren Bedingungen abhängt
             // (z. B. Rolle des Empfängers), wird nichts gemeldet.
-            if (fehler && kleene(ubBaum(deV.expr), n => ubBlatt(n, seg, v)) === false)
+            const ergebnis = ub ? kleene(ubBaum(deV.expr), n => ubBlatt(n, seg, v, i)) : null;
+            if (fehler && ergebnis === false)
               F(i, `DTM+${deWert(seg, "2005")}: ${fehler}.`);
+            else if (ergebnis === false) {
+              // Tagesgrenze eingehalten, Ausdruck trotzdem sicher nicht erfüllt: Grund ist
+              // eine Gleichheitsbedingung (55018 DTM+Z10 „[88] Wert muss identisch mit
+              // DE2380 aus dem SG4 DTM+157 sein").
+              const gleich = gleichheitsBefund(deV.expr, seg, v, i);
+              if (gleich) F(i, `DTM+${deWert(seg, "2005")}: ${gleich}.`);
+            }
           }
         }
         // NAD MS/MR: Identität mit UNB (Allg. Festlegungen)
@@ -1031,7 +1040,28 @@
       // Blatt eines DE-Ausdrucks mit Tagesgrenze auswerten (ubBaum/kleene). Nur was am
       // Segment bzw. in der Nachricht sicher feststellbar ist, wird true/false —
       // alles andere bleibt null und kann eine Meldung nur verhindern, nie auslösen.
-      function ubBlatt(blatt, seg, v) {
+      // „Wert muss identisch mit DE2380 aus dem SG4 DTM+157 …": DTM desselben Vorgangs
+      // (zwischen den umgebenden IDE) mit diesem Qualifier suchen.
+      function vorgangsDtm(i, qual) {
+        let von = i, bis = i;
+        while (von > a && segs[von].tag !== "IDE") von--;
+        while (bis < b && segs[bis + 1].tag !== "IDE") bis++;
+        for (let k = von; k <= bis; k++)
+          if (k !== i && segs[k].tag === "DTM" && qualWert(segs[k]) === qual) return deWert(segs[k], "2380");
+        return null;
+      }
+      function gleichheitsBefund(expr, seg, v, i) {
+        for (const n of (String(expr).match(/\[(\d+)\]/g) || []).map(x => x.slice(1, -1))) {
+          const bd = (ctx.bedingungen || {})[n] || {};
+          const m = GLEICH_RE.exec(String(bd.text || ""));
+          if (!m) continue;
+          const soll = vorgangsDtm(i, m[1]);
+          if (soll && soll !== v)
+            return `Wert muss identisch mit DTM+${m[1]} des Vorgangs sein [${n}] — angegeben ${v}, DTM+${m[1]} ${soll}`;
+        }
+        return null;
+      }
+      function ubBlatt(blatt, seg, v, i) {
         if (blatt.ub) return !pruefeUb(blatt.ub, v);
         const bd = (ctx.bedingungen || {})[blatt.c] || {};
         const txt = String(bd.text || "").replace(/\s+/g, " ");
@@ -1046,6 +1076,11 @@
             if (segs[k].tag === "LOC" && qualWert(segs[k]) === "172") { id = deWert(segs[k], "3225"); break; }
           if (!id) return false;
           return m[1] === "Marktlokation" ? /^\d{11}$/.test(id) : /^[A-Z]{2}[A-Z0-9]{31}$/.test(id);
+        }
+        m = GLEICH_RE.exec(txt);
+        if (m && i != null) {
+          const soll = vorgangsDtm(i, m[1]);
+          return soll ? soll === v : null;     // fehlt DTM+157, meldet das die Muss-Prüfung
         }
         if (bd.check) return segCheck(bd.check);
         return null;

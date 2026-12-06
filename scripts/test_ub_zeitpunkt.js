@@ -85,5 +85,28 @@ ok(werte("X ([UB3] [26] ∧ ([521] ⊻ [522])) ⊻ ([931] [117])", FALSCH, { 931
   ok(!ubBefund("DTM+Z10:20261231:102"), "44018 DTM+Z10 Format 102 (Datum) -> Tagesgrenze entfällt");
 }
 
+// ---- Ende-zu-Ende: UTILMD Strom 55018, DTM+Z10 „X ([UB1] ∧ [88] ∧ [209]) ⊻ [272]" ----
+// [88] „Wert muss identisch mit DE2380 aus dem SG4 DTM+157", [272]/[158] „Code 106".
+{
+  const path = require("path");
+  const { ladeGenerator } = require("../_engine/tests/harness");
+  const ROOT = path.resolve(__dirname, "..");
+  for (const stand of ["202604", "202610"]) {
+    const G = ladeGenerator(path.join(ROOT, "_engine"), path.join(ROOT, stand + "/Stammdaten/UTILMD/Strom"),
+                            { fixedNow: Date.UTC(2026, 9, 1, 8, 0, 0) });
+    const basis = G.generiere("55018").replace(/\n/g, "");
+    const befunde = dtm => G.validiere(basis.replace(/(IDE\+24\+[^']*')/, "$1" + dtm), "55018")
+      .findings.filter(f => /^DTM\+Z10/.test(f.msg)).map(f => f.msg);
+    ok(befunde("DTM+Z10:202612311230?+00:303'").some(m => /\[UB1\]/.test(m)),
+       `${stand} 55018: 12:30 UTC -> UB1-Befund`);
+    ok(!befunde("DTM+157:202612312300?+00:303'DTM+Z10:202612312300?+00:303'").length,
+       `${stand} 55018: Tagesgrenze und gleich DTM+157 -> kein Befund`);
+    ok(befunde("DTM+157:202611302300?+00:303'DTM+Z10:202612312300?+00:303'").some(m => /identisch mit DTM\+157.*\[88\]/.test(m)),
+       `${stand} 55018: abweichend von DTM+157 -> Befund [88]`);
+    ok(!befunde("DTM+157:202611302300?+00:303'DTM+Z10:20261231:106'").length,
+       `${stand} 55018: Format 106 -> weder Tagesgrenze noch [88]`);
+  }
+}
+
 console.log(`\n${fails === 0 ? "ALLE TESTS OK" : fails + " FEHLER"}`);
 process.exit(fails ? 1 : 0);

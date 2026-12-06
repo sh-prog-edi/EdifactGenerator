@@ -12,8 +12,12 @@ Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschron
   der Ausdruck mit der verletzten Tagesgrenze sicher nicht erfüllt ist. Auswertbar sind
   Hinweise (immer wahr), „Format: ZZZ = +00", der Formatcode im selben Segment ([209]/[44]),
   die Art der ID in LOC+172 (Markt- oder Messlokation, [119]/[38]) und die vorhandenen
-  Segmentprüfungen. Damit greifen 31 der 35; offen bleiben IFTSTA 21010 (Rolle des
-  Empfängers) und UTILMD 55018 ([88]/[158]/[272]). Harness: Die Bedingungstexte kamen in den
+  Segmentprüfungen. Damit greifen 33 der 35; offen bleibt nur IFTSTA 21010 (Rolle des
+  Empfängers in NAD+MR, nicht aus der Nachricht ablesbar). UTILMD 55018 DTM+Z10
+  (`X ([UB1] ∧ [88] ∧ [209]) ⊻ [272]`): [158]/[272] sind „Code 106 im selben Segment"
+  und waren damit schon auswertbar; neu ist [88] „Wert muss identisch mit DE2380 aus dem
+  SG4 DTM+157" — gesucht im selben Vorgang (zwischen den IDE), bei Abweichung eigener
+  Befund „Wert muss identisch mit DTM+157 des Vorgangs sein [88]". Harness: Die Bedingungstexte kamen in den
   Node-Tests nicht an (falsche Variable, `sandbox.EdiBedingungen` statt
   `window.EdiBedingungen`) — korrigiert; Ergebnisse der Regression unverändert.
 
