@@ -427,6 +427,7 @@
     ["A05", /^RFF\+Z13: Prüf-ID/,                              "Prüf-ID abweichend"],
     ["A06", /: laut AHB zulässig sind/,                        "Code laut AHB unzulässig"],
     ["A07", /Pflichtangabe DE\d+.* fehlt/,                     "Pflicht-Datenelement fehlt"],
+    ["A11", /die Segmentgruppe SG\d+ fehlt vollständig/,      "Muss-Segmentgruppe fehlt"],
     ["A08", /— Bedingung erfüllt \(/,                          "Muss-Segment fehlt (Bedingung erfüllt)"],
     ["A09", /— bedingtes Muss|Pflicht nicht entscheidbar/,     "Bedingtes Muss-Segment"],
     ["Z01", /^DTM: Wert .* passt nicht zum Formatcode/,        "DTM-Wert passt nicht zum Format"],
@@ -438,7 +439,7 @@
   // Kennung und Kurztitel zu einem Befundtext. Fehlende Muss-Segmente (Liste
   // fehlendeMuss) haben keinen eigenen Satzbau — dafür art = "fehlendeMuss".
   function befundId(text, art) {
-    if (art === "fehlendeMuss" && !/— Bedingung erfüllt \(/.test(text))
+    if (art === "fehlendeMuss" && !/— Bedingung erfüllt \(|fehlt vollständig/.test(text))
       return { id: "EG-A10", titel: "Muss-Segment fehlt" };
     for (const [id, re, titel] of BEFUND_KATALOG)
       if (re.test(text)) return { id: "EG-" + id, titel };
@@ -1453,6 +1454,53 @@
           }
         }
       });
+
+      // ---- Ketten-Aktivierung: ganz fehlende Muss-Segmentgruppen -----------------
+      // Bis hierher werden Muss-Segmente nur in Blöcken geprüft, die in der Nachricht
+      // vorkommen. Fehlt eine Pflicht-Gruppe vollständig (z. B. SG8 SEQ+Z01 unter
+      // einem vorhandenen SG4 IDE), blieb das stumm. Die Schachtelung liefert das MIG
+      // (mig-formate.js „gruppen": SGn -> Ebene, aus der Strukturtabelle): Eine Gruppe
+      // der Ebene 1 hängt an der Nachricht, eine der Ebene k am zuletzt davor
+      // eröffneten Block der Ebene k-1 (die Instanzen stehen in AHB-Reihenfolge).
+      // Geprüft wird nur, wenn der Elternblock vorhanden ist, und nur das
+      // gruppeneröffnende Segment (Instanz mit sgExpr) wird gemeldet:
+      //   „Muss"          -> fehlendes Muss (harter Fehler)
+      //   „Muss [n]"      -> nur wenn die Bedingung sicher erfüllt ist (true);
+      //                      nicht entscheidbar (null) bleibt bewusst stumm, damit
+      //                      optionale Zweige keine Warnflut auslösen.
+      const gruppenEbene = (mig && mig.gruppen) || {};
+      if (Object.keys(gruppenEbene).length && gruppenStatusBekannt) {
+        const stapel = [];
+        let letzterBlock = -2;
+        instanzen.forEach((inst, idx) => {
+          const blk = blockVon[idx];
+          if (blk === letzterBlock) return;          // nur den Blockanfang betrachten
+          letzterBlock = blk;
+          if (!inst.sg) return;
+          const ebene = (gruppenEbene[inst.sg] || {}).ebene;
+          if (!ebene) return;
+          const eltern = ebene === 1 ? -1 : stapel[ebene - 1];
+          if (!inst.sgExpr) return;                  // Fortsetzung, kein Gruppenstart
+          stapel[ebene] = blk; stapel.length = ebene + 1;
+          if (eltern === undefined) return;          // Elternteil unbekannt
+          if (eltern !== -1 && !aktiveBloecke.has(eltern)) return;
+          if (aktiveBloecke.has(blk)) return;        // Gruppe ist vorhanden
+          if (bediente.has(signatur(inst))) return;  // gleichwertige Variante vorhanden
+          if (schalterErfuellt(inst) === false) return;
+          const klasse = mussKlasse(inst.sgExpr);
+          if (!klasse) return;
+          const qde = QUAL_DE[inst.seg];
+          const deE = qde ? inst.des.find(d => d.de === qde) : null;
+          const ec = deE ? echteCodes(deE) : [];
+          const label = `${inst.seg}${ec.length === 1 ? "+" + ec[0] : ""}` +
+            `${inst.section ? " (" + inst.section + ")" : ""}`;
+          if (klasse === "hart")
+            fehlendeMuss.push(`${label} — die Segmentgruppe ${inst.sg} fehlt vollständig (AHB: Muss)`);
+          else if (bedingungErfuellt(inst.sgExpr) === true)
+            fehlendeMuss.push(`${label} — die Segmentgruppe ${inst.sg} fehlt vollständig, ` +
+              `Bedingung erfüllt (${inst.sgExpr})`);
+        });
+      }
     }
 
     // ---- Ergebnis ----------------------------------------------------------

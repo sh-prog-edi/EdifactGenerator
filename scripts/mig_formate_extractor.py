@@ -26,6 +26,9 @@ ST_RE = re.compile(r"^[MCRDNOX]$")
 # Segmentzeile der Strukturtabelle: "0110\t00006" | "DOC" | "M\t1\tM\t1\t1"
 ZAEHLER_RE = re.compile(r"^\d{4}(\s+0\d{4})?$")
 WDH_RE = re.compile(r"^([MCRDNOX])\s+(\d+)\s+([MCRDNOX])\s+(\d+)\s+(\d+)$")
+# Gruppenzeile der Strukturtabelle: "0410 SG8 C D 99999 1 2 Daten der …"
+# Zähler | SGn | Status Standard | Status BDEW | MaxWdh … | Ebene (Schachtelungstiefe)
+GRUPPE_RE = re.compile(r"^(\d{4})\s+SG(\d+)\s+([MCRDNOX])\s+([MCRDNOX])\s+(\d+)\s+(\d+)\s+(\d+)\b")
 
 
 def dedup(cells):
@@ -41,6 +44,7 @@ def extrahiere(pfad):
     doc = docx.Document(str(pfad))
     formate = {}      # "SEG DE" -> {"st": ..., "fmt": ...}
     maxwdh = {}       # "SEG" -> max. Wiederholung (BDEW)
+    gruppen = {}      # "SGn" -> {"ebene", "st", "wdh"} (Segmentgruppen-Hierarchie)
     cur_seg = None
     for t in doc.tables:
         for r in t.rows:
@@ -48,6 +52,14 @@ def extrahiere(pfad):
             cells = [re.sub(r"\s+", " ", c).strip() for c in cells]
             cells = [c for c in cells if c != ""] or [""]
             c0 = cells[0]
+            for c in cells:
+                g = GRUPPE_RE.match(c)
+                if g:
+                    sg = "SG" + g.group(2)
+                    eintrag = {"ebene": int(g.group(7)), "st": g.group(4)}
+                    if sg not in gruppen or gruppen[sg]["st"] == "N":
+                        gruppen[sg] = eintrag
+                    break
             # Segment-Detailblock beginnt: Zelle nur mit Segmentcode
             if SEG_RE.match(c0) and len(cells) <= 2:
                 cur_seg = c0
@@ -92,7 +104,7 @@ def extrahiere(pfad):
                                         "fmt": f"{typ}{'..' if offen else ''}{max(b1, b2)}"}
                 else:
                     formate[key] = eintrag
-    return formate, maxwdh
+    return formate, maxwdh, gruppen
 
 
 if __name__ == "__main__":
@@ -103,9 +115,11 @@ if __name__ == "__main__":
             if pfad is None or not pfad.exists():
                 print(f"!! fehlt: {stand} {fmt}")
                 continue
-            formate, maxwdh = extrahiere(pfad)
-            ergebnis[stand][fmt] = {"quelle": pfad.name, "felder": formate, "maxWdh": maxwdh}
-            print(f"{stand} {fmt}: {len(formate)} Feldformate, {len(maxwdh)} Segmente ({pfad.name})")
+            formate, maxwdh, gruppen = extrahiere(pfad)
+            ergebnis[stand][fmt] = {"quelle": pfad.name, "felder": formate, "maxWdh": maxwdh,
+                                    "gruppen": gruppen}
+            print(f"{stand} {fmt}: {len(formate)} Feldformate, {len(maxwdh)} Segmente, "
+                  f"{len(gruppen)} Gruppen ({pfad.name})")
     ziel = BASIS / "edigen/EdifactGenerator/_engine/daten"
     ziel.mkdir(parents=True, exist_ok=True)
     js = ("// mig-formate.js - BDEW-Feldformate/-Status je Segment+DE aus den MIGs.\n"

@@ -58,11 +58,20 @@ Anwendungsfälle ab, nicht den vollständigen optionalen Attributkatalog des AHB
 Testnachrichten ausreichend, für eine Vollabdeckung ausbaubar über
 `_nutzdaten-katalog.js`.
 
-### D. Muss-Segmente optionaler Untergruppen
-Der Validator prüft Muss-Segmente nur innerhalb tatsächlich verwendeter
-Segmentgruppen (keine Ketten-Aktivierung). Die Selbstvalidierung weist deshalb je Ziel
-mehrere hundert Befunde der Art „Muss-Segment in der Testnachricht nicht befüllt" aus —
-sie betreffen die Vollständigkeit der Beispieldaten, nicht die Struktur.
+### D. Muss-Segmente optionaler Untergruppen — GESCHLOSSEN (06.12.2026)
+Der Validator meldet jetzt auch Pflicht-Segmentgruppen, die vollständig fehlen
+(„Ketten-Aktivierung", Kennung `EG-A11`). Die Schachtelung der Gruppen liest
+`scripts/mig_formate_extractor.py` aus der MIG-Strukturtabelle (Spalte „Ebene",
+`mig-formate.js` → `gruppen`). Gemeldet wird eine Gruppe nur, wenn ihre Elterngruppe
+in der Nachricht vorhanden ist (Ebene 1: immer), und zwar
+- bei „Muss" als fehlendes Muss-Segment,
+- bei „Muss [n]" nur, wenn die Bedingung sicher erfüllt ist. Nicht entscheidbare
+  Bedingungen bleiben bewusst stumm, damit optionale Zweige keine Warnflut auslösen.
+
+Folge: Die Selbstvalidierung der UTILMD-Ziele zeigt rund 75 Befunde je Ziel mehr — die
+erzeugten Testnachrichten lassen Pflichtgruppen weg, für die es keine Beispieldaten gibt
+(z. B. SG12 NAD+Z09 „Kunde des Lieferanten" in 55001). Das betrifft die Vollständigkeit
+der Beispieldaten (Punkt C), nicht die Prüfung.
 
 ### E. Zwei Entscheidungsbäume ohne Baumstruktur — GESCHLOSSEN (06.12.2026)
 E_0406/E_0407 (Netznutzungsrechnung prüfen, REMADV) haben jetzt ihre Prüfschritte in

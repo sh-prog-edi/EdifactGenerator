@@ -63,6 +63,7 @@ const BEISPIELE = {
   A07: 'STS+7: Pflichtangabe DE9013 (Transaktionsgrundergänzung) fehlt (Prüf-ID 55017).',
   A08: 'DTM+92 — Bedingung erfüllt ([12] ∧ [13])',
   A09: 'DTM+93 — bedingtes Muss, abhängig von: [44] Wenn …',
+  A11: 'NAD+Z09 (Kunde des Lieferanten) — die Segmentgruppe SG12 fehlt vollständig (AHB: Muss)',
   Z01: 'DTM: Wert "2026123123" passt nicht zum Formatcode 303 (CCYYMMDDHHMM+00, UTC).',
   Z02: 'DTM: Format 303 verlangt UTC-Angabe mit Suffix "+00".',
   Z03: 'DTM+93: Zeitpunkt muss der Strom-Tagesbeginn 00:00 Uhr deutscher Zeit sein [UB1] — …',
@@ -78,6 +79,8 @@ for (const id of ids) {
   ok(ist === 'EG-' + id, `${id}: ${ist}`);
 }
 ok(V.befundId('DTM+137', 'fehlendeMuss').id === 'EG-A10', 'fehlendes Muss-Segment -> EG-A10');
+ok(V.befundId('QTY+Z09 (Vorjahresverbrauch) — die Segmentgruppe SG9 fehlt vollständig (AHB: Muss)', 'fehlendeMuss').id === 'EG-A11',
+   'ganz fehlende Muss-Gruppe -> EG-A11');
 ok(V.befundId('etwas ganz anderes').id === 'EG-X00', 'unbekannter Text -> EG-X00');
 
 // Übertragungsdatei (Allg. Festlegungen Kap. 2.9/5): UNG/UNE, gemischte Typen, mehrere UTILMD

@@ -5,6 +5,17 @@ Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschron
 `docs/Pruefid-Abgleich_20260728.md`.
 
 
+- **06.12.2026** – **Ganz fehlende Pflicht-Segmentgruppen (Ketten-Aktivierung).** Bisher
+  prüfte der Validator Muss-Segmente nur in Gruppen, die in der Nachricht vorkommen; fehlte
+  eine Pflichtgruppe vollständig (z. B. SG9 QTY+Z09 unter SEQ+Z01 in 55017), blieb das
+  stumm. `scripts/mig_formate_extractor.py` liest jetzt die Gruppenschachtelung aus der
+  MIG-Strukturtabelle (`mig-formate.js` → `gruppen`: SGn → Ebene). Gemeldet wird das
+  eröffnende Segment einer fehlenden Gruppe, wenn die Elterngruppe vorhanden ist — bei
+  „Muss" immer, bei „Muss [n]" nur mit sicher erfüllter Bedingung. Neue Kennung `EG-A11`.
+  Test `scripts/test_ketten_aktivierung.js`. `docs/OFFENE_ASPEKTE.md` Punkt D geschlossen.
+  Die Selbstvalidierung zeigt dadurch mehr dokumentierte Befunde (fehlende Beispieldaten
+  im Generator, siehe Punkt C).
+
 - **06.12.2026** – **EBD-Prüfschritte vollständig (E_0406/E_0407).** Die Netznutzungsrechnung
   (REMADV) hatte nur Antwortcodes, keine Prüfschritte: Die EBD-Kette speicherte Wege nur
   für EBD aus DE1131, die REMADV nennt E_0406/E_0407 aber in AJT DE1082. Die Kette

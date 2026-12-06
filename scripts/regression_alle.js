@@ -113,6 +113,7 @@ const NODE_TESTS = [
     'scripts/test_aperak_ahb.js',
     'scripts/test_ub_zeitpunkt.js',
     'scripts/test_seq_bindung.js',
+    'scripts/test_ketten_aktivierung.js',
     'scripts/test_zeichensatz.js',
     'scripts/test_befund_ids.js',
     'scripts/test_ebd_codelisten.js',

@@ -83,6 +83,7 @@ Maschinell erzeugt aus `BEFUND_KATALOG` in `_engine/ahb-validator.js`
 | `EG-A08` | Muss-Segment fehlt (Bedingung erfüllt) |
 | `EG-A09` | Bedingtes Muss-Segment |
 | `EG-A10` | Muss-Segment fehlt (Liste „Fehlende Muss-Segmente") |
+| `EG-A11` | Muss-Segmentgruppe fehlt |
 
 ## Z — Zeitangaben (DTM)
 
