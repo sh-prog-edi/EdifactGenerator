@@ -5,6 +5,14 @@ Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschron
 `docs/Pruefid-Abgleich_20260728.md`.
 
 
+- **06.12.2026** – **README überarbeitet; `github_status.bat`.** Die README beschreibt jetzt
+  zuerst, wozu das Projekt gut ist, was es kann und wie der Stand ist (Formatstände,
+  Regression, Formatwache, Neuerungen Dezember 2026). Neu `github_status.bat` (Doppelklick,
+  Windows) mit `werkzeuge/github_status.ps1`: liest über die öffentliche GitHub-API die
+  letzten Läufe von Formatwache, CI und Release, ob die Formatwache etwas gefunden hat,
+  offene Pull Requests/Issues der Formatwache und warnt bei Fehlschlägen, ausbleibenden
+  Läufen und nahen Terminen (Token des Auslösers 04.01.2027, API-Version 10.03.2028).
+
 - **06.12.2026** – **EBD-Codelisten automatisch aus der DOCX.** Neues Werkzeug
   `werkzeuge/ebd_codelisten_leser.py` liest die ~100 reinen Codelisten-Kapitel (S_/G_/GS_),
   die ebdamame nicht liefert, aus der EBD-DOCX; `ebd_kette.py` nutzt es, die Formatwache

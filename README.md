@@ -1,61 +1,136 @@
 # EdifactGenerator – Deutscher Energiemarkt (MaKo)
 
 [![CI](https://github.com/sh-prog-edi/EdifactGenerator/actions/workflows/ci.yml/badge.svg)](https://github.com/sh-prog-edi/EdifactGenerator/actions/workflows/ci.yml)
+[![Formatwache](https://github.com/sh-prog-edi/EdifactGenerator/actions/workflows/format-wache.yml/badge.svg)](https://github.com/sh-prog-edi/EdifactGenerator/actions/workflows/format-wache.yml)
 
-Browserbasiertes Werkzeug zum **Erzeugen** und **Validieren** von EDIFACT-Test­nachrichten
-für die Marktkommunikation im deutschen Energiemarkt (BDEW-Anwendungshandbücher). Reines
-HTML/JS/CSS ohne Build-Tools und ohne Server – die Seiten laufen per lokalem Webserver oder
-direkt per `file://`.
+## Wozu das Projekt gut ist
 
-Alle Formulare und Prüfungen sind **maschinell aus den Original-Dokumenten** (AHB, MIG, EBD,
-Codelisten, Allgemeine Festlegungen des BDEW-MaKo-Portals) extrahiert; nichts ist von Hand
-nachgepflegt.
+Die Marktkommunikation im deutschen Energiemarkt läuft über EDIFACT-Nachrichten, deren
+Aufbau der BDEW in Anwendungshandbüchern (AHB), Nachrichtenbeschreibungen (MIG),
+Entscheidungsbäumen (EBD), Codelisten und den Allgemeinen Festlegungen regelt — mehrere
+tausend Seiten, die sich halbjährlich ändern und laufend Fehlerkorrekturen erhalten.
 
-## Funktionsumfang
+Der EdifactGenerator hilft allen, die solche Nachrichten **testen, prüfen oder verstehen**
+müssen — Fachbereiche von Lieferanten, Netzbetreibern und Messstellenbetreibern,
+Software-Entwicklung, Test und Support:
+
+- **Testnachrichten erzeugen**, die formal korrekt sind, ohne das AHB Zeile für Zeile
+  abzuarbeiten,
+- **eingehende oder eigene Nachrichten prüfen** und genau sehen, welches Segment gegen
+  welche Regel verstößt,
+- **Ablehnungen von Marktpartnern verstehen** (CONTRL/APERAK) und auf die Stelle in der
+  eigenen Nachricht zurückführen,
+- **Produktivnachrichten zu Testnachrichten umbauen**, ohne sie von Hand zu verändern.
+
+Alles läuft im Browser — reines HTML/JS/CSS ohne Build-Tools, ohne Server und ohne
+Datenübertragung: Nachrichten verlassen den eigenen Rechner nicht. Formulare und Prüfregeln
+sind **maschinell aus den Originaldokumenten** des BDEW-MaKo-Portals gelesen, und eine
+GitHub-Action („Formatwache") hält sie bei Fehlerkorrekturen des BDEW automatisch aktuell.
+
+## Was das Projekt kann
 
 - **Generator** je Nachrichtentyp und Prüf-ID: Formular ausfüllen, gültige EDIFACT-Nachricht
-  erzeugen (zentrale Engine `_engine/ahb-form-engine.js`). Vorbelegung wie im UTILMD-Vorbild:
-  einheitliche 12-stellige Nachrichtenreferenz (UNB/UNH/UNT/UNZ), Tagesdatum, Kalender-Button
-  an allen Datumsfeldern, MIG-Feldformat-Hinweise je Freitextfeld.
-- **Universeller Validator** (`validator.html`): Nachricht per Drag-&-Drop/Einfügen importieren,
-  automatische Erkennung (Typ / Formatstand / Prüf-ID über UNH + RFF+Z13) und Prüfung gegen
-  AHB-Bedingungen, MIG-Feldformate, EBD-Antwortcodes, Codelisten und Allgemeine Festlegungen.
-  Korrekte Segmente werden **dunkelgrün**, fehlerhafte **rot** dargestellt.
-- **Antwortgenerierung**: aus einer importierten Nachricht die passende Antwortmaske
-  vorbefüllen (z. B. UTILMD Prüf-ID# 55016 -> 55017) sowie generische Servicenachrichten
-  (CONTRL-Empfangsbestätigung/-Syntaxfehler, APERAK-Ablehnung).
-- **Umbau Produktivnachricht → Testnachricht** (`umbau.html`): vorhandene Nachricht per
-  Drag & Drop oder Einfügen importieren; die Segmente der Nachricht erscheinen als
-  editierbare Felder (zunächst ohne Vorbelegung). Die Schaltfläche „Umbau zu
-  Testnachricht" überträgt die Werte und setzt dabei Test-Kennzeichen (UNB DE0035),
-  aktuellen Erstellungszeitpunkt (UNB S004, DTM+137), neue Datenaustausch-,
-  Nachrichten-, Dokumenten- und Vorgangsnummer (wie beim Erstellen einer Testnachricht)
-  sowie die erste Zeitscheibe der Verwendungszeiträume je Vorgang auf das Ende des
-  aktuellen Tages. Alles bleibt editierbar; gespeichert wird als marktkonforme
-  Übertragungsdatei. Der Umbau arbeitet generisch — auch Nachrichten mit unbekannter
-  Prüf-ID oder fremdem Typ werden umgebaut. Vorgangszeilen (SG4 IDE) und das
-  Prüf-ID-Feld (RFF+Z13) sind gelb hervorgehoben; bei mehreren Vorgängen — auch zu
-  unterschiedlichen Prüf-IDs — wählt eine **vorbelegte Checkbox je Vorgang**, welche
-  Vorgänge in die Testnachricht wandern (beliebige Teilmengen, jederzeit umkehrbar),
-  mit neu gezählten UNT-/UNZ-Zählern.
-- **Ablehnungs-Abgleich** (`ablehnung-abgleich.html`): die eigene Nachricht und die
-  Ablehnung des Marktpartners nebeneinander — links die Nachricht als Segmentbaum,
-  in der Mitte die gelesene Antwort, rechts die Auswertung. Bei einer **negativen
-  CONTRL** wird der Zeiger (UCS DE0096 / UCD DE0098/DE0104) auf das genaue Segment,
-  Datenelement und Zeichen zurückgerechnet, bei einer **negativen APERAK** die
-  Ortsangabe (SG5 FTX+Z02) im Rohtext wiedergefunden; der eigene Validator läuft als
-  unabhängige Gegenprobe an derselben Stelle. Fehlercodes stammen aus MIG CONTRL,
-  AHB CONTRL und AHB APERAK. **Zuerst** wird geprüft, ob die Antwort überhaupt zur
-  eingefügten Datei gehört (Datenaustauschreferenz UCI DE0020 bzw. RFF+ACE) — passt
-  sie nicht, wird nur das gemeldet.
-- **Folgenachrichten über Use-Case-Grenzen** (GPKE Teil 2): aus der Bestätigung der
-  Kündigung (55017) in die Anmeldung des Lieferbeginns (55001/55077), aus der Bestätigung
-  der Anmeldung (55002/55078) in die nachgelagerten Abrechnungsdaten (55218/55126) und
-  Stammdatenänderungen des NB (55175, 55615–55620, 55691 …) — jeweils mit Übernahme der
-  in der Quellnachricht vorhandenen Daten (Marktpartner nach Rolle, Marktlokation,
-  Termine, Verwendungszeiträume ab Lieferbeginn).
-- **Einheitliches Design** (`_engine/edigen.css`) mit global gespeicherter Hell-/Dunkel-Wahl
-  (`_engine/theme.js`).
+  erzeugen (zentrale Engine `_engine/ahb-form-engine.js`). Einheitliche 12-stellige
+  Nachrichtenreferenz (UNB/UNH/UNT/UNZ), Tagesdatum, Kalender-Button an allen Datumsfeldern,
+  MIG-Feldformat-Hinweise je Freitextfeld, Prozesstermine automatisch als Tagesbeginn
+  deutscher Zeit in UTC (Sommer-/Winterzeit), Speichern als marktkonforme Übertragungsdatei
+  (ISO 8859-1, Dateiname nach Allgemeinen Festlegungen 2.12).
+- **Universeller Validator** (`validator.html`): Nachricht per Drag-&-Drop/Einfügen,
+  automatische Erkennung von Typ, Formatstand und Prüf-ID (UNH + RFF+Z13), auch mehrere
+  Nachrichten/Vorgänge je Datei. Geprüft wird gegen
+  - AHB: Segmente, Qualifier, Codes, Pflichtangaben, bedingte Muss-Segmente (dreiwertige
+    Auswertung der Bedingungen), Zuordnung der Segmente zu ihrer Segmentgruppe (SEQ),
+  - MIG: Feldformate, Aufbau von STS und NAD, Wiederholungen,
+  - EBD: Antwortcodes und ihr Cluster (Zustimmung/Ablehnung),
+  - Codelisten (Konfigurationen, Artikel-IDs, OBIS, Verwendungszwecke, Ländercodes),
+  - Allgemeine Festlegungen: Rahmen (UNA/UNB/UNZ), MP-ID mit Prüfziffer, Tagesgrenzen
+    UB1/UB2/UB3 (Strom 00:00, Gas 06:00 Uhr deutscher Zeit).
+
+  Jeder Befund trägt eine feste Kennung (`EG-…`, siehe
+  [`docs/BEFUNDKENNUNGEN.md`](docs/BEFUNDKENNUNGEN.md)); der Prüfbericht lässt sich als
+  **CSV (Excel) oder JSON exportieren**.
+- **Antworten und Folgenachrichten**: aus einer geprüften Nachricht die passende Antwort
+  vorbefüllen (z. B. UTILMD 55016 → 55017) sowie CONTRL/APERAK erzeugen; Folgenachrichten
+  über Use-Case-Grenzen (GPKE Teil 2: Kündigung → Anmeldung → Abrechnungsdaten →
+  Stammdatenänderungen) mit Übernahme von Marktpartnern, Marktlokation, Terminen und
+  Zeitscheiben.
+- **Ablehnungs-Abgleich** (`ablehnung-abgleich.html`): eigene Nachricht und Ablehnung des
+  Marktpartners nebeneinander. Negative CONTRL: Zeiger (UCS/UCD) auf Segment, Datenelement
+  und Zeichen zurückgerechnet; negative APERAK: Ortsangabe (FTX+Z02) im Rohtext gefunden —
+  je Formatstand mit den Fehlercodes aus MIG/AHB CONTRL und AHB APERAK. Zuerst wird
+  geprüft, ob die Antwort überhaupt zur Datei gehört.
+- **Umbau Produktivnachricht → Testnachricht** (`umbau.html`): Segmente als editierbare
+  Felder; der Umbau setzt Test-Kennzeichen, aktuellen Zeitpunkt, neue Referenzen und die
+  erste Zeitscheibe je Vorgang; Vorgänge einzeln wählbar, Zähler neu berechnet.
+- **Formatwache** (GitHub-Action, täglich): vergleicht das BDEW-MaKo-Portal mit dem
+  eingefrorenen Quellenstand (`werkzeuge/quellen.lock.json`, AHB, MIG, EBD,
+  Anwendungsübersicht, Codelisten, Allgemeine Festlegungen). Eine **Fehlerkorrektur** wird
+  vollautomatisch übernommen — Dokumente laden, gesamte Datenbasis neu erzeugen,
+  Regression, Pull Request mit Änderungsübersicht je Prüf-ID. Eine **neue Formatversion**
+  meldet sie als Issue. Einzelheiten:
+  [`docs/AUTOMATISCHE_AKTUALISIERUNG.md`](docs/AUTOMATISCHE_AKTUALISIERUNG.md).
+- **Einheitliches Design** (`_engine/edigen.css`) mit gespeicherter Hell-/Dunkel-Wahl.
+
+## Aktueller Stand
+
+**Stand: 06.12.2026 · Version 0.10.0-beta · Testphase**
+
+| Formatstand | gültig | Stand der Daten |
+|---|---|---|
+| `202610` | ab 01.10.2026 (aktuell) | inkl. Fehlerkorrekturen vom 19.11.2026 (u. a. AHB UTILMD S2.2, EBD 4.3) |
+| `202604` | 01.04.–30.09.2026 | abgeschlossen, bleibt für Altfälle erhalten |
+
+| Thema | Nachrichtentypen |
+|-------|------------------|
+| Berichte | IFTSTA, INSRPT |
+| Bestellvorgang | ORDCHG, ORDERS, ORDRSP, QUOTES, REQOTE |
+| Bewegungsdaten | MSCONS |
+| Rechnungsstellung | COMDIS, INVOIC, PRICAT, REMADV |
+| Servicenachrichten | APERAK, CONTRL |
+| Stammdaten | PARTIN, UTILMD (Strom + Gas), UTILTS |
+
+**18 Nachrichtentypen je Formatstand** in **36 Formular-Metas mit zusammen 975
+Prüf-ID-Formularen** (UTILMD Strom 187/189, UTILMD Gas 88/89). Der Validator deckt
+dieselben Formatstände über die zentrale Registry ab (`_engine/daten/validator-registry.js`).
+
+- **Regression grün**: 47 Läufe (`npm run regression`) — alle Prüf-IDs erzeugen fehlerfrei,
+  Golden-Snapshots unverändert, Abgleich gegen AHB, MIG, EBD und Prozess-Meta ohne Befund,
+  Node- und Browser-Tests (Playwright).
+- **Formatwache in Betrieb** seit Dezember 2026: täglich per externem Auslöser plus zwei
+  Zeitplänen; Nullläufe ohne Abweichung. Den Stand aller Workflows zeigt
+  **`github_status.bat`** (Doppelklick, siehe unten).
+- **Zuletzt hinzugekommen** (Dezember 2026, Einzelheiten im [`CHANGELOG.md`](CHANGELOG.md)):
+  Prüfung der Tagesgrenzen UB1–UB3 auch in Alternativ-Ausdrücken, Zuordnung der Segmente
+  zu ihrer SEQ-Gruppe (Validator und Generator), feste Befundkennungen und
+  Prüfbericht-Export, EBD-Codelisten (S_/G_) automatisch aus der DOCX, Codelisten und
+  Allgemeine Festlegungen unter Beobachtung der Formatwache, APERAK je Formatstand.
+
+Offene Punkte stehen in [`docs/OFFENE_ASPEKTE.md`](docs/OFFENE_ASPEKTE.md) — u. a. die
+Prüfung gegen echte Marktnachrichten (Referenz), ein Marktpartner-Verzeichnis
+(MP-ID → Marktrolle) und ein BO4E-Export. Wer neu einsteigt, beginnt mit
+[`docs/UEBERGABE.md`](docs/UEBERGABE.md).
+
+> Bekannte Grenze: Muss-Segmente optionaler Untergruppen werden nur innerhalb tatsächlich
+> verwendeter Gruppen geprüft (keine Ketten-Aktivierung). Bedingungen, die an der
+> Marktrolle eines Partners hängen (z. B. IFTSTA 21010), bleiben offen, bis ein
+> Marktpartner-Verzeichnis vorliegt.
+
+## Stand der GitHub-Workflows abfragen
+
+`github_status.bat` im Projektordner per Doppelklick starten (Windows). Das Skript liest
+über die öffentliche GitHub-API, ohne Anmeldung und ohne etwas zu verändern:
+
+- letzter Commit auf `main`,
+- die letzten Läufe von **Formatwache**, **CI** und **Release** mit Auslöser und Ergebnis,
+  bei der Formatwache zusätzlich, ob sie etwas gefunden hat,
+- offene Pull Requests und Issues der Formatwache,
+- Warnungen: fehlgeschlagener Lauf, Formatwache seit über 26 Stunden nicht gelaufen,
+  CI seit über einer Woche nicht gelaufen, Termine in weniger als 30 Tagen
+  (Token des Auslösers, Umstellung der API-Version).
+
+Ohne Doppelklick: `powershell -NoProfile -ExecutionPolicy Bypass -File werkzeuge\github_status.ps1`.
+Optional erhöht eine Umgebungsvariable `GITHUB_TOKEN` (nur Leserechte) das
+Abfragekontingent von 60 auf 5000 Abfragen je Stunde.
 
 ## Schnellstart
 
@@ -82,50 +157,7 @@ Datenbasis aus einer neuen Fassung der BDEW-Dokumente neu erzeugt werden soll �
 [`werkzeuge/LIESMICH.md`](werkzeuge/LIESMICH.md). Die Dokumente selbst sind nicht Teil
 dieses Repositorys.
 
-## Umsetzungsstand
-
-**Stand: 13.08.2026 – Beta-Version - 1. Testphase**
-
-Umgesetzt in **beiden Formatständen** `202604` (gültig 01.04.–30.09.2026) und `202610`
-(gültig ab 01.10.2026), jeweils mit eigener Generator-Seite und Golden-Snapshot:
-
-| Thema | Nachrichtentypen |
-|-------|------------------|
-| Berichte | IFTSTA, INSRPT |
-| Bestellvorgang | ORDCHG, ORDERS, ORDRSP, QUOTES, REQOTE |
-| Bewegungsdaten | MSCONS |
-| Rechnungsstellung | COMDIS, INVOIC, PRICAT, REMADV |
-| Servicenachrichten | APERAK, CONTRL |
-| Stammdaten | PARTIN, UTILMD (Strom + Gas), UTILTS |
-
-Das sind **18 Nachrichtentypen je Formatstand**, hinterlegt in **36 Formular-Metas mit
-zusammen 975 Prüf-ID-Formularen** (davon UTILMD Strom 187/189, UTILMD Gas 88/89). Der
-Validator deckt dieselben Formatstände über die zentrale Registry
-(`_engine/daten/validator-registry.js`) ab. Alle Generatoren sind über die Startseite
-(`index.html`, MANIFEST) erreichbar; kein Nachrichtentyp ist nur „geplant".
-
-Die Regression läuft grün (siehe [Regression](#regression-versionsfähig)): 42 Läufe —
-`domsim` = alle Prüf-IDs erzeugen fehlerfrei, `golden` = alle vier Ziele zeichengenau
-gegen den eingefrorenen Snapshot unverändert, `pruefe_pid_konsistenz.js` = 0 Befunde im
-Abgleich gegen AHB, MIG, EBD und Prozess-Meta.
-
-Seit Anfang August sind hinzugekommen: die **Feldauswahl-Datenschicht** (die kuratierten
-Regeln liegen je Ziel in einer `_regeln.js` statt in Einzeldateien), die **Prüfung
-gegen echte, anonymisierte Marktnachrichten** (`npm run referenz`, die Nachrichten selbst
-bleiben lokal — siehe `docs/REFERENZNACHRICHTEN.md`), die maschinell gelesenen
-**Fehlercodes der Servicenachrichten** (MIG CONTRL, AHB CONTRL, AHB APERAK) und der
-**Ablehnungs-Abgleich**.
-
-> Bekannte Validator-Limitierung (dokumentiert): Muss-Segmente optionaler Untergruppen werden
-> nur innerhalb tatsächlich verwendeter Gruppen geprüft (keine Ketten-Aktivierung). Offene
-> Punkte in `docs/OFFENE_ASPEKTE.md`, die Arbeitschronik in
-> `docs/Pruefid-Abgleich_20260728.md` und `docs/AHB-Abgleich_202607.md`.
-> Wer neu einsteigt, beginnt mit `docs/UEBERGABE.md`: Aufbau, Regressionsstand, offene
-> Punkte und die Fallstricke der bisherigen Arbeit auf wenigen Seiten.
-> Der letzte Code-Audit (Bugs und sicherheitsrelevante Lücken) steht in
-> `docs/SICHERHEITSAUDIT_20260813.md`.
-
-### Änderungshistorie
+## Änderungshistorie
 
 Die vollständige Historie (jüngste zuerst) steht in [`CHANGELOG.md`](CHANGELOG.md)
 und wird bei jeder Änderung am Projekt mitgepflegt.
@@ -141,9 +173,11 @@ EdifactGenerator/
 ├── validator.html                 Universeller Import/Validator + Antwort-Panel
 ├── umbau.html                     Produktivnachricht -> Testnachricht (generischer Umbau)
 ├── ablehnung-abgleich.html        Eigene Nachricht gegen die Ablehnung (neg. CONTRL / APERAK)
+├── github_status.bat             Stand der GitHub-Workflows abfragen (werkzeuge/github_status.ps1)
 ├── _engine/                       ZENTRALE Engine (formatübergreifend, einmal gepflegt)
 │   ├── ahb-form-engine.js         Formular-Engine: Formular + EDIFACT-Nachricht aus Formular-Meta
 │   ├── ahb-validator.js           Parser + Validierung (AHB / MIG / EBD / Codelisten / AF)
+│   ├── pruefbericht.js            Export des Prüfberichts (CSV/JSON, Befundkennungen EG-…)
 │   ├── umbau.js                   Zerlegen/Serialisieren, Nachrichten- und Vorgangsgrenzen
 │   ├── import-pruefung.js         Gemeinsame Importprüfung für Masken und Validator
 │   ├── utilmd-maske.js            Kuratierte UTILMD-Masken: Feldauswahl-Sicht auf die Engine
@@ -228,7 +262,7 @@ Golden-Ziele plus sämtliche Testskripte:
 ```bash
 npm install            # einmalig: Playwright (Version passend zum Browser gepinnt)
 npm run smoke          # Node-Kern ohne Browser (< 1 Minute)
-npm run regression     # volle Regression: 42 Läufe, rund 11 Minuten
+npm run regression     # volle Regression: 47 Läufe, rund 8 Minuten
 npm run golden:update  # Golden-Snapshots NEU einfrieren — nur bei GEWOLLTER Änderung
 npm run paket          # Paketprüfung: nichts im Repo, was nicht hineingehört
 npm run referenz       # echte (lokale) Referenznachrichten prüfen, siehe docs/REFERENZNACHRICHTEN.md
