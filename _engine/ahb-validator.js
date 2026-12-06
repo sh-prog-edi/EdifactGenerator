@@ -253,12 +253,63 @@
   }
   const UB_GRENZEN = { "1": ["0000"], "2": ["0600"], "3": ["0000", "0600"] };
   // Steht die UB-Bedingung an erster Stelle eines DE-Ausdrucks ("X [UB1]",
-  // "X [UB1] ∧ [495]"), gilt sie für jeden angegebenen Wert. In Alternativen
-  // ("X ([UB2] ∧ [209]) ⊻ [44]") hängt sie von weiteren Bedingungen ab -> keine Prüfung.
+  // "X [UB1] ∧ [495]"), gilt sie für jeden angegebenen Wert. Seit 06.12.2026 prüft der
+  // Validator alle UB-Ausdrücke über ubBaum/kleene (auch Alternativen); ubPflicht bleibt
+  // als einfache Einordnung für Tests und Auswertungen.
   function ubPflicht(expr) {
     const m = /^X\s*\[UB([123])\](?=\s|$)/.exec(expr || "");
     return m && !/[⊻∨]/.test(expr) ? m[1] : null;
   }
+  // DE-Ausdruck („X ([UB2] ∧ [209]) ⊻ [44]") in einen Baum zerlegen. Rangfolge wie
+  // ahbicht: ∧ (auch bloßes Nebeneinander „[931] [38]") vor ⊻ vor ∨.
+  // Knoten: { ub: "1" } | { c: "209" } | { op: "and"|"xor"|"or", nodes: [...] }.
+  function ubBaum(expr) {
+    const toks = String(expr || "").replace(/^\s*X\s*/, "")
+      .match(/\[UB[123]\]|\[\d+\]|[()∧∨⊻]/g) || [];
+    let i = 0;
+    const atom = () => {
+      const t = toks[i++];
+      if (t === "(") { const n = oder(); if (toks[i] === ")") i++; return n; }
+      if (!t) return null;
+      const ub = /^\[UB(\d)\]$/.exec(t);
+      if (ub) return { ub: ub[1] };
+      const c = /^\[(\d+)\]$/.exec(t);
+      return c ? { c: c[1] } : null;
+    };
+    const und = () => {
+      const nodes = [atom()];
+      while (i < toks.length && toks[i] !== ")" && toks[i] !== "⊻" && toks[i] !== "∨") {
+        if (toks[i] === "∧") i++;
+        nodes.push(atom());
+      }
+      return nodes.length === 1 ? nodes[0] : { op: "and", nodes };
+    };
+    const xor = () => {
+      const nodes = [und()];
+      while (toks[i] === "⊻") { i++; nodes.push(und()); }
+      return nodes.length === 1 ? nodes[0] : { op: "xor", nodes };
+    };
+    const oder = () => {
+      const nodes = [xor()];
+      while (toks[i] === "∨") { i++; nodes.push(xor()); }
+      return nodes.length === 1 ? nodes[0] : { op: "or", nodes };
+    };
+    return toks.length ? oder() : null;
+  }
+  // Dreiwertige Auswertung (true/false/null = unbekannt), wie evalNode der Muss-Prüfung.
+  function kleene(node, blatt) {
+    if (!node) return null;
+    if (!node.op) return blatt(node);
+    const vals = node.nodes.map(n => kleene(n, blatt));
+    if (node.op === "and") return vals.some(v => v === false) ? false : (vals.some(v => v === null) ? null : true);
+    if (node.op === "or")  return vals.some(v => v === true)  ? true  : (vals.some(v => v === null) ? null : false);
+    return vals.some(v => v === null) ? null : (vals.filter(v => v === true).length === 1);
+  }
+  function ubNummer(expr) {
+    const m = /\[UB([123])\]/.exec(expr || "");
+    return m ? m[1] : null;
+  }
+
   function pruefeUb(ub, v) {
     const z = deutscheZeit(v);
     if (!z || UB_GRENZEN[ub].indexOf(z.lokal) >= 0) return null;
@@ -877,9 +928,14 @@
             F(i, `DTM: Format 303 verlangt UTC-Angabe mit Suffix "+00".`);
           else if (fmt === "303" && v) {
             const deV = (inst.des || []).find(d => d.de === "2380");
-            const ub = deV ? ubPflicht(deV.expr) : null;
+            const ub = deV ? ubNummer(deV.expr) : null;
             const fehler = ub ? pruefeUb(ub, v) : null;
-            if (fehler) F(i, `DTM+${deWert(seg, "2005")}: ${fehler}.`);
+            // Verletzt der Wert die Tagesgrenze, entscheidet der ganze Ausdruck: Ist er
+            // damit sicher nicht erfüllt (Kleene „falsch"), ist das ein Fehler. Bleibt er
+            // offen, weil eine Alternative von nicht auswertbaren Bedingungen abhängt
+            // (z. B. Rolle des Empfängers), wird nichts gemeldet.
+            if (fehler && kleene(ubBaum(deV.expr), n => ubBlatt(n, seg, v)) === false)
+              F(i, `DTM+${deWert(seg, "2005")}: ${fehler}.`);
           }
         }
         // NAD MS/MR: Identität mit UNB (Allg. Festlegungen)
@@ -972,6 +1028,28 @@
       // erforderlich), null (nicht maschinell entscheidbar -> Warnung).
       // Präsenz-Check nur bei BEKANNTER Qualifier-Position (QUAL_DE), sonst null
       // -> so entstehen keine falsch-positiven harten Fehler.
+      // Blatt eines DE-Ausdrucks mit Tagesgrenze auswerten (ubBaum/kleene). Nur was am
+      // Segment bzw. in der Nachricht sicher feststellbar ist, wird true/false —
+      // alles andere bleibt null und kann eine Meldung nur verhindern, nie auslösen.
+      function ubBlatt(blatt, seg, v) {
+        if (blatt.ub) return !pruefeUb(blatt.ub, v);
+        const bd = (ctx.bedingungen || {})[blatt.c] || {};
+        const txt = String(bd.text || "").replace(/\s+/g, " ");
+        if (bd.art === "hinweis" || /^Hinweis\b/.test(txt)) return true;
+        if (/^Format: ZZZ = \+00$/.test(txt)) return /\+00$/.test(v);
+        let m = /im selben Segment im DE2379 der Code (\d+) vorhanden/.exec(txt);
+        if (m) return deWert(seg, "2379") === m[1];
+        m = /LOC\+172 DE3225 die ID der (Marktlokation|Messlokation) angegeben/.exec(txt);
+        if (m) {
+          let id = "";
+          for (let k = a; k <= b; k++)
+            if (segs[k].tag === "LOC" && qualWert(segs[k]) === "172") { id = deWert(segs[k], "3225"); break; }
+          if (!id) return false;
+          return m[1] === "Marktlokation" ? /^\d{11}$/.test(id) : /^[A-Z]{2}[A-Z0-9]{31}$/.test(id);
+        }
+        if (bd.check) return segCheck(bd.check);
+        return null;
+      }
       function segCheck(chk) {
         const qd = QUAL_DE[chk.tag];
         if (!qd) return null;                    // Qualifier-Position unbekannt
@@ -1249,7 +1327,7 @@
   }
 
   const api = { parse, erkenne, validiere, besteVariante, DECODER, QUAL_DE, formatOk,
-                ub: { deutscheZeit, ubPflicht, pruefeUb } };
+                ub: { deutscheZeit, ubPflicht, pruefeUb, ubBaum, kleene, ubNummer } };
   global.AhbValidator = api;
   if (typeof module !== "undefined") module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

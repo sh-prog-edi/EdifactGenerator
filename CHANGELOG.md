@@ -5,6 +5,18 @@ Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschron
 `docs/Pruefid-Abgleich_20260728.md`.
 
 
+- **06.12.2026** – **Tagesgrenzen auch in Alternativen geprüft.** Die 35 DE-Ausdrücke, in
+  denen UB1/UB2/UB3 nicht an erster Stelle steht (z. B. `X ([UB2] ∧ [209]) ⊻ [44]`,
+  `X [931] [506] ∧ [UB1]`, MSCONS `X ((([UB1] ∧ [119]) ⊻ ([931] [38]) …) ∧ [495])`), werden
+  jetzt als Ausdruck ausgewertet (dreiwertig wie die Muss-Prüfung). Gemeldet wird nur, wenn
+  der Ausdruck mit der verletzten Tagesgrenze sicher nicht erfüllt ist. Auswertbar sind
+  Hinweise (immer wahr), „Format: ZZZ = +00", der Formatcode im selben Segment ([209]/[44]),
+  die Art der ID in LOC+172 (Markt- oder Messlokation, [119]/[38]) und die vorhandenen
+  Segmentprüfungen. Damit greifen 31 der 35; offen bleiben IFTSTA 21010 (Rolle des
+  Empfängers) und UTILMD 55018 ([88]/[158]/[272]). Harness: Die Bedingungstexte kamen in den
+  Node-Tests nicht an (falsche Variable, `sandbox.EdiBedingungen` statt
+  `window.EdiBedingungen`) — korrigiert; Ergebnisse der Regression unverändert.
+
 - **06.12.2026** – **Browser-Tests unabhängig von der Zeitzone; Testeingaben UB-konform.**
   `test_antwortketten.js` füllte Zeitpunktfelder mit 10:30 Uhr — seit der UB-Prüfung zu
   Recht rot (Prozesstermine sind Tagesbeginn); jetzt 00:00 Uhr. `test_umbau.js` rechnete

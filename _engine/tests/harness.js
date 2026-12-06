@@ -221,7 +221,11 @@ function ladeGenerator(engineDir, dataDir, opts = {}){
                 return m.antwortcluster === 'ablehnung' ? 'Ablehnung'
                      : (m.antwortcluster === 'zustimmung' ? 'Zustimmung' : '');
             })(),
-            condTree: sandbox.EdiCondTree || {}, bedingungen: sandbox.EdiBedingungen || {},
+            condTree: sandbox.EdiCondTree || {}, // Nummernkarte { "nn": { text, art, check } } wie im Browser (window.EdiBedingungen);
+            // sandbox.EdiBedingungen trägt nur den module.exports-Bestand der Datei
+            // (ahbBedingungen, bedingungTexte …) — damit fehlten der Prüfung alle Texte.
+            bedingungen: (sandbox.window && sandbox.window.EdiBedingungen)
+                         || sandbox.EdiBedingungen || {},
         };
         const res = V.validiere(parsed, ctx);
         // einheitliche Befundliste (wie die frühere Schnittstelle)

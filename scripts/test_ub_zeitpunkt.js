@@ -44,5 +44,46 @@ ok(pruefeUb("3", "202612312300+00") === null && pruefeUb("3", "202612310500+00")
    "UB3: Strom- oder Gas-Tagesgrenze zulässig");
 ok(pruefeUb("3", "202607241231+00") !== null, "UB3: 12:31 UTC ist keine Tagesgrenze");
 
+// ---- Ausdrücke mit Alternativen (Kleene-Auswertung) ---------------------------
+const { ubBaum, kleene } = V.ub;
+// Blätter: UB aus dem Wert, sonst feste Annahmen je Fall
+const werte = (expr, v, annahmen) => kleene(ubBaum(expr), n => n.ub ? !pruefeUb(n.ub, v) : (n.c in annahmen ? annahmen[n.c] : null));
+const FALSCH = "202612311230+00", RICHTIG = "202612312300+00";
+ok(werte("X [UB1]", FALSCH, {}) === false, "einfach: Tagesgrenze verletzt -> falsch");
+ok(werte("X [931] [506] ∧ [UB1]", FALSCH, { 931: true, 506: true }) === false,
+   '"X [931] [506] ∧ [UB1]": UB an letzter Stelle -> falsch');
+ok(werte("X ([UB2] ∧ [209]) ⊻ [44]", FALSCH, { 209: true, 44: false }) === false,
+   "Gas 44018, Format 303 ([209] wahr, [44] falsch): Tagesgrenze verletzt -> falsch");
+ok(werte("X ([UB2] ∧ [209]) ⊻ [44]", "202612310500+00", { 209: true, 44: false }) === true,
+   "Gas 44018, Format 303, 0500 im Winter -> erfüllt");
+ok(werte("X ([UB1] ∧ [88] ∧ [209]) ⊻ [272]", FALSCH, { 209: true }) === null,
+   "55018: [88]/[272] nicht auswertbar -> offen, keine Meldung");
+ok(werte("X ((([UB1] ∧ [119]) ⊻ ([931] [38]) ⊻ ([931] [144])) ∧ [495])", FALSCH,
+         { 119: false, 38: true, 931: true, 144: false }) !== false,
+   "MSCONS 13019 mit Messlokation: Tagesgrenze gilt nicht -> keine Meldung");
+ok(werte("X ((([UB1] ∧ [119]) ⊻ ([931] [38]) ⊻ ([931] [144])) ∧ [495])", FALSCH,
+         { 119: true, 38: false, 931: true, 144: false }) === false,
+   "MSCONS 13019 mit Marktlokation: Tagesgrenze verletzt -> falsch");
+ok(werte("X (([UB1] ∧ [20] ∧ [24]) ⊻ ([UB1] ∧ [21] ∧ [25]))", FALSCH, {}) === false,
+   "INVOIC 31005: UB in jeder Alternative -> falsch, auch ohne [20]..[25]");
+ok(werte("X ([UB3] [26] ∧ ([521] ⊻ [522])) ⊻ ([931] [117])", FALSCH, { 931: true, 521: true, 522: false }) === null,
+   "IFTSTA 21010: Rolle NB/MSB nicht auswertbar -> offen");
+
+// ---- Ende-zu-Ende: UTILMD Gas 44018, DTM+Z10 „X ([UB2] ∧ [209]) ⊻ [44]" ----------
+// [209]/[44] werten den Formatcode im selben Segment aus (303 bzw. 106).
+{
+  const path = require("path");
+  const { ladeGenerator } = require("../_engine/tests/harness");
+  const ROOT = path.resolve(__dirname, "..");
+  const G = ladeGenerator(path.join(ROOT, "_engine"), path.join(ROOT, "202610/Stammdaten/UTILMD/Gas"),
+                          { fixedNow: Date.UTC(2026, 9, 1, 8, 0, 0) });
+  const basis = G.generiere("44018").replace(/\n/g, "");
+  const mit = dtm => basis.replace(/(IDE\+24\+[^']*')/, "$1" + dtm + "'");
+  const ubBefund = dtm => G.validiere(mit(dtm), "44018").findings.some(f => /\[UB2\]/.test(f.msg));
+  ok(ubBefund("DTM+Z10:202612311230?+00:303"), "44018 DTM+Z10 12:30 UTC (Format 303) -> UB2-Befund");
+  ok(!ubBefund("DTM+Z10:202612310500?+00:303"), "44018 DTM+Z10 05:00 UTC im Winter -> kein Befund");
+  ok(!ubBefund("DTM+Z10:20261231:102"), "44018 DTM+Z10 Format 102 (Datum) -> Tagesgrenze entfällt");
+}
+
 console.log(`\n${fails === 0 ? "ALLE TESTS OK" : fails + " FEHLER"}`);
 process.exit(fails ? 1 : 0);
