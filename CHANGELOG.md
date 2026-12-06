@@ -5,6 +5,22 @@ Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschron
 `docs/Pruefid-Abgleich_20260728.md`.
 
 
+- **06.12.2026** – **Änderungen vom 19.11.2026 vollständig geprüft; Codelisten nachgezogen.**
+  Codeliste der Artikelnummern 5.6 und der Konfigurationen 1.4 auf die Fassungen vom
+  19.11.2026 (PDF 12340/12342). Dabei zwei Lesefehler in `scripts/codelisten_extractor.py`
+  behoben: (1) Artikel-IDs mit direkt angehängter Fußnotenziffer („4-02-0-01216“) wurden
+  übersprungen — schon in der alten Fassung fehlten so 32 IDs, in der neuen hätte der
+  Validator u. a. die iMS-Codes als unbekannt (Fehler) gemeldet; (2) über zwei Zeilen
+  umbrochene Produkt-Codes („9991 00000“ / „204 0“) fehlten seit 1.3c (27 bzw. 35 Codes).
+  Neu: Artikel-IDs 271 → 317 (u. a. 4-02-0-025…028, 4-03-0-016…019, Änd-ID 27455),
+  Konfigurationen FV2610 230 → 264, FV2604 213 → 240. Referenzlauf conuti: Hinweise
+  „nicht in den hinterlegten Codelisten“ 36 → 4 (FV2604) bzw. 32 → 7 (FV2610), Fehler
+  unverändert. Übrige offene Änd-IDs geprüft: 27786 (LOC+Z20 DE3224 in 55693/55694
+  entfallen) und 70387 (Nutzungsmöglichkeit Ende 01.10.2027, 97 Codes) waren mit
+  Formularstruktur bzw. EBD-Kette schon umgesetzt; 27498/27500/27502/27562/27776 ohne eigene
+  Datenwirkung bzw. über 27499/27501 und die Anwendungsübersicht abgebildet. Alle 22
+  Änderungen vom 19.11. im Dokumentenstand als eingearbeitet markiert. Regression grün.
+
 - **06.12.2026** – **AGR: kein unvollständiges `AGR+9'` mehr.** UTILMD 55042/44042
   (Anmeldung MSB), Abschnitt „Beauftragung oder Beendigung liegt vor" (Kann): DE7431 „9"
   steht immer fest, die Aussage trägt DE7433 — Z04 „Vertrag zwischen AN und MSB" oder Z06

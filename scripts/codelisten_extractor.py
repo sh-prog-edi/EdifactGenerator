@@ -15,6 +15,23 @@ ZIEL = REPO / "_engine/daten"
 def text(name):
     return (CL / name).read_text(encoding="utf-8")
 
+def umbrochene_codes(txt, praefix="9991"):
+    """13-stellige Codes, die im PDF-Satz über zwei Zeilen umbrochen sind:
+    „9991 00000" am Ende einer Tabellenzelle, „204 0" in der Zeile darunter an derselben
+    Spalte (Codeliste der Konfigurationen, Spalte „Produkt-Code"). dreizehner() sieht sie
+    nicht — 35 Produkt-Codes der Fassung 1.4 fehlten deshalb (05.12.2026)."""
+    kopf = praefix[:4] + " " + "00000"
+    zeilen = txt.split("\n")
+    codes = set()
+    for i in range(len(zeilen) - 1):
+        for m in re.finditer(r"(?<!\d)(?<!\d )" + re.escape(kopf) + r"(?=\s{2,}|$)", zeilen[i]):
+            spalte = m.start()
+            rest = re.match(r"\s{0,3}(\d{3}) (\d)(?!\d)", zeilen[i + 1][max(0, spalte - 1):spalte + 12])
+            if rest:
+                codes.add(praefix[:4] + "00000" + rest.group(1) + rest.group(2))
+    return codes
+
+
 def dreizehner(txt, praefix):
     """Alle 13-stelligen Codes (ggf. mit Einzel-Leerzeichen gruppiert) mit Präfix."""
     codes = set()
@@ -27,7 +44,7 @@ def dreizehner(txt, praefix):
 ergebnis = {}
 
 # --- Artikelnummern / Artikel-ID (INVOIC/PRICAT/ORDERS: PIA/LIN 7140) ---------
-t = text("CL_Artikelnummern_5.6_11908.txt")
+t = text("CL_Artikelnummern_5.6_12340.txt")
 artikel = {}
 for line in t.split("\n"):
     m = re.match(r"^(\S.{0,60}?)\s{2,}\d{1,3}\s+(99[79]\d{4}) (\d{5}) (\d)\b", line)
@@ -35,13 +52,16 @@ for line in t.split("\n"):
         artikel.setdefault(m.group(2) + m.group(3) + m.group(4), m.group(1).strip())
 for c in dreizehner(t, "999") | dreizehner(t, "997"):
     artikel.setdefault(c, "")
-ergebnis["artikelnummern"] = {"quelle": "Codeliste der Artikelnummern und Artikel-ID 5.6 (kons. 30.09.2025)",
+ergebnis["artikelnummern"] = {"quelle": "Codeliste der Artikelnummern und Artikel-ID 5.6 (kons. 19.11.2026)",
                               "codes": artikel}
 
 # Hierarchische Artikel-IDs ("1-01-1-001 Bezeichnung ... Einheit ... X/--"-Tabellen)
 artikel_ids = {}
 for line in t.split("\n"):
-    m = re.match(r"^\s{0,4}(\d-\d{2}-\d(?:-\d{3})?)\s{2,}(\S.*?)(?:\s{2,}(\S.*))?$", line)
+    # Ab der Fassung vom 19.11.2026 hängen Fußnotenziffern direkt an der ID
+    # („4-02-0-01216" = 4-02-0-012, Fußnote 16); ohne (?:\d{1,2})? fehlten diese IDs,
+    # und der Validator hätte sie als unbekannt (Fehler) gemeldet.
+    m = re.match(r"^\s{0,4}(\d-\d{2}-\d(?:-\d{3})?)(?:\d{1,2})?\s{2,}(\S.*?)(?:\s{2,}(\S.*))?$", line)
     if not m:
         continue
     aid, name, rest = m.group(1), m.group(2).strip(), (m.group(3) or "")
@@ -51,7 +71,7 @@ for line in t.split("\n"):
         einheit = em.group(1)
     flags = re.findall(r"(?<![\w€/*()])(X|--)(?![\w€/*()])", rest)
     artikel_ids.setdefault(aid, {"name": name, "einheit": einheit, "flags": flags})
-ergebnis["artikelIds"] = {"quelle": "Codeliste der Artikelnummern und Artikel-ID 5.6 (kons. 30.09.2025)",
+ergebnis["artikelIds"] = {"quelle": "Codeliste der Artikelnummern und Artikel-ID 5.6 (kons. 19.11.2026)",
                           "hinweis": "flags = Codeverwendung/Preisangabe je UTILMD, PRICAT, INVOIC (Spaltenreihenfolge)",
                           "codes": artikel_ids}
 
@@ -65,10 +85,10 @@ ergebnis["obis"] = {"quelle": "Codeliste der OBIS-Kennzahlen und Medien 2.5c",
 # --- Konfigurationen (UTILMD: Messprodukte, 9991xxxxxxxxx) --------------------
 for name, datei, quelle in [("konfigurationen_202604", "CL_Konfigurationen_1.3c_12001.txt",
                              "Codeliste der Konfigurationen 1.3c (kons. 11.12.2025)"),
-                            ("konfigurationen_202610", "CL_Konfigurationen_1.4_12158.txt",
-                             "Codeliste der Konfigurationen 1.4")]:
+                            ("konfigurationen_202610", "CL_Konfigurationen_1.4_12342.txt",
+                             "Codeliste der Konfigurationen 1.4 (kons. 19.11.2026)")]:
     t = text(datei)
-    ergebnis[name] = {"quelle": quelle, "codes": sorted(dreizehner(t, "9991"))}
+    ergebnis[name] = {"quelle": quelle, "codes": sorted(dreizehner(t, "9991") | umbrochene_codes(t, "9991"))}
 
 # --- Lokationsbündelstrukturen (UTILMD: 9992xxxxxxxxx) ------------------------
 t = text("CL_Lokationsbuendel_1.0_11418.txt")
