@@ -56,7 +56,10 @@ def js_sicher(rumpf: str) -> str:
 
 
 def referenzierte_ebd() -> set[str]:
-    """EBD-Nummern, die ein AHB im STS/AJT (DE1131) nennt — nur für sie Prüfschritt-Wege."""
+    """EBD-Nummern, die ein AHB nennt — nur für sie Prüfschritt-Wege.
+
+    STS/AJT DE1131 (Prüfschritt) und AJT DE1082 (REMADV: „Wenn in diesem AJT DE1082 =
+    E_0407", Netznutzungsrechnung E_0406/E_0407)."""
     treffer: set[str] = set()
     muster = re.compile(r"^(?:E|S|G|GS)_\d{3,4}$")
     for datei in REPO.rglob("_form-meta.js"):
@@ -70,7 +73,7 @@ def referenzierte_ebd() -> set[str]:
                 if inst.get("seg") not in ("STS", "AJT"):
                     continue
                 for de in inst.get("des", []):
-                    if de.get("de") == "1131":
+                    if de.get("de") in ("1131", "1082"):
                         treffer |= {c[0] for c in de.get("codes", []) if muster.match(c[0])}
     return treffer
 
@@ -116,6 +119,7 @@ def main() -> int:
     try:
         import ebd_docx_leser
         import ebd_codelisten_leser
+        import ebd_baum_leser
     except ImportError as fehler:
         print(f"WARNUNG: EBD-Kette übersprungen, Paket fehlt ({fehler.name}). "
               "Installation: pip install ebdamame — der EBD-Stand bleibt unverändert.")
@@ -161,6 +165,18 @@ def main() -> int:
             if key not in ebds:
                 ebds[key] = e
                 neu_cl += 1
+        # Entscheidungsbäume, an denen ebdamame scheitert (E_0406/E_0407: über 200
+        # Zeilen, wechselnde Spaltenzahl) — eigener Tabellenleser, gleiche Wegeanalyse.
+        offen_baum = {k for k in daten.get("ohneTabelle", []) if k.startswith("E_") and k not in ebds}
+        baeume = ebd_baum_leser.lies_baeume(datei, offen_baum) if offen_baum else {}
+        for key, e in baeume.items():
+            schritte = e.pop("schritte", None)
+            verzweigungen = e.pop("verzweigungen", None)
+            bedingungen = e.pop("bedingungen", None)
+            ebds[key] = e
+            if schritte and (not referenziert or key in referenziert):
+                pfade[key] = {"schritte": schritte, "verzweigungen": verzweigungen or {},
+                              "bedingungen": bedingungen or {}}
         uebernommen = sorted(k for k in alt_ebds if k not in ebds)
         for key in uebernommen:
             ebds[key] = alt_ebds[key]
@@ -171,11 +187,12 @@ def main() -> int:
 
         n_codes = sum(len(e["codes"]) for e in ebds.values())
         print(f"   {len(daten['ebds'])} EBD gelesen, {neu_cl} Codelisten gelesen, "
+              f"{len(baeume)} Bäume mit eigenem Leser ({', '.join(sorted(baeume)) or '—'}), "
               f"{len(uebernommen)} aus der bisherigen Auswertung übernommen"
               + (f" ({', '.join(uebernommen)})" if uebernommen else "")
               + f", {n_codes} Codes, {len(pfade)} Bäume mit Prüfschritt-Wegen")
         codes_alt[stand] = {
-            "quelle": f"{datei.name} (ebdamame + Codelisten-Leser)"
+            "quelle": f"{datei.name} (ebdamame + Codelisten-/Baum-Leser)"
                       + (f" + {len(uebernommen)} Kapitel aus der vorigen Auswertung "
                          f"(nicht mehr im Dokument: {', '.join(uebernommen)})" if uebernommen else ""),
             "ebds": dict(sorted(ebds.items())),

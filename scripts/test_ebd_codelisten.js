@@ -19,7 +19,7 @@ const ebds = E['202610'].ebds;
 const codes = k => Object.keys((ebds[k] || {}).codes || {});
 const aufgeloest = k => { let e = ebds[k]; if (e && e.alias) e = ebds[e.alias]; return e; };
 
-ok(/Codelisten-Leser/.test(E['202610'].quelle), '202610: Quelle nennt den Codelisten-Leser');
+ok(/Codelisten-/.test(E['202610'].quelle), '202610: Quelle nennt den Codelisten-Leser');
 ok(['14', '28', '5', '53', '9'].every(c => codes('G_0080').includes(c)), 'G_0080 enthält 5, 9, 14, 28, 53');
 ok(['28', '5', '9'].every(c => codes('S_0103').includes(c)), 'S_0103 enthält 5, 9, 28');
 ok(['E14', 'Z12', 'Z29', 'Z34', 'A03', 'A04'].every(c => codes('G_0005').includes(c)),
@@ -61,6 +61,21 @@ const fehlt = new Set();
   }
 })(path.join(ROOT, '202610'));
 ok(!fehlt.size, 'alle vom AHB genannten Codelisten vorhanden' + (fehlt.size ? ': fehlt ' + [...fehlt].join(', ') : ''));
+
+// Prüfschritte der Netznutzungsrechnung (E_0406/E_0407, REMADV AJT DE1082) — seit
+// 06.12.2026 in ebd-pfade.js (vorher nur Antwortcodes, ohne Wege).
+const P = require('../_engine/daten/ebd-pfade.js')['202610'];
+for (const [k, n] of [['E_0406', 211], ['E_0407', 212]]) {
+  const p = P[k];
+  ok(p && Object.keys(p.schritte).length === n, `${k}: ${n} Prüfschritte`);
+  if (!p) continue;
+  const fehltZiel = Object.values(p.verzweigungen).flat().filter(([, w]) => w && w !== 'Ende' && !p.schritte[w]);
+  ok(!fehltZiel.length, `${k}: jeder Folgeschritt existiert`);
+  ok(JSON.stringify(p.bedingungen.A46 || []).includes('["405",false]'),
+     `${k}: A46 nur über Prüfschritt 405 = nein`);
+  ok(Object.keys(ebds[k].codes).every(c => p.bedingungen[c] && p.bedingungen[c].length),
+     `${k}: jeder Antwortcode erreichbar und mit notwendigen Antworten`);
+}
 
 console.log(`\n${fails === 0 ? 'ALLE TESTS OK' : fails + ' FEHLER'}`);
 process.exit(fails ? 1 : 0);

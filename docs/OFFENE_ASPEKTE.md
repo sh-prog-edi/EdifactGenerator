@@ -64,11 +64,16 @@ Segmentgruppen (keine Ketten-Aktivierung). Die Selbstvalidierung weist deshalb j
 mehrere hundert Befunde der Art „Muss-Segment in der Testnachricht nicht befüllt" aus —
 sie betreffen die Vollständigkeit der Beispieldaten, nicht die Struktur.
 
-### E. Zwei Entscheidungsbäume ohne Baumstruktur
-E_0406 und E_0407 bringen die Konvertierung der aktuellen ebdamame-Fassung zum
-Stillstand. Ihre Antwortcodes liegen vollständig vor (aus der letzten gelungenen
-Auswertung, `ahbdaten/ebd_nachtrag.json`), die Prüfschritte nicht — dort greift der
-Codefilter nach Geschäftsvorfall nicht.
+### E. Zwei Entscheidungsbäume ohne Baumstruktur — GESCHLOSSEN (06.12.2026)
+E_0406/E_0407 (Netznutzungsrechnung prüfen, REMADV) haben jetzt ihre Prüfschritte in
+`ebd-pfade.js` (211 bzw. 212 Schritte, Wege und notwendige Antworten je Code). Ursache
+der Lücke war zweierlei: ebdamame blieb an der Fassung für 202604 hängen, und die
+EBD-Kette speicherte Wege nur für EBD aus STS/AJT DE1131 — die REMADV nennt E_0406/E_0407
+aber in AJT DE1082. Die Kette berücksichtigt jetzt auch DE1082 (82 weitere EBD mit
+Wegen), und für Bäume, an denen ebdamame scheitert, liest `werkzeuge/ebd_baum_leser.py`
+die Tabellen selbst (gegen ebdamame geprüft: identisches Ergebnis für E_0406/E_0407 der
+Fassung 4.3). Formatstand 202604 bleibt ohne diese Wege (keine EBD-DOCX im Spiegel;
+der Formatstand ist abgelaufen).
 
 ### F. Kuratierte Masken und Engine — GESCHLOSSEN (04.08.2026)
 Aufgelöst mit dem Feldauswahl-Umbau (Protokoll Abschnitte 38–40): Die vier

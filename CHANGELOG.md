@@ -5,6 +5,15 @@ Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschron
 `docs/Pruefid-Abgleich_20260728.md`.
 
 
+- **06.12.2026** – **EBD-Prüfschritte vollständig (E_0406/E_0407).** Die Netznutzungsrechnung
+  (REMADV) hatte nur Antwortcodes, keine Prüfschritte: Die EBD-Kette speicherte Wege nur
+  für EBD aus DE1131, die REMADV nennt E_0406/E_0407 aber in AJT DE1082. Die Kette
+  berücksichtigt jetzt auch DE1082 (Wege für 236 statt 154 EBD, darunter E_0406 mit 211
+  und E_0407 mit 212 Prüfschritten). Neu `werkzeuge/ebd_baum_leser.py` als Rückfall für
+  Bäume, an denen ebdamame scheitert (früher E_0406/E_0407 in 202604) — gegen ebdamame
+  geprüft, identisches Ergebnis. Antwortcodes unverändert. Tests in
+  `scripts/test_ebd_codelisten.js`. `docs/OFFENE_ASPEKTE.md` Punkt E geschlossen.
+
 - **06.12.2026** – **Übertragungsdatei-Regeln (Allg. Festlegungen 2.9/5).** UNG/UNE werden im
   deutschen Energiemarkt nicht verwendet — bestätigt aus den Allgemeinen Festlegungen 6.1d.
   Der Validator meldet jetzt UNG/UNE in einer Datei (`EG-R19`), verschiedene

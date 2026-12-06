@@ -98,6 +98,13 @@ für Sonderfälle.
   „Es ist die Codeliste G_0079 zu nutzen." werden zu `alias`). Aus der vorigen
   Auswertung übernommen wird nur noch, was die neue Fassung gar nicht mehr führt.
   Einzeln: `python3 werkzeuge/ebd_codelisten_leser.py <EBD.docx> [--ziel x.json]`.
+* **Bäume, an denen ebdamame scheitert** (Zeitgrenze, z. B. E_0406/E_0407 mit über 200
+  Zeilen und wechselnder Spaltenzahl), liest `ebd_baum_leser.py` direkt aus den Tabellen
+  (Nr. | Prüfschritt | Prüfergebnis | Code | Hinweis; verbundene Zellen zusammengefasst,
+  Pfeil zum Folgeschritt in allen Schreibweisen). Wege und notwendige Antworten wie bei
+  ebdamame. Einzeln: `python3 werkzeuge/ebd_baum_leser.py <EBD.docx> E_0406 E_0407`.
+* **Welche Bäume Wege bekommen:** alle, die ein AHB nennt — in STS/AJT DE1131 und in
+  AJT DE1082 (REMADV).
 * **Zwingende Antworten statt aller Wege.** Je Antwortcode wird nicht jeder Pfad
   gespeichert, sondern die Antworten, die auf JEDEM Weg liegen: Eine Antwort ist
   notwendig, wenn der Code unerreichbar wird, sobald man genau diese Kante entfernt
