@@ -146,6 +146,7 @@ jobs:
       - name: Werkzeuge und Arbeitsordner
         if: steps.offen.outputs.weiter == 'true'
         run: |
+          sudo apt-get install -y -qq poppler-utils
           pip install --quiet python-docx openpyxl ebdamame
           ARBEIT="$RUNNER_TEMP/arbeit"
           mkdir -p "$ARBEIT/edigen"
@@ -199,8 +200,9 @@ jobs:
             echo "- [ ] Jede Golden-Abweichung lässt sich einer Änd-ID oben zuordnen"
             echo "      (sonst Leser-/Pipeline-Effekt, vgl. Protokoll 84.1 — z. B. Layoutwechsel tabs ↔ nested)."
             echo "- [ ] Bedingungen mit Prüflogik-Overlay geprüft (werden nie automatisch nachgezogen)."
-            echo "- [ ] EBD-Korrektur? EBD-Kette läuft weiterhin von Hand (werkzeuge/LIESMICH.md, Abschnitt EBD)."
-            echo "- [ ] MIG-Korrektur? mig_formate_extractor / lies_nad_aufbau lesen feste Dateien — nachziehen."
+            echo "- [ ] EBD-Korrektur? EBD-Kette läuft in der Pipeline; reine Codelisten-Kapitel (S_/G_) bleiben von Hand."
+            echo "- [ ] Neue Codelisten-Version (nicht nur Korrektur)? Präfix in scripts/codelisten_extractor.py nachziehen."
+            echo "- [ ] MIG-Korrektur? Wird in der Pipeline gelesen — Änderungen an mig-formate.js / nad-aufbau.js im Diff prüfen."
             echo "- [ ] \`dokumentenstand.js aenderungen[]\` und \`docs/QUELLEN_MANIFEST.json\` nachgeführt"
             echo "      (\`python3 werkzeuge/lies_aenderungshistorie.py <DOCX> --stand TT.MM.JJJJ --js\`)."
             echo
