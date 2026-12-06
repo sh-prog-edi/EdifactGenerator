@@ -70,10 +70,30 @@ Nachrichten liegen je Formatstand und Prüf-ID unter `inbound/v<Formatstand>/<fo
 | SEQ+ZE4 „Qualifier nicht vorgesehen" | 55035, 55095 (FV2610) | **Nachricht** — ZE4 ist der FV2604-Code (S2.1); S2.2 führt in 55035 ZH9, in 55095 keinen (fachlich bestätigt) | Befund bleibt, Validator korrekt |
 | CCI „DE7059 fehlt", CAV+Z84/Z85 „DE7110 fehlt" unter SEQ+Z27 | 55043 (FV2610) | **Nachricht** — AHB S2.2 Änd-ID 27313 (Fehler, 29.06.2026): SG10 „Messprodukt für Netzbetreiber/Lieferant/ÜNB relevant" (CCI ZA8/ZA7/ZA9) in SEQ+Z27 gelöscht für 55043/55060/55168/55169, Verwendungszweck jetzt im PIA. Testdatei nutzt den alten Aufbau | Befund bleibt; Meldetext irreführend (ordnet CCI+++ZA8 der Aggregationsverantwortung zu) |
 
-Als Fehler der Testdateien eingeordnet (05.12.2026, ohne Einzelbeleg): PRI+CAL ohne
-Betrag (QUOTES), LOC ohne Objekt-ID (MSCONS 13006), GLN-Prüfziffer falsch (PARTIN),
-11-stellige MP-ID (ORDERS 17103), IFTSTA 2.0f im UNH (21024, nicht registrierte Version).
-Damit sind alle Befunde des ersten conuti-Laufs bewertet.
+| DTM „Zeitpunkt muss der Tagesbeginn … sein [UB1/UB2/UB3]" | ORDERS 17001/17002, ORDRSP 19003/19004/19006, UTILMD Gas 44016 | **Nachricht** (06.12.2026) — 17001/17002: `2200` am 27.10./05.11.2026, nach der Umstellung gilt MEZ → `2300`; 19003/19004: verschobener Abmeldetermin 12:31 UTC bei `X [UB3]`; 19006: 06:09 UTC bei `X [UB1]`; 44016: Gas-Vertragsende `202612312300` (Strom-Grenze) statt `…0500` bei `X [UB2]` | Befund bleibt, Validator korrekt (neue UB-Prüfung) |
+| CCI+Z05 „DE7037 fehlt" | 55628, 55634 (beide Stände) | **Nachricht** (06.12.2026) — AHB S2.2/S2.1 „Normiertes Profil": CCI DE7037 E01/Z10 mit „X"; die Testdateien senden `CCI+Z05'` ohne Verfahren (andere conuti-Dateien: `CCI+Z05++E01'`) | Befund bleibt, Validator korrekt |
+| CAV+ZE1/Z47/Z64 „DE7110 fehlt" unter SEQ+Z27 | 55168, 55169 (FV2610) | **Nachricht** (06.12.2026) — gleiche Ursache wie 55043: CCI+++ZA8/ZA7 mit CAV im alten Aufbau (Änd-ID 27313 nennt 55168/55169 ausdrücklich) | Befund bleibt; Meldetext irreführend (siehe unten) |
+
+Als Fehler der Testdateien eingeordnet, mit Einzelbeleg vom 06.12.2026:
+
+* **QUOTES 15005** (3 Dateien): `PRI+CAL'` ohne Betrag; das AHB führt DE5118 im Muss-Segment mit „X".
+* **MSCONS 13006**: `LOC+172'` ohne Objekt-ID; DE3225 ist im Muss-Segment „X" (beide Stände).
+* **PARTIN 37000/37001/37002**: UNB-Empfänger `4400321000005` — GLN-Prüfziffer nach GS1 ist 4, nicht 5.
+* **ORDERS 17103**: UNB `44234565499` / `44442345654` sind 11-stellig; MP-IDs sind 13-stellig.
+* **IFTSTA 21024** (FV2604): UNH-Version 2.0f; hinterlegt sind 2.0g (202604) und 2.1 (202610).
+  Die Referenzsuite nennt jetzt bei nicht registrierter Kennung die hinterlegten Versionen.
+
+Damit sind alle Befunde der conuti-Läufe bewertet (Stand 06.12.2026: FV2604 499 fehlerfrei,
+21 Fehler-Befunde, 1 nicht erkannt; FV2610 348 fehlerfrei, 34 Fehler-Befunde).
+
+**Offener Validator-Punkt — irreführender Meldetext bei 55043/55168/55169.** Der Validator
+ordnet Segmente den AHB-Instanzen ohne Bindung an die umgebende SEQ zu. Ein `CCI+++ZA8`
+unter SEQ+Z27 landet so bei der gleichnamigen Instanz einer anderen SEQ, und gemeldet wird
+eine fehlende Pflichtangabe statt „unter SEQ+Z27 nicht vorgesehen". Ein erster Versuch
+(06.12.2026), die Kandidaten auf den SEQ-Block der Formularstruktur zu beschränken, erzeugte
+Fehlalarme (Segmente der AHB-Ergänzungen, z. B. Produktpaket-Block, und Steuerkanal 55639/
+55649/55659) und wurde zurückgenommen. Saubere Lösung: Gruppenzugehörigkeit aus der
+AHB-Extraktion (Segmentgruppen-Schachtelung) in `_form-meta.js` übernehmen.
 
 ## Vertraulichkeit — Ablage strikt außerhalb des Repositorys
 

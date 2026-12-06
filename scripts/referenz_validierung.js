@@ -74,7 +74,15 @@ function erkenne(text) {
     if (!unh) return { fehler: 'kein UNH-Segment gefunden' };
     const kennung = (unh.split('+')[2] || '').split(':').slice(0, 5).join(':');
     const ziele = registry.filter(r => r.unh === kennung);
-    if (!ziele.length) return { fehler: `UNH-Kennung nicht registriert: ${kennung}` };
+    if (!ziele.length) {
+        // Nennen, welche Versionen des Formats hinterlegt sind — eine veraltete
+        // Version (z. B. IFTSTA 2.0f statt 2.0g) ist so auf einen Blick erkennbar.
+        const typ = kennung.split(':')[0];
+        const bekannt = registry.filter(r => r.format === typ)
+            .map(r => `${r.unh.split(':').pop()} (${r.stand})`);
+        return { fehler: `UNH-Kennung nicht registriert: ${kennung}`
+            + (bekannt.length ? ` — hinterlegt für ${typ}: ${[...new Set(bekannt)].join(', ')}` : '') };
+    }
     const z13 = seg.find(s => /^RFF\+Z13:/.test(s.replace(/\r|\n/g, '')));
     const pruefi = z13 ? z13.split(':')[1] : null;
     const ziel = (pruefi && ziele.find(r => r.pruefis.includes(pruefi))) || ziele[0];
