@@ -651,7 +651,15 @@ function leseAperak(text){
       aktuell.ftx.push({ art: de(s, 0), teile: c108.map(x => String(x || '').trim()) });
     }
   }
-  return { parsed, art, kopfRff, bloecke,
+  // Formatstand der APERAK über die Version im UNH (S009, z. B. "2.1i" = 202604,
+  // "2.2" = 202610): Fehlertexte und Pflicht-Ortsangaben stammen aus dem AHB APERAK
+  // dieses Formatstands (aperak-ahb.js je Stand).
+  const unh = segs.find(s => s.tag === 'UNH');
+  const unhText = unh ? (unh.elemente[1] || []).join(':') : '';
+  const regEintrag = (typeof validatorRegistry !== 'undefined' ? validatorRegistry : [])
+    .find(r => r.format === 'APERAK' && r.unh === unhText);
+  const stand = regEintrag ? regEintrag.stand : '';
+  return { parsed, art, kopfRff, bloecke, stand,
            bezug: { dar: kopfRff['ACE'] || '' }, eigenesUnb: leseUnb(text) };
 }
 
@@ -824,7 +832,7 @@ function aperakUebersichtHtml(a){
     `<dt>Bezug (RFF+ACE)</dt><dd>${esc(a.kopfRff['ACE'] || '— (keine Datenaustauschreferenz)')}</dd>` +
     `<dt>Gemeldete Fehler</dt><dd>${a.bloecke.length || '—'}</dd></div>`;
   a.bloecke.forEach((b, i) => {
-    const txt = typeof aperakFehlertext === 'function' ? aperakFehlertext(b.code) : '';
+    const txt = typeof aperakFehlertext === 'function' ? aperakFehlertext(b.code, a.stand) : '';
     html += `<div class="msgblock rot"><h3>SG4 Fehler ${i + 1}: ERC ${esc(b.code)}</h3>` +
       `<div class="zeile">${esc(txt || 'Code im AHB APERAK nicht geführt — bitte beim Absender klären')}</div>`;
     Object.keys(b.rff).forEach(q => {
@@ -1039,9 +1047,9 @@ function aperakAbgleichHtml(){
     if (unitIdx < 0) unitIdx = linkeEinheiten.length === 1 ? 0 : -1;
     const einheit = unitIdx >= 0 ? linkeEinheiten[unitIdx] : null;
 
-    const codeText = typeof aperakFehlertext === 'function' ? aperakFehlertext(b.code) : '';
+    const codeText = typeof aperakFehlertext === 'function' ? aperakFehlertext(b.code, a.stand) : '';
     const brauchtOrt = typeof aperakBrauchtOrtsangabe === 'function'
-      && aperakBrauchtOrtsangabe(b.code);
+      && aperakBrauchtOrtsangabe(b.code, a.stand);
     const orts = aperakOrtsangabe(b);
     const treffer = einheit && orts ? findeAperakSegment(einheit, orts) : null;
 

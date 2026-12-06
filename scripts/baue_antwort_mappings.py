@@ -24,11 +24,23 @@ ROOT = Path(__file__).resolve().parents[1]
 # Arbeitsordner: der Ordner oberhalb des Repositorys (siehe werkzeuge/LIESMICH.md),
 # überschreibbar per Umgebungsvariable EDIGEN_ARBEITSORDNER.
 ARBEITSORDNER = Path(os.environ.get("EDIGEN_ARBEITSORDNER", ROOT.parent.parent))
-REGELWERK = ARBEITSORDNER / "regelwerk"
+# Ablage der Formatwache (mako_wache.py); früherer Ort als Rückfall.
+REGELWERK = ARBEITSORDNER / "wdb/Wissensdatenbank/Wissensdatenbank/regelwerk"
+if not REGELWERK.exists():
+    REGELWERK = ARBEITSORDNER / "regelwerk"
+
+
+def _juengste_uebersicht(version: str) -> Path:
+    """Jüngste Fassung (höchste fileId) — Fehlerkorrekturen greifen ohne Codeänderung."""
+    kandidaten = sorted(REGELWERK.glob(f"Anwendungsuebersicht_{version}_LF_*.xlsx"),
+                        key=lambda p: int(p.stem.rsplit("_", 1)[-1]))
+    return kandidaten[-1] if kandidaten else REGELWERK / f"Anwendungsuebersicht_{version}_LF_fehlt.xlsx"
+
+
 QUELLEN = [
-    ("202604", REGELWERK / "Anwendungsuebersicht_3.3_LF_12258.xlsx",
+    ("202604", _juengste_uebersicht("3.3"),
      "Anwendungsübersicht der Prüfidentifikatoren 3.3 (Formatstand 202604)"),
-    ("202610", REGELWERK / "Anwendungsuebersicht_4.0_LF_12260.xlsx",
+    ("202610", _juengste_uebersicht("4.0"),
      "Anwendungsübersicht der Prüfidentifikatoren 4.0 (Formatstand 202610)"),
 ]
 ZIEL = ROOT / "_engine/daten/antwort-mappings-generiert.js"

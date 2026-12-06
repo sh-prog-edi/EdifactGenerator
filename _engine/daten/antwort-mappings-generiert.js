@@ -2321,7 +2321,7 @@ var antwortMappingsGeneriert = [
         }
       },
       {
-        "label": "Ablehung EOG Anmeldung (UTILMD 55015) erzeugen",
+        "label": "Ablehnung EOG Anmeldung (UTILMD 55015) erzeugen",
         "zielFormat": "UTILMD",
         "pruefiMap": {
           "55013": "55015"

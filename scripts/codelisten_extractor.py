@@ -3,17 +3,52 @@ für den universellen Validator: _engine/daten/codelisten.js"""
 import json
 import os
 import re
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 # Arbeitsordner (Ordner oberhalb des Repositorys, siehe werkzeuge/LIESMICH.md),
 # überschreibbar per Umgebungsvariable EDIGEN_ARBEITSORDNER.
 BASIS = Path(os.environ.get("EDIGEN_ARBEITSORDNER", REPO.parent.parent))
-CL = BASIS / "regelwerk/codelisten"
+# Ablage wie im Spiegel der Formatwache (quellen.lock.json); der frühere Ort
+# <Arbeitsordner>/regelwerk/codelisten wird weiter gefunden.
+CL = next((p for p in (BASIS / "wdb/Wissensdatenbank/Wissensdatenbank/regelwerk/codelisten",
+                       BASIS / "regelwerk/codelisten") if p.is_dir()),
+          BASIS / "wdb/Wissensdatenbank/Wissensdatenbank/regelwerk/codelisten")
 ZIEL = REPO / "_engine/daten"
+GELESEN = {}   # Präfix -> Dateiname der gelesenen Fassung (für die Quellenangaben)
 
-def text(name):
-    return (CL / name).read_text(encoding="utf-8")
+
+def _file_id(pfad: Path) -> int:
+    m = re.search(r"_(\d+)\.(?:pdf|txt)$", pfad.name)
+    return int(m.group(1)) if m else -1
+
+
+def text(praefix):
+    """Text der jüngsten Fassung (höchste fileId) zu „CL_<Liste>_<Version>".
+
+    Die Leser arbeiten auf dem Satz von `pdftotext -layout` (byte-gleich mit den
+    bisherigen .txt). Fehlt die .txt zur jüngsten PDF — etwa nach einer Übernahme durch
+    die Formatwache —, wird sie hier erzeugt.
+    """
+    kandidaten = list(CL.glob(f"{praefix}_*.pdf")) + list(CL.glob(f"{praefix}_*.txt"))
+    if not kandidaten:
+        sys.exit(f"FEHLER: {praefix}_*.pdf/.txt fehlt unter {CL}")
+    juengste = max(kandidaten, key=lambda p: (_file_id(p), p.suffix == ".txt"))
+    txt = juengste.with_suffix(".txt")
+    if not txt.exists():
+        if not shutil.which("pdftotext"):
+            sys.exit(f"FEHLER: pdftotext fehlt (Paket poppler-utils) — {juengste.name} nicht lesbar")
+        subprocess.run(["pdftotext", "-layout", str(juengste), str(txt)], check=True)
+    GELESEN[praefix] = txt.stem
+    return txt.read_text(encoding="utf-8")
+
+
+def quelle(name, praefix):
+    """„Codeliste der Konfigurationen 1.4 (fileId 12342)"."""
+    return f"{name} (fileId {GELESEN[praefix].rsplit('_', 1)[-1]})"
 
 def umbrochene_codes(txt, praefix="9991"):
     """13-stellige Codes, die im PDF-Satz über zwei Zeilen umbrochen sind:
@@ -44,15 +79,15 @@ def dreizehner(txt, praefix):
 ergebnis = {}
 
 # --- Artikelnummern / Artikel-ID (INVOIC/PRICAT/ORDERS: PIA/LIN 7140) ---------
-t = text("CL_Artikelnummern_5.6_12340.txt")
+t = text("CL_Artikelnummern_5.6")
 artikel = {}
 for line in t.split("\n"):
     m = re.match(r"^(\S.{0,60}?)\s{2,}\d{1,3}\s+(99[79]\d{4}) (\d{5}) (\d)\b", line)
     if m:
         artikel.setdefault(m.group(2) + m.group(3) + m.group(4), m.group(1).strip())
-for c in dreizehner(t, "999") | dreizehner(t, "997"):
+for c in sorted(dreizehner(t, "999") | dreizehner(t, "997")):  # sortiert: stabile Ausgabe
     artikel.setdefault(c, "")
-ergebnis["artikelnummern"] = {"quelle": "Codeliste der Artikelnummern und Artikel-ID 5.6 (kons. 19.11.2026)",
+ergebnis["artikelnummern"] = {"quelle": quelle("Codeliste der Artikelnummern und Artikel-ID 5.6", "CL_Artikelnummern_5.6"),
                               "codes": artikel}
 
 # Hierarchische Artikel-IDs ("1-01-1-001 Bezeichnung ... Einheit ... X/--"-Tabellen)
@@ -71,63 +106,62 @@ for line in t.split("\n"):
         einheit = em.group(1)
     flags = re.findall(r"(?<![\w€/*()])(X|--)(?![\w€/*()])", rest)
     artikel_ids.setdefault(aid, {"name": name, "einheit": einheit, "flags": flags})
-ergebnis["artikelIds"] = {"quelle": "Codeliste der Artikelnummern und Artikel-ID 5.6 (kons. 19.11.2026)",
+ergebnis["artikelIds"] = {"quelle": quelle("Codeliste der Artikelnummern und Artikel-ID 5.6", "CL_Artikelnummern_5.6"),
                           "hinweis": "flags = Codeverwendung/Preisangabe je UTILMD, PRICAT, INVOIC (Spaltenreihenfolge)",
                           "codes": artikel_ids}
 
 # --- OBIS-Kennzahlen (MSCONS/UTILMD/UTILTS: PIA 7140 / RFF) -------------------
-t = text("CL_OBIS_2.5c_11918.txt")
+t = text("CL_OBIS_2.5c")
 obis = sorted(set(re.findall(r"\b\d-(?:\d{1,2}|b):\d{1,3}\.(?:\d{1,3}|[a-z])\.(?:\d{1,3}|[a-z])\b", t)))
-ergebnis["obis"] = {"quelle": "Codeliste der OBIS-Kennzahlen und Medien 2.5c",
+ergebnis["obis"] = {"quelle": quelle("Codeliste der OBIS-Kennzahlen und Medien 2.5c", "CL_OBIS_2.5c"),
                     "hinweis": "Platzhalter: b=Bilanzierungsgebiet, e/y=variable Ziffer",
                     "codes": obis}
 
 # --- Konfigurationen (UTILMD: Messprodukte, 9991xxxxxxxxx) --------------------
-for name, datei, quelle in [("konfigurationen_202604", "CL_Konfigurationen_1.3c_12001.txt",
-                             "Codeliste der Konfigurationen 1.3c (kons. 11.12.2025)"),
-                            ("konfigurationen_202610", "CL_Konfigurationen_1.4_12342.txt",
-                             "Codeliste der Konfigurationen 1.4 (kons. 19.11.2026)")]:
-    t = text(datei)
-    ergebnis[name] = {"quelle": quelle, "codes": sorted(dreizehner(t, "9991") | umbrochene_codes(t, "9991"))}
+for name, praefix, titel in [("konfigurationen_202604", "CL_Konfigurationen_1.3c", "Codeliste der Konfigurationen 1.3c"),
+                             ("konfigurationen_202610", "CL_Konfigurationen_1.4", "Codeliste der Konfigurationen 1.4")]:
+    t = text(praefix)
+    ergebnis[name] = {"quelle": quelle(titel, praefix),
+                      "codes": sorted(dreizehner(t, "9991") | umbrochene_codes(t, "9991"))}
 
 # --- Lokationsbündelstrukturen (UTILMD: 9992xxxxxxxxx) ------------------------
-t = text("CL_Lokationsbuendel_1.0_11418.txt")
-ergebnis["lokationsbuendel"] = {"quelle": "Codeliste der Lokationsbündelstrukturen 1.0 (kons. 13.12.2024)",
+t = text("CL_Lokationsbuendel_1.0")
+ergebnis["lokationsbuendel"] = {"quelle": quelle("Codeliste der Lokationsbündelstrukturen 1.0", "CL_Lokationsbuendel_1.0"),
                                 "codes": sorted(dreizehner(t, "9992"))}
 
 # --- Verwendungszwecke (ab 202610, ORDERS/UTILMD PIA DE7143 mit 1131=Z16) -----
-t = text("CL_Verwendungszwecke_1.0_12253.txt")
+t = text("CL_Verwendungszwecke_1.0")
 vwz = {}
 for line in t.split("\n"):
     m = re.match(r"^\s{1,8}(V\d{2})\s{2,}(\S.*?)(\s{2,}|$)", line)
     if m:
         vwz.setdefault(m.group(1), m.group(2).strip())
-ergebnis["verwendungszwecke"] = {"quelle": "Codeliste der Verwendungszwecke 1.0 (kons. 29.06.2026, gültig ab 202610)",
+ergebnis["verwendungszwecke"] = {"quelle": quelle("Codeliste der Verwendungszwecke 1.0 (gültig ab 202610)", "CL_Verwendungszwecke_1.0"),
                                  "codes": vwz}
 
 # --- Zeitreihentypen (MSCONS RFF/IMD) -----------------------------------------
-t = text("CL_Zeitreihentypen_1.1d_8854.txt")
+t = text("CL_Zeitreihentypen_1.1d")
 zrt = sorted({m.group(1) for m in re.finditer(r"^\s{1,8}([A-Z]{3,4})\s{2,}\S", t, re.M)}
              - {"BDEW", "EDI", "OBIS"})
-ergebnis["zeitreihentypen"] = {"quelle": "Codeliste der Zeitreihentypen 1.1d (kons. 16.07.2021)", "codes": zrt}
+ergebnis["zeitreihentypen"] = {"quelle": quelle("Codeliste der Zeitreihentypen 1.1d", "CL_Zeitreihentypen_1.1d"), "codes": zrt}
 
 # --- Temperaturanbieter (UTILMD DE1131) ---------------------------------------
-t = text("CL_Temperaturanbieter_1.0i_8735.txt")
+t = text("CL_Temperaturanbieter_1.0i")
 temp = {}
 for line in t.split("\n"):
     m = re.match(r"^\s{0,4}(ZT\d)\s{2,}(\S.*?)(\s{2,}|$)", line)
     if m:
         temp.setdefault(m.group(1), m.group(2).strip())
-ergebnis["temperaturanbieter"] = {"quelle": "Codeliste der Temperaturanbieter 1.0i", "codes": temp}
+ergebnis["temperaturanbieter"] = {"quelle": quelle("Codeliste der Temperaturanbieter 1.0i", "CL_Temperaturanbieter_1.0i"), "codes": temp}
 
 # --- Europäische Ländercodes (NAD DE3207) -------------------------------------
-t = text("CL_Laendercodes_1.0_8856.txt")
+t = text("CL_Laendercodes_1.0")
 laender = {}
 for line in t.split("\n"):
     m = re.match(r"^\s{1,8}([A-Z]{2})\s{2,}(\S.*?)(\s{2,}X?\s*)$", line)
     if m and m.group(1) not in ("ID",):
         laender.setdefault(m.group(1), m.group(2).strip())
-ergebnis["laendercodes"] = {"quelle": "Codeliste der europäischen Ländercodes 1.0 (kons. 30.03.2023)",
+ergebnis["laendercodes"] = {"quelle": quelle("Codeliste der europäischen Ländercodes 1.0", "CL_Laendercodes_1.0"),
                             "codes": laender}
 
 # --- Standardlastprofile TU München: REGELN (Codes sind NB-individuell) -------

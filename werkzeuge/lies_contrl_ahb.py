@@ -100,7 +100,9 @@ def finde_ahb(pfad_arg: str | None) -> Path:
         if not p.is_file():
             sys.exit(f"AHB nicht gefunden: {p}")
         return p
-    treffer = sorted(ARBEITSORDNER.rglob("AHB_CONTRL*.docx"))
+    # Jüngste Fassung = höchste fileId (letztes Namensglied), wie spiegel.py
+    treffer = sorted(ARBEITSORDNER.rglob("AHB_CONTRL*.docx"),
+                     key=lambda p: (int(p.stem.rsplit("_", 1)[-1]) if p.stem.rsplit("_", 1)[-1].isdigit() else -1, str(p)))
     if not treffer:
         sys.exit(
             "AHB_CONTRL*.docx nicht im Arbeitsordner gefunden.\n"

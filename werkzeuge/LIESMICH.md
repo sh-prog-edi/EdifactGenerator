@@ -11,7 +11,8 @@ Quelle nachvollziehbar bleibt und eine neue Dokumentfassung ohne Handarbeit einf
 ## Voraussetzungen
 
 * Python 3.11
-* `python-docx`, `pdfplumber`, `ebdamame`, `kohlrahbi` (nur für den Abgleich)
+* `python-docx`, `openpyxl`, `pdfplumber`, `ebdamame`, `kohlrahbi` (nur für den Abgleich)
+* `pdftotext` (Paket `poppler-utils`) für die Codelisten-PDF
 * Die BDEW-Dokumente im Spiegel `eem/edi_energy_de/<FV>/` bzw. in der Wissensdatenbank.
   **Die Dokumente selbst gehören nicht in dieses Repository** (siehe `.gitignore`) — sie
   sind beim BDEW zu beziehen.
@@ -58,6 +59,11 @@ python3 werkzeuge/repariere_bedingungen.py      # idempotent
 python3 werkzeuge/ergaenze_bedingungstexte.py
 python3 werkzeuge/korrigiere_prozess_meta.py    # Prozess-Meta gegen AHB und EBD
 python3 werkzeuge/baue_prozessketten.py         # Folgenachrichten
+python3 scripts/codelisten_extractor.py         # Codelisten-PDF -> codelisten.js
+python3 werkzeuge/lies_aperak_ahb.py            # APERAK je Formatstand -> aperak-ahb.js
+python3 werkzeuge/lies_contrl_ahb.py            # -> contrl-ahb.js
+python3 werkzeuge/lies_contrl_fehlercodes.py    # -> uci-fehlercodes.js
+python3 scripts/baue_antwort_mappings.py        # -> antwort-mappings-generiert.js
 python3 scripts/baue_validator_registry.py      # Registry folgt der neuen Meta
 ```
 
@@ -190,7 +196,8 @@ nutzen ihn; `python3 werkzeuge/spiegel.py` zeigt die aktuelle Auswahl je Format.
 Fehlerkorrekturen derselben Version. Es baut den Spiegel nach
 `werkzeuge/quellen.lock.json` nach und übernimmt Korrekturen samt Änd-IDs. Es läuft
 täglich über `.github/workflows/format-wache.yml` und endet in einem Pull Request.
-Einrichtung, Ablauf und offene Lücken (EBD-Kette, MIG-Leser mit festen Pfaden):
+Beobachtet werden AHB, MIG, EBD, Anwendungsübersicht, Codelisten und Allgemeine
+Festlegungen. Einrichtung, Ablauf und offene Lücken:
 [`docs/AUTOMATISCHE_AKTUALISIERUNG.md`](../docs/AUTOMATISCHE_AKTUALISIERUNG.md).
 
 ```bash

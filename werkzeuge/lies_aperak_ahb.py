@@ -24,8 +24,15 @@ Der AHB nennt außerdem die sieben Fehlercodes, bei denen die Ortsangabe Pflicht
 ist (Z21, Z29, Z35, Z38, Z39, Z40, Z41), und verknüpft über Bedingungen, welches
 FTX bei welchem ERC-Code erwartet wird.
 
-Aufruf:  python3 werkzeuge/lies_aperak_ahb.py [--pfad <AHB_APERAK.docx>]
-Ohne --pfad wird der AHB im Arbeitsordner gesucht (EDIGEN_ARBEITSORDNER).
+Je Formatstand (seit 06.12.2026): Für jeden Formatstand wird die dort gültige,
+jüngste Fassung gelesen (spiegel.py, höchste fileId) — FV2604 AHB APERAK 1.0,
+FV2610 AHB APERAK 1.1. Codes, Bezeichnungen und Bedingungen kommen aus der
+Formularstruktur desselben Formatstands (_form-meta.js der APERAK-Fehlermeldung,
+die die Pipeline aus demselben AHB baut); die Bezeichnungen der sieben Codes mit
+Pflicht-Ortsangabe und die Liste selbst liest dieses Skript aus dem Fließtext des
+AHB. Die frühere Tabellenauswertung (lies_erc_codes) kannte nur das Layout von 1.0.
+
+Aufruf:  python3 werkzeuge/lies_aperak_ahb.py
 """
 
 from __future__ import annotations
@@ -43,7 +50,9 @@ except ImportError:  # pragma: no cover
     sys.exit("python-docx fehlt: pip install python-docx")
 
 REPO = Path(__file__).resolve().parents[1]
-ARBEITSORDNER = Path(os.environ.get("EDIGEN_ARBEITSORDNER", REPO.parent.parent))
+sys.path.insert(0, str(REPO / "werkzeuge"))
+from spiegel import ARBEITSORDNER, STAENDE, juengste_fassung  # noqa: E402
+from ergaenze_bedingungstexte import vorhandene_texte  # noqa: E402
 ZIEL = REPO / "_engine" / "daten" / "aperak-ahb.js"
 
 # Zeilenkennung der Strukturtabelle: "SG4\tERC\t9321" bzw. "SG5\tFTX\t00017".
@@ -174,17 +183,39 @@ def lies_ortsangabe_codes(dokument) -> tuple[list[str], dict[str, str]]:
     return codes, texte
 
 
-def schreibe(codes, bedingungen, ortsangabe, quelle) -> None:
-    breite = max((len(c[0]) for c in codes), default=4) + 2
+def aus_form_meta(stand: str) -> tuple[list[list[str]], dict[str, str]]:
+    """ERC-Codes [Code, Bezeichnung, Verwendung] und Bedingungen der APERAK-Fehlermeldung."""
+    datei = REPO / stand / "Servicenachrichten" / "APERAK" / "pruef-ids" / "_form-meta.js"
+    m = re.search(r"^var\s+\w+\s*=\s*(\{.*\});", datei.read_text(encoding="utf-8"), re.S | re.M)
+    meta = json.loads(m.group(1))
+    eintrag = next(v for k, v in meta.items() if "Fehler" in k)
+    codes: list[list[str]] = []
+    # Bedingungstexte aus dem Katalog desselben Ordners (Pipeline: ergaenze_bedingungstexte)
+    katalog = datei.with_name("_bedingungen.js")
+    bedingungen = vorhandene_texte(katalog.read_text(encoding="utf-8")) if katalog.exists() else {}
+    bedingungen = {k: " ".join(v.split()) for k, v in bedingungen.items() if re.fullmatch(r"\d+", k)}
+    for inst in eintrag["instanzen"]:
+        if inst.get("seg") != "ERC":
+            continue
+        for de in inst.get("des", []):
+            if de.get("de") == "9321":
+                codes = [[c[0], " ".join(c[1].split()), c[2]] for c in de.get("codes", [])]
+    return sorted(codes), bedingungen
 
+
+def schreibe(daten: dict[str, dict]) -> None:
+    neuester = max(daten)
     zeilen = [
         "// _engine/daten/aperak-ahb.js",
         "// " + "-" * 66,
         "// Fehlercodes und Auswertungsregeln der APERAK (SG4 ERC DE9321) aus dem",
-        "// BDEW-AHB APERAK.",
+        "// BDEW-AHB APERAK, je Formatstand.",
         "//",
         "// MASCHINELL ERZEUGT durch werkzeuge/lies_aperak_ahb.py — nicht von Hand pflegen.",
-        f"// Quelle: {quelle}",
+    ]
+    for stand, d in sorted(daten.items()):
+        zeilen.append(f"// Quelle {stand}: {d['quelle']}")
+    zeilen += [
         "//",
         "// Anders als die CONTRL kennt die APERAK keinen numerischen Segment-/DE-Zeiger.",
         "// Der Fehlerort steht als Freitext im FTX+Z02 (Ortsangabe des AHB-Fehlers):",
@@ -192,79 +223,67 @@ def schreibe(codes, bedingungen, ortsangabe, quelle) -> None:
         "//   zweites DE4440 = das fehlerhafte Segment im Rohtext (ohne Endezeichen).",
         "// Das zweite DE4440 ist damit unmittelbar in der Ursprungsnachricht auffindbar.",
         "// " + "-" * 66,
-        "var aperakAhb = {",
-        '  // [code, Bezeichnung, Verwendungsmarke laut AHB]',
-        '  "fehlercodes": [',
+        "// Je Formatstand: fehlercodes [code, Bezeichnung, Verwendungsmarke laut AHB],",
+        "// mitOrtsangabe (Codes, bei denen der AHB FTX+Z02 verlangt), bedingungen.",
+        "var aperakAhbStaende = " + json.dumps(daten, ensure_ascii=False, indent=1) + ";",
+        "",
+        f"// Ohne Formatstand gilt der jüngste ({neuester}).",
+        f"var aperakAhb = aperakAhbStaende[\"{neuester}\"];",
+        "",
+        "function _aperakDaten(stand) {",
+        "  return (stand && aperakAhbStaende[stand]) || aperakAhb || {};",
+        "}",
+        "",
+        "// Klartext zu einem ERC-Fehlercode; leer, wenn der AHB ihn nicht führt.",
+        "function aperakFehlertext(code, stand) {",
+        "  var liste = _aperakDaten(stand).fehlercodes || [];",
+        "  for (var i = 0; i < liste.length; i++)",
+        "    if (liste[i][0] === String(code)) return liste[i][1];",
+        '  return "";',
+        "}",
+        "",
+        "// Verlangt der AHB zu diesem Code eine Ortsangabe (FTX+Z02)?",
+        "function aperakBrauchtOrtsangabe(code, stand) {",
+        "  return (_aperakDaten(stand).mitOrtsangabe || []).indexOf(String(code)) >= 0;",
+        "}",
+        "",
+        'if (typeof module !== "undefined")',
+        "  module.exports = {",
+        "    aperakAhb: aperakAhb,",
+        "    aperakAhbStaende: aperakAhbStaende,",
+        "    aperakFehlertext: aperakFehlertext,",
+        "    aperakBrauchtOrtsangabe: aperakBrauchtOrtsangabe,",
+        "  };",
+        "",
     ]
-    for i, c in enumerate(codes):
-        komma = "," if i + 1 < len(codes) else ""
-        felder = f'{json.dumps(c[0], ensure_ascii=False):<{breite}}, ' \
-                 f'{json.dumps(c[1], ensure_ascii=False)}, ' \
-                 f'{json.dumps(c[2], ensure_ascii=False)}'
-        zeilen.append(f"    [{felder}]{komma}")
-    zeilen.append("  ],")
-    zeilen.append("  // Codes, bei denen der AHB eine Ortsangabe (FTX+Z02) verlangt.")
-    zeilen.append('  "mitOrtsangabe": ' + json.dumps(ortsangabe, ensure_ascii=False) + ",")
-    zeilen.append('  "bedingungen": {')
-    nummern = sorted(bedingungen, key=int)
-    for i, nr in enumerate(nummern):
-        komma = "," if i + 1 < len(nummern) else ""
-        zeilen.append(f'    "{nr}": ' + json.dumps(bedingungen[nr], ensure_ascii=False) + komma)
-    zeilen.append("  }")
-    zeilen.append("};")
-    zeilen.append("")
-    zeilen.append("// Klartext zu einem ERC-Fehlercode; leer, wenn der AHB ihn nicht führt.")
-    zeilen.append("function aperakFehlertext(code) {")
-    zeilen.append("  var liste = (aperakAhb || {}).fehlercodes || [];")
-    zeilen.append("  for (var i = 0; i < liste.length; i++)")
-    zeilen.append("    if (liste[i][0] === String(code)) return liste[i][1];")
-    zeilen.append('  return "";')
-    zeilen.append("}")
-    zeilen.append("")
-    zeilen.append("// Verlangt der AHB zu diesem Code eine Ortsangabe (FTX+Z02)?")
-    zeilen.append("function aperakBrauchtOrtsangabe(code) {")
-    zeilen.append("  return ((aperakAhb || {}).mitOrtsangabe || []).indexOf(String(code)) >= 0;")
-    zeilen.append("}")
-    zeilen.append("")
-    zeilen.append('if (typeof module !== "undefined")')
-    zeilen.append("  module.exports = {")
-    zeilen.append("    aperakAhb: aperakAhb,")
-    zeilen.append("    aperakFehlertext: aperakFehlertext,")
-    zeilen.append("    aperakBrauchtOrtsangabe: aperakBrauchtOrtsangabe,")
-    zeilen.append("  };")
-    zeilen.append("")
     ZIEL.write_text("\n".join(zeilen), encoding="utf-8")
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--pfad", help="Pfad zur AHB_APERAK-DOCX (sonst Suche im Arbeitsordner)")
-    args = ap.parse_args()
-
-    ahb = finde_ahb(args.pfad)
-    dokument = docx.Document(str(ahb))
-    tabelle = max(dokument.tables, key=lambda t: len(t.rows))
-    rows = [zeilentext(r) for r in tabelle.rows]
-
-    codes = lies_erc_codes(rows)
-    if not codes:
-        sys.exit("Keine ERC-Codes (SG4 ERC DE9321) gefunden — Layout geprüft?")
-    bedingungen = lies_bedingungen(rows)
-    ortsangabe, fliesstexte = lies_ortsangabe_codes(dokument)
-    # Fließtextfassung bevorzugen, wo vorhanden (siehe lies_ortsangabe_codes).
-    for c in codes:
-        if c[0] in fliesstexte and fliesstexte[c[0]]:
-            c[1] = fliesstexte[c[0]]
-    schreibe(codes, bedingungen, ortsangabe, ahb.name)
-
-    print(f"Quelle          : {ahb}")
-    print(f"ERC-Fehlercodes : {len(codes)}")
-    for c in codes:
-        print(f"  {c[0]:<5} {c[1][:74]}")
-    print(f"mit Ortsangabe  : {', '.join(ortsangabe) or '—'}")
-    print(f"Bedingungen     : {len(bedingungen)}")
-    print(f"Ziel            : {ZIEL.relative_to(REPO)}")
+    argparse.ArgumentParser(description=__doc__,
+                            formatter_class=argparse.RawDescriptionHelpFormatter).parse_args()
+    daten: dict[str, dict] = {}
+    for stand, fv in STAENDE.items():
+        ahb = juengste_fassung(fv, "AHB_APERAK_*.docx")
+        if not ahb:
+            print(f"{stand}: kein AHB APERAK im Spiegel — übersprungen")
+            continue
+        codes, bedingungen = aus_form_meta(stand)
+        if not codes:
+            sys.exit(f"{stand}: keine ERC-Codes in der Formularstruktur — Pipeline-Lauf prüfen")
+        ortsangabe, fliesstexte = lies_ortsangabe_codes(docx.Document(str(ahb)))
+        # Fließtextfassung bevorzugen, wo vorhanden (siehe lies_ortsangabe_codes).
+        for c in codes:
+            if fliesstexte.get(c[0]):
+                c[1] = fliesstexte[c[0]]
+        daten[stand] = {"quelle": ahb.name, "fehlercodes": codes, "mitOrtsangabe": ortsangabe,
+                        "bedingungen": dict(sorted(bedingungen.items(), key=lambda kv: int(kv[0])))}
+        print(f"{stand}: {ahb.name} — {len(codes)} ERC-Codes, Ortsangabe bei "
+              f"{', '.join(ortsangabe) or '—'}, {len(bedingungen)} Bedingungen")
+    if not daten:
+        sys.exit("Kein AHB APERAK gefunden")
+    schreibe(daten)
+    print(f"Ziel: {ZIEL.relative_to(REPO)}")
 
 
 if __name__ == "__main__":

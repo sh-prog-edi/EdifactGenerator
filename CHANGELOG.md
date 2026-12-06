@@ -5,6 +5,27 @@ Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschron
 `docs/Pruefid-Abgleich_20260728.md`.
 
 
+- **06.12.2026** – **Formatwache beobachtet Codelisten und Allgemeine Festlegungen; abgeleitete
+  Daten in der Pipeline.** `werkzeuge/mako_wache.py` ordnet jetzt auch PDF-Dokumente ein
+  (Familie/Linie je Dateiendung, damit eine Codeliste als PDF nicht mit einem gleichnamigen
+  DOCX verwechselt wird) und übernimmt Korrekturen unter dem vorhandenen Namensschema;
+  `quellen.lock.json` um 10 Codelisten und 2 Fassungen der Allgemeinen Festlegungen ergänzt
+  (158 → 170 Einträge, `pruefen` gegen die Plattform: 0/0/0). Bei den Allgemeinen
+  Festlegungen weist der Pull Request auf die Handprüfung von `af-regeln.js` hin.
+  `scripts/codelisten_extractor.py` liest die jüngste Fassung je Liste aus
+  `wdb/…/regelwerk/codelisten/` und erzeugt die Textfassung selbst (`pdftotext -layout`);
+  Ausgabe jetzt stabil sortiert. Neue Pipeline-Schritte: `codelisten`, `aperak_ahb`,
+  `contrl_ahb`, `contrl_fehlercodes`, `antwort_mappings`. `lies_aperak_ahb.py` scheiterte
+  am Layout des AHB APERAK 1.1 (FV2610, 12148) — liest jetzt je Formatstand (Codes und
+  Bedingungen aus der Formularstruktur, Pflicht-Ortsangaben aus dem Fließtext);
+  `aperak-ahb.js` führt `aperakAhbStaende`, `aperakFehlertext(code, stand)` und
+  `aperakBrauchtOrtsangabe(code, stand)` (ohne Stand: jüngster). Der Ablehnungs-Abgleich
+  bestimmt den Stand der APERAK aus dem UNH. CONTRL-Leser wählen die Fassung nach fileId
+  statt nach Dateiname. `baue_antwort_mappings.py` liest die Anwendungsübersicht aus der
+  Wissensdatenbank (jüngste Fassung) — mit 4.0 (12350) korrigiert sich ein Tippfehler im
+  Label „Ablehnung EOG Anmeldung (UTILMD 55015)“. Nulllauf lokal: keine weiteren
+  Abweichungen; Regression grün; Referenzlauf conuti unverändert.
+
 - **06.12.2026** – **Änderungen vom 19.11.2026 vollständig geprüft; Codelisten nachgezogen.**
   Codeliste der Artikelnummern 5.6 und der Konfigurationen 1.4 auf die Fassungen vom
   19.11.2026 (PDF 12340/12342). Dabei zwei Lesefehler in `scripts/codelisten_extractor.py`

@@ -80,7 +80,9 @@ def finde_mig(pfad_arg: str | None) -> Path:
         if not p.is_file():
             sys.exit(f"MIG nicht gefunden: {p}")
         return p
-    treffer = sorted(ARBEITSORDNER.rglob("MIG_CONTRL*.docx"))
+    # Jüngste Fassung = höchste fileId (letztes Namensglied), wie spiegel.py
+    treffer = sorted(ARBEITSORDNER.rglob("MIG_CONTRL*.docx"),
+                     key=lambda p: (int(p.stem.rsplit("_", 1)[-1]) if p.stem.rsplit("_", 1)[-1].isdigit() else -1, str(p)))
     if not treffer:
         sys.exit(
             "MIG_CONTRL*.docx nicht im Arbeitsordner gefunden.\n"

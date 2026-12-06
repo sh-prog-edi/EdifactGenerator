@@ -21,7 +21,8 @@ Warum ein Lock statt „alles von der Plattform holen":
 Befehle:
     lock-aus-spiegel   EINMALIG lokal: Lock aus dem vorhandenen Arbeitsordner
                        (eem/edi_energy_de/FV*/ + wdb/Wissensdatenbank/Wissensdatenbank/**,
-                       nur DOCX/XLSX mit fileId im Namen) erzeugen.
+                       DOCX/XLSX mit fileId im Namen, dazu die PDF der Codelisten und
+                       Allgemeinen Festlegungen unter regelwerk/) erzeugen.
     pruefen            Plattform gegen Lock: neue Fassungen erkennen und einordnen
                        (Fehlerkorrektur / neue Version = Formatwechsel / unbeachtet).
                        Exit 0 = nichts zu tun, 10 = Fehlerkorrektur, 20 = Formatwechsel.
@@ -75,7 +76,12 @@ DATEITYPEN = {
     "XSD": "xsd",
 }
 #: Nur diese Dateiarten verarbeitet die Pipeline (PDF ist Lesefassung, XML kostenpflichtig).
-AUSWERTBAR = {"docx", "xlsx"}
+AUSWERTBAR = {"docx", "xlsx", "pdf"}
+# PDF werden nur für Familien beobachtet, die das Lock als PDF führt (Codelisten,
+# Allgemeine Festlegungen — ihre Leser arbeiten mit `pdftotext -layout`). Eine
+# Fassung zählt nur, wenn Familie UND Dateiart zum Lock passen; sonst würde jede
+# AHB-PDF neben der beobachteten DOCX als zweite „Korrektur" gemeldet.
+PDF_ORDNER = ("regelwerk/codelisten", "regelwerk/af")
 
 RE_MIG = re.compile(r".*\b[A-Z]{6}\sMIG\b.*")
 RE_AHB = re.compile(r".*\bAHB\b.*")
@@ -267,7 +273,11 @@ def cmd_lock_aus_spiegel(_: argparse.Namespace) -> int:
             print(f"Hinweis: {wurzel} fehlt — übersprungen")
             continue
         for pfad in sorted(wurzel.rglob("*")):
-            if not pfad.is_file() or pfad.suffix.lower() not in (".docx", ".xlsx"):
+            if not pfad.is_file():
+                continue
+            rel = pfad.parent.relative_to(ARBEITSORDNER).as_posix()
+            pdf_erlaubt = pfad.suffix.lower() == ".pdf" and rel.endswith(PDF_ORDNER)
+            if pfad.suffix.lower() not in (".docx", ".xlsx") and not pdf_erlaubt:
                 continue
             m = RE_FILEID.search(pfad.name)
             if not m:
@@ -299,10 +309,12 @@ def einordnen(lock: dict, docs: dict[int, Dokument], heute: date | None = None) 
     gesperrt = {e["fileId"] for e in lock["dateien"]}
     hoechste = max(gesperrt)
     familien, linien = set(), set()
-    for fid in gesperrt:
-        if fid in docs:
-            familien.add(docs[fid].familie)
-            linien.add(docs[fid].linie)
+    for e in lock["dateien"]:
+        d = docs.get(e["fileId"])
+        if d:
+            endung = Path(e["datei"]).suffix.lstrip(".").lower() or d.endung
+            familien.add((d.familie, endung))
+            linien.add((d.linie, endung))
 
     befund = {"hoechsteGesperrt": hoechste, "korrekturen": [], "formatwechsel": [],
               "konsultation": [], "abgelaufen": [], "unbeachtet": 0}
@@ -318,9 +330,9 @@ def einordnen(lock: dict, docs: dict[int, Dokument], heute: date | None = None) 
             befund["unbeachtet"] += 1          # zwischenzeitliche, schon wieder abgelöste Fassung
         elif d.ist_konsultation:
             befund["konsultation"].append(eintrag)
-        elif d.familie in familien:
+        elif (d.familie, d.endung) in familien:
             befund["korrekturen"].append(eintrag)
-        elif d.linie in linien:
+        elif (d.linie, d.endung) in linien:
             befund["formatwechsel"].append(eintrag)
         else:
             befund["unbeachtet"] += 1
@@ -437,6 +449,11 @@ def zielorte(d: Dokument, lock: dict, docs: dict[int, Dokument]) -> list[tuple[s
         if alt and alt.familie == d.familie:
             if alt.ersatzname.startswith("anwendungs"):
                 return [(e["ordner"], f"Anwendungsuebersicht_{d.version}_LF_{d.fileId}.{d.endung}")]
+            # Bisheriges Schema fortführen („CL_Konfigurationen_1.4_12342.pdf",
+            # „AllgFestlegungen_6.1d_12145.pdf"): Die Leser suchen nach Präfix + Version.
+            m = re.match(r"^(?P<praefix>.+)_[^_]+_\d+\.\w+$", e["datei"])
+            if m:
+                return [(e["ordner"], f"{m['praefix']}_{d.version}_{d.fileId}.{d.endung}")]
             return [(e["ordner"], d.dateiname())]
     return []
 
@@ -480,7 +497,7 @@ def cmd_uebernehmen(_: argparse.Namespace) -> int:
             pruef = lade(d.fileId, ziel)
             lock["dateien"].append({"ordner": ordner, "datei": name, "fileId": d.fileId,
                                     "sha256": pruef, "uebernommen": date.today().isoformat()})
-            if not aend:
+            if not aend and ziel.suffix.lower() == ".docx":
                 aend = lies_aenderungen(ziel, d.stand)
         protokoll.append({**e, "status": "übernommen", "ablage": [f"{o}/{n}" for o, n in orte],
                           "aenderungen": aend})
@@ -499,6 +516,15 @@ def uebernahme_md(protokoll: list[dict]) -> str:
         z.append(f"### {p['titel']} (fileId {p['fileId']})")
         z.append(f"Status: {p['status']}; Ablage: {', '.join(p.get('ablage', [])) or '—'}")
         z.append("")
+        if p.get("familie", "").startswith("allgemeinefestlegungen"):
+            z.append("> **Von Hand prüfen:** `_engine/daten/af-regeln.js` ist aus den Allgemeinen "
+                     "Festlegungen von Hand abgeleitet. Die Regeln (Kapitelverweise, MP-ID-Typen, "
+                     "Zeichensatz, Zeit) gegen die neue Fassung abgleichen.")
+            z.append("")
+        elif p.get("familie", "").startswith("codeliste"):
+            z.append("Codeliste (PDF): Die Pipeline hat `_engine/daten/codelisten.js` neu erzeugt "
+                     "(`scripts/codelisten_extractor.py`); Änd-IDs stehen im Dokument selbst.")
+            z.append("")
         aend = p.get("aenderungen", [])
         if aend and "fehler" not in aend[0]:
             z.append("| Änd-ID | Ort | Grund |")
@@ -604,6 +630,33 @@ def selbsttest() -> int:
     b = einordnen(lock, neu, heute=date(2026, 12, 4))
     if [e["fileId"] for e in b["korrekturen"]] != [12370] or [e["fileId"] for e in b["formatwechsel"]] != [12400]:
         print("FEHLER Einordnung:", json.dumps(b, ensure_ascii=False))
+        fehler += 1
+    # Codelisten/AF als PDF: nur die PDF derselben Familie zählt, nicht die DOCX-Lesefassung
+    # und nicht die PDF eines AHB, dessen DOCX beobachtet wird.
+    pdf = "application/pdf"
+    lock_pdf = {"dateien": [
+        {"ordner": f"{REGELWERK_REL}/codelisten", "datei": "CL_Konfigurationen_1.4_12342.pdf",
+         "fileId": 12342, "sha256": ""},
+        {"ordner": f"{SPIEGEL_REL}/FV2610", "datei": "AHB_UTILMD_S2.2_x_12362.docx", "fileId": 12362, "sha256": ""}]}
+    def api(fid, typ, titel):
+        return Dokument.aus_api({"fileId": fid, "isFree": True, "fileType": typ, "title": titel,
+                                 "validFrom": "2026-11-19T00:00:00", "validTo": None})
+    neu_pdf = {12342: api(12342, pdf, "Codeliste der Konfigurationen 1.4 - konsolidierte Lesefassung mit "
+                                      "Fehlerkorrekturen Stand: 19.11.2026"),
+               12362: api(12362, docx, "UTILMD AHB Strom 2.2 - informatorische Lesefassung"),
+               12500: api(12500, pdf, "Codeliste der Konfigurationen 1.4 - konsolidierte Lesefassung mit "
+                                      "Fehlerkorrekturen Stand: 01.02.2027"),
+               12501: api(12501, docx, "Codeliste der Konfigurationen 1.4 - informatorische Lesefassung - "
+                                       "konsolidierte Lesefassung mit Fehlerkorrekturen Stand: 01.02.2027"),
+               12502: api(12502, pdf, "UTILMD AHB Strom 2.2 - konsolidierte Lesefassung mit Fehlerkorrekturen "
+                                      "Stand: 01.02.2027")}
+    b = einordnen(lock_pdf, neu_pdf, heute=date(2027, 2, 2))
+    if [e["fileId"] for e in b["korrekturen"]] != [12500] or b["formatwechsel"]:
+        print("FEHLER Einordnung PDF-Familien:", json.dumps(b, ensure_ascii=False))
+        fehler += 1
+    if zielorte(neu_pdf[12500], lock_pdf, neu_pdf) != [(f"{REGELWERK_REL}/codelisten",
+                                                        "CL_Konfigurationen_1.4_12500.pdf")]:
+        print("FEHLER Ablagename Codeliste:", zielorte(neu_pdf[12500], lock_pdf, neu_pdf))
         fehler += 1
     kaputt = Dokument.aus_api({"fileId": 10442, "isFree": True, "fileType": docx, "title": "UTILMD AHB 4.0",
                                "validFrom": "2024-10-23T00:00:00", "validTo": "2024-10-23T00:00:00"})

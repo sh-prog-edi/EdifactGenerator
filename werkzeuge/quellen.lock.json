@@ -949,6 +949,78 @@
    "datei": "Anwendungsuebersicht_4.0_LF_12350.xlsx",
    "fileId": 12350,
    "sha256": "e07c7b631fa1c13a14beb892762bf85e7aed5f95303e02d930fb746a81a88ddb"
+  },
+  {
+   "ordner": "wdb/Wissensdatenbank/Wissensdatenbank/regelwerk/af",
+   "datei": "AllgFestlegungen_6.1c_11916.pdf",
+   "fileId": 11916,
+   "sha256": "1591239562c5fcd5570df7d126f10f2d521df9767e54548e4db168412558d621"
+  },
+  {
+   "ordner": "wdb/Wissensdatenbank/Wissensdatenbank/regelwerk/af",
+   "datei": "AllgFestlegungen_6.1d_12145.pdf",
+   "fileId": 12145,
+   "sha256": "a9aa7fd0806dfdf52800302e9db564b5c145e6eaf930e68045f6c6fb16b7125b"
+  },
+  {
+   "ordner": "wdb/Wissensdatenbank/Wissensdatenbank/regelwerk/codelisten",
+   "datei": "CL_Artikelnummern_5.6_12340.pdf",
+   "fileId": 12340,
+   "sha256": "2a208194e4a88bf5be43d9c7520368e1f4480c6fe56c45d09e686ebebbd5e8fb"
+  },
+  {
+   "ordner": "wdb/Wissensdatenbank/Wissensdatenbank/regelwerk/codelisten",
+   "datei": "CL_Konfigurationen_1.3c_12001.pdf",
+   "fileId": 12001,
+   "sha256": "ac4b7ce10c1904eb5b3a4ddfc97c903db8612e28b75b668c7a2f032588b56490"
+  },
+  {
+   "ordner": "wdb/Wissensdatenbank/Wissensdatenbank/regelwerk/codelisten",
+   "datei": "CL_Konfigurationen_1.4_12342.pdf",
+   "fileId": 12342,
+   "sha256": "fce4a4b7e131802582383808d9b84ba43ac2ee0c99d90563d23b11e20eb95252"
+  },
+  {
+   "ordner": "wdb/Wissensdatenbank/Wissensdatenbank/regelwerk/codelisten",
+   "datei": "CL_Laendercodes_1.0_8856.pdf",
+   "fileId": 8856,
+   "sha256": "eaf6e278077ee5b5dbc866dc5adff4f184d5bc99f43994086b11becdb69d388a"
+  },
+  {
+   "ordner": "wdb/Wissensdatenbank/Wissensdatenbank/regelwerk/codelisten",
+   "datei": "CL_Lokationsbuendel_1.0_11418.pdf",
+   "fileId": 11418,
+   "sha256": "0ae47f79bb719c48920fed9019657eec84659a7f7edbc11805444499dc11ac96"
+  },
+  {
+   "ordner": "wdb/Wissensdatenbank/Wissensdatenbank/regelwerk/codelisten",
+   "datei": "CL_OBIS_2.5c_11918.pdf",
+   "fileId": 11918,
+   "sha256": "bc43ff890fde3d02203e72b67e10bfeb966c53791d85246067c54c45a67c8aef"
+  },
+  {
+   "ordner": "wdb/Wissensdatenbank/Wissensdatenbank/regelwerk/codelisten",
+   "datei": "CL_SLP_TUM_1.1_9089.pdf",
+   "fileId": 9089,
+   "sha256": "c57fcad76b92285810a4f6ac2bb1d901fd0a318270edf00263dfd920f0edf9c0"
+  },
+  {
+   "ordner": "wdb/Wissensdatenbank/Wissensdatenbank/regelwerk/codelisten",
+   "datei": "CL_Temperaturanbieter_1.0i_8735.pdf",
+   "fileId": 8735,
+   "sha256": "0ae8c8d0fad8f290f14b8ab91ffa0f29579ae499904cb60d0463c6d4927028e5"
+  },
+  {
+   "ordner": "wdb/Wissensdatenbank/Wissensdatenbank/regelwerk/codelisten",
+   "datei": "CL_Verwendungszwecke_1.0_12253.pdf",
+   "fileId": 12253,
+   "sha256": "1571a878c66a514a6e2cf369724d01daf8e9979fe1e5f57ac7cf1e1d167dae0d"
+  },
+  {
+   "ordner": "wdb/Wissensdatenbank/Wissensdatenbank/regelwerk/codelisten",
+   "datei": "CL_Zeitreihentypen_1.1d_8854.pdf",
+   "fileId": 8854,
+   "sha256": "c4c5a21911ca3dbf86e255b0dab277eeb6ab98f12e6041d46fcdb1c814a88483"
   }
  ]
 }

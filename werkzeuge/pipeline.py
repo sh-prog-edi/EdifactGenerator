@@ -60,6 +60,14 @@ SCHRITTE: list[tuple[str, list[str]]] = [
     ("ebd_kette",                ["werkzeuge/ebd_kette.py"]),
     ("korrigiere_prozess_meta",  ["werkzeuge/korrigiere_prozess_meta.py"]),
     ("baue_prozessketten",       ["werkzeuge/baue_prozessketten.py"]),
+    # Codelisten (PDF der Formatwache -> pdftotext -layout -> codelisten.js)
+    ("codelisten",               ["scripts/codelisten_extractor.py"]),
+    # Servicenachrichten und abgeleitete Daten (jüngste Fassung je Formatstand);
+    # die Validator-Registry wird am Ende des Laufs neu gebaut (siehe main).
+    ("aperak_ahb",               ["werkzeuge/lies_aperak_ahb.py"]),
+    ("contrl_ahb",               ["werkzeuge/lies_contrl_ahb.py"]),
+    ("contrl_fehlercodes",       ["werkzeuge/lies_contrl_fehlercodes.py"]),
+    ("antwort_mappings",         ["scripts/baue_antwort_mappings.py"]),
 ]
 
 UTILMD_ZIELE = [
