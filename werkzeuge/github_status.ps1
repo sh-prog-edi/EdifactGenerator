@@ -32,19 +32,40 @@ $Kopf = @{ "Accept" = "application/vnd.github+json"; "X-GitHub-Api-Version" = "2
            "User-Agent" = "EdifactGenerator-Status" }
 if ($env:GITHUB_TOKEN) { $Kopf["Authorization"] = "Bearer $($env:GITHUB_TOKEN)" }
 
+$script:OhneToken = $false
 function Api([string]$Pfad) {
-  Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/$Pfad" -Headers $Kopf -TimeoutSec 30
+  # Ohne Pfad die Repository-Adresse selbst — ein Schrägstrich am Ende ergäbe 404.
+  $url = "https://api.github.com/repos/$Repo"
+  if ($Pfad) { $url = "$url/$Pfad" }
+  try {
+    return Invoke-RestMethod -Uri $url -Headers $Kopf -TimeoutSec 30 -UseBasicParsing
+  } catch {
+    $code = 0
+    if ($_.Exception.Response) { $code = [int]$_.Exception.Response.StatusCode }
+    # Ein gesetztes GITHUB_TOKEN ohne Zugriff auf dieses Repository liefert 401/403/404 —
+    # dann ohne Anmeldung wiederholen (das Repository ist öffentlich).
+    if ($Kopf.ContainsKey("Authorization") -and ($code -eq 401 -or $code -eq 403 -or $code -eq 404)) {
+      $Kopf.Remove("Authorization")
+      $script:OhneToken = $true
+      return Invoke-RestMethod -Uri $url -Headers $Kopf -TimeoutSec 30 -UseBasicParsing
+    }
+    throw "$url -> $($_.Exception.Message)"
+  }
+}
+# GitHub liefert Zeitpunkte als ISO-Text in UTC. PowerShell 7 wandelt sie beim
+# JSON-Lesen schon in DateTime um, Windows PowerShell 5.1 nicht — beides abdecken.
+function ZuUtc($iso) {
+  if ($iso -is [datetime]) { return $iso.ToUniversalTime() }
+  [datetime]::Parse([string]$iso, [Globalization.CultureInfo]::InvariantCulture,
+    [Globalization.DateTimeStyles]::AdjustToUniversal -bor [Globalization.DateTimeStyles]::AssumeUniversal)
 }
 function Zeit($iso) {
   if (-not $iso) { return "—" }
-  ([datetime]::Parse($iso, [Globalization.CultureInfo]::InvariantCulture,
-     [Globalization.DateTimeStyles]::AdjustToUniversal)).ToLocalTime().ToString("dd.MM.yyyy HH:mm")
+  (ZuUtc $iso).ToLocalTime().ToString("dd.MM.yyyy HH:mm")
 }
 function Alter($iso) {
   if (-not $iso) { return [double]::MaxValue }
-  $t = [datetime]::Parse($iso, [Globalization.CultureInfo]::InvariantCulture,
-         [Globalization.DateTimeStyles]::AdjustToUniversal)
-  ((Get-Date).ToUniversalTime() - $t).TotalHours
+  ((Get-Date).ToUniversalTime() - (ZuUtc $iso)).TotalHours
 }
 function Ergebnis($lauf) {
   if ($lauf.status -ne "completed") { return @{ Text = "läuft ($($lauf.status))"; Farbe = "Cyan" } }
@@ -72,7 +93,11 @@ try {
     ($main.commit.message -split "`n")[0])
 } catch {
   Write-Host "GitHub nicht erreichbar: $($_.Exception.Message)" -ForegroundColor Red
+  Write-Host "PowerShell $($PSVersionTable.PSVersion) | GITHUB_TOKEN gesetzt: $([bool]$env:GITHUB_TOKEN)" -ForegroundColor DarkGray
   exit 1
+}
+if ($script:OhneToken) {
+  Write-Host "Hinweis: GITHUB_TOKEN hat keinen Zugriff auf $Repo — ohne Anmeldung abgefragt." -ForegroundColor Yellow
 }
 
 foreach ($wf in $Workflows) {
