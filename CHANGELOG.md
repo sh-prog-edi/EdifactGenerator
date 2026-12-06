@@ -5,6 +5,13 @@ Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschron
 `docs/Pruefid-Abgleich_20260728.md`.
 
 
+- **06.12.2026** – **Testumgebung unter Windows: Format/Sparte aus dem Pfad.** Der Harness
+  (`_engine/tests/harness.js`) las Formatstand, Format und Sparte mit „/"-Mustern aus dem
+  Zielpfad. Unter Windows trennt `path.join` mit „\\" — Format und Sparte blieben leer, und
+  der Validator prüfte in den Node-Tests ohne MIG- und STS-Struktur. Sichtbar wurde das nur an
+  `test_sts_aufbau.js` (falscher STS-Aufbau nicht gemeldet). Der Pfad wird jetzt vor der
+  Auswertung normalisiert; die Masken im Browser waren nicht betroffen.
+
 - **06.12.2026** – **Speichern: typografische Apostrophe werden freigestellt.** Die Wandlung
   nach ISO 8859-1 (`_engine/nachricht-speichern.js`) machte aus „’", „‘" und „‚" ein rohes
   „'" — das EDIFACT-Segmentende. Ein Freitext wie „Müller’s Anschluss" erzeugte so in der

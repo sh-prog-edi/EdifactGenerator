@@ -196,9 +196,13 @@ function ladeGenerator(engineDir, dataDir, opts = {}){
     // geladenen Ziels; Format/Sparte kommen aus dessen Pfad.
     // ahb-validator.js bindet sich an `window`; im Shim ist das sandbox.window.
     const V = sandbox.AhbValidator || (sandbox.window && sandbox.window.AhbValidator);
-    const sparte = /\/Gas$/.test(dataDir) ? 'Gas' : (/\/Strom$/.test(dataDir) ? 'Strom' : '');
-    const stand = (dataDir.match(/\b(20\d{4})\b/) || [])[1] || '';
-    const format = (dataDir.match(/\/(UTILMD|MSCONS|ORDERS|ORDRSP|INVOIC|REMADV|PRICAT|COMDIS|IFTSTA|INSRPT|PARTIN|UTILTS|QUOTES|REQOTE|ORDCHG|APERAK|CONTRL)\b/) || [])[1] || '';
+    // Pfad mit „/" auswerten: Unter Windows trennt path.join mit „\\" — dann griffen die
+    // Muster nicht, Format und Sparte blieben leer, und dem Validator fehlten MIG- und
+    // STS-Struktur (test_sts_aufbau.js rot nur unter Windows, 06.12.2026).
+    const pfadNorm = String(dataDir).replace(/\\/g, '/');
+    const sparte = /\/Gas$/.test(pfadNorm) ? 'Gas' : (/\/Strom$/.test(pfadNorm) ? 'Strom' : '');
+    const stand = (pfadNorm.match(/\b(20\d{4})\b/) || [])[1] || '';
+    const format = (pfadNorm.match(/\/(UTILMD|MSCONS|ORDERS|ORDRSP|INVOIC|REMADV|PRICAT|COMDIS|IFTSTA|INSRPT|PARTIN|UTILTS|QUOTES|REQOTE|ORDCHG|APERAK|CONTRL)\b/) || [])[1] || '';
     const migKey = format === 'UTILMD' ? (sparte === 'Gas' ? 'UTILMD_GAS' : 'UTILMD_STROM') : format;
     function validiere(msg, pid) {
         const parsed = V.parse(msg);
