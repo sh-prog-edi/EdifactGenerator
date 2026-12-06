@@ -443,6 +443,14 @@ async function starteMehrfach(einheiten, gesamtText){
     : '';
   let cnBox = '';
   try { cnBox = codenummernBoxHtml(AhbValidator.parse(gesamtText || '')); } catch (ex){}
+  // Regeln zur ganzen Übertragungsdatei (UNG/UNE, gemischte Typen, mehrere UTILMD) —
+  // die Einzelprüfung sieht nur die jeweilige Nachricht.
+  try {
+    const dateiMeld = AhbValidator.dateiBefunde(AhbValidator.parse(gesamtText || ''));
+    cnBox = dateiMeld.map(m => `<div class="globalbox rot">${bidHtml(m)}${esc(m)}</div>`).join('') + cnBox;
+    if (dateiMeld.length) letzteBerichte.unshift({ label: 'Übertragungsdatei', format: '', pruefi: '', stand: '',
+      res: { global: { meldungen: dateiMeld, hinweise: [] }, zeilen: [], fehlendeMuss: [], bedingteMuss: [] } });
+  } catch (ex){}
   $('segmentListe').innerHTML = out;
   $('werkzeugLeiste').innerHTML = werkzeugHtml(befundNav + exportHtml());
   $('globalMeldungen').innerHTML = cnBox;

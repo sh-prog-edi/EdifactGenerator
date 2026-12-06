@@ -42,10 +42,15 @@ Generator und Validator teilen dieselbe Prüfgrundlage. „Validator-clean" bele
 Abgleich mit echten Beispielnachrichten oder einem fremden Validator (edi@energy,
 Marktpartner-Software) bleibt der wirksamste nächste Schritt.
 
-### B. Interchange-Ebene
-Eine Nachricht je Datei. Reale Übertragungsdateien bündeln mehrere `UNH…UNT` in einem
-`UNB`, teils mit `UNG/UNE`-Funktionsgruppen. Mehrere Vorgänge je Nachricht (SG4 IDE)
-sind bereits möglich.
+### B. Interchange-Ebene — GESCHLOSSEN (06.12.2026)
+Geprüft gegen die Allgemeinen Festlegungen 6.1d: Die Segmente UNG..UNE finden
+marktweit **keine Verwendung** (Kap. 2.9 und 5); eine Übertragungsdatei enthält 1-n
+Nachrichten **desselben Typs**, eine UTILMD-Übertragungsdatei **genau eine**
+UTILMD-Nachricht (mehrere Vorgänge als SG4 IDE in dieser Nachricht). Der Validator
+liest mehrere Nachrichten je Datei schon und prüft jede gegen ihre Prüf-ID; neu meldet
+er UNG/UNE (`EG-R19`), gemischte Nachrichtentypen (`EG-R20`) und mehr als eine
+UTILMD-Nachricht je Datei (`EG-R21`). Mehrere Nachrichten je Datei im Generator (z. B.
+INVOIC-Sammeldatei) bleiben eine mögliche Erweiterung, kein Mangel.
 
 ### C. Vollständige Nutzdatentiefe
 Die Merkmalsmatrix je Objektart (SG8 SEQ + SG10 CCI/CAV) deckt die geführten

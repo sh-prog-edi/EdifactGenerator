@@ -30,6 +30,9 @@ const BEISPIELE = {
   R16: 'UNT DE0062 "X" ≠ UNH-Referenz "Y".',
   R17: 'NAD+MS "9900000000001" ≠ UNB-Absender "9900000000002" (Allg. Festlegungen Kap. 2.13).',
   R18: 'NAD+MS: 2× in der Nachricht — laut Allg. Festlegungen genau einmal.',
+  R19: 'Übertragungsdatei: UNG/UNE gefunden — die Segmente UNG..UNE finden im deutschen Energiemarkt keine Verwendung (Allg. Festlegungen Kap. 2.9 und 5).',
+  R20: 'Übertragungsdatei mit verschiedenen Nachrichtentypen (UTILMD, MSCONS) — eine Übertragungsdatei enthält nur Nachrichten des gleichen Typs (Allg. Festlegungen Kap. 2.9).',
+  R21: 'Übertragungsdatei mit 2 UTILMD-Nachrichten — eine UTILMD-Übertragungsdatei enthält genau eine UTILMD-Nachricht.',
   M01: 'CCI DE7059 (Klassentyp): Wert "Z05" steht in Wiederholung 2, laut MIG gehört er in Wiederholung 1.',
   M02: 'RFF: Wert "Z13" steht an Komponente 2 von Element 1, laut MIG gehört er an Komponente 1.',
   M03: 'NAD+MS: Element 4 ist laut MIG bei diesem Qualifier nicht vorgesehen.',
@@ -76,6 +79,18 @@ for (const id of ids) {
 }
 ok(V.befundId('DTM+137', 'fehlendeMuss').id === 'EG-A10', 'fehlendes Muss-Segment -> EG-A10');
 ok(V.befundId('etwas ganz anderes').id === 'EG-X00', 'unbekannter Text -> EG-X00');
+
+// Übertragungsdatei (Allg. Festlegungen Kap. 2.9/5): UNG/UNE, gemischte Typen, mehrere UTILMD
+{
+  const u = "UNA:+.? 'UNB+UNOC:3+9900000000001:500+9900000000002:500+260801:0800+R1'";
+  const m = (r, typ) => `UNH+${r}+${typ}:D:11A:UN:S2.2'BGM+E01+X'UNT+3+${r}'`;
+  const ids = txt => V.dateiBefunde(V.parse(txt)).map(x => V.befundId(x).id).join(',');
+  ok(ids(u + "UNG+UTILMD+A+B+260801:0800+1+UN+D:11A'" + m('M1', 'UTILMD') + "UNE+1+1'UNZ+1+R1'") === 'EG-R19',
+     'Datei mit UNG/UNE -> EG-R19');
+  ok(ids(u + m('M1', 'UTILMD') + m('M2', 'MSCONS') + "UNZ+2+R1'") === 'EG-R20', 'gemischte Nachrichtentypen -> EG-R20');
+  ok(ids(u + m('M1', 'UTILMD') + m('M2', 'UTILMD') + "UNZ+2+R1'") === 'EG-R21', 'zwei UTILMD-Nachrichten -> EG-R21');
+  ok(ids(u + m('M1', 'INVOIC') + m('M2', 'INVOIC') + "UNZ+2+R1'") === '', 'zwei INVOIC (Sammelrechnung) -> kein Befund');
+}
 
 // Doku vollständig: jede Kennung steht in docs/BEFUNDKENNUNGEN.md
 const doku = fs.readFileSync(path.join(__dirname, '..', 'docs', 'BEFUNDKENNUNGEN.md'), 'utf8');

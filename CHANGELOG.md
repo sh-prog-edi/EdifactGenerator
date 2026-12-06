@@ -5,6 +5,13 @@ Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschron
 `docs/Pruefid-Abgleich_20260728.md`.
 
 
+- **06.12.2026** – **Übertragungsdatei-Regeln (Allg. Festlegungen 2.9/5).** UNG/UNE werden im
+  deutschen Energiemarkt nicht verwendet — bestätigt aus den Allgemeinen Festlegungen 6.1d.
+  Der Validator meldet jetzt UNG/UNE in einer Datei (`EG-R19`), verschiedene
+  Nachrichtentypen in einer Datei (`EG-R20`) und mehr als eine UTILMD-Nachricht je Datei
+  (`EG-R21`); in der Mehrfachansicht als Befund zur ganzen Übertragungsdatei, auch im
+  Prüfbericht. `docs/OFFENE_ASPEKTE.md` Punkt B geschlossen.
+
 - **06.12.2026** – **README überarbeitet; `github_status.bat`.** Die README beschreibt jetzt
   zuerst, wozu das Projekt gut ist, was es kann und wie der Stand ist (Formatstände,
   Regression, Formatwache, Neuerungen Dezember 2026). Neu `github_status.bat` (Doppelklick,

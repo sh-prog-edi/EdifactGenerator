@@ -344,6 +344,31 @@
     return varianten.some(x => liste.includes(x));
   }
 
+  // ---- Übertragungsdatei (Allgemeine Festlegungen Kap. 2.9/5) --------------
+  // UNG/UNE finden marktweit keine Verwendung; eine Übertragungsdatei enthält 1-n
+  // Nachrichten desselben Typs, eine UTILMD-Übertragungsdatei genau eine UTILMD-Nachricht.
+  // Die Prüfung braucht die ganze Datei — der Validator ruft sie bei der Prüfung einer
+  // Datei auf, die Mehrfachansicht (validator.html) einmal für die Gesamtdatei.
+  function dateiBefunde(parsed) {
+    const segs = parsed.segmente || [];
+    const out = [];
+    const gruppen = segs.filter(s => s.tag === "UNG" || s.tag === "UNE").map(s => s.tag);
+    if (gruppen.length)
+      out.push(`Übertragungsdatei: ${[...new Set(gruppen)].join("/")} gefunden — die Segmente `
+        + `UNG..UNE finden im deutschen Energiemarkt keine Verwendung (Allg. Festlegungen Kap. 2.9 und 5).`);
+    const typen = segs.filter(s => s.tag === "UNH").map(s => ((s.elemente || [])[1] || [])[0] || "");
+    const verschieden = [...new Set(typen.filter(Boolean))];
+    if (verschieden.length > 1)
+      out.push(`Übertragungsdatei mit verschiedenen Nachrichtentypen (${verschieden.join(", ")}) — `
+        + `eine Übertragungsdatei enthält nur Nachrichten des gleichen Typs (Allg. Festlegungen Kap. 2.9).`);
+    const utilmd = typen.filter(x => x === "UTILMD").length;
+    if (utilmd > 1)
+      out.push(`Übertragungsdatei mit ${utilmd} UTILMD-Nachrichten — eine UTILMD-Übertragungsdatei `
+        + `enthält genau eine UTILMD-Nachricht; mehrere Vorgänge gehören als SG4 in eine Nachricht `
+        + `(Allg. Festlegungen Kap. 2.9).`);
+    return out;
+  }
+
   // ---- Befundkennungen -------------------------------------------------------
   // Feste Kennung je Befundart, damit Befunde unabhängig vom Wortlaut referenzierbar
   // sind (Ticket, Rückfrage beim Marktpartner, Vergleich zweier Prüfläufe). Die
@@ -372,6 +397,9 @@
     ["R16", /^UNT DE0062/,                                     "UNT Referenz"],
     ["R17", /^NAD\+M[SR] .* ≠ UNB-/,                           "NAD+MS/MR ≠ UNB"],
     ["R18", /^NAD\+\w+: \d+× in der Nachricht/,                "NAD+MS/MR mehrfach"],
+    ["R19", /^Übertragungsdatei: UN[GE]/,                      "UNG/UNE verwendet"],
+    ["R20", /^Übertragungsdatei mit verschiedenen Nachrichtentypen/, "Nachrichtentypen gemischt"],
+    ["R21", /^Übertragungsdatei mit \d+ UTILMD-Nachrichten/,    "mehrere UTILMD-Nachrichten"],
     ["M01", /: Wert ".*" steht in Wiederholung \d+/,           "Wert in falscher Wiederholung"],
     ["M02", /: Wert ".*" steht an Komponente \d+/,             "Wert an falscher Komponente"],
     ["M03", /^NAD\+\w+: Element \d+ ist laut MIG/,             "NAD-Element nicht vorgesehen"],
@@ -496,6 +524,7 @@
       if (s.tag === "UNT" && start >= 0) { nachrichten.push([start, i]); start = -1; }
     });
     if (start >= 0) { global_.meldungen.push("UNH ohne abschließendes UNT."); nachrichten.push([start, segs.length - 1]); }
+    dateiBefunde(parsed).forEach(m => global_.meldungen.push(m));
 
     const fehlendeMuss = [];
     const bedingteMuss = [];
@@ -1455,7 +1484,7 @@
 
   const api = { parse, erkenne, validiere, besteVariante, DECODER, QUAL_DE, formatOk,
                 ub: { deutscheZeit, ubPflicht, pruefeUb, ubBaum, kleene, ubNummer },
-                befundId, befundListe, BEFUND_KATALOG };
+                befundId, befundListe, BEFUND_KATALOG, dateiBefunde };
   global.AhbValidator = api;
   if (typeof module !== "undefined") module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

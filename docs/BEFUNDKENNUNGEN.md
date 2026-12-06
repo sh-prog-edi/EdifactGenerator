@@ -29,6 +29,9 @@ Maschinell erzeugt aus `BEFUND_KATALOG` in `_engine/ahb-validator.js`
 | `EG-R16` | UNT Referenz |
 | `EG-R17` | NAD+MS/MR ≠ UNB |
 | `EG-R18` | NAD+MS/MR mehrfach |
+| `EG-R19` | UNG/UNE verwendet |
+| `EG-R20` | Nachrichtentypen gemischt |
+| `EG-R21` | mehrere UTILMD-Nachrichten |
 
 ## M — MIG-Aufbau und Datenelementformate
 
