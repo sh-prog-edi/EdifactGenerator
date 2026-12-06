@@ -128,15 +128,19 @@ foreach ($wf in $Workflows) {
     $fertig = $runs | Where-Object { $_.status -eq "completed" } | Select-Object -First 1
     if ($fertig) {
       $jobs = (Api "actions/runs/$($fertig.id)/jobs").jobs
-      $neu = $jobs | Where-Object { $_.name -ne "pruefen" -and $_.conclusion -ne "skipped" }
-      if ($fertig.conclusion -eq "success" -and -not $neu) {
+      $neu = @($jobs | Where-Object { $_.name -and $_.name -ne "pruefen" -and $_.conclusion -ne "skipped" })
+      if ($fertig.conclusion -eq "success" -and $neu.Count -eq 0) {
         Write-Host "  Ergebnis: keine neuen BDEW-Fassungen (nur Prüfung gelaufen)" -ForegroundColor Green
       } else {
         foreach ($j in $jobs) {
+          if (-not $j.name) { continue }
           $f = "Gray"; if ($j.conclusion -eq "failure") { $f = "Red" } elseif ($j.conclusion -eq "success") { $f = "Green" }
           Write-Host ("    Schritt {0,-14} {1}" -f $j.name, $j.conclusion) -ForegroundColor $f
         }
-        if ($neu) { [void]$warnungen.Add("Formatwache hat etwas gefunden — Pull Requests/Issues prüfen") }
+        # Ob wirklich etwas Neues da ist, zeigt erst ein offener Pull Request oder ein
+        # Issue (unten): Ein Nulllauf durchläuft „aktualisieren" ebenfalls, ohne etwas
+        # anzulegen.
+        Write-Host "  (Aktualisierung gelaufen — Ergebnis siehe „Offen“; ohne Eintrag dort war es ein Nulllauf ohne Änderung)" -ForegroundColor DarkGray
       }
     }
   }
@@ -153,8 +157,12 @@ foreach ($wf in $Workflows) {
 Write-Host ""
 Write-Host "Offen (Label formatwache)" -ForegroundColor White
 try {
-  $prs = @(Api "pulls?state=open&per_page=50" | Where-Object { $_.head.ref -like "formatwache/*" })
-  $iss = @(Api "issues?state=open&labels=formatwache&per_page=50" | Where-Object { -not $_.pull_request })
+  # Windows PowerShell 5.1 reicht eine leere Liste als ein (leeres) Objekt weiter —
+  # deshalb nur Einträge mit Nummer zählen.
+  $prs = @(Api "pulls?state=open&per_page=50" | ForEach-Object { $_ } |
+           Where-Object { $_.number -and $_.head.ref -like "formatwache/*" })
+  $iss = @(Api "issues?state=open&labels=formatwache&per_page=50" | ForEach-Object { $_ } |
+           Where-Object { $_.number -and -not $_.pull_request })
   if ($prs.Count -eq 0 -and $iss.Count -eq 0) { Write-Host "  nichts offen" -ForegroundColor Green }
   foreach ($p in $prs) { Write-Host "  PR #$($p.number)  $($p.title)  $($p.html_url)" -ForegroundColor Yellow }
   foreach ($i in $iss) { Write-Host "  Issue #$($i.number)  $($i.title)  $($i.html_url)" -ForegroundColor Yellow }
