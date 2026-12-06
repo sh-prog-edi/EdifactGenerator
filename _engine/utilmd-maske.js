@@ -233,6 +233,7 @@
             else if (r.id === 'FTX') ph = ' placeholder="Freitext / Bemerkung (optional)..."';
             else if (r.id === 'RFF_TN') ph = ' placeholder="Vorgangsnummer aus Anfrage..."';
             else if (eintrag.typ === 'mpid') ph = ` placeholder="${esc(eintrag.platzhalter || 'MP-ID (13-stellig)...')}"`;
+            else if (eintrag.platzhalter) ph = ` placeholder="${esc(eintrag.platzhalter)}"`;
             html += `<input type="text" id="${domId}" value="${esc(vorbelegung || '')}"${ph} oninput="generateEdifact()">`;
         }
         if (r.rule) html += `<div class="hint">Regelhinweis: ${esc(r.rule)}</div>`;
@@ -363,6 +364,7 @@
             wdh2Felder: [],      // DOM-IDs der Felder der 2. Zeitraum-Wiederholung
             benutztePfade: new Set(),   // Instanz-Pfade mit Feld oder Vorbelegung
             zusatzNachPfad: {},  // pfad -> Funktion(ctx) für Zusatzsegmente (Produktpaket)
+            pflichtPfade: new Set(),    // Instanz-Pfade der ergänzten Pflichtgruppen
         };
 
         // MP-ID-Vorbelegung je Sparte; an die Codevergabestellen des AHB gekoppelt
@@ -474,6 +476,8 @@
 
         // ---- stille Vorbelegungen ergänzen ---------------------------------
         html += baueStilleVorbelegungen(prufId, regeln, meta, ip, pm, dar);
+        // ---- Pflichtgruppen ohne kuratierte Felder ---------------------------
+        html += bauePflichtgruppen(prufId, ip);
 
         container.innerHTML = html;
 
@@ -653,6 +657,152 @@
         return html;
     }
 
+    // ---- Pflichtgruppen ohne kuratierte Felder -------------------------------
+    // Die Feldauswahl (_regeln.js, Nutzdaten-Katalog) deckt die Objektgruppen SG8–SG12
+    // nicht vollständig ab. Instanzen dieser Gruppen ohne Feld unterdrückt die Sicht —
+    // bisher auch dann, wenn der AHB die Gruppe als unbedingtes „Muss" führt (z. B.
+    // 55001 SG12 NAD+Z09 „Kunde des Lieferanten", 55017 SG9 QTY+Z09). Die Nachricht
+    // war dann laut AHB unvollständig, ohne dass die Maske etwas meldete.
+    // Hier entstehen für jede solche Gruppe Eingabefelder direkt aus der Formular-Meta:
+    //   - Gruppe: SG8–SG12, Gruppenstatus unbedingt „Muss", Elterngruppe vorhanden
+    //     (SG4 immer; SG9–SG11 nur unter einer vorhandenen bzw. ergänzten SG8).
+    //   - Segmente: die Muss-Segmente der Gruppe; bedingte Muss-Segmente als optionale
+    //     Felder. Datenelemente mit genau einem AHB-Code setzt die Engine selbst.
+    //   - Pflicht ist ein Datenelement mit „X"/„M"/„Muss" ohne Bedingung — Format-
+    //     und Hinweisnummern [500]–[999] zählen nicht als Bedingung.
+    // Bedingte Gruppen („Muss [n]") bleiben außen vor; fehlen sie bei erfüllter
+    // Bedingung, meldet das der Validator-Abgleich in generateEdifact.
+    const EBENE_ERSATZ = { SG4: 1, SG5: 2, SG6: 2, SG8: 2, SG9: 3, SG10: 3, SG11: 3, SG12: 2, SG13: 3 };
+    function migFormatAktuell() {
+        const mf = global.migFormate || (typeof migFormate !== 'undefined' ? migFormate : null);
+        const key = String(fmt().sparte || '').toUpperCase() === 'GAS' ? 'UTILMD_GAS' : 'UTILMD_STROM';
+        return ((mf || {})[standAktuell()] || {})[key] || null;
+    }
+    // Formatstand der Seite: aus der Formatkonfiguration, sonst aus EdiStand
+    // (URL-Parameter bzw. Kalender-Zuständigkeit, siehe _engine/stand.js).
+    function standAktuell() {
+        if (fmt().stand) return fmt().stand;
+        const S = global.EdiStand || (typeof EdiStand !== 'undefined' ? EdiStand : null);
+        return (S && typeof S.aktiv === 'function') ? S.aktiv() : '';
+    }
+    function gruppenEbene(sg) {
+        const g = (migFormatAktuell() || {}).gruppen;
+        if (g && g[sg]) return g[sg].ebene;
+        return EBENE_ERSATZ[sg] || 0;
+    }
+    function hartesMuss(expr) {
+        return String(expr == null ? '' : expr).split('/').some(s => /^\s*Muss\s*$/.test(s));
+    }
+    // Datenelement-Ausdruck: 'pflicht' | 'bedingt' | null (Soll/Kann/nicht benutzt)
+    function deStatus(expr) {
+        const s = String(expr == null ? '' : expr).replace(/\[\d+P\d+\.\.\d+\]/g, '').trim();
+        if (!/^(X|M|Muss)\b/.test(s)) return null;
+        const nrn = (s.match(/\[(\d+)\]/g) || []).map(x => Number(x.slice(1, -1)));
+        return nrn.every(n => n >= 500 && n < 1000) ? 'pflicht' : 'bedingt';
+    }
+    const QUAL_DE_MASKE = ['1229', '3035', '7059', '6063', '3227', '1153', '2005', '7111', '7037', '3139'];
+    function qualifierVon(inst) {
+        for (const de of QUAL_DE_MASKE) {
+            const c = deCodes(inst, de);
+            if (c.length === 1) return c[0];
+        }
+        return '';
+    }
+    // Hat das Segment ein Pflicht-Datenelement, das die Engine nicht selbst füllt?
+    function brauchtEingabe(inst) {
+        return (inst.des || []).some(d => (d.codes || []).length !== 1 && deStatus(d.expr) === 'pflicht');
+    }
+    function bauePflichtgruppen(prufId, ip) {
+        const L = ip.liste;
+        const offen = [];        // je Ebene: { aktiv } der zuletzt eröffneten Gruppe
+        const ergaenzt = new Set();
+        let html = '';
+        L.forEach((e, idx) => {
+            const inst = e.inst;
+            if (!inst.sg || !inst.sgExpr) return;          // nur Gruppenöffner
+            const sg = inst.sg, eb = gruppenEbene(sg);
+            if (!eb) return;
+            const unterdrueckbar = /^SG(8|9|1[0-2])$/.test(sg);
+            // SG5/SG6 erzeugt die Engine stets selbst — ohne Feld aber ohne Objekt-ID
+            // (z. B. SG5 LOC+Z15 MaBiS-Zählpunkt). Auch dort Felder ergänzen.
+            const ergaenzbar = unterdrueckbar || /^SG[56]$/.test(sg);
+            const elternAktiv = eb === 1 ? true : !!(offen[eb - 1] && offen[eb - 1].aktiv);
+            // Produktpaket 55001: SEQ+Z79/ZH0 samt Untergruppen liefert der eigene Block.
+            const ausPaket = prufId === '55001' && inst.seg === 'SEQ'
+                && ['Z79', 'ZH0'].some(c => hatCode(inst, '1229', c));
+            let aktiv = !unterdrueckbar || Z.benutztePfade.has(e.pfad);
+            if (ausPaket) aktiv = false;
+            else if (ergaenzbar && !Z.benutztePfade.has(e.pfad) && elternAktiv
+                     && hartesMuss(inst.sgExpr) && (!inst.expr || hartesMuss(inst.expr))
+                     && !(inst.schalter && inst.schalter.length)
+                     && (unterdrueckbar || brauchtEingabe(inst))) {
+                html += pflichtgruppeHtml(L, idx);
+                ergaenzt.add(e.pfad);
+                aktiv = true;
+            }
+            offen[eb] = { aktiv };
+            offen.length = eb + 1;
+        });
+        if (!ergaenzt.size) return '';
+        return `<div class="pflichtgruppen">`
+            + `<h3>Weitere Pflichtangaben laut AHB</h3>`
+            + `<div class="hint">Diese Segmentgruppen führt der AHB der Prüf-ID ${esc(prufId)} als „Muss". `
+            + `Ohne die Angaben ist die Nachricht unvollständig; Speichern ist erst danach möglich.</div>`
+            + html + `</div>`;
+    }
+    // Felder einer Pflichtgruppe: Öffner und die folgenden Segmente derselben Gruppe.
+    function pflichtgruppeHtml(L, start) {
+        const oeffner = L[start];
+        const sg = oeffner.inst.sg;
+        const glieder = [oeffner];
+        for (let x = start + 1; x < L.length && L[x].inst.sg === sg && !L[x].inst.sgExpr; x++) glieder.push(L[x]);
+        const qO = qualifierVon(oeffner.inst);
+        let html = `<div class="pflichtgruppe"><h4>${esc(sg)} ${esc(oeffner.inst.seg)}${qO ? '+' + esc(qO) : ''}`
+            + `${oeffner.inst.section ? ' – ' + esc(oeffner.inst.section) : ''}</h4>`;
+        glieder.forEach((g, gi) => {
+            const inst = g.inst;
+            const segHart = gi === 0 || hartesMuss(inst.expr);
+            const segBedingt = !segHart && /^\s*Muss\b/.test(inst.expr || '');
+            if (!segHart && !segBedingt) return;           // Soll/Kann: nicht anbieten
+            const q = qualifierVon(inst);
+            let felder = 0;
+            (inst.des || []).forEach((d, k) => {
+                const codes = d.codes || [];
+                if (codes.length === 1) return;              // setzt die Engine selbst
+                const st = deStatus(d.expr);
+                if (!st) return;
+                const pflicht = segHart && st === 'pflicht';
+                const domId = `pg_${g.pfad}_${k}`;
+                const istDatum = inst.seg === 'DTM' && d.de === '2380';
+                const eintrag = {
+                    regel: { id: domId, name: `${inst.sg} ${inst.seg}${q ? '+' + q : ''}: ${d.name}`,
+                             status: pflicht ? 'Muss' : 'Kann' },
+                    e: g, k, domId,
+                    typ: istDatum ? 'datum' : (codes.length > 1 ? 'select' : 'text'),
+                    q: istDatum ? q : undefined,
+                    pflichtgruppe: true,
+                    segBedingt,
+                };
+                // Platzhalter mit dem MIG-Format (z. B. „an..35"); Ländercode mit DE vorbelegt.
+                const migF = ((migFormatAktuell() || {}).felder || {})[`${inst.seg} ${d.de}`];
+                if (eintrag.typ === 'text' && migF && migF.fmt) eintrag.platzhalter = `Format ${migF.fmt}`;
+                const vorbelegung = (eintrag.typ === 'text' && d.de === '3207') ? 'DE' : '';
+                if (eintrag.typ === 'select') {
+                    const erster = Array.isArray(codes[0]) ? codes[0][0] : codes[0];
+                    eintrag.optHtml = optionenAusMeta(inst, k, pflicht ? erster : '', !pflicht);
+                }
+                html += `<div class="form-group status-${pflicht ? 'Muss' : 'Kann'}">`
+                    + feldHtml(eintrag, domId, vorbelegung) + `</div>`;
+                Z.felder.push(eintrag);
+                felder++;
+            });
+            // Unbedingte Segmente entstehen auch ohne Feld (nur feste Codes, z. B.
+            // SEQ+Z75); bedingte nur, wenn es etwas einzugeben gibt.
+            if (segHart || felder) { Z.benutztePfade.add(g.pfad); Z.pflichtPfade.add(g.pfad); }
+        });
+        return html + `</div>`;
+    }
+
     // Instanzen der Objektgruppe eines SEQ (bis zur nächsten SEQ-Instanz).
     function gruppeVon(ip, seqE) {
         const alle = ip.liste;
@@ -723,10 +873,22 @@
                 || Object.keys(alias).some(k => k.startsWith(e.pfad + '_'));
             if (!benutzt) unterdrueckt.add(e.pfad);
         });
+        // Bedingte Segmente der ergänzten Pflichtgruppen (z. B. CAV „Muss [36]")
+        // entstehen nur mit Eingabe — sonst setzte die Engine allein den festen
+        // Qualifier ein (CAV+ZH9' ohne Wert).
+        const bedingtLeer = {};
+        Z.felder.forEach(f => {
+            if (!f.pflichtgruppe || !f.segBedingt) return;
+            const el = $(f.domId);
+            const belegt = !!(el && String(el.value || '').trim());
+            bedingtLeer[f.e.pfad] = (bedingtLeer[f.e.pfad] !== false) && !belegt;
+        });
+        Object.keys(bedingtLeer).forEach(pfad => { if (bedingtLeer[pfad]) unterdrueckt.add(pfad); });
         // Produktpaket 55001: Die SG8/SG10-Objektgruppen kommen aus dem eigenen
         // Block; die Meta-Instanzen dazu werden nicht zusätzlich emittiert.
         if (prufId === '55001') Z.ip.liste.forEach(e => {
-            if (/^SG(8|9|1[0-2])$/.test(e.inst.sg || '')) unterdrueckt.add(e.pfad);
+            if (/^SG(8|9|1[0-2])$/.test(e.inst.sg || '') && !Z.pflichtPfade.has(e.pfad))
+                unterdrueckt.add(e.pfad);
         });
 
         E.setzeKontext(prufId, Z.meta);
@@ -795,6 +957,11 @@
             if (!wert(f.domId))
                 fehler.push(`<b>Pflichtangabe fehlt:</b> ${esc(f.regel.name)} (Bedingung [${esc(f.regel.abhaengig.bedingung || '')}] ist erfüllt).`);
         });
+        // Validator-Abgleich: Fehlt der erzeugten Nachricht eine ganze Pflicht-
+        // Segmentgruppe (Kennung EG-A11), wird das gemeldet und das Speichern gesperrt
+        // — auch wenn die Maske für diese Gruppe (noch) keine Felder anbietet.
+        pflichtgruppenBefunde().forEach(m =>
+            fehler.push(`<b>Pflichtgruppe fehlt:</b> ${esc(m)}`));
         // Optische Feldprüfung (Ampel) und Speicherfreigabe; fehlende Pflichtangaben
         // und Formatverstöße erscheinen zusätzlich als Meldung über der Vorschau.
         const bewertung = bewerteFelder(fehler);
@@ -821,6 +988,29 @@
         // Zeitangaben unter den Datumsfeldern nachführen.
         E.aktualisiereZeitanzeige();
         return ok;
+    }
+
+    // Prüft die erzeugte Nachricht mit dem zentralen Validator (wie die Importprüfung)
+    // und liefert die ganz fehlenden Pflicht-Segmentgruppen. Ohne Validator auf der
+    // Seite oder bei einem Prüffehler: keine Befunde (die Erzeugung bleibt unberührt).
+    function pflichtgruppenBefunde() {
+        const V = global.AhbValidator || (typeof AhbValidator !== 'undefined' ? AhbValidator : null);
+        const aus = $('edifactOutput');
+        if (!V || !aus || !aus.value) return [];
+        try {
+            const stand = standAktuell();
+            const ctx = {
+                meta: Z.meta, pruefi: Z.prufId, stand, format: 'UTILMD',
+                migFormat: migFormatAktuell() || { felder: {}, maxWdh: {} },
+                codelisten: global.codelisten || {},
+                condTree: global.EdiCondTree || (typeof EdiCondTree !== 'undefined' ? EdiCondTree : {}),
+                bedingungen: global.EdiBedingungen || {},
+            };
+            const res = V.validiere(V.parse(aus.value), ctx);
+            return (res.fehlendeMuss || []).filter(m => /Segmentgruppe SG\d+ fehlt vollständig/.test(m));
+        } catch (e) {
+            return [];
+        }
     }
 
     // ---- Optische Feldprüfung (Ampel) und Speicherfreigabe ------------------

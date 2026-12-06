@@ -42,6 +42,11 @@ const DOKUMENTIERT = [
   /^CCI\+Z20: Pflichtangabe DE7037/,   // Bilanzierungsgebiet (EIC) — Anwendereingabe
   /^CCI\+Z19: Pflichtangabe DE7037/,   // Bilanzkreis (EIC) — Anwendereingabe
   /^IMD\+Z36: Pflichtangabe DE7009/,   // Identifikationslogik Z12/Z13 — Anwenderwahl
+  // Felder der ergänzten Pflichtgruppen (utilmd-maske.js, bauePflichtgruppen):
+  // Das Segment entsteht, der freie Wert ist Anwendereingabe (Feld rot, Speichern gesperrt).
+  /^CCI\+Z21: Pflichtangabe DE7037/,   // Marktgebiet (Gas)
+  /^CCI\+Z23: Pflichtangabe DE7037/,   // Land der Förderung
+  /^CAV\+Z30: Pflichtangabe DE7110/,   // Gerätenummer
 ];
 const istDokumentiert = f => DOKUMENTIERT.some(re => re.test(f.msg));
 

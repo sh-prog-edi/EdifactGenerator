@@ -31,13 +31,37 @@ ok(!fehlend(ohneSeq, '55017').some(m => /QTY\+Z09/.test(m)),
    'ohne SEQ+Z01 kein Befund zur Kindgruppe SG9');
 
 // ---- 55001: Ebene-1/2-Gruppen unter vorhandener IDE ------------------------------
-const f55001 = fehlend(G.generiere('55001').replace(/\n/g, ''), '55001');
+// Ohne Feldeingaben: SEQ+Z75 (nur feste Codes) erzeugt die Maske selbst, NAD+Z09
+// braucht den Namen — die Gruppe fehlt und wird gemeldet.
+const m55001 = G.generiere('55001').replace(/\n/g, '');
+const f55001 = fehlend(m55001, '55001');
+ok(/SEQ\+Z75'/.test(m55001), '55001: Pflichtgruppe SEQ+Z75 wird ohne Eingabe erzeugt');
 ok(f55001.some(m => /^NAD\+Z09 .*SG12 fehlt vollständig/.test(m)), '55001: fehlende SG12 NAD+Z09 gemeldet');
-ok(f55001.some(m => /^SEQ\+Z75 .*SG8 fehlt vollständig/.test(m)), '55001: fehlende SG8 SEQ+Z75 gemeldet');
-// bedingte Gruppe SEQ+ZH0 („Muss [2002]") ist vorhanden; SG5 LOC (Muss [2061] ∧ …) nicht
-// entscheidbar → kein harter Gruppenbefund
+ok(!f55001.some(m => /^SEQ\+Z75 .*fehlt vollständig/.test(m)), '55001: kein Befund mehr zu SEQ+Z75');
+// bedingte Gruppe SG5 LOC (Muss [2061] ∧ …) nicht entscheidbar → kein harter Gruppenbefund
 ok(!f55001.some(m => /^LOC\+/.test(m) && /fehlt vollständig/.test(m)),
    '55001: nicht entscheidbare SG5-Bedingung bleibt stumm');
+// Produktpaket: CCI+Z66 (Muss unter jedem SEQ+Z79) entsteht auch ohne gewählte Eigenschaft
+ok(/SEQ\+Z79\+[^']*'PIA\+5\+[^']*'CCI\+Z66'/.test(m55001), '55001: CCI+Z66 unter SEQ+Z79 erzeugt');
+
+// ---- Maske: Meldung und Speichersperre (Stufe 1), Felder der Pflichtgruppe (Stufe 2)
+const box = () => (G.get('errorBox').innerHTML || '');
+ok(/Pflichtgruppe fehlt:<\/b> NAD\+Z09/.test(box()), 'Maske 55001 meldet „Pflichtgruppe fehlt: NAD+Z09"');
+const nameFeld = Object.keys(G.store).find(k => /^pg_/.test(k) && /Name/.test(G.get('dynamicForm').innerHTML
+  .split('id="' + k + '"')[0].split('<label').pop()));
+ok(!!nameFeld, '55001: Eingabefeld für NAD+Z09 Name vorhanden');
+if (nameFeld) {
+  G.store[nameFeld].value = 'Mustermann';
+  (G.sandbox.window.generateEdifact || G.sandbox.generateEdifact)();
+  const neu = G.get('edifactOutput').value.replace(/\n/g, '');
+  ok(/NAD\+Z09\+\+\+Mustermann:::::Z0[12]'/.test(neu), '55001: NAD+Z09 mit eingegebenem Namen erzeugt');
+  ok(!fehlend(neu, '55001').some(m => /NAD\+Z09/.test(m)), '55001: danach kein Gruppenbefund zu NAD+Z09');
+  ok(!/Pflichtgruppe fehlt:<\/b> NAD\+Z09/.test(box()), 'Maske: Meldung zu NAD+Z09 verschwindet');
+}
+
+// 55017: QTY+Z09 bekommt ein Mengenfeld; ohne Eingabe bleibt die Gruppe gemeldet
+G.generiere('55017');
+ok(/Pflichtgruppe fehlt:<\/b> QTY\+Z09/.test(box()), 'Maske 55017 meldet „Pflichtgruppe fehlt: QTY+Z09"');
 
 // ---- Abwärtskompatibel: ohne „gruppen" im MIG keine Gruppenbefunde ---------------
 const mf = G.sandbox.migFormate['202610'].UTILMD_STROM;

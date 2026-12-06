@@ -160,9 +160,12 @@ function buildProduktpaketSegments() {
             segs.push(`SEQ+Z79+${paket.paketId}'`);
             segs.push(`PIA+5+${prod.code}:Z11'`);
             const pdef = findeProdukt(prod.code);
-            // CCI+Z66 + CAV+ZH9 nur wenn eine Produkteigenschaft existiert/gewählt ist
+            // SG10 CCI+Z66 (Produkteigenschaft) führt der AHB unter jedem SEQ+Z79 als
+            // „Muss"; die CAV darunter sind bedingt: ZH9 (Eigenschaft, [36]) bzw. ZV4
+            // (Wertedetail, [39]). Bisher entstand CCI+Z66 nur mit gewählter Eigenschaft —
+            // ein CAV+ZV4 hing dann ohne sein CCI unter der SEQ.
+            segs.push(`CCI+Z66'`);
             if (pdef && pdef.eigenschaften && pdef.eigenschaften.length > 0 && prod.eigenschaft) {
-                segs.push(`CCI+Z66'`);
                 segs.push(`CAV+ZH9:::${prod.eigenschaft}'`);
             }
             // CAV+ZV4 (Wertedetail) nur wenn das Produkt einen freien Wert erwartet und einer gesetzt ist

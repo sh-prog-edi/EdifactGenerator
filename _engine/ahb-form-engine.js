@@ -1171,7 +1171,9 @@
         const name = g("3036"), strasse = g("3042"), ort = g("3164"), plz = g("3251"), land = g("3207"), zusatz = g("3124");
         if (!q) { if (pflicht) errors.push(`NAD (${inst.section || ""}): Qualifier wählen.`); return; }
         if (!id && !name && !pflicht) return;
-        if (!id && !name && CFG.testmodus) {
+        // Reine Anschriften (z. B. NAD+Z63 Marktlokationsanschrift, NAD+DP) führen
+        // weder MP-ID noch Namen — Straße, Ort oder PLZ genügen dort als Inhalt.
+        if (!id && !name && !strasse && !ort && !plz && CFG.testmodus) {
           // Kuratierte Masken: Ohne MP-ID/Namen entstünde ein leeres Adresssegment
           // (DE3039 bzw. C080 sind dort Muss) - Hinweis statt Skelett.
           errors.push(`NAD+${q} (${inst.section || ""}): MP-ID bzw. Name angeben.`);
@@ -1181,8 +1183,16 @@
         if (id) s += `+${edi(id)}::${nad3055(codevergabe(id).nad)}`;
         else if (zusatz || name || strasse || ort || plz || land) s += "+";
         if (zusatz || name || strasse || ort || plz || land) {
-          s += `+${edi(zusatz || "")}+${edi(name || "")}+${edi(strasse || "")}+${edi(ort || "")}++${edi(plz || "")}+${edi(land || "")}`;
+          // C080: DE3036 (bis zu fünfmal) und an 6. Stelle DE3045 (Struktur von
+          // Personennamen Z01/Z02) — wie bei MS/MR oben (Testfirma:::::Z02).
+          const struktur = name ? g("3045") : "";
+          const c080 = edi(name || "") + (struktur ? ":::::" + struktur : "");
+          s += `+${edi(zusatz || "")}+${c080}+${edi(strasse || "")}+${edi(ort || "")}++${edi(plz || "")}+${edi(land || "")}`;
         }
+        // Leere Datenelemente am Segmentende entfallen (Syntaxregel: keine
+        // abschließenden Trennzeichen) — „NAD+Z09+++Name'" statt „…+Name+++++'".
+        // Ein maskiertes Pluszeichen (?+) am Ende bleibt erhalten.
+        s = s.replace(/(^|[^?])\++$/, "$1");
         out.push(s + "'"); return;
       }
       case "LOC": {

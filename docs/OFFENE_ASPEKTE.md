@@ -68,10 +68,12 @@ in der Nachricht vorhanden ist (Ebene 1: immer), und zwar
 - bei „Muss [n]" nur, wenn die Bedingung sicher erfüllt ist. Nicht entscheidbare
   Bedingungen bleiben bewusst stumm, damit optionale Zweige keine Warnflut auslösen.
 
-Folge: Die Selbstvalidierung der UTILMD-Ziele zeigt rund 75 Befunde je Ziel mehr — die
-erzeugten Testnachrichten lassen Pflichtgruppen weg, für die es keine Beispieldaten gibt
-(z. B. SG12 NAD+Z09 „Kunde des Lieferanten" in 55001). Das betrifft die Vollständigkeit
-der Beispieldaten (Punkt C), nicht die Prüfung.
+Die UTILMD-Masken ziehen nach (06.12.2026): Für Pflichtgruppen ohne kuratierte Felder
+entstehen Eingabefelder unter „Weitere Pflichtangaben laut AHB" (`utilmd-maske.js`,
+`bauePflichtgruppen`), und jede erzeugte Nachricht wird mit dem Validator abgeglichen —
+fehlt eine Pflichtgruppe, erscheint „Pflichtgruppe fehlt: …" und das Speichern ist
+gesperrt. Bedingte Gruppen („Muss [n]") bekommen keine eigenen Felder; fehlen sie bei
+erfüllter Bedingung, greift die Meldung samt Sperre.
 
 ### E. Zwei Entscheidungsbäume ohne Baumstruktur — GESCHLOSSEN (06.12.2026)
 E_0406/E_0407 (Netznutzungsrechnung prüfen, REMADV) haben jetzt ihre Prüfschritte in

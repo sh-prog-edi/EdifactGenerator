@@ -1487,8 +1487,14 @@
           if (aktiveBloecke.has(blk)) return;        // Gruppe ist vorhanden
           if (bediente.has(signatur(inst))) return;  // gleichwertige Variante vorhanden
           if (schalterErfuellt(inst) === false) return;
-          const klasse = mussKlasse(inst.sgExpr);
-          if (!klasse) return;
+          // Pflicht der Gruppe UND ihres eröffnenden Segments: Im AHB kann der
+          // Gruppenstatus „Muss" lauten, das Segment selbst aber bedingt sein — so
+          // in Gas 44002 die SG6 („Muss", erfüllt durch RFF+Z13) mit RFF+Z18
+          // „Muss [636]". Dann ist nur bei erfüllter Segmentbedingung zu melden.
+          const kG = mussKlasse(inst.sgExpr);
+          const kS = inst.expr ? mussKlasse(inst.expr) : "hart";
+          if (!kG || !kS) return;
+          const klasse = kG === "hart" && kS === "hart" ? "hart" : "bedingt";
           const qde = QUAL_DE[inst.seg];
           const deE = qde ? inst.des.find(d => d.de === qde) : null;
           const ec = deE ? echteCodes(deE) : [];
@@ -1496,9 +1502,16 @@
             `${inst.section ? " (" + inst.section + ")" : ""}`;
           if (klasse === "hart")
             fehlendeMuss.push(`${label} — die Segmentgruppe ${inst.sg} fehlt vollständig (AHB: Muss)`);
-          else if (bedingungErfuellt(inst.sgExpr) === true)
-            fehlendeMuss.push(`${label} — die Segmentgruppe ${inst.sg} fehlt vollständig, ` +
-              `Bedingung erfüllt (${inst.sgExpr})`);
+          else {
+            const ergG = kG === "hart" ? true : bedingungErfuellt(inst.sgExpr);
+            const ergS = kS === "hart" ? true : bedingungErfuellt(inst.expr);
+            if (ergG === true && ergS === true) {
+              const ausdruck = [kG === "bedingt" ? inst.sgExpr : "", kS === "bedingt" ? inst.expr : ""]
+                .filter(Boolean).join("; ");
+              fehlendeMuss.push(`${label} — die Segmentgruppe ${inst.sg} fehlt vollständig, ` +
+                `Bedingung erfüllt (${ausdruck})`);
+            }
+          }
         });
       }
     }

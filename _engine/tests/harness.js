@@ -58,6 +58,7 @@ function ladeGenerator(engineDir, dataDir, opts = {}){
     // seit dem Feldauswahl-Umbau (Phase 2) als EINE Datendatei _regeln.js vor —
     // sie ersetzt die früheren Einzeldateien <PID>.js und die _pid-registry.js.
     const dateien = [
+        path.join(engineDir, 'stand.js'),    // Formatstand (EdiStand) wie in der Seite
         path.join(pd, '_format.js'),
         path.join(pd, '_prozess-meta.js'),
         path.join(pd, '_mig-codelisten.js'),
@@ -132,6 +133,10 @@ function ladeGenerator(engineDir, dataDir, opts = {}){
     let combined='';
     for (const f of dateien) combined += '\n' + fs.readFileSync(f,'utf8') + '\n';
     vm.runInContext(combined, sandbox, { filename:'combined.js' });
+    // Formatstand des Ziels festsetzen (im Browser per URL/Kalender): Die Maske
+    // prüft ihre Nachricht damit gegen MIG/AHB des richtigen Stands.
+    const standZiel = (String(dataDir).replace(/\\/g, '/').match(/\b(20\d{4})\b/) || [])[1];
+    if (standZiel && sandbox.window.EdiStand) sandbox.window.EdiStand.setze(standZiel);
 
     // Lexikalische Top-Level-Bindungen (const/let) hängen sich im VM-Kontext NICHT
     // an das Sandbox-Objekt — anders als im Browser, wo spätere <script>-Blöcke die

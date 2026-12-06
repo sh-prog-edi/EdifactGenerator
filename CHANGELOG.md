@@ -5,6 +5,27 @@ Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschron
 `docs/Pruefid-Abgleich_20260728.md`.
 
 
+- **06.12.2026** – **UTILMD-Masken: keine stillen Lücken bei Pflichtgruppen mehr.** Bisher
+  ließ die Maske Segmentgruppen ohne kuratiertes Feld beim Erzeugen weg — auch AHB-Pflicht-
+  gruppen (z. B. 55001 NAD+Z09 „Kunde des Lieferanten", 55017 QTY+Z09) —, ohne Hinweis und
+  mit freigegebenem Speichern.
+  - **Prüfung:** Jede erzeugte Nachricht wird mit dem Validator abgeglichen; fehlt eine
+    Pflichtgruppe (`EG-A11`), erscheint „Pflichtgruppe fehlt: …" und Speichern ist gesperrt.
+  - **Felder:** Für Pflichtgruppen (SG5/SG6 und SG8–SG12, Status „Muss", Elterngruppe
+    vorhanden) ohne kuratierte Felder baut die Maske Eingabefelder direkt aus der
+    Formular-Meta (Abschnitt „Weitere Pflichtangaben laut AHB", Platzhalter mit MIG-Format,
+    Ländercode mit DE vorbelegt). Feste Codes setzt die Engine selbst; bedingte Segmente
+    entstehen nur mit Eingabe.
+  - **Engine:** Reine Anschriften (NAD+Z63, NAD+DP, NAD+Z03 …) entstehen jetzt auch ohne
+    Namen; im Namen steht die Namensstruktur DE3045 an 6. Stelle (`Name:::::Z01`).
+  - **Produktpaket 55001:** CCI+Z66 steht unter jedem SEQ+Z79 (AHB „Muss"), nicht nur mit
+    gewählter Eigenschaft; CAV+ZV4 hing vorher ohne sein CCI unter der SEQ.
+  - **Validator:** Bei ganz fehlenden Gruppen zählt auch der Status des eröffnenden
+    Segments (Gas 44002: SG6 „Muss", RFF+Z18 „Muss [636]" — kein Befund ohne erfüllte
+    Bedingung).
+  - Golden-Nachrichten der UTILMD-Ziele aktualisiert (nur zusätzliche Pflichtsegmente);
+    Harness setzt den Formatstand (EdiStand); Tests in `scripts/test_ketten_aktivierung.js`.
+
 - **06.12.2026** – **Ganz fehlende Pflicht-Segmentgruppen (Ketten-Aktivierung).** Bisher
   prüfte der Validator Muss-Segmente nur in Gruppen, die in der Nachricht vorkommen; fehlte
   eine Pflichtgruppe vollständig (z. B. SG9 QTY+Z09 unter SEQ+Z01 in 55017), blieb das
