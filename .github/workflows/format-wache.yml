@@ -200,7 +200,7 @@ jobs:
             echo "- [ ] Jede Golden-Abweichung lässt sich einer Änd-ID oben zuordnen"
             echo "      (sonst Leser-/Pipeline-Effekt, vgl. Protokoll 84.1 — z. B. Layoutwechsel tabs ↔ nested)."
             echo "- [ ] Bedingungen mit Prüflogik-Overlay geprüft (werden nie automatisch nachgezogen)."
-            echo "- [ ] EBD-Korrektur? EBD-Kette läuft in der Pipeline; reine Codelisten-Kapitel (S_/G_) bleiben von Hand."
+            echo "- [ ] EBD-Korrektur? Bäume und Codelisten laufen in der Pipeline — Änderungen an ebd-antwortcodes.js im Diff prüfen."
             echo "- [ ] Neue Codelisten-Version (nicht nur Korrektur)? Präfix in scripts/codelisten_extractor.py nachziehen."
             echo "- [ ] MIG-Korrektur? Wird in der Pipeline gelesen — Änderungen an mig-formate.js / nad-aufbau.js im Diff prüfen."
             echo "- [ ] \`dokumentenstand.js aenderungen[]\` und \`docs/QUELLEN_MANIFEST.json\` nachgeführt"
