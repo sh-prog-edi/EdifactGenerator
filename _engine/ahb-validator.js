@@ -629,6 +629,24 @@
       const instanzen = ctx.meta.instanzen;
       const matchZahl = new Array(instanzen.length).fill(0);
       let cursor = 0;
+      // SEQ-Block (UTILMD: SG8 SEQ mit den Untergruppen SG9/SG10). Die Instanzen der
+      // Formularstruktur stehen in AHB-Reihenfolge: Auf eine SG8-SEQ folgen ihre
+      // SG8-Segmente (RFF, PIA …) und die SG9/SG10-Segmente bis zur nächsten SEQ.
+      // Ein CCI/CAV/QTY einer SG9/SG10 gehört zu der SEQ, unter der es steht. Ohne
+      // diese Bindung ordnete der Validator ein „CCI+++ZA8" unter SEQ+Z27 der
+      // gleichnamigen Instanz einer ANDEREN SEQ zu und meldete dort fehlende
+      // Pflichtangaben, statt zu sagen, dass der AHB das Segment unter SEQ+Z27
+      // nicht (mehr) führt (conuti 55043/55168/55169, AHB S2.2 Änd-ID 27313).
+      const SEQ_KINDER = { SG9: 1, SG10: 1 };
+      let seqBlock = null;   // { start, ende, label }
+      function seqBlockAb(idx, seg) {
+        let ende = idx + 1;
+        while (ende < instanzen.length && instanzen[ende].seg !== "SEQ"
+               && (instanzen[ende].sg === "SG8" || SEQ_KINDER[instanzen[ende].sg])) ende++;
+        return { start: idx, ende, label: `SEQ+${qualWert(seg)}`
+                 + (instanzen[idx].section ? ` (${instanzen[idx].section})` : "") };
+      }
+      let ausserhalbBlock = false;
 
       function qualWert(seg) {
         const de = QUAL_DE[seg.tag];
@@ -660,6 +678,35 @@
           }
           alle.push(idx);
         });
+        ausserhalbBlock = false;
+        if (seqBlock && alle.length && alle.every(k => SEQ_KINDER[instanzen[k].sg])) {
+          const imBlock = alle.filter(k => k > seqBlock.start && k < seqBlock.ende);
+          // Außerhalb des Blocks, wenn im Block keine Instanz passt — weder dem Ort
+          // nach noch (bei mehreren Kandidaten) widerspruchsfrei in den Codes, während
+          // eine Instanz einer anderen SEQ widerspruchsfrei passen würde.
+          // Codetreffer: ein belegter Wert steht in der Codeliste der Instanz. Eine
+          // Instanz ohne Codeliste (z. B. CCI „Zählzeitdefinition", DE7037 frei)
+          // widerspricht „CCI+++ZA8" nicht, trifft es aber auch nicht.
+          const frei = k => konflikte(seg, instanzen[k]) === 0;
+          const trifft = k => instanzen[k].des.some(d => {
+            const c = echteCodes(d), v = deWert(seg, d.de);
+            return c.length && v && c.includes(v);
+          });
+          // Eine Instanz ohne Codetreffer passt trotzdem, wenn sie keinen Qualifier
+          // verlangt, den das Segment nicht hat (Referenzprofil unter SEQ+Z38: DE7059
+          // ohne Codeliste, „CCI+Z05'" passt). Verlangt sie einen (Zählzeitdefinition:
+          // DE7059 Z39/Z41) und fehlt er, passt sie nicht.
+          const q = qualWert(seg), qde = QUAL_DE[seg.tag];
+          const passt = k => frei(k) && (trifft(k) || !(q === "" && qde
+            && echteCodes(instanzen[k].des.find(d => d.de === qde) || { codes: [] }).length));
+          const aussen = alle.filter(k => imBlock.indexOf(k) < 0 && frei(k));
+          if (!imBlock.length
+              || (!imBlock.some(frei) && aussen.length)
+              || (!imBlock.some(passt) && aussen.some(trifft))) {
+            ausserhalbBlock = true; return [];
+          }
+          alle.length = 0; imBlock.forEach(k => alle.push(k));
+        }
         // konfliktfreie Instanzen bevorzugen (z.B. CCI ohne Qualifier: die
         // Instanz wählen, deren DE7037-Codeliste den Wert enthält). Unter den
         // konfliktfreien zusätzlich die mit den meisten POSITIVEN Codetreffern
@@ -699,6 +746,9 @@
         const seg = segs[i];
         if (seg.tag === "UNH" || seg.tag === "UNT") { pruefeMig(i, seg); continue; }
         const kand = instKandidaten(seg);
+        // Eine SEQ, die der AHB nicht führt, beginnt trotzdem eine neue Gruppe —
+        // ihre Untersegmente gehören nicht mehr zur vorigen SEQ.
+        if (!kand.length && seg.tag === "SEQ") seqBlock = null;
         if (!kand.length) {
           // Manche Datengruppen beschreibt der AHB in eigenen Kapiteln statt in der
           // Prüf-ID-Tabelle (Produktpaket-Block, Kapitel 8.2). Sie stehen in
@@ -711,6 +761,13 @@
             continue;
           }
           const gleicherTyp = instanzen.some(x => x.seg === seg.tag);
+          if (ausserhalbBlock) {
+            const roh = (seg.elemente || []).map(e => (e || []).join(":")).join("+");
+            F(i, `${seg.tag}+${roh}: unter ${seqBlock.label} sieht der AHB der Prüf-ID ${ctx.pruefi} `
+               + `dieses Segment nicht vor.`);
+            pruefeMig(i, seg);
+            continue;
+          }
           F(i, gleicherTyp
             ? `${seg.tag}+${qualWert(seg) || ""}: Qualifier ist im AHB der Prüf-ID ${ctx.pruefi} nicht vorgesehen.`
             : `Segment ${seg.tag} ist im AHB der Prüf-ID ${ctx.pruefi} nicht vorgesehen.`);
@@ -722,6 +779,8 @@
         cursor = idx;
         matchZahl[idx]++;
         const inst = instanzen[idx];
+        if (inst.seg === "SEQ" && inst.sg === "SG8") seqBlock = seqBlockAb(idx, seg);
+        else if (inst.sg !== "SG8" && !SEQ_KINDER[inst.sg]) seqBlock = null;
 
         // Codeprüfung je Datenelement der Instanz
         for (const deE of inst.des) {

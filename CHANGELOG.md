@@ -5,6 +5,20 @@ Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschron
 `docs/Pruefid-Abgleich_20260728.md`.
 
 
+- **06.12.2026** – **SEQ-Bindung in Validator und Generator; Referenzbefunde vollständig belegt.**
+  Validator: CCI/CAV/QTY … einer SG9/SG10 werden der SEQ zugeordnet, unter der sie stehen
+  (Block aus der Instanzreihenfolge der `_form-meta.js`, die dem AHB folgt). Falsch
+  geschachtelte Segmente heißen jetzt „unter SEQ+Z27 sieht der AHB … nicht vor" statt einer
+  irreführenden „Pflichtangabe fehlt" (conuti 55043/55168/55169); ein Fehlalarm fällt weg
+  (`CCI+Z05'` unter SEQ+Z38 Referenzprofil, 55628/55634 — die Erstbewertung „Nachricht" war
+  falsch). Neu erkannt: 55035/55060 nutzen den S2.1-Aufbau (Z63/ZH8/Z64 gehören in S2.2
+  unter SEQ+ZH9). Generator: Unterdrückt die Maske eine SEQ, entfallen auch deren
+  Gruppensegmente (vorher z. B. `CCI+++ZB3` unter der falschen SEQ, SG8-Referenzen ohne SEQ);
+  Golden-Snapshots UTILMD angepasst (nur entfallene Segmente), Selbstvalidierung Strom
+  111 → 75 dokumentierte Befunde. Referenzsuite nennt bei unbekannter UNH-Version die
+  hinterlegten Versionen. Alle conuti-Befunde mit Einzelbeleg in
+  `docs/REFERENZNACHRICHTEN.md`. Neu `scripts/test_seq_bindung.js`.
+
 - **06.12.2026** – **Validator prüft die Tagesgrenzen UB1/UB2/UB3.** Prozessuale Termine
   (Allgemeine Festlegungen Kap. 3.8) müssen der Tagesbeginn gesetzlicher deutscher Zeit
   sein: Strom 00:00 (UTC 2200 MESZ / 2300 MEZ), Gas 06:00 (0400/0500), UB3 je nach Sparte.

@@ -1005,7 +1005,29 @@
     return pflicht;
   }
 
+  // SEQ-Gruppen (UTILMD: SG8 SEQ mit SG8-Segmenten und den Untergruppen SG9/SG10):
+  // Entfällt die SEQ, entfallen auch die Segmente ihrer Gruppe. Sonst landete z. B.
+  // ein vorbelegtes „CCI+++ZB3" (Auftraggebender Marktpartner, SEQ+Z60) unter der
+  // vorigen SEQ+Z51 — eine nach AHB falsch geschachtelte Nachricht (55639/55649/55659,
+  // aufgedeckt durch die SEQ-Bindung im Validator, 06.12.2026).
+  const SEQ_GRUPPE = { SG8: 1, SG9: 1, SG10: 1 };
   function emittiere(inst, pfad, ctx) {
+    const vorher = ctx.seg.length;
+    if (inst.seg === "SEQ" && inst.sg === "SG8") {
+      emittiereInstanz(inst, pfad, ctx);
+      ctx.seqFehlt = ctx.seg.length === vorher;
+      ctx.seqName = inst.section || "";
+      return;
+    }
+    if (!SEQ_GRUPPE[inst.sg]) ctx.seqFehlt = false;
+    emittiereInstanz(inst, pfad, ctx);
+    if (ctx.seqFehlt && SEQ_GRUPPE[inst.sg] && ctx.seg.length > vorher) {
+      const weg = ctx.seg.splice(vorher);
+      ctx.warn.push(`${weg.map(s => s.replace(/'$/, "")).join(", ")} wurde nicht übernommen: `
+        + `die zugehörige Segmentgruppe${ctx.seqName ? " „" + ctx.seqName + "“" : ""} (SEQ) ist nicht angegeben.`);
+    }
+  }
+  function emittiereInstanz(inst, pfad, ctx) {
     const { seg } = inst;
     const g = de => deWert(inst, pfad, de);
     // Testmodus (kuratierte Masken): fehlende Eingaben verhindern die Testnachricht
@@ -1528,6 +1550,9 @@
         ctx.hat163 = ctx.hat164 = false;
         pos.forEach((inst, j) => {
           if (!uebersprungen(`p${i}_${j}`)) emittiere(inst, `p${i}_${j}`, ctx);
+          // Unterdrückt die Sicht eine SEQ, gehören auch ihre Gruppensegmente nicht
+          // in die Nachricht (siehe emittiere, SEQ-Gruppen).
+          else if (inst.seg === "SEQ" && inst.sg === "SG8") { ctx.seqFehlt = true; ctx.seqName = inst.section || ""; }
           // Weitere Verwendungszeiträume unmittelbar nach dem ersten ausgeben —
           // die Zeiträume stehen im AHB als aufeinanderfolgende SG6-Wiederholungen.
           if (zg && j === zg.bis)
