@@ -226,6 +226,53 @@
   //      12-stellige Form (ohne Sekunden) bleibt zugelassen.
   // 104: zwei MMDD-Grenzen für jahreszeitenabhängige Zeiträume (z. B. „02010204");
   //      der optionale Bindestrich bleibt zugelassen (Abwärtskompatibilität).
+  // Übergreifende Zeitpunktbedingungen (Allgemeine Festlegungen, Kap. 3.8):
+  //   UB1 Strom-Tag  00:00 Uhr gesetzlicher deutscher Zeit  -> UTC 2200 (MESZ) / 2300 (MEZ)
+  //   UB2 Gas-Tag    06:00 Uhr                              -> UTC 0400 (MESZ) / 0500 (MEZ)
+  //   UB3 nach Sparte des Empfängers: Strom- oder Gas-Tagesgrenze
+  // Die MESZ gilt vom letzten Sonntag im März 01:00 UTC bis zum letzten Sonntag im
+  // Oktober 01:00 UTC (gesetzliche Regel; identisch mit der BDEW-Tabelle, die der
+  // Generator in ahb-form-engine.js führt).
+  function letzterSonntagUtc(jahr, monat) {          // monat 1-basiert
+    const d = new Date(Date.UTC(jahr, monat, 0));      // letzter Tag des Monats
+    d.setUTCDate(d.getUTCDate() - d.getUTCDay());
+    return Date.UTC(jahr, monat - 1, d.getUTCDate(), 1, 0);
+  }
+  function istMesz(ms) {
+    const j = new Date(ms).getUTCFullYear();
+    return ms >= letzterSonntagUtc(j, 3) && ms < letzterSonntagUtc(j, 10);
+  }
+  // "CCYYMMDDHHMM+00" -> { lokal: "HHMM", mesz } in gesetzlicher deutscher Zeit.
+  function deutscheZeit(v) {
+    const m = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})\+00$/.exec(v || "");
+    if (!m) return null;
+    const ms = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+    const mesz = istMesz(ms), l = new Date(ms + (mesz ? 2 : 1) * 3600000);
+    const p = n => String(n).padStart(2, "0");
+    return { lokal: p(l.getUTCHours()) + p(l.getUTCMinutes()), mesz };
+  }
+  const UB_GRENZEN = { "1": ["0000"], "2": ["0600"], "3": ["0000", "0600"] };
+  // Steht die UB-Bedingung an erster Stelle eines DE-Ausdrucks ("X [UB1]",
+  // "X [UB1] ∧ [495]"), gilt sie für jeden angegebenen Wert. In Alternativen
+  // ("X ([UB2] ∧ [209]) ⊻ [44]") hängt sie von weiteren Bedingungen ab -> keine Prüfung.
+  function ubPflicht(expr) {
+    const m = /^X\s*\[UB([123])\](?=\s|$)/.exec(expr || "");
+    return m && !/[⊻∨]/.test(expr) ? m[1] : null;
+  }
+  function pruefeUb(ub, v) {
+    const z = deutscheZeit(v);
+    if (!z || UB_GRENZEN[ub].indexOf(z.lokal) >= 0) return null;
+    const soll = UB_GRENZEN[ub].map(h => {
+      const utc = (parseInt(h.slice(0, 2), 10) - (z.mesz ? 2 : 1) + 24) % 24;
+      return String(utc).padStart(2, "0") + "00";
+    });
+    const art = { "1": "Strom-Tagesbeginn 00:00 Uhr", "2": "Gas-Tagesbeginn 06:00 Uhr",
+                  "3": "Tagesbeginn 00:00 (Strom) bzw. 06:00 Uhr (Gas)" }[ub];
+    return `Zeitpunkt muss der ${art} deutscher Zeit sein [UB${ub}] — in UTC an der Stelle HHMM `
+      + `${soll.join(" bzw. ")} (${z.mesz ? "MESZ" : "MEZ"}), angegeben ist ${v.slice(8, 12)} `
+      + `(= ${z.lokal.slice(0, 2)}:${z.lokal.slice(2)} Uhr deutscher Zeit)`;
+  }
+
   const DTM_FORMATE = { "303": /^\d{12}\+00$/, "304": /^\d{12}(\d{2})?\+00$/, "203": /^\d{12}$/,
                         "102": /^\d{8}$/, "610": /^\d{6}$/, "106": /^\d{4}$/,
                         "104": /^\d{4}-?\d{4}$/, "802": /^\d{1,2}$/, "602": /^\d{4}$/,
@@ -769,6 +816,12 @@
             F(i, `DTM: Wert "${v}" passt nicht zum Formatcode ${fmt}${fmt === "303" ? " (CCYYMMDDHHMM+00, UTC)" : ""}.`);
           else if (fmt === "303" && v && !v.endsWith(af ? af.zeit.dtm303Suffix : "+00"))
             F(i, `DTM: Format 303 verlangt UTC-Angabe mit Suffix "+00".`);
+          else if (fmt === "303" && v) {
+            const deV = (inst.des || []).find(d => d.de === "2380");
+            const ub = deV ? ubPflicht(deV.expr) : null;
+            const fehler = ub ? pruefeUb(ub, v) : null;
+            if (fehler) F(i, `DTM+${deWert(seg, "2005")}: ${fehler}.`);
+          }
         }
         // NAD MS/MR: Identität mit UNB (Allg. Festlegungen)
         if (seg.tag === "NAD" && af && af.mpid.unbNadIdentisch) {
@@ -1136,7 +1189,8 @@
     return best;
   }
 
-  const api = { parse, erkenne, validiere, besteVariante, DECODER, QUAL_DE, formatOk };
+  const api = { parse, erkenne, validiere, besteVariante, DECODER, QUAL_DE, formatOk,
+                ub: { deutscheZeit, ubPflicht, pruefeUb } };
   global.AhbValidator = api;
   if (typeof module !== "undefined") module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

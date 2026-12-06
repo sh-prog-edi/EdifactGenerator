@@ -5,6 +5,19 @@ Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschron
 `docs/Pruefid-Abgleich_20260728.md`.
 
 
+- **06.12.2026** – **Validator prüft die Tagesgrenzen UB1/UB2/UB3.** Prozessuale Termine
+  (Allgemeine Festlegungen Kap. 3.8) müssen der Tagesbeginn gesetzlicher deutscher Zeit
+  sein: Strom 00:00 (UTC 2200 MESZ / 2300 MEZ), Gas 06:00 (0400/0500), UB3 je nach Sparte.
+  Der Generator hielt das schon ein, der Validator prüfte es nicht. Geprüft wird, wenn die
+  UB-Bedingung an erster Stelle des DE-2380-Ausdrucks steht (1 185 Fundstellen); in
+  Alternativen mit ⊻/∨ (35 Fälle) nicht. MESZ nach der gesetzlichen Regel (letzter
+  Sonntag März/Oktober, 01:00 UTC). Neu `scripts/test_ub_zeitpunkt.js` (in der Regression).
+  Referenzlauf conuti: 9 (FV2604) bzw. 6 (FV2610) neue Befunde, alle fachlich berechtigt —
+  ORDERS 17001/17002 mit 2200 nach der Zeitumstellung am 25.10. (richtig 2300), ORDRSP
+  19003/19004 (12:31) und 19006 (06:09 UTC) ohne Tagesgrenze, UTILMD Gas 44016 Vertragsende
+  mit der Strom-Tagesgrenze 2300 statt 0500. Anregung aus dokumentation.macoapp.de
+  (UB1-Formel `([931] ∧ [932] [490]) ⊻ ([931] ∧ [933] [491])`).
+
 - **06.12.2026** – **Formatwache beobachtet Codelisten und Allgemeine Festlegungen; abgeleitete
   Daten in der Pipeline.** `werkzeuge/mako_wache.py` ordnet jetzt auch PDF-Dokumente ein
   (Familie/Linie je Dateiendung, damit eine Codeliste als PDF nicht mit einem gleichnamigen
