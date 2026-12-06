@@ -54,7 +54,9 @@ const REMADV =
   let geprueft = 0, ok = 0;
   const pruefe = (name, gut) => { geprueft++; if (gut) ok++; else fehler.push(name); };
 
-  const page = await browser.newPage();
+  // Die Seite rechnet in Ortszeit des Browsers (gesetzliche deutsche Zeit); der Test
+  // legt sie fest, damit er auf jedem Rechner und mit jeder TZ-Einstellung gleich läuft.
+  const page = await browser.newPage({ timezoneId: 'Europe/Berlin' });
   const jsFehler = [];
   page.on('pageerror', e => jsFehler.push(e.message));
   await page.goto(`file://${ROOT}/umbau.html`, { waitUntil: 'load' });
@@ -114,9 +116,21 @@ const REMADV =
   const p2 = n => String(n).padStart(2, '0');
   const heuteUnb = String(jetzt.getUTCFullYear()).slice(2) + p2(jetzt.getUTCMonth() + 1) + p2(jetzt.getUTCDate());
   const heute137 = '' + jetzt.getUTCFullYear() + p2(jetzt.getUTCMonth() + 1) + p2(jetzt.getUTCDate());
-  const morgen = new Date(jetzt.getFullYear(), jetzt.getMonth(), jetzt.getDate() + 1);
-  const morgenZ25 = '' + morgen.getUTCFullYear() + p2(morgen.getUTCMonth() + 1) + p2(morgen.getUTCDate())
-                  + p2(morgen.getUTCHours()) + p2(morgen.getUTCMinutes());
+  // Folgetag 00:00 deutscher Zeit, in UTC — unabhängig von der Zeitzone dieses Prozesses
+  // (unter Windows wirkt $env:TZ auf Node, nicht auf den Browser).
+  const morgenZ25 = (() => {
+    const teile = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin',
+      year: 'numeric', month: '2-digit', day: '2-digit' }).format(jetzt).split('-').map(Number);
+    for (const versatz of [2, 1]) {          // MESZ, sonst MEZ
+      const d = new Date(Date.UTC(teile[0], teile[1] - 1, teile[2] + 1, -versatz, 0));
+      const lokal = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin',
+        hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d);
+      if (lokal === '00:00')
+        return '' + d.getUTCFullYear() + p2(d.getUTCMonth() + 1) + p2(d.getUTCDate())
+             + p2(d.getUTCHours()) + p2(d.getUTCMinutes());
+    }
+    return '';
+  })();
 
   pruefe('Test-Kennzeichen UNB DE0035 = 1', unb.split('+').length >= 11 && unb.split('+')[10] === '1');
   pruefe('UNB S004 = aktueller Tag (UTC)', unb.split('+')[3].startsWith(heuteUnb + ':'));

@@ -5,6 +5,13 @@ Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschron
 `docs/Pruefid-Abgleich_20260728.md`.
 
 
+- **06.12.2026** – **Browser-Tests unabhängig von der Zeitzone; Testeingaben UB-konform.**
+  `test_antwortketten.js` füllte Zeitpunktfelder mit 10:30 Uhr — seit der UB-Prüfung zu
+  Recht rot (Prozesstermine sind Tagesbeginn); jetzt 00:00 Uhr. `test_umbau.js` rechnete
+  den erwarteten „Folgetag 00:00" in der Zeitzone des Node-Prozesses, die Seite in der des
+  Browsers — unter Windows mit `$env:TZ="UTC"` liefen beide auseinander. Beide Tests legen
+  den Browser jetzt auf Europe/Berlin fest, die Erwartung wird in deutscher Zeit berechnet.
+
 - **06.12.2026** – **Testumgebung unter Windows: Format/Sparte aus dem Pfad.** Der Harness
   (`_engine/tests/harness.js`) las Formatstand, Format und Sparte mit „/"-Mustern aus dem
   Zielpfad. Unter Windows trennt `path.join` mit „\\" — Format und Sparte blieben leer, und

@@ -23,7 +23,10 @@ async function befuelle(page) {
     const wert = (ph, label) => {
       const p = (ph || '') + ' ' + (label || '');
       if (/MM\.JJJJ/.test(p) && !/TT/.test(p)) return '06.2026';
-      if (/TT\.MM\.JJJJ HH:MM/.test(p)) return '15.06.2026 10:30';
+      // Zeitpunkte als Tagesbeginn: Prozesstermine müssen nach den Allgemeinen
+      // Festlegungen (UB1/UB2/UB3) 00:00 bzw. 06:00 Uhr deutscher Zeit sein — der
+      // Validator prüft das seit 06.12.2026; 00:00 erfüllt UB1 und UB3.
+      if (/TT\.MM\.JJJJ HH:MM/.test(p)) return '15.06.2026 00:00';
       if (/TT\.MM\.JJJJ/.test(p)) return '15.06.2026';
       if (/DE3207/.test(p)) return 'DE';
       if (/DE9013|DE4465/.test(p)) return 'A01';
@@ -60,9 +63,11 @@ async function befuelle(page) {
 
 (async () => {
   const browser = await chromium.launch();
-  const gen = await browser.newPage();
-  const val = await browser.newPage();
-  const antwortSeite = await browser.newPage();
+  // Eingaben „TT.MM.JJJJ HH:MM" gelten als deutsche Zeit (Ortszeit des Browsers).
+  const tz = { timezoneId: 'Europe/Berlin' };
+  const gen = await browser.newPage(tz);
+  const val = await browser.newPage(tz);
+  const antwortSeite = await browser.newPage(tz);
   await val.goto('file://' + path.join(ROOT, 'validator.html'));
   const fehler = [];
   antwortSeite.on('pageerror', e => fehler.push('Antwortseite-JS: ' + e.message));
