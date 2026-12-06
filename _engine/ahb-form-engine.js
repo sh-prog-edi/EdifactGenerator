@@ -1292,9 +1292,17 @@
       case "AGR": {
         // C543 = 7431:7433 („AGR+9:Z04"). Bisher wurde nur EIN Code geschrieben und
         // DE7433 ging verloren, obwohl das MIG ihn mit R führt (UTILMD 55042/44042).
-        const art = g("7431"), code = g("7433");
-        if (!art && !code) { if (pflicht) errors.push("AGR: Code wählen."); return; }
-        out.push(`AGR+${art || ""}${code ? ":" + code : ""}'`); return;
+        // Die Vereinbarungsart DE7433 trägt die Aussage (Z04 „Vertrag zwischen AN und MSB“
+        // ODER Z06 „Vertragsbeendigung liegt vor“) und wird bewusst NICHT vorbelegt — eine
+        // Vorbelegung träfe eine fachliche Aussage, die niemand gewählt hat. DE7431 („9“
+        // Vertrag) steht immer fest und zählt nicht als Eingabe: Ohne DE7433 entfällt das
+        // (Kann-)Segment, statt als unvollständiges „AGR+9'“ in der Nachricht zu stehen.
+        const art = g("7431") || "9", code = g("7433");
+        if (!code) {
+          if (pflicht) errors.push("AGR: Vereinbarungsart (DE7433, z. B. Z04/Z06) wählen.");
+          return;
+        }
+        out.push(`AGR+${art}:${code}'`); return;
       }
       case "MEA": {
         const q = g("6311"), attr = g("6313"), einheit = g("6411"), w = g("6314");

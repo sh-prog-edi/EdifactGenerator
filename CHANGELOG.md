@@ -5,6 +5,15 @@ Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschron
 `docs/Pruefid-Abgleich_20260728.md`.
 
 
+- **06.12.2026** – **AGR: kein unvollständiges `AGR+9'` mehr.** UTILMD 55042/44042
+  (Anmeldung MSB), Abschnitt „Beauftragung oder Beendigung liegt vor" (Kann): DE7431 „9"
+  steht immer fest, die Aussage trägt DE7433 — Z04 „Vertrag zwischen AN und MSB" oder Z06
+  „Vertragsbeendigung liegt vor". Eine Vorbelegung träfe eine fachliche Aussage, die
+  niemand gewählt hat; daher keine. Ohne gewählten DE7433 entfällt das Segment jetzt,
+  statt als `AGR+9'` ohne den von der MIG geforderten DE7433 erzeugt zu werden; wäre es
+  Muss, käme ein Fehler „Vereinbarungsart wählen". Golden: 55042/44042 in FV2604/FV2610
+  ohne `AGR+9'` (UNT 10 → 9). Regression grün, Referenzlauf conuti unverändert.
+
 - **05.12.2026** – **EBD-Kette automatisch (`werkzeuge/ebd_kette.py`, Pipeline-Schritt
   `ebd_kette`).** Bisher von Hand und bei E_0406/E_0407 stundenlang hängend. Ursache war
   nicht ebdamame, sondern die Wegesuche in `ebd_docx_leser.py`: Sie zählte alle Wege durch
