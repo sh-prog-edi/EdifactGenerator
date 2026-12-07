@@ -9,7 +9,7 @@
 // Versions-Badge; auf Seiten mit Formatstand-Modul (EdiStand) steht der
 // aktive Stand daneben.
 // ------------------------------------------------------------------
-var EDIGEN_VERSION = "0.10.0-beta";
+var EDIGEN_VERSION = "0.11.0-beta";
 
 (function (global) {
     "use strict";

@@ -164,6 +164,10 @@
     return { unb: "500", nad: "293", name: "BDEW" };
   }
   function istMuss(expr) { return /^Muss\s*$/.test(expr || ""); }
+  // CAV mit zwei Merkmalswerten DE7110 (Vor-/Nachkommastellen des Zählwerks)
+  function zweiWerteCav(inst) {
+    return !!inst && inst.seg === "CAV" && /Vor- und Nachkommastellen/.test(inst.section || "");
+  }
 
   function teile(meta) {
     // kopf | pos (wiederholbar) | schluss (Summenteil nach UNS, z.B. INVOIC/REMADV)
@@ -302,6 +306,10 @@
     }
     // Freitextfeld: MIG-Feldformat (Zeichenart + Länge) als Hinweis + maxlength
     const mig = migInfo(inst.seg, deE.de);
+    if (zweiWerteCav(inst) && deE.de === "7110")
+      return `<div class="field"><label>DE7110: Vor- und Nachkommastellen${pflicht ? "" : " (optional)"}${bedingungsSpan(deE)}</label>`
+           + `<input id="${id}" placeholder="Vorkomma:Nachkomma, z. B. 8:3">`
+           + `<div class="mighint">MIG: zwei Merkmalswerte DE7110 (je n..35), in der Nachricht CAV+:::8:3</div></div>`;
     const maxAttr = mig ? ` maxlength="${mig.laenge}"` : "";
     const hinweis = mig ? `<div class="mighint">MIG: ${mig.text}</div>` : "";
     return `<div class="field"><label>DE${deE.de}: ${deE.name || ""}${pflicht ? "" : " (optional)"}${bedingungsSpan(deE)}</label><input id="${id}"${maxAttr}>${hinweis}</div>`;
@@ -1020,11 +1028,25 @@
       return;
     }
     if (!SEQ_GRUPPE[inst.sg]) ctx.seqFehlt = false;
+    // Übrige Segmentgruppen: Ein Gruppenöffner (Instanz mit Gruppenstatus) bestimmt,
+    // ob die folgenden Segmente DERSELBEN Gruppe entstehen dürfen. Ohne NAD+Z03 kein
+    // RFF+Z19 der SG12 (Audit W4, 07.12.2026: das verwaiste RFF landete hinter der
+    // letzten SEQ und wurde einer fremden Gruppe zugeordnet).
+    ctx.oeffnerFehlt = ctx.oeffnerFehlt || {};
+    if (inst.sg && inst.sgExpr && !SEQ_GRUPPE[inst.sg]) {
+      emittiereInstanz(inst, pfad, ctx);
+      ctx.oeffnerFehlt[inst.sg] = ctx.seg.length === vorher ? (inst.section || inst.sg) : null;
+      return;
+    }
     emittiereInstanz(inst, pfad, ctx);
     if (ctx.seqFehlt && SEQ_GRUPPE[inst.sg] && ctx.seg.length > vorher) {
       const weg = ctx.seg.splice(vorher);
       ctx.warn.push(`${weg.map(s => s.replace(/'$/, "")).join(", ")} wurde nicht übernommen: `
         + `die zugehörige Segmentgruppe${ctx.seqName ? " „" + ctx.seqName + "“" : ""} (SEQ) ist nicht angegeben.`);
+    } else if (!SEQ_GRUPPE[inst.sg] && inst.sg && ctx.oeffnerFehlt[inst.sg] && ctx.seg.length > vorher) {
+      const weg = ctx.seg.splice(vorher);
+      ctx.warn.push(`${weg.map(s => s.replace(/'$/, "")).join(", ")} wurde nicht übernommen: `
+        + `das eröffnende Segment der Gruppe „${ctx.oeffnerFehlt[inst.sg]}“ fehlt.`);
     }
   }
   function emittiereInstanz(inst, pfad, ctx) {
@@ -1311,6 +1333,18 @@
         // MP-ID frei im DE1131 und die Art im DE7110 (CAV+Z91:<MP-ID>::Z39 —
         // quellengeprüft am AHB S2.1, Entscheidungsliste Phase 2, Muster E4).
         const c = g("7111"), id1131 = g("1131"), z = g("7110");
+        // „Vor- und Nachkommastellen des Zählwerks": C889 trägt hier ZWEI DE7110
+        // (Vorkomma-, Nachkommastellen; MIG S2.2 0520/00297, G1.2 0520/00115,
+        // Beispiel CAV+:::8:3). Eingabe im Feld als „8:3" (auch 8,3 / 8;3 / 8/3).
+        if (zweiWerteCav(inst)) {
+          if (!z) return;
+          const m = String(z).match(/^\s*(\d+)\s*[:;,\/]\s*(\d+)\s*$/);
+          if (!m) {
+            errors.push(`CAV (${inst.section}): Vor- und Nachkommastellen als zwei Zahlen angeben, z. B. „8:3“ (ist „${String(z)}“).`);
+            return;
+          }
+          out.push(`CAV+${edi(c || "")}:${edi(id1131 || "")}::${m[1]}:${m[2]}'`); return;
+        }
         // Manche Merkmalswerte führt der AHB ohne DE7111, nur mit dem Wert im DE7110
         // (Gas „Zählergröße", Strom „Vor- und Nachkommastellen des Zählwerks",
         // „Empfänger der Vergütung zur Einspeisung") — diese CAV fielen bisher weg.
@@ -1562,6 +1596,8 @@
     kopf.forEach((inst, j) => {
       if (inst.seg === "UNB") return;
       if (!uebersprungen(`k_${j}`)) emittiere(inst, `k_${j}`, ctx);
+      else if (inst.sg && inst.sgExpr && !SEQ_GRUPPE[inst.sg])
+        (ctx.oeffnerFehlt = ctx.oeffnerFehlt || {})[inst.sg] = inst.section || inst.sg;
       if (nachInstanz) nachInstanz(inst, `k_${j}`, ctx);
     });
     if (hatUNS && unsVorPositionen) ctx.seg.push("UNS+D'");
@@ -1582,6 +1618,9 @@
           // Unterdrückt die Sicht eine SEQ, gehören auch ihre Gruppensegmente nicht
           // in die Nachricht (siehe emittiere, SEQ-Gruppen).
           else if (inst.seg === "SEQ" && inst.sg === "SG8") { ctx.seqFehlt = true; ctx.seqName = inst.section || ""; }
+          // ebenso ein unterdrückter Öffner einer anderen Gruppe (siehe emittiere)
+          else if (inst.sg && inst.sgExpr && !SEQ_GRUPPE[inst.sg])
+            (ctx.oeffnerFehlt = ctx.oeffnerFehlt || {})[inst.sg] = inst.section || inst.sg;
           // Weitere Verwendungszeiträume unmittelbar nach dem ersten ausgeben —
           // die Zeiträume stehen im AHB als aufeinanderfolgende SG6-Wiederholungen.
           if (zg && j === zg.bis)
@@ -1613,7 +1652,11 @@
     const meldungen = errors.concat(warn.map(w => "Hinweis: " + w));
     if (errBox) {
       errBox.style.display = meldungen.length ? 'block' : 'none';
-      errBox.innerHTML = meldungen.join('<br>');
+      // Meldungen sind reiner Text, enthalten aber Nutzerwerte (z. B. „RFF+Z18:<Wert>
+      // wurde nicht übernommen") — vor dem Einsetzen escapen (Audit G1, 07.12.2026).
+      const escHtml = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      errBox.innerHTML = meldungen.map(escHtml).join('<br>');
     }
     const okBox = EL('okBox'), ediOut = EL('ediOut');
     if (errors.length) {
@@ -1641,7 +1684,7 @@
       addZeitraum, removeZeitraum,
       edi, codevergabe,
       // Schnittstelle der kuratierten Sicht (Feldauswahl-Umbau, Phase 2):
-      setzeSicht, teile, ebdKontext, bevorzugteErgaenzung,
+      setzeSicht, teile, ebdKontext, bevorzugteErgaenzung, zweiWerteCav,
       aktualisiereZeitanzeige, zeitraumGruppe,
       neueReferenz: () => { aktuelleRef = nachrichtRef(); return aktuelleRef; },
       setzeKontext: (pruefi, meta) => { aktuellePruefi = pruefi; aktuelleMeta = meta; },

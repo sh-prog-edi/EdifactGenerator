@@ -4,6 +4,34 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **07.12.2026** – **Version 0.11.0-beta: Befunde des unabhängigen Audits behoben.** Vor dem
+  Release prüfte ein eigener Agent (ohne Kenntnis der Umsetzung) die Änderungen seit 0.10.0:
+  volle Regression grün, kein kritischer Befund, 6 wichtige und 7 geringe. Alle sind behoben,
+  je Befund mit Test (`scripts/test_audit_befunde.js`, dazu `test_validator_mehrfach.js`,
+  `test_seiten_pflichtgruppen.js`):
+  - **W1** UTILMD-Maske: kein zweites Pflichtgruppen-Feld mehr für ein Datenelement, das ein
+    kuratiertes Feld bedient — dessen Eingabe ging verloren (z. B. 55043 RFF+Z31).
+  - **W2** Validator: Die „gleichwertige Variante" berücksichtigt alle festen Codes; vorher
+    galten alle SG10-CCI mit Code in DE7037 als gegenseitig erfüllt, fehlende Gruppen blieben stumm.
+  - **W3** validator.html: Die Ampel der Mehrfachansicht zählt die Dateibefunde EG-R19–R21 mit.
+  - **W4** Engine: Ohne eröffnendes Segment entstehen keine Folgesegmente derselben Gruppe
+    (kein RFF+Z19 ohne NAD+Z03); der Validator ordnet SG8-Segmente nicht mehr einer fremden SEQ zu.
+  - **W5** „Vor- und Nachkommastellen des Zählwerks": Eingabe „8:3", Ausgabe `CAV+:::8:3`;
+    der Validator prüft beide DE7110.
+  - **W6** Prüfbericht-CSV: Werte mit = + - @ am Anfang werden als Text exportiert (Formel-Injection).
+  - **G1** Engine-Meldungen werden vor der Anzeige escaped.
+  - **G2** Feldstatus: kuratierte Felder einer unbedingten Muss-Gruppe zeigen „Muss";
+    „X (…) ⊻ (…)" gilt als Pflichtwert.
+  - **G3** PLZ nach [268]: Pflicht, wenn das Land laut Ländercode-Codeliste eine PLZ führt
+    (Maske und Validator); MD/ME/MK fehlten bisher in der Codeliste.
+  - **G4** EG-A11 wird je Vorgang ausgewertet („(Vorgang 2)").
+  - **G5** [UB3]: Ist die Sparte des Empfängers bekannt (UNB 500/502, NAD+MR 293/332), gilt
+    nur deren Tagesgrenze.
+  - **G6** Scheitert der Pflichtgruppen-Abgleich, bleibt Speichern gesperrt (Meldung,
+    Konsolenausgabe); validator.html protokolliert Ausnahmen.
+  - **G7** README, OFFENE_ASPEKTE (neu: H BO4E), Version 0.11.0-beta (`version.js`, `package.json`).
+  Golden-Nachrichten der UTILMD-Ziele aktualisiert (nur verwaiste Gruppensegmente entfallen).
+
 
 - **06.12.2026** – **Generatorseiten gegen fehlende Pflichtsegmente geprüft.** Alle Prüf-IDs
   der Engine-Seiten (14 Nachrichtentypen + UTILMD-Vollformular, beide Formatstände, 961
@@ -16,7 +44,9 @@ Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschron
     entscheidet der AHB-Code am UNS.
   - **UTILMD:** Merkmalswerte, die der AHB nur mit DE7110 führt (Gas „Zählergröße",
     Strom „Vor- und Nachkommastellen des Zählwerks", „Empfänger der Vergütung"), fielen
-    weg; jetzt `CAV+:::<Wert>`.
+    weg; jetzt `CAV+:::<Wert>`. *Korrektur 07.12.2026 (Audit W5):* Für „Vor- und
+    Nachkommastellen" reicht ein Wert nicht — das MIG verlangt zwei DE7110 (`CAV+:::8:3`),
+    siehe Eintrag 0.11.0-beta.
   Die Vollformulare selbst lassen keine Lücke durch: Fehlen Pflichtangaben, entsteht keine
   Nachricht. Außerdem nutzt die UTILMD-Maske für die Antwortcode-Auswahl jetzt denselben
   Formatstand wie für Validierung und MIG-Formate (vorher nur über einen Rückfall richtig).

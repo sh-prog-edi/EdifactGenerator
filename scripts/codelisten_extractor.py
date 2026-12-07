@@ -157,12 +157,21 @@ ergebnis["temperaturanbieter"] = {"quelle": quelle("Codeliste der Temperaturanbi
 # --- Europäische Ländercodes (NAD DE3207) -------------------------------------
 t = text("CL_Laendercodes_1.0")
 laender = {}
+ohne_plz = set()
 for line in t.split("\n"):
-    m = re.match(r"^\s{1,8}([A-Z]{2})\s{2,}(\S.*?)(\s{2,}X?\s*)$", line)
+    # Spalte „PLZ vorhanden": X oder „-" (Moldawien, Montenegro, Mazedonien). Zeilen mit
+    # „-" passten bisher nicht ins Muster — diese drei Länder fehlten in der Liste, und
+    # der Validator meldete sie als unbekannten Ländercode (Audit G3, 07.12.2026).
+    m = re.match(r"^\s{1,8}([A-Z]{2})\s{2,}(\S.*?)\s{2,}(X|-)\s*$", line)
     if m and m.group(1) not in ("ID",):
         laender.setdefault(m.group(1), m.group(2).strip())
+        if m.group(3) == "-":
+            ohne_plz.add(m.group(1))
 ergebnis["laendercodes"] = {"quelle": quelle("Codeliste der europäischen Ländercodes 1.0", "CL_Laendercodes_1.0"),
-                            "codes": laender}
+                            "codes": laender,
+                            "hinweis": "ohnePlz = Länder ohne Postleitzahl (Spalte „PLZ vorhanden“ = „-“), "
+                                       "Grundlage der AHB-Bedingung [268]",
+                            "ohnePlz": sorted(ohne_plz)}
 
 # --- Standardlastprofile TU München: REGELN (Codes sind NB-individuell) -------
 ergebnis["slpRegeln"] = {

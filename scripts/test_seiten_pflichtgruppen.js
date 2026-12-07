@@ -25,7 +25,8 @@ async function erzeuge(page, seite, pruefi, stand) {
     document.querySelectorAll('#kopfFelder input, #posListe input').forEach(el => {
       if (el.value) return;
       const p = (el.placeholder || '') + ' ' + ((el.closest('.field') || {}).textContent || '');
-      el.value = /TT\.MM\.JJJJ HH:MM/.test(p) ? '15.06.2026 00:00'
+      el.value = /z\. B\. 8:3/.test(p) ? '8:3'
+        : /TT\.MM\.JJJJ HH:MM/.test(p) ? '15.06.2026 00:00'
         : /TT\.MM\.JJJJ/.test(p) ? '15.06.2026'
         : /Betrag|Preis|Menge|satz/i.test(p) ? '100.00' : 'REF001';
     });
@@ -54,6 +55,7 @@ async function erzeuge(page, seite, pruefi, stand) {
 
     const gas = await erzeuge(page, 'Stammdaten/UTILMD/Gas/vollformular.html', '44043', stand);
     const iE13 = gas.findIndex(z => z === "CCI+++E13'");
+    ok(gas.includes("CAV+:::8:3'"), `${stand} UTILMD Gas 44043: Vor- und Nachkommastellen als zwei DE7110 (CAV+:::8:3)`);
     ok(iE13 >= 0 && gas.slice(iE13 + 1, iE13 + 4).some(z => /^CAV\+:::G\d/.test(z)),
        `${stand} UTILMD Gas 44043: CAV „Zählergröße" (nur DE7110) unter CCI+++E13`);
   }

@@ -29,7 +29,7 @@ Arbeitschronik steht in `Pruefid-Abgleich_20260728.md` (fortlaufend) und
   nach den Prüfschritten, die der Geschäftsvorfall bereits beantwortet.
 - **Folgenachrichten**: aus einer erzeugten Nachricht die nächsten Schritte des
   Geschäftsprozesses vorbefüllen (355 bzw. 342 Prozessketten).
-- **Regression**: Golden-Master je Ziel, domsim, Selbstvalidierung, dazu 16 Testskripte
+- **Regression**: Golden-Master je Ziel, domsim, Selbstvalidierung, dazu über 30 Testskripte
   unter `scripts/` — darunter der Vollabgleich `pruefe_pid_konsistenz.js` (0 Befunde).
 
 ---
@@ -108,3 +108,8 @@ Marktkommunikation, nicht für andere Zwecke) — deshalb **nicht ins Repository
 als lokale Datei im Arbeitsordner (Vorschlag `mpid-rollen.json`), die der Validator
 nutzt, wenn sie vorhanden ist. Der automatische Abruf ist über den kostenpflichtigen
 Webservice der Vergabestelle vorgesehen (für Inhaber einer BDEW-Codenummer/EIC).
+
+### H. BO4E-Export — zurückgestellt (07.12.2026)
+Erzeugte bzw. geprüfte Nachrichten zusätzlich als BO4E-Objekte (Business Objects for
+Energy, JSON) ausgeben. Von Steffen bewusst nach hinten gestellt; Grundlage wären die
+BO4E-Schemata (z. B. über dokumentation.macoapp.de).

@@ -30,6 +30,18 @@ const UTILMD_ZWEI_VORGAENGE =
   "IDE+24+VG0002'STS+7++Z26'LOC+Z16+50807812992'RFF+Z13:55036'" +
   "UNT+13+U1'UNZ+1+SREF02'";
 
+// ZWEI UTILMD-Nachrichten in einer Datei (EG-R21): Die Ampel muss den Dateibefund
+// mitzählen (Audit W3, 07.12.2026).
+const UTILMD_ZWEI_NACHRICHTEN =
+  "UNA:+.? 'UNB+UNOC:3+9900000000001:500+9900000000002:500+260801:0800+SREF04'" +
+  "UNH+U1+UTILMD:D:11A:UN:S2.1'BGM+E01+DOC-1'DTM+137:202608010800?+00:303'" +
+  "NAD+MS+9900000000001::293'NAD+MR+9900000000002::293'" +
+  "IDE+24+VG0001'STS+7++Z26'LOC+Z16+50807812992'RFF+Z13:55036'UNT+9+U1'" +
+  "UNH+U2+UTILMD:D:11A:UN:S2.1'BGM+E01+DOC-2'DTM+137:202608010800?+00:303'" +
+  "NAD+MS+9900000000001::293'NAD+MR+9900000000002::293'" +
+  "IDE+24+VG0002'STS+7++Z26'LOC+Z16+50807812992'RFF+Z13:55036'UNT+9+U2'" +
+  "UNZ+2+SREF04'";
+
 // Eine EINZELne Nachricht: Einzel-Ansicht muss unverändert bleiben.
 const EINZEL =
   "UNA:+.? 'UNB+UNOC:3+9900000000001:500+9900000000002:500+260801:0800+SREF03'" +
@@ -78,6 +90,11 @@ const EINZEL =
   pruefe(r3.bloecke === 0, 'Einzelnachricht: keine Mehrfach-Blöcke (Einzel-Ansicht)');
   pruefe(/Prüf-ID/.test(r3.erk) && /31001/.test(r3.erk), 'Einzelnachricht: Prüf-ID 31001 in der Erkennung');
   pruefe(r3.ampel.length > 0, 'Einzelnachricht: Ampel gesetzt (ist "' + r3.ampel + '")');
+
+  // 4) Zwei UTILMD-Nachrichten in einer Datei: Dateibefund EG-R21 zählt in der Ampel.
+  const r4 = await lauf(UTILMD_ZWEI_NACHRICHTEN);
+  pruefe(/Übertragungsdatei/.test(r4.ampel) && !/alle 2 Nachrichten fehlerfrei/.test(r4.ampel),
+    'zwei UTILMD-Nachrichten: Ampel nennt den Dateibefund (ist "' + r4.ampel + '")');
 
   pruefe(jsFehler.length === 0, 'keine JS-Fehler (' + jsFehler.join(' | ') + ')');
 

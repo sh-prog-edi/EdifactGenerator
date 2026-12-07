@@ -36,6 +36,7 @@ async function befuelle(page) {
   await page.evaluate(() => {
     const wert = (ph, label) => {
       const p = (ph || '') + ' ' + (label || '');
+      if (/z\. B\. 8:3/.test(ph || '')) return '8:3';   // Vor-/Nachkommastellen (zwei DE7110)
       if (/MM\.JJJJ/.test(p) && !/TT/.test(p)) return '06.2026';
       if (/TT\.MM\.JJJJ HH:MM/.test(p)) return '15.06.2026 10:30';
       if (/TT\.MM\.JJJJ/.test(p)) return '15.06.2026';

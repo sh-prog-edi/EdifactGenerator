@@ -393,6 +393,10 @@
         (regeln.segments || []).forEach((r, idx) => {
             const eintrag = ordneRegelZu(r, ip, prufId);
             if (!eintrag) return;   // Feld ohne Grundlage in der Meta - nicht anbieten
+            if (r.status !== 'Muss' && !r.abhaengig && strengerStatus(eintrag, ip)) {
+                r = Object.assign({}, r, { status: 'Muss' });
+                eintrag.regel = r;
+            }
             const domId = r.id;
             eintrag.domId = domId;
             if (eintrag.typ === 'mpid')
@@ -702,7 +706,46 @@
         const s = String(expr == null ? '' : expr).replace(/\[\d+P\d+\.\.\d+\]/g, '').trim();
         if (!/^(X|M|Muss)\b/.test(s)) return null;
         const nrn = (s.match(/\[(\d+)\]/g) || []).map(x => Number(x.slice(1, -1)));
-        return nrn.every(n => n >= 500 && n < 1000) ? 'pflicht' : 'bedingt';
+        if (nrn.every(n => n >= 500 && n < 1000)) return 'pflicht';
+        // „X (A) ⊻ (B)": genau eine Alternative trifft zu — der Wert selbst ist in jedem
+        // Fall anzugeben (55035 QTY „Zuschlag oder Abschlag": Menge, Audit G2).
+        if (/⊻/.test(s)) return 'pflicht';
+        // „M [268]" (PLZ): Pflicht, wenn das Land eine PLZ führt — wird am Feld gegen den
+        // Ländercode geprüft (Audit G3).
+        if (/^M\s*\[268\]/.test(s)) return 'plz';
+        return 'bedingt';
+    }
+    // Länder ohne Postleitzahl laut Codeliste (Bedingung [268])
+    function ohnePlz() {
+        const cl = global.codelisten || (typeof codelisten !== 'undefined' ? codelisten : null);
+        return ((cl && cl.laendercodes && cl.laendercodes.ohnePlz) || ['MD', 'ME', 'MK']);
+    }
+    // Wahrscheinlichster Status eines kuratierten Feldes: Gehört es zu einer
+    // unbedingten Muss-Gruppe (SG5–SG12) und ist das Datenelement dort Pflicht, gilt
+    // „Muss", auch wenn _regeln.js eine andere AHB-Instanz mit „Soll" sah (55070
+    // LOC+Z15: Liste „Muss", Vorgang „Soll [2075]", Audit G2).
+    function strengerStatus(eintrag, ip) {
+        const e = eintrag.e;
+        if (!e || eintrag.k == null || eintrag.k < 0) return false;
+        const inst = e.inst;
+        if (!/^SG([5-9]|1[0-2])$/.test(inst.sg || '')) return false;
+        const L = ip.liste, idx = L.indexOf(e);
+        let oeffner = inst.sgExpr ? e : null;
+        for (let x = idx - 1; !oeffner && x >= 0; x--)
+            if (L[x].inst.sg === inst.sg && L[x].inst.sgExpr) oeffner = L[x];
+        if (!oeffner || !hartesMuss(oeffner.inst.sgExpr)) return false;
+        if (oeffner.inst.expr && !hartesMuss(oeffner.inst.expr)) return false;
+        if (inst !== oeffner.inst && !hartesMuss(inst.expr)) return false;
+        // Elterngruppe einer Ebene-3-Gruppe (SEQ) muss selbst unbedingt sein
+        if (gruppenEbene(inst.sg) >= 3) {
+            const oi = L.indexOf(oeffner);
+            let eltern = null;
+            for (let x = oi - 1; !eltern && x >= 0; x--)
+                if (L[x].inst.sgExpr && gruppenEbene(L[x].inst.sg) === gruppenEbene(inst.sg) - 1) eltern = L[x];
+            if (!eltern || !hartesMuss(eltern.inst.sgExpr) || (eltern.inst.expr && !hartesMuss(eltern.inst.expr))) return false;
+        }
+        const d = (inst.des || [])[eintrag.k];
+        return !!d && deStatus(d.expr) === 'pflicht';
     }
     const QUAL_DE_MASKE = ['1229', '3035', '7059', '6063', '3227', '1153', '2005', '7111', '7037', '3139'];
     function qualifierVon(inst) {
@@ -754,6 +797,10 @@
             + `Ohne die Angaben ist die Nachricht unvollständig; Speichern ist erst danach möglich.</div>`
             + html + `</div>`;
     }
+    // Gibt es für Instanz-Pfad + Datenelement-Index schon ein Feld (kuratiert)?
+    function feldBelegt(pfad, k) {
+        return Z.felder.some(f => f.e && f.e.pfad === pfad && f.k === k && !f.wdh2);
+    }
     // Felder einer Pflichtgruppe: Öffner und die folgenden Segmente derselben Gruppe.
     function pflichtgruppeHtml(L, start) {
         const oeffner = L[start];
@@ -773,23 +820,36 @@
             (inst.des || []).forEach((d, k) => {
                 const codes = d.codes || [];
                 if (codes.length === 1) return;              // setzt die Engine selbst
+                // Bedient schon ein kuratiertes Feld genau dieses Datenelement (z. B.
+                // RFF+Z31 in 55043, das kuratiert unter dem Vorgang steht, im AHB aber
+                // zur SG8-Gruppe gehört), kein zweites Feld: Im Alias gewönne sonst das
+                // leere Pflichtgruppen-Feld, die Eingabe im kuratierten Feld ginge verloren
+                // (Audit W1, 07.12.2026).
+                if (feldBelegt(g.pfad, k)) { felder++; return; }
                 const st = deStatus(d.expr);
                 if (!st) return;
-                const pflicht = segHart && st === 'pflicht';
+                const plzAbhaengig = segHart && st === 'plz';
+                const pflicht = segHart && (st === 'pflicht' || plzAbhaengig);
                 const domId = `pg_${g.pfad}_${k}`;
                 const istDatum = inst.seg === 'DTM' && d.de === '2380';
                 const eintrag = {
-                    regel: { id: domId, name: `${inst.sg} ${inst.seg}${q ? '+' + q : ''}: ${d.name}`,
+                    regel: { id: domId, name: `${inst.sg} ${inst.seg}${q ? '+' + q : ''}: ${d.name}`
+                                 + (plzAbhaengig ? ' (Pflicht bei Ländern mit PLZ, [268])' : ''),
                              status: pflicht ? 'Muss' : 'Kann' },
                     e: g, k, domId,
                     typ: istDatum ? 'datum' : (codes.length > 1 ? 'select' : 'text'),
                     q: istDatum ? q : undefined,
                     pflichtgruppe: true,
                     segBedingt,
+                    // PLZ [268]: Pflicht je nach Ländercode im Feld DE3207 desselben NAD
+                    plzLandFeld: plzAbhaengig
+                        ? `pg_${g.pfad}_${(inst.des || []).findIndex(x => x.de === '3207')}` : undefined,
                 };
                 // Platzhalter mit dem MIG-Format (z. B. „an..35"); Ländercode mit DE vorbelegt.
                 const migF = ((migFormatAktuell() || {}).felder || {})[`${inst.seg} ${d.de}`];
                 if (eintrag.typ === 'text' && migF && migF.fmt) eintrag.platzhalter = `Format ${migF.fmt}`;
+                if (global.AhbFormEngine.zweiWerteCav && global.AhbFormEngine.zweiWerteCav(inst) && d.de === '7110')
+                    eintrag.platzhalter = 'Vorkomma:Nachkomma, z. B. 8:3';
                 const vorbelegung = (eintrag.typ === 'text' && d.de === '3207') ? 'DE' : '';
                 if (eintrag.typ === 'select') {
                     const erster = Array.isArray(codes[0]) ? codes[0][0] : codes[0];
@@ -964,8 +1024,11 @@
         // Validator-Abgleich: Fehlt der erzeugten Nachricht eine ganze Pflicht-
         // Segmentgruppe (Kennung EG-A11), wird das gemeldet und das Speichern gesperrt
         // — auch wenn die Maske für diese Gruppe (noch) keine Felder anbietet.
-        pflichtgruppenBefunde().forEach(m =>
-            fehler.push(`<b>Pflichtgruppe fehlt:</b> ${esc(m)}`));
+        const pg = pflichtgruppenBefunde();
+        pg.befunde.forEach(m => fehler.push(`<b>Pflichtgruppe fehlt:</b> ${esc(m)}`));
+        // Scheitert der Abgleich selbst, wird nicht still freigegeben (Audit G6):
+        if (pg.fehler) fehler.push(`<b>Prüfung nicht möglich:</b> Der Abgleich auf Pflichtgruppen `
+            + `ist fehlgeschlagen (${esc(pg.fehler)}). Speichern bleibt gesperrt, bis die Prüfung wieder läuft.`);
         // Optische Feldprüfung (Ampel) und Speicherfreigabe; fehlende Pflichtangaben
         // und Formatverstöße erscheinen zusätzlich als Meldung über der Vorschau.
         const bewertung = bewerteFelder(fehler);
@@ -995,12 +1058,13 @@
     }
 
     // Prüft die erzeugte Nachricht mit dem zentralen Validator (wie die Importprüfung)
-    // und liefert die ganz fehlenden Pflicht-Segmentgruppen. Ohne Validator auf der
-    // Seite oder bei einem Prüffehler: keine Befunde (die Erzeugung bleibt unberührt).
+    // und liefert die ganz fehlenden Pflicht-Segmentgruppen: { befunde, fehler }.
+    // Ohne Validator auf der Seite: keine Prüfung. Wirft der Validator eine Ausnahme,
+    // steht sie in „fehler" (Konsole + Meldung, Speichern gesperrt — Audit G6).
     function pflichtgruppenBefunde() {
         const V = global.AhbValidator || (typeof AhbValidator !== 'undefined' ? AhbValidator : null);
         const aus = $('edifactOutput');
-        if (!V || !aus || !aus.value) return [];
+        if (!V || !aus || !aus.value) return { befunde: [], fehler: null };
         try {
             const stand = standAktuell();
             const ctx = {
@@ -1011,9 +1075,12 @@
                 bedingungen: global.EdiBedingungen || {},
             };
             const res = V.validiere(V.parse(aus.value), ctx);
-            return (res.fehlendeMuss || []).filter(m => /Segmentgruppe SG\d+ fehlt vollständig/.test(m));
+            return { befunde: (res.fehlendeMuss || []).filter(m => /Segmentgruppe SG\d+ fehlt vollständig/.test(m)),
+                     fehler: null };
         } catch (e) {
-            return [];
+            if (typeof console !== 'undefined' && console.error)
+                console.error('[EdiGen] Pflichtgruppen-Abgleich fehlgeschlagen:', e);
+            return { befunde: [], fehler: (e && e.message) || String(e) };
         }
     }
 
@@ -1088,8 +1155,12 @@
             if (!feldAktiv(f)) return;                    // ausgeblendet: neutral
             const wert = String(el.value || '').trim();
             // Pflicht: Muss ohne Abhängigkeit, oder Muss(-bedingt) mit erfüllter Bedingung.
-            const pflicht = f.typ === 'mpid' || (/^Muss/.test(f.regel.status || '')
+            let pflicht = f.typ === 'mpid' || (/^Muss/.test(f.regel.status || '')
                 && (!f.regel.abhaengig || feldAktiv(f)) && (f.regel.status === 'Muss' || f.regel.abhaengig));
+            if (pflicht && f.plzLandFeld) {
+                const land = String(($(f.plzLandFeld) || {}).value || '').trim().toUpperCase();
+                pflicht = !!land && ohnePlz().indexOf(land) < 0;
+            }
             if (!wert) {
                 if (pflicht) {
                     el.classList.add('feld-fehler');
@@ -1257,6 +1328,9 @@
     global.EdiUtilmdMaske = {
         mpVorschlaege: () => (Z && Z.mpVorschlag) ? Z.mpVorschlag : null,
         speicherFrei: () => speicherFrei,
+        // Für Tests: welche Felder bedienen welches Datenelement (Instanz-Pfad + Index)
+        feldListe: () => Z.felder.map(f => ({ domId: f.domId, pfad: f.e ? f.e.pfad : null, k: f.k,
+            wdh2: !!f.wdh2, pflichtgruppe: !!f.pflichtgruppe })),
     };
 
     if (typeof document !== 'undefined') {

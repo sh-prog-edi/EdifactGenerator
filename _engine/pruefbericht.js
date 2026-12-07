@@ -36,6 +36,11 @@
                 "Stufe", "Segment-Nr.", "Segment", "Befund"];
     var feld = function (v) {
       v = String(v == null ? "" : v);
+      // Schutz vor Formel-Injection (OWASP „CSV Injection"): Segmente und Befundtexte
+      // stammen aus fremden Dateien. Beginnt ein Wert mit = + - @ oder Tab/CR, wertet
+      // Excel ihn als Formel (z. B. =HYPERLINK(...)) — ein vorangestelltes Apostroph
+      // macht ihn zu Text (Audit W6, 07.12.2026).
+      if (/^[=+\-@\t\r]/.test(v)) v = "'" + v;
       return /[";\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
     };
     var z = zeilen(berichte, befundListe).map(function (r) {

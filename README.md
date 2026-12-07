@@ -73,7 +73,7 @@ GitHub-Action („Formatwache") hält sie bei Fehlerkorrekturen des BDEW automat
 
 ## Aktueller Stand
 
-**Stand: 06.12.2026 · Version 0.10.0-beta · Testphase**
+**Stand: 07.12.2026 · Version 0.11.0-beta · Testphase**
 
 | Formatstand | gültig | Stand der Daten |
 |---|---|---|
@@ -93,7 +93,7 @@ GitHub-Action („Formatwache") hält sie bei Fehlerkorrekturen des BDEW automat
 Prüf-ID-Formularen** (UTILMD Strom 187/189, UTILMD Gas 88/89). Der Validator deckt
 dieselben Formatstände über die zentrale Registry ab (`_engine/daten/validator-registry.js`).
 
-- **Regression grün**: 47 Läufe (`npm run regression`) — alle Prüf-IDs erzeugen fehlerfrei,
+- **Regression grün**: 51 Läufe (`npm run regression`) — alle Prüf-IDs erzeugen fehlerfrei,
   Golden-Snapshots unverändert, Abgleich gegen AHB, MIG, EBD und Prozess-Meta ohne Befund,
   Node- und Browser-Tests (Playwright).
 - **Formatwache in Betrieb** seit Dezember 2026: täglich per externem Auslöser plus zwei
@@ -103,16 +103,20 @@ dieselben Formatstände über die zentrale Registry ab (`_engine/daten/validator
   Prüfung der Tagesgrenzen UB1–UB3 auch in Alternativ-Ausdrücken, Zuordnung der Segmente
   zu ihrer SEQ-Gruppe (Validator und Generator), feste Befundkennungen und
   Prüfbericht-Export, EBD-Codelisten (S_/G_) automatisch aus der DOCX, Codelisten und
-  Allgemeine Festlegungen unter Beobachtung der Formatwache, APERAK je Formatstand.
+  Allgemeine Festlegungen unter Beobachtung der Formatwache, APERAK je Formatstand,
+  EBD-Prüfschritte auch für E_0406/E_0407, Regeln zur Übertragungsdatei (EG-R19–R21),
+  ganz fehlende Pflicht-Segmentgruppen (EG-A11, je Vorgang) mit Eingabefeldern und
+  Speichersperre in den UTILMD-Masken, PLZ-Pflicht nach Ländercode [268].
+  Vor Version 0.11.0-beta lief ein unabhängiges Audit; seine Befunde sind behoben.
 
 Offene Punkte stehen in [`docs/OFFENE_ASPEKTE.md`](docs/OFFENE_ASPEKTE.md) — u. a. die
 Prüfung gegen echte Marktnachrichten (Referenz), ein Marktpartner-Verzeichnis
 (MP-ID → Marktrolle) und ein BO4E-Export. Wer neu einsteigt, beginnt mit
 [`docs/UEBERGABE.md`](docs/UEBERGABE.md).
 
-> Bekannte Grenze: Muss-Segmente optionaler Untergruppen werden nur innerhalb tatsächlich
-> verwendeter Gruppen geprüft (keine Ketten-Aktivierung). Bedingungen, die an der
-> Marktrolle eines Partners hängen (z. B. IFTSTA 21010), bleiben offen, bis ein
+> Bekannte Grenzen: Ganz fehlende Pflichtgruppen mit Bedingung („Muss [n]") werden nur
+> gemeldet, wenn die Bedingung sicher erfüllt ist. Bedingungen, die an der Marktrolle
+> eines Partners hängen (z. B. IFTSTA 21010), bleiben offen, bis ein
 > Marktpartner-Verzeichnis vorliegt.
 
 ## Stand der GitHub-Workflows abfragen
@@ -262,7 +266,7 @@ Golden-Ziele plus sämtliche Testskripte:
 ```bash
 npm install            # einmalig: Playwright (Version passend zum Browser gepinnt)
 npm run smoke          # Node-Kern ohne Browser (< 1 Minute)
-npm run regression     # volle Regression: 47 Läufe, rund 8 Minuten
+npm run regression     # volle Regression: 51 Läufe, rund 15 Minuten
 npm run golden:update  # Golden-Snapshots NEU einfrieren — nur bei GEWOLLTER Änderung
 npm run paket          # Paketprüfung: nichts im Repo, was nicht hineingehört
 npm run referenz       # echte (lokale) Referenznachrichten prüfen, siehe docs/REFERENZNACHRICHTEN.md

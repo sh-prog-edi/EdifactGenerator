@@ -389,15 +389,27 @@ async function starteMehrfach(einheiten, gesamtText){
   $('panelAntwort').style.display = 'none';
   const ergebnisse = [];
   for (const eh of einheiten) ergebnisse.push(await pruefeEinText(eh.text));
-  const gesamtFehler = ergebnisse.reduce((n, r) => n + (r.res ? r.res.zusammenfassung.fehler : 1), 0);
+  // Regeln zur ganzen Übertragungsdatei (UNG/UNE, gemischte Typen, mehrere UTILMD) —
+  // die Einzelprüfung sieht nur die jeweilige Nachricht. Sie zählen in der Ampel mit
+  // (Audit W3: vorher „alle Nachrichten fehlerfrei" neben dem roten EG-R21-Kasten).
+  let dateiMeld = [];
+  try { dateiMeld = AhbValidator.dateiBefunde(AhbValidator.parse(gesamtText || '')); }
+  catch (ex){ console.error('[EdiGen] Dateibefunde nicht ermittelbar:', ex); }
+  const nachrichtenFehler = ergebnisse.reduce((n, r) => n + (r.res ? r.res.zusammenfassung.fehler : 1), 0);
+  const gesamtFehler = nachrichtenFehler + dateiMeld.length;
   const typen = [...new Set(ergebnisse.map(r => r.det && r.det.typ).filter(Boolean))];
   $('erkennung').innerHTML =
     `<dt>Übertragungsdatei</dt><dd>${einheiten.length} Nachrichten/Vorgänge${typen.length ? ' (' + esc(typen.join(', ')) + ')' : ''}</dd>` +
     `<dt>Prüfweise</dt><dd>jede Nachricht wird gegen ihre eigene Prüf-ID geprüft</dd>`;
   $('panelErgebnis').style.display = '';
-  $('ampel').innerHTML = gesamtFehler
-    ? `<span class="badge rot">${gesamtFehler} Fehler in ${einheiten.length} Nachrichten</span>`
-    : `<span class="badge ok">alle ${einheiten.length} Nachrichten fehlerfrei</span>`;
+  const dateiText = dateiMeld.length
+    ? `${dateiMeld.length} Fehler in der Übertragungsdatei` : '';
+  $('ampel').innerHTML = !gesamtFehler
+    ? `<span class="badge ok">alle ${einheiten.length} Nachrichten fehlerfrei</span>`
+    : !nachrichtenFehler
+      ? `<span class="badge rot">${dateiText} (die ${einheiten.length} Nachrichten selbst sind fehlerfrei)</span>`
+      : `<span class="badge rot">${nachrichtenFehler} Fehler in ${einheiten.length} Nachrichten` +
+        `${dateiText ? ' + ' + dateiText : ''}</span>`;
   let out = '';
   befundBloecke = [];
   letzteBerichte = ergebnisse.map((r, i) => ({
@@ -442,15 +454,12 @@ async function starteMehrfach(einheiten, gesamtText){
       `</div>`
     : '';
   let cnBox = '';
-  try { cnBox = codenummernBoxHtml(AhbValidator.parse(gesamtText || '')); } catch (ex){}
-  // Regeln zur ganzen Übertragungsdatei (UNG/UNE, gemischte Typen, mehrere UTILMD) —
-  // die Einzelprüfung sieht nur die jeweilige Nachricht.
-  try {
-    const dateiMeld = AhbValidator.dateiBefunde(AhbValidator.parse(gesamtText || ''));
-    cnBox = dateiMeld.map(m => `<div class="globalbox rot">${bidHtml(m)}${esc(m)}</div>`).join('') + cnBox;
-    if (dateiMeld.length) letzteBerichte.unshift({ label: 'Übertragungsdatei', format: '', pruefi: '', stand: '',
-      res: { global: { meldungen: dateiMeld, hinweise: [] }, zeilen: [], fehlendeMuss: [], bedingteMuss: [] } });
-  } catch (ex){}
+  try { cnBox = codenummernBoxHtml(AhbValidator.parse(gesamtText || '')); }
+  catch (ex){ console.error('[EdiGen] Codenummern-Box nicht erstellbar:', ex); }
+  // Dateibefunde (oben ermittelt) über den Nachrichtenblöcken anzeigen
+  cnBox = dateiMeld.map(m => `<div class="globalbox rot">${bidHtml(m)}${esc(m)}</div>`).join('') + cnBox;
+  if (dateiMeld.length) letzteBerichte.unshift({ label: 'Übertragungsdatei', format: '', pruefi: '', stand: '',
+    res: { global: { meldungen: dateiMeld, hinweise: [] }, zeilen: [], fehlendeMuss: [], bedingteMuss: [] } });
   $('segmentListe').innerHTML = out;
   $('werkzeugLeiste').innerHTML = werkzeugHtml(befundNav + exportHtml());
   $('globalMeldungen').innerHTML = cnBox;

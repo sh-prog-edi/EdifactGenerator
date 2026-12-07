@@ -311,15 +311,21 @@
     return m ? m[1] : null;
   }
 
-  function pruefeUb(ub, v) {
+  // sparte (optional, nur für UB3): „Strom" | „Gas" — die Sparte des Empfängers. Ist
+  // sie bekannt, gilt nur deren Tagesgrenze; sonst beide (Audit G5, 07.12.2026).
+  function pruefeUb(ub, v, sparte) {
     const z = deutscheZeit(v);
-    if (!z || UB_GRENZEN[ub].indexOf(z.lokal) >= 0) return null;
-    const soll = UB_GRENZEN[ub].map(h => {
+    const grenzen = ub === "3" && sparte === "Strom" ? ["0000"]
+                  : ub === "3" && sparte === "Gas" ? ["0600"] : UB_GRENZEN[ub];
+    if (!z || grenzen.indexOf(z.lokal) >= 0) return null;
+    const soll = grenzen.map(h => {
       const utc = (parseInt(h.slice(0, 2), 10) - (z.mesz ? 2 : 1) + 24) % 24;
       return String(utc).padStart(2, "0") + "00";
     });
     const art = { "1": "Strom-Tagesbeginn 00:00 Uhr", "2": "Gas-Tagesbeginn 06:00 Uhr",
-                  "3": "Tagesbeginn 00:00 (Strom) bzw. 06:00 Uhr (Gas)" }[ub];
+                  "3": sparte === "Strom" ? "Strom-Tagesbeginn 00:00 Uhr (Empfänger Sparte Strom)"
+                     : sparte === "Gas" ? "Gas-Tagesbeginn 06:00 Uhr (Empfänger Sparte Gas)"
+                     : "Tagesbeginn 00:00 (Strom) bzw. 06:00 Uhr (Gas)" }[ub];
     return `Zeitpunkt muss der ${art} deutscher Zeit sein [UB${ub}] — in UTC an der Stelle HHMM `
       + `${soll.join(" bzw. ")} (${z.mesz ? "MESZ" : "MEZ"}), angegeben ist ${v.slice(8, 12)} `
       + `(= ${z.lokal.slice(0, 2)}:${z.lokal.slice(2)} Uhr deutscher Zeit)`;
@@ -485,6 +491,10 @@
     const iUNB = segs.findIndex(s => s.tag === "UNB");
     const iUNZ = segs.findIndex(s => s.tag === "UNZ");
     let unbRef = "", mpAbs = "", mpEmp = "";
+    // Sparte des Empfängers für [UB3] („Tagesgrenze nach Sparte des Empfängers"):
+    // Codevergabestelle im UNB (500 BDEW → Strom, 502 DVGW → Gas); ersatzweise
+    // NAD+MR DE3055 (293 → Strom, 332 → Gas). Sonst unbekannt.
+    let sparteEmpfaenger = null;
     if (parsed.una && af && parsed.una !== af.zeichensatz.una)
       global_.hinweise.push(`UNA weicht vom Standard "${af.zeichensatz.una}" ab: "${parsed.una}"`);
     if (iUNB >= 0) {
@@ -493,6 +503,7 @@
       if (af && (syntax !== af.zeichensatz.syntaxKennung || sver !== af.zeichensatz.syntaxVersion))
         F(iUNB, `UNB DE0001/0002: erwartet ${af.zeichensatz.syntaxKennung}:${af.zeichensatz.syntaxVersion}, gefunden ${syntax}:${sver}`);
       mpAbs = wert(unb, 1, 0); mpEmp = wert(unb, 2, 0);
+      sparteEmpfaenger = { "500": "Strom", "502": "Gas" }[wert(unb, 2, 1)] || null;
       for (const [wer, mp, el] of [["Absender", mpAbs, 1], ["Empfänger", mpEmp, 2]]) {
         if (!/^\d{13}$/.test(mp)) F(iUNB, `MP-ID ${wer} "${mp}": MP-IDs sind 13-stellig numerisch (Allg. Festlegungen Kap. 2.13).`);
         else if (mp.startsWith("4") && ctx.gs1Pruefziffer && ctx.gs1Pruefziffer(mp.slice(0, 12)) !== mp[12])
@@ -527,6 +538,10 @@
     if (start >= 0) { global_.meldungen.push("UNH ohne abschließendes UNT."); nachrichten.push([start, segs.length - 1]); }
     dateiBefunde(parsed).forEach(m => global_.meldungen.push(m));
 
+    if (!sparteEmpfaenger) {
+      const nadMr = segs.find(s => s.tag === "NAD" && wert(s, 0, 0) === "MR");
+      sparteEmpfaenger = nadMr ? ({ "293": "Strom", "332": "Gas" }[wert(nadMr, 1, 2)] || null) : null;
+    }
     const fehlendeMuss = [];
     const bedingteMuss = [];
     for (const [a, b] of nachrichten) {
@@ -802,6 +817,10 @@
 
       const instanzen = ctx.meta.instanzen;
       const matchZahl = new Array(instanzen.length).fill(0);
+      // Vorgang je Treffer (UTILMD: jedes SG4 IDE beginnt einen Vorgang; 0 = Kopf).
+      // Die Ketten-Aktivierung wertet damit je Vorgang aus (Audit G4, 07.12.2026).
+      const matchVorgang = instanzen.map(() => new Set());
+      let vorgangNr = 0;
       let cursor = 0;
       // SEQ-Block (UTILMD: SG8 SEQ mit den Untergruppen SG9/SG10). Die Instanzen der
       // Formularstruktur stehen in AHB-Reihenfolge: Auf eine SG8-SEQ folgen ihre
@@ -839,9 +858,13 @@
         }
         return n;
       }
+      // SEQ-gebunden: die Nicht-SEQ-Segmente der SG8 (RFF, PIA …) und die SG9/SG10 —
+      // sie gehören zu der SEQ, unter der sie stehen.
+      const seqGebunden = k => SEQ_KINDER[instanzen[k].sg]
+        || (instanzen[k].sg === "SG8" && instanzen[k].seg !== "SEQ");
       function instKandidaten(seg) {
         const q = qualWert(seg);
-        const alle = [];
+        let alle = [];
         instanzen.forEach((inst, idx) => {
           if (inst.seg !== seg.tag) return;
           const qde = QUAL_DE[seg.tag];
@@ -853,7 +876,16 @@
           alle.push(idx);
         });
         ausserhalbBlock = false;
-        if (seqBlock && alle.length && alle.every(k => SEQ_KINDER[instanzen[k].sg])) {
+        // Gemischte Kandidaten (z. B. RFF+Z19 als SG8-Segment unter SEQ+Z03 UND als
+        // SG12-Segment unter NAD+Z03): SEQ-gebundene Instanzen einer ANDEREN SEQ
+        // scheiden aus. Sonst hielt ein verwaistes SG12-RFF den Block der fehlenden
+        // SEQ+Z03 für vorhanden und es folgten Meldungen zu deren SG10-Gruppen
+        // (Audit W4, 07.12.2026).
+        if (seqBlock && alle.some(seqGebunden) && !alle.every(seqGebunden)) {
+          const rest = alle.filter(k => !seqGebunden(k) || (k > seqBlock.start && k < seqBlock.ende));
+          if (rest.length) alle = rest;
+        }
+        if (seqBlock && alle.length && alle.every(seqGebunden)) {
           const imBlock = alle.filter(k => k > seqBlock.start && k < seqBlock.ende);
           // Außerhalb des Blocks, wenn im Block keine Instanz passt — weder dem Ort
           // nach noch (bei mehreren Kandidaten) widerspruchsfrei in den Codes, während
@@ -953,6 +985,8 @@
         cursor = idx;
         matchZahl[idx]++;
         const inst = instanzen[idx];
+        if (inst.seg === "IDE" && inst.sg === "SG4") vorgangNr++;
+        matchVorgang[idx].add(vorgangNr);
         if (inst.seg === "SEQ" && inst.sg === "SG8") seqBlock = seqBlockAb(idx, seg);
         else if (inst.sg !== "SG8" && !SEQ_KINDER[inst.sg]) seqBlock = null;
 
@@ -993,6 +1027,17 @@
         // auf STS beschränkt: „IDE+24'" ohne Vorgangsnummer (DE7402) oder ein
         // NAD+MS ohne MP-ID (DE3039) rutschten grün durch (belegt an PID 55658).
         const deUnbedingt = e => /^[XxM]$/.test(String(e == null ? "" : e).trim());
+        // Postleitzahl „M [268]": Pflicht, wenn das Land laut Codeliste der europäischen
+        // Ländercodes eine PLZ führt (Spalte „PLZ vorhanden") — maschinell entscheidbar
+        // (Audit G3, 07.12.2026). Nur wenn die Anschrift (Ort oder Land) angegeben ist.
+        if (seg.tag === "NAD") {
+          const plzDe = inst.des.find(d => d.de === "3251" && /^M\s*\[268\]/.test(String(d.expr || "").trim()));
+          const land = deWert(seg, "3207"), ort = deWert(seg, "3164");
+          const ohne = (cl.laendercodes && cl.laendercodes.ohnePlz) || ["MD", "ME", "MK"];
+          if (plzDe && (land || ort) && !deWert(seg, "3251") && ohne.indexOf(land || "DE") < 0)
+            F(i, `NAD+${qualWert(seg) || ""}: Pflichtangabe DE3251 (Postleitzahl) fehlt (Prüf-ID ${ctx.pruefi}) — `
+               + `[268] Das Land ${land || "(ohne Angabe)"} führt laut Codeliste der europäischen Ländercodes eine PLZ.`);
+        }
         for (const deE of inst.des) {
           const posPaar = deE.pos != null ? [deE.pos, deE.sub || 0]
                                           : (DECODER[seg.tag] || {})[deE.de];
@@ -1042,6 +1087,18 @@
           F(i, `${seg.tag}${qualWert(seg) ? "+" + qualWert(seg) : ""}: Pflichtangabe DE${deE.de}${wo} fehlt `
              + `(Prüf-ID ${ctx.pruefi}) — ${erwartet}${bezug ? " → Bezug: " + bezug : ""}.`);
         }
+        // „Vor- und Nachkommastellen des Zählwerks": zwei DE7110 im C889 (MIG S2.2
+        // 0520/00297, G1.2 0520/00115: „CAV+:::8:3"). Der Decoder kennt nur das erste
+        // DE7110, daher hier eigens geprüft (Audit W5, 07.12.2026).
+        if (seg.tag === "CAV" && /Vor- und Nachkommastellen/.test(inst.section || "")) {
+          const c889 = seg.elemente[0] || [];
+          const vk = String(c889[3] || "").trim(), nk = String(c889[4] || "").trim();
+          if (!vk || !nk)
+            F(i, `CAV: Pflichtangabe DE7110 (${!vk ? "Vorkommastellen, 1." : "Nachkommastellen, 2."} Merkmalswert) fehlt `
+               + `(Prüf-ID ${ctx.pruefi}) — erwartet: zwei Zahlen, z. B. CAV+:::8:3.`);
+          else if (!/^\d+$/.test(vk) || !/^\d+$/.test(nk))
+            F(i, `DE7110 "${vk}:${nk}": Vor- und Nachkommastellen müssen Zahlen sein (MIG n..35), z. B. CAV+:::8:3.`);
+        }
         // DTM-Wertformat gegen Formatcode (2379)
         if (seg.tag === "DTM") {
           const fmt = deWert(seg, "2379"), v = deWert(seg, "2380");
@@ -1052,7 +1109,7 @@
           else if (fmt === "303" && v) {
             const deV = (inst.des || []).find(d => d.de === "2380");
             const ub = deV ? ubNummer(deV.expr) : null;
-            const fehler = ub ? pruefeUb(ub, v) : null;
+            const fehler = ub ? pruefeUb(ub, v, sparteEmpfaenger) : null;
             // Verletzt der Wert die Tagesgrenze, entscheidet der ganze Ausdruck: Ist er
             // damit sicher nicht erfüllt (Kleene „falsch"), ist das ein Fehler. Bleibt er
             // offen, weil eine Alternative von nicht auswertbaren Bedingungen abhängt
@@ -1146,10 +1203,20 @@
       // Hinweis: Kind-Gruppen optionaler Gruppen (z.B. SG41-PCD unter SG39-ALC)
       // werden nur geprüft, wenn in ihrem Block selbst Segmente vorliegen -
       // die AHB-Extraktion enthält keine Gruppenhierarchie/Gruppenstatus.
+      // Signatur einer Instanz für „gleichwertige Variante bereits vorhanden": Segment,
+      // Codes am Qualifier-DE und zusätzlich jedes weitere DE mit genau einem festen
+      // Code. Ohne Letzteres hatten alle SG10-CCI, die ihren Code in DE7037 statt
+      // DE7059 führen (CCI+++E13, CCI+++Z28 …), dieselbe Signatur „CCI|" — ein einziges
+      // vorhandenes CCI galt dann für alle als „bedient", fehlende Pflichtgruppen
+      // blieben stumm (Audit W2, 07.12.2026).
       const signatur = inst => {
         const qde = QUAL_DE[inst.seg];
         const deE = qde ? inst.des.find(d => d.de === qde) : null;
-        return inst.seg + "|" + (deE ? echteCodes(deE).join(",") : "");
+        const fest = inst.des
+          .filter(d => d !== deE)
+          .map(d => { const c = echteCodes(d); return c.length === 1 ? d.de + "=" + c[0] : ""; })
+          .filter(Boolean);
+        return inst.seg + "|" + (deE ? echteCodes(deE).join(",") : "") + (fest.length ? "|" + fest.join(";") : "");
       };
       const bediente = new Set();
       instanzen.forEach((inst, idx) => { if (matchZahl[idx]) bediente.add(signatur(inst)); });
@@ -1184,7 +1251,7 @@
         return null;
       }
       function ubBlatt(blatt, seg, v, i) {
-        if (blatt.ub) return !pruefeUb(blatt.ub, v);
+        if (blatt.ub) return !pruefeUb(blatt.ub, v, sparteEmpfaenger);
         const bd = (ctx.bedingungen || {})[blatt.c] || {};
         const txt = String(bd.text || "").replace(/\s+/g, " ");
         if (bd.art === "hinweis" || /^Hinweis\b/.test(txt)) return true;
@@ -1469,7 +1536,19 @@
       //                      nicht entscheidbar (null) bleibt bewusst stumm, damit
       //                      optionale Zweige keine Warnflut auslösen.
       const gruppenEbene = (mig && mig.gruppen) || {};
-      if (Object.keys(gruppenEbene).length && gruppenStatusBekannt) {
+      // Mehrere Vorgänge (UTILMD, mehrere SG4 IDE): je Vorgang getrennt auswerten —
+      // sonst „erfüllte" Vorgang 1 die Pflichtgruppen von Vorgang 2 (Audit G4). Der
+      // Kopf (Vorgang 0) gilt für alle Vorgänge als vorhanden.
+      const vorgaenge = vorgangNr;
+      const ersteIde = instanzen.findIndex(x => x.seg === "IDE" && x.sg === "SG4");
+      const kettenLaeufe = vorgaenge > 1 && ersteIde >= 0
+        ? Array.from({ length: vorgaenge }, (_, n) => n + 1) : [null];
+      if (Object.keys(gruppenEbene).length && gruppenStatusBekannt) kettenLaeufe.forEach(vNr => {
+        const getroffen = idx => vNr === null ? matchZahl[idx] > 0
+          : (matchVorgang[idx].has(vNr) || matchVorgang[idx].has(0));
+        const aktiv = new Set(), bedient = new Set();
+        instanzen.forEach((inst, idx) => { if (getroffen(idx)) { aktiv.add(blockVon[idx]); bedient.add(signatur(inst)); } });
+        const zusatz = vNr === null ? "" : ` (Vorgang ${vNr})`;
         const stapel = [];
         let letzterBlock = -2;
         instanzen.forEach((inst, idx) => {
@@ -1482,10 +1561,11 @@
           const eltern = ebene === 1 ? -1 : stapel[ebene - 1];
           if (!inst.sgExpr) return;                  // Fortsetzung, kein Gruppenstart
           stapel[ebene] = blk; stapel.length = ebene + 1;
+          if (vNr !== null && idx < ersteIde) return; // Kopfgruppen: nur einmal (global) prüfen
           if (eltern === undefined) return;          // Elternteil unbekannt
-          if (eltern !== -1 && !aktiveBloecke.has(eltern)) return;
-          if (aktiveBloecke.has(blk)) return;        // Gruppe ist vorhanden
-          if (bediente.has(signatur(inst))) return;  // gleichwertige Variante vorhanden
+          if (eltern !== -1 && !aktiv.has(eltern)) return;
+          if (aktiv.has(blk)) return;                // Gruppe ist vorhanden
+          if (bedient.has(signatur(inst))) return;   // gleichwertige Variante vorhanden
           if (schalterErfuellt(inst) === false) return;
           // Pflicht der Gruppe UND ihres eröffnenden Segments: Im AHB kann der
           // Gruppenstatus „Muss" lauten, das Segment selbst aber bedingt sein — so
@@ -1501,19 +1581,19 @@
           const label = `${inst.seg}${ec.length === 1 ? "+" + ec[0] : ""}` +
             `${inst.section ? " (" + inst.section + ")" : ""}`;
           if (klasse === "hart")
-            fehlendeMuss.push(`${label} — die Segmentgruppe ${inst.sg} fehlt vollständig (AHB: Muss)`);
+            fehlendeMuss.push(`${label}${zusatz} — die Segmentgruppe ${inst.sg} fehlt vollständig (AHB: Muss)`);
           else {
             const ergG = kG === "hart" ? true : bedingungErfuellt(inst.sgExpr);
             const ergS = kS === "hart" ? true : bedingungErfuellt(inst.expr);
             if (ergG === true && ergS === true) {
               const ausdruck = [kG === "bedingt" ? inst.sgExpr : "", kS === "bedingt" ? inst.expr : ""]
                 .filter(Boolean).join("; ");
-              fehlendeMuss.push(`${label} — die Segmentgruppe ${inst.sg} fehlt vollständig, ` +
+              fehlendeMuss.push(`${label}${zusatz} — die Segmentgruppe ${inst.sg} fehlt vollständig, ` +
                 `Bedingung erfüllt (${ausdruck})`);
             }
           }
         });
-      }
+      });
     }
 
     // ---- Ergebnis ----------------------------------------------------------
