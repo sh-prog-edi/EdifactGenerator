@@ -10,6 +10,13 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
+// Feste Zeitzone für alle Harness-Läufe. Die Engine rechnet Ortszeit (im Browser:
+// deutsche Zeit) in UTC um; die Golden-Snapshots sind unter UTC erzeugt (wie in der
+// CI). Ohne diese Festlegung wich auf einem Rechner in deutscher Zeitzone jede
+// Nachricht ab (DTM+137 0800 statt 0600, Lauf vom 07.12.2026 unter Windows).
+// Node übernimmt eine zur Laufzeit gesetzte TZ für alle folgenden Datumsberechnungen.
+process.env.TZ = 'UTC';
+
 // Minimaler DOM-Shim (identisch zum bisherigen Testaufbau).
 class El {
     constructor(t){ this.tagName=t; this._html=''; this.value=''; this.checked=false;

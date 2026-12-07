@@ -31,6 +31,8 @@ Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschron
     Konsolenausgabe); validator.html protokolliert Ausnahmen.
   - **G7** README, OFFENE_ASPEKTE (neu: H BO4E), Version 0.11.0-beta (`version.js`, `package.json`).
   Golden-Nachrichten der UTILMD-Ziele aktualisiert (nur verwaiste Gruppensegmente entfallen).
+  Nachtrag: Die Test-Harness legt die Zeitzone fest (UTC wie die Golden-Snapshots und die CI).
+  Unter Windows in deutscher Zeitzone wich sonst jede Golden-Nachricht ab (DTM+137).
 
 
 - **06.12.2026** – **Generatorseiten gegen fehlende Pflichtsegmente geprüft.** Alle Prüf-IDs
