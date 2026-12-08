@@ -2,7 +2,8 @@
 
 Stand: 08.12.2026 · Grundlage: unabhängiges Sicherheitsaudit vom 07.12.2026
 ([Bericht](SICHERHEITSAUDIT_20261207.md), Stand des Codes `248e039`) und Nachaudit vom
-08.12.2026 (Stand `0d1bee2`; der Bericht wird nach Abschluss aller Befunde veröffentlicht).
+08.12.2026 (Stand `0d1bee2`) sowie drittes Audit vom 08.12.2026 (Stand `5027758`). Die Berichte
+der Nachaudits werden nach Abschluss aller Befunde veröffentlicht.
 
 Gesamtbewertung des Audits: **niedrig bis mittel**, kein kritischer oder hoher Befund. Der
 wichtigste Angriffsweg — eine präparierte EDIFACT-, CONTRL- oder APERAK-Datei eines
@@ -37,10 +38,28 @@ Gesamtbewertung: **niedrig, ein Punkt mittel**. SEC-01, 03, 04, 06, 08, 09, 10, 
 | NSEC-03 | Attribut in der Bedingungshilfe unkodiert | behoben | Art nur aus fester Liste (`hasOwnProperty`), sonst „sonstige“; Test `scripts/test_daten_escaping.js` |
 | NSEC-04 | Umbau-Grenze mit leeren Segmenten umgehbar | behoben | Segmente zählen mit; Test `scripts/test_sicherheit_seiten.js` |
 | NSEC-05 | `#antwort=`-Felder ohne Formatprüfung | behoben | MP-IDs per Link nur als 13 Ziffern; CONTRL, APERAK und Engine weisen MP-IDs ohne 13 Ziffern ab; Test `scripts/test_sicherheit_seiten.js` |
-| NSEC-06 | Lücken in den Sicherheitstests | behoben (bis auf PR-Lauf) | `test_daten_escaping.js` vergiftet alle Text-Werte aller 104 Datendateien, prüft Validator mit allen UTILMD-Golden und die Bedingungshilfe; Gegenproben (Kodierung zurückgedreht) schlagen an. Wächter-Test `test_formatwache_waechter.js`. Offen: Browser-Sicherheitstests laufen nur in der vollen Regression, nicht bei PRs |
+| NSEC-06 | Lücken in den Sicherheitstests | behoben (bis auf PR-Lauf) | `test_daten_escaping.js` vergiftet alle längeren Text-Werte (≥ 8 Zeichen mit Leerzeichen) aller Datendateien, prüft Validator mit allen UTILMD-Golden und die Bedingungshilfe; Gegenproben (Kodierung zurückgedreht) schlagen an. Wächter-Test `test_formatwache_waechter.js`. Offen: Browser-Sicherheitstests laufen nur in der vollen Regression, nicht bei PRs |
 | NSEC-07 | `vorschlagen` ohne `persist-credentials: false` | behoben (`1ceed01`) | |
 | NSEC-08 | `quellen.lock.json` ungeprüft | behoben | `mako_wache.py`: Ordner, Dateiname, fileId, sha256 je Eintrag geprüft, Ablageorte aus Plattformdaten ebenso; Downloads höchstens 200 MB |
 | NSEC-09 | Doku/Hygiene | teilweise | diese Übersicht aktualisiert |
+
+## Drittes Audit (08.12.2026)
+
+Gesamtbewertung: **niedrig bis mittel**, kein kritischer oder hoher Befund. Der Strukturwächter
+hält gegen eingeschleusten Code (Abgleich mit einem echten JS-Parser über alle Datendateien,
+Fuzzing ohne Treffer).
+
+| Kennung | Befund | Stand | Umsetzung / Test |
+|---|---|---|---|
+| ASEC-01 | Oktal-Escapes (`\74` = „<“) umgingen die Wächter | behoben | Wächter lassen in Daten-Strings nur JSON-Escapes zu, Dekodierung über `JSON.parse`; Test `test_formatwache_waechter.js` (Oktal-, `\0`-, `\8`-Fälle, auch in einfachen Anführungszeichen) |
+| ASEC-02 | Weitere unkodierte Ausgaben von Datenwerten | offen | |
+| ASEC-03 | Golden-Signal aus dem Patch, Auto-Merge | offen (**Workflow: Steffen**) | |
+| ASEC-04 | Lock-Eintrag mit hoher fileId macht die Wache blind | behoben | Strukturwächter: Lock nur um neue Einträge mit fileId knapp über dem Höchstwert erweiterbar; `mako_wache.py pruefen` bricht ab, wenn das Lock fileIds über der Plattform enthält; Test wie oben und `--selbsttest` |
+| ASEC-05 | PR-Beschreibung aus dem unvertrauenswürdigen Job | offen (**Workflow: Steffen**) | |
+| ASEC-06 | Quadratische reguläre Ausdrücke (Validator, Ablehnungs-Abgleich) | offen | |
+| ASEC-07 | Testlücken | teilweise | Oktal-Fälle, Positivprobe für den Datenwächter, Lock-Fälle; `mako_wache.py --selbsttest` in der Regression (`test_mako_wache.js`) |
+| ASEC-08 | Self-XSS im Produktpaket | offen | |
+| ASEC-09 | Hygiene | offen | |
 
 ## Einstellungen auf GitHub (nur durch den Repository-Inhaber)
 

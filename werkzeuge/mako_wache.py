@@ -432,9 +432,23 @@ def github_output(**werte: str) -> None:
                 f.write(f"{k}={v}\n")
 
 
+def pruefe_lock_gegen_plattform(lock: dict, docs: dict[int, "Dokument"]) -> list[int]:
+    """fileIds im Lock, die über der höchsten fileId der Plattform liegen (Sicherheitsaudit 3,
+    ASEC-04): Ein solcher Eintrag hebt die Sperrgrenze an und macht die Wache blind."""
+    if not docs:
+        return []
+    grenze = max(docs)
+    return sorted({e["fileId"] for e in lock["dateien"] if e["fileId"] > grenze})
+
+
 def cmd_pruefen(_: argparse.Namespace) -> int:
     lock = lies_lock()
-    befund = einordnen(lock, plattform())
+    docs = plattform()
+    zu_hoch = pruefe_lock_gegen_plattform(lock, docs)
+    if zu_hoch:
+        sys.exit(f"ABBRUCH: quellen.lock.json enthält fileIds über der höchsten der Plattform "
+                 f"({max(docs)}): {zu_hoch[:5]} — Lock prüfen.")
+    befund = einordnen(lock, docs)
     AUSGABE.mkdir(parents=True, exist_ok=True)
     (AUSGABE / "befund.json").write_text(json.dumps(befund, ensure_ascii=False, indent=1), encoding="utf-8")
     (AUSGABE / "befund.md").write_text(bericht_md(befund), encoding="utf-8")
@@ -709,6 +723,29 @@ def selbsttest() -> int:
         fehler += 1
     if neu[12370].formatstaende({"FV2604", "FV2610"}) != ["FV2610"]:
         print("FEHLER Formatstand der Korrektur")
+        fehler += 1
+    # Lock-Prüfung (NSEC-08, ASEC-04)
+    gut = {"ordner": f"{SPIEGEL_REL}/FV2610", "datei": "AHB_UTILMD_S2.2_x_12362.docx", "fileId": 12362,
+           "sha256": "0" * 64}
+    lock_faelle = [
+        ({**gut}, True),
+        ({**gut, "uebernommen": "2026-12-08"}, True),
+        ({**gut, "datei": "../../x.js"}, False),
+        ({**gut, "datei": ".git"}, False),
+        ({**gut, "ordner": "/etc"}, False),
+        ({**gut, "ordner": f"{SPIEGEL_REL}/../x"}, False),
+        ({**gut, "fileId": True}, False),
+        ({**gut, "fileId": "12362"}, False),
+        ({**gut, "sha256": "x"}, False),
+        ({**gut, "extra": 1}, False),
+    ]
+    for eintrag, erwartet in lock_faelle:
+        if (not pruefe_lock({"dateien": [eintrag]})) != erwartet:
+            print("FEHLER Lock-Prüfung:", eintrag)
+            fehler += 1
+    if pruefe_lock_gegen_plattform({"dateien": [{**gut, "fileId": 999999999}]}, neu) != [999999999] \
+            or pruefe_lock_gegen_plattform({"dateien": [gut]}, neu) != []:
+        print("FEHLER: Lock-fileId über der Plattform nicht erkannt")
         fehler += 1
     print("Selbsttest", "bestanden" if not fehler else f"mit {fehler} Fehler(n)")
     return 1 if fehler else 0

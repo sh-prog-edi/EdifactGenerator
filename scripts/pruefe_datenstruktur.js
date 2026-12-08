@@ -168,37 +168,32 @@ function zerlege(text) {
 }
 
 // ---------------------------------------------------------------------------------------
-// JS-String-Literal dekodieren (ohne eval).
+// JS-String-Literal dekodieren — nur mit JSON-Escapes (Sicherheitsaudit 3, ASEC-01).
+// Eigene Dekodierung aller JS-Escapes ist fehleranfällig: Legacy-Oktal-Escapes wie \74
+// („<“) wurden als Ziffern gelesen, der Browser macht daraus HTML. Deshalb positiv:
+// erlaubt sind nur die Escapes, die JSON kennt (\" \\ \/ \b \f \n \r \t \uXXXX);
+// alles andere (\0, \74, \x3c, \u{…}, \v, Zeilenfortsetzung …) wird abgelehnt.
+// Die Dekodierung übernimmt JSON.parse. Strings in einfachen Anführungszeichen (in
+// handgeschriebenen Dateien) werden vorher in die JSON-Form gebracht: \' → ', " → \".
 // ---------------------------------------------------------------------------------------
+const JSON_STRING = /^"(?:[^"\\\n\r]|\\["\\/bfnrt]|\\u[0-9a-fA-F]{4})*"$/;
 function dekodiereString(lit) {
-  const q = lit[0], innen = lit.slice(1, -1);
-  let aus = '';
-  for (let k = 0; k < innen.length; k++) {
-    const c = innen[k];
-    if (c !== '\\') { aus += c; continue; }
-    const d = innen[++k];
-    switch (d) {
-      case 'n': aus += '\n'; break;
-      case 't': aus += '\t'; break;
-      case 'r': aus += '\r'; break;
-      case 'b': aus += '\b'; break;
-      case 'f': aus += '\f'; break;
-      case 'v': aus += '\v'; break;
-      case '0': aus += '\0'; break;
-      case 'x': aus += String.fromCharCode(parseInt(innen.substr(k + 1, 2), 16)); k += 2; break;
-      case 'u':
-        if (innen[k + 1] === '{') {
-          const e = innen.indexOf('}', k);
-          aus += String.fromCodePoint(parseInt(innen.slice(k + 2, e), 16)); k = e;
-        } else { aus += String.fromCharCode(parseInt(innen.substr(k + 1, 4), 16)); k += 4; }
-        break;
-      case '\r': if (innen[k + 1] === '\n') k++; break;
-      case '\n': case '\u2028': case '\u2029': break;
-      default: aus += d;
+  let json = lit;
+  if (lit[0] === "'") {
+    const innen = lit.slice(1, -1);
+    json = '"';
+    for (let k = 0; k < innen.length; k++) {
+      const c = innen[k];
+      if (c === '\\') {
+        if (innen[k + 1] === "'") { json += "'"; k++; }
+        else { json += c + (innen[k + 1] === undefined ? '' : innen[k + 1]); k++; }
+      } else if (c === '"') json += '\\"';
+      else json += c;
     }
-  }
-  if (q !== '"' && q !== "'") throw new Zerlegungsfehler('kein String');
-  return aus;
+    json += '"';
+  } else if (lit[0] !== '"') throw new Zerlegungsfehler('kein String');
+  if (!JSON_STRING.test(json)) throw new Zerlegungsfehler('String mit unzulässiger Escape-Sequenz (nur JSON-Escapes erlaubt)');
+  return JSON.parse(json);
 }
 
 // ---------------------------------------------------------------------------------------
@@ -308,8 +303,49 @@ function analysiereJson(text) {
 }
 
 // Prüft eine Datei: alter und neuer Inhalt. Liefert Liste von Befundtexten.
+// quellen.lock.json (Sicherheitsaudit 3, ASEC-04): Die Formatwache hängt nur Einträge für
+// neue Fassungen an. Bestehende Einträge bleiben unverändert, neue haben eine fileId über
+// dem bisherigen Höchstwert (höchstens 5 000 darüber) und gültige Ordner/Dateinamen.
+// Ein Eintrag mit sehr hoher fileId machte die Wache sonst dauerhaft blind.
+const LOCK_ORDNER = /^(?:eem\/edi_energy_de\/FV\d{4}|wdb\/Wissensdatenbank\/Wissensdatenbank(?:\/[a-z0-9-]+)*)$/;
+const LOCK_DATEI = /^[A-Za-z0-9_()+,&-][A-Za-z0-9._()+,&-]{0,199}$/;
+function pruefeLock(alt, neu) {
+  const befunde = [];
+  const kanon = e => JSON.stringify(Object.keys(e).sort().map(k => [k, e[k]]));
+  if (!alt || !Array.isArray(alt.dateien) || !neu || !Array.isArray(neu.dateien)) return ['Lock ohne Liste „dateien“'];
+  const ka = Object.keys(alt).sort().join(), kn = Object.keys(neu).sort().join();
+  if (ka !== kn || alt.hinweis !== neu.hinweis || alt.erzeugt !== neu.erzeugt) befunde.push('Lock-Kopf geändert');
+  const neuSet = new Map();
+  neu.dateien.forEach(e => { const k = kanon(e); neuSet.set(k, (neuSet.get(k) || 0) + 1); });
+  for (const e of alt.dateien) {
+    const k = kanon(e);
+    if (!neuSet.get(k)) { befunde.push(`Lock-Eintrag entfernt oder geändert: fileId ${e.fileId}`); continue; }
+    neuSet.set(k, neuSet.get(k) - 1);
+  }
+  const maxAlt = Math.max(0, ...alt.dateien.map(e => e.fileId));
+  for (const [k, n] of neuSet) {
+    if (!n) continue;
+    const e = Object.fromEntries(JSON.parse(k));
+    const felder = Object.keys(e).sort().join();
+    if (felder !== 'datei,fileId,ordner,sha256' && felder !== 'datei,fileId,ordner,sha256,uebernommen') { befunde.push(`neuer Lock-Eintrag mit Feldern ${felder}`); continue; }
+    if (!Number.isInteger(e.fileId) || e.fileId <= maxAlt || e.fileId > maxAlt + 5000)
+      befunde.push(`neuer Lock-Eintrag: fileId ${JSON.stringify(e.fileId)} nicht im Bereich ${maxAlt + 1}…${maxAlt + 5000}`);
+    if (typeof e.ordner !== 'string' || !LOCK_ORDNER.test(e.ordner)) befunde.push(`neuer Lock-Eintrag: Ordner ${JSON.stringify(e.ordner)}`);
+    if (typeof e.datei !== 'string' || !LOCK_DATEI.test(e.datei)) befunde.push(`neuer Lock-Eintrag: Datei ${JSON.stringify(e.datei)}`);
+    if (typeof e.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(e.sha256)) befunde.push('neuer Lock-Eintrag: sha256 ungültig');
+    if ('uebernommen' in e && !(typeof e.uebernommen === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.uebernommen)))
+      befunde.push('neuer Lock-Eintrag: uebernommen kein Datum');
+  }
+  return befunde;
+}
+
 function pruefeDatei(pfad, alt, neu) {
   const befunde = [];
+  if (pfad === 'werkzeuge/quellen.lock.json') {
+    let a, b;
+    try { a = JSON.parse(alt); b = JSON.parse(neu); } catch (e) { return [`kein gültiges JSON (${e.message})`]; }
+    befunde.push(...pruefeLock(a, b));
+  }
   if (pfad.endsWith('.json')) {
     let a, b;
     try { b = analysiereJson(neu); } catch (e) { return [`kein gültiges JSON (${e.message})`]; }
@@ -370,5 +406,5 @@ function hauptprogramm() {
   process.exit(fehler ? 1 : 0);
 }
 
-module.exports = { zerlege, analysiere, analysiereJson, pruefeDatei, dekodiereString, MUSTER, Zerlegungsfehler };
+module.exports = { zerlege, analysiere, analysiereJson, pruefeDatei, pruefeLock, dekodiereString, MUSTER, Zerlegungsfehler };
 if (require.main === module) hauptprogramm();

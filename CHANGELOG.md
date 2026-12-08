@@ -4,6 +4,16 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **08.12.2026** – **Drittes Sicherheitsaudit, Teil 1 (ASEC-01, ASEC-04, ASEC-07).**
+  - **ASEC-01** Die Wächter der Formatwache lasen Oktal-Escapes (`\74` = „<“) anders als der
+    Browser. Jetzt sind in Daten-Strings nur JSON-Escapes erlaubt; dekodiert wird mit
+    `JSON.parse`, alles andere wird abgelehnt.
+  - **ASEC-04** `quellen.lock.json` lässt sich in einem Vorschlag nur um neue Einträge erweitern
+    (fileId höchstens 5 000 über dem bisherigen Höchstwert); `mako_wache.py pruefen` bricht ab,
+    wenn das Lock fileIds über der höchsten der Plattform enthält.
+  - **ASEC-07** Wächter-Test um Oktal-, Lock- und Positivproben erweitert (29 Fälle); neuer Lauf
+    `test_mako_wache.js` führt `mako_wache.py --selbsttest` (inkl. Lock-Prüfung) in der Regression aus.
+
 - **08.12.2026** – **Nachaudit: restliche Befunde NSEC-03 bis NSEC-08.**
   - **NSEC-03** Bedingungshilfe übernimmt die Bedingungsart nur aus der festen Liste.
   - **NSEC-04** Umbau zählt für die Größengrenze auch leere Segmente.

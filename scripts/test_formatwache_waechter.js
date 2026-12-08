@@ -52,7 +52,8 @@ function fall(name, erwartet, aendere) {
     const bestanden = ergebnisse.every(r => r.status === 0);
     // Zuständiger Wächter muss selbst anschlagen (nicht nur irgendeiner):
     // NSEC-01 → Strukturwächter, NSEC-02/Pfade → Pfadwächter.
-    const zustaendig = /^NSEC-01/.test(name) ? 1 : /^(NSEC-02|Pfad)/.test(name) ? 0 : -1;
+    const zustaendig = /^(NSEC-01|ASEC-01|ASEC-04)/.test(name) ? 1 : /^(NSEC-02|Pfad)/.test(name) ? 0
+      : /^Datenwächter/.test(name) ? 2 : -1;
     const ok = erwartet === 'durch' ? bestanden
       : !bestanden && (zustaendig < 0 || ergebnisse[zustaendig].status !== 0);
     console.log(`${ok ? 'ok  ' : 'FEHL'}  ${name}: ${bestanden ? 'durchgelassen' : 'abgelehnt'}`);
@@ -66,6 +67,8 @@ function fall(name, erwartet, aendere) {
 const CODELISTEN = '_engine/daten/codelisten.js';
 const BEDINGUNGEN = '202610/Bestellvorgang/ORDERS/pruef-ids/_bedingungen.js';
 const PRODUKTPAKET = '202610/Stammdaten/UTILMD/Strom/pruef-ids/_produktpaket.js';
+const FORMAT_IFTSTA = '202604/Berichte/IFTSTA/pruef-ids/_format.js';
+const LOCK = 'werkzeuge/quellen.lock.json';
 const GOLDEN = (() => {
   const g = git(ROOT, ['ls-files', '*/golden/messages.json']).trim().split('\n')[0];
   return g;
@@ -111,6 +114,40 @@ const faelle = [
     fs.symlinkSync('../../.github/workflows/ci.yml', path.join(d, CODELISTEN));
   }],
   ['NSEC-02: Modusänderung (ausführbar)', 'ab', d => fs.chmodSync(path.join(d, CODELISTEN), 0o755)],
+  // ASEC-01 (Sicherheitsaudit 3): Escapes, die der Browser anders liest als eine eigene
+  // Dekodierung — nur JSON-Escapes sind erlaubt
+  ['ASEC-01: Oktal-Escape \\74 (wird „<“)', 'ab', d =>
+    schreibe(d, CODELISTEN, lies(d, CODELISTEN).replace('"Leistung pauschal"', String.raw`"\74img src\75x onerror\75alert(1)\76"`))],
+  ['ASEC-01: Oktal-Escape \\074', 'ab', d =>
+    schreibe(d, CODELISTEN, lies(d, CODELISTEN).replace('"Leistung pauschal"', String.raw`"\074svg/onload\075alert(1)\076"`))],
+  ['ASEC-01: Escape \\8 / \\0', 'ab', d =>
+    schreibe(d, CODELISTEN, lies(d, CODELISTEN).replace('"Leistung pauschal"', String.raw`"a\8b\0"`))],
+  ['ASEC-01: Oktal-Escape in einfachen Anführungszeichen', 'ab', d =>
+    schreibe(d, FORMAT_IFTSTA, lies(d, FORMAT_IFTSTA).replace("'99'", String.raw`'\74b\76'`))],
+  ['harmlos: JSON-Escapes (\\u00e4, \\", \\n)', 'durch', d =>
+    schreibe(d, CODELISTEN, lies(d, CODELISTEN).replace('"Leistung pauschal"', String.raw`"Leistung \u00e4 \"pauschal\"\n"`))],
+  ['Datenwächter: HTML in Datenwert (Positivprobe)', 'ab', d =>
+    schreibe(d, CODELISTEN, lies(d, CODELISTEN).replace('"Leistung pauschal"', '"<img src=x onerror=alert(1)>"'))],
+  // ASEC-04: quellen.lock.json — nur neue Einträge mit plausibler fileId anhängen
+  ['harmlos: Lock-Eintrag für neue Fassung angehängt', 'durch', d => {
+    const l = JSON.parse(lies(d, LOCK)); const max = Math.max(...l.dateien.map(e => e.fileId));
+    l.dateien.push({ ordner: 'eem/edi_energy_de/FV2610', datei: `AHB_TEST_1.0_${max + 1}.docx`, fileId: max + 1,
+                     sha256: 'a'.repeat(64), uebernommen: '2026-12-08' });
+    schreibe(d, LOCK, JSON.stringify(l, null, 1) + '\n');
+  }],
+  ['ASEC-04: Lock-Eintrag mit fileId 999999999', 'ab', d => {
+    const l = JSON.parse(lies(d, LOCK));
+    l.dateien.push({ ordner: 'eem/edi_energy_de/FV2610', datei: 'x_999999999.docx', fileId: 999999999, sha256: 'a'.repeat(64) });
+    schreibe(d, LOCK, JSON.stringify(l, null, 1) + '\n');
+  }],
+  ['ASEC-04: bestehender Lock-Eintrag geändert', 'ab', d => {
+    const l = JSON.parse(lies(d, LOCK)); l.dateien[0].datei = '../../x.js';
+    schreibe(d, LOCK, JSON.stringify(l, null, 1) + '\n');
+  }],
+  ['ASEC-04: Lock-Eintrag entfernt', 'ab', d => {
+    const l = JSON.parse(lies(d, LOCK)); l.dateien.shift();
+    schreibe(d, LOCK, JSON.stringify(l, null, 1) + '\n');
+  }],
   ['Pfad außerhalb der Positivliste', 'ab', d =>
     schreibe(d, 'validator.html', lies(d, 'validator.html') + '\n<!-- x -->\n')],
 ];
