@@ -2,10 +2,18 @@
 # Fehlerkorrekturen bestehender Formatversionen vollautomatisch bis zum Pull Request.
 #
 #   pruefen        täglich: Plattform gegen werkzeuge/quellen.lock.json abgleichen
-#   aktualisieren  bei Fehlerkorrektur: Spiegel im Runner nachbauen, neue Fassung
-#                  übernehmen, Pipeline + Golden-Update + Smoke, Pull Request mit
-#                  Änd-IDs und Golden-Abweichungen je Prüf-ID
+#   aufbereiten    bei Fehlerkorrektur: Spiegel im Runner nachbauen, neue Fassung
+#                  übernehmen, Pipeline + Golden-Update + Smoke — OHNE Schreibrechte
+#                  und ohne Secrets; Ergebnis ist ein Patch (Artefakt „vorschlag“)
+#   vorschlagen    Patch prüfen (nur erlaubte Pfade, keine HTML-/Skriptmuster) und
+#                  daraus den Pull Request anlegen — einziger Job mit Schreibrechten
 #   formatwechsel  bei neuer Version: Issue anlegen (neuer Formatstand-Ordner nötig)
+#   fehler         schlägt ein Job fehl: Issue anlegen
+#
+# Sicherheit (Sicherheitsaudit SEC-02/SEC-04, 08.12.2026): Die fremden BDEW-Dokumente
+# werden nur in Jobs ohne Schreib-Token verarbeitet (persist-credentials: false).
+# Actions sind auf Commit-SHA gepinnt, Python-Pakete mit Hashes
+# (werkzeuge/requirements-formatwache.txt).
 #
 # Die BDEW-Dokumente entstehen nur im Runner-Arbeitsordner ($RUNNER_TEMP) und
 # kommen nie ins Repository (.gitignore: *.docx, *.pdf).
@@ -13,11 +21,13 @@
 # Repository-Variable FORMATWACHE_AUTOMERGE (Settings → Variables):
 #   aus          (Standard) Pull Request bleibt zum Review offen
 #   ohne-golden  automatisch zusammenführen, wenn sich KEINE erzeugte Nachricht ändert
-#   immer        automatisch zusammenführen, sobald Smoke grün ist
+# („immer“ gibt es nicht mehr: ohne Review gelangten sonst auch geänderte Texte ungeprüft
+#  auf die öffentliche Seite.)
 #
 # Hinweis: Pull Requests, die mit GITHUB_TOKEN angelegt werden, starten ci.yml nicht.
 # Smoke läuft deshalb hier im Job; wer die volle CI am PR will, hinterlegt ein PAT als
-# Secret FORMATWACHE_TOKEN (Rechte: contents, pull-requests).
+# Secret FORMATWACHE_TOKEN (Rechte: contents, pull-requests) — es wird nur im Job
+# „vorschlagen“ verwendet.
 name: Formatwache
 
 on:
@@ -41,10 +51,9 @@ on:
 env:
   TZ: UTC   # die Golden-Snapshots sind zeitzonenabhängig (lokal unter Europe/Berlin rot)
 
+# Standard für alle Jobs: nur lesen. Mehr Rechte bekommt jeder Job einzeln.
 permissions:
-  contents: write
-  pull-requests: write
-  issues: write
+  contents: read
 
 concurrency:
   group: formatwache
@@ -53,15 +62,19 @@ concurrency:
 jobs:
   pruefen:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     outputs:
       korrektur: ${{ steps.wache.outputs.korrektur }}
       formatwechsel: ${{ steps.wache.outputs.formatwechsel }}
       kennung: ${{ steps.wache.outputs.kennung }}
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6
         with:
-          python-version: '3.11'
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
+        with:
+          python-version: '3.13'
       - name: Plattform gegen Lock abgleichen
         id: wache
         run: |
@@ -72,7 +85,7 @@ jobs:
           cat ausgabe/wache/befund.md >> "$GITHUB_STEP_SUMMARY"
           # 0 = nichts, 10 = Fehlerkorrektur, 20 = Formatwechsel; alles andere ist ein Fehler
           case $rc in 0|10|20) exit 0 ;; *) exit $rc ;; esac
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
         with:
           name: befund
           path: ausgabe/wache/
@@ -81,9 +94,14 @@ jobs:
     needs: pruefen
     if: needs.pruefen.outputs.formatwechsel == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/download-artifact@v8
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8
         with:
           name: befund
           path: ausgabe/wache/
@@ -107,38 +125,47 @@ jobs:
           gh label create formatwache --color 1D76DB 2>/dev/null || true
           gh issue create --title "$titel" --body-file issue.md --label formatwache
 
-  aktualisieren:
+  aufbereiten:
+    # Verarbeitet die fremden BDEW-Dokumente: nur Leserechte, keine Secrets.
     needs: pruefen
     if: needs.pruefen.outputs.korrektur == 'true' || inputs.nulllauf
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    permissions:
+      contents: read
+    outputs:
+      weiter: ${{ steps.offen.outputs.weiter }}
+      golden_geaendert: ${{ steps.golden.outputs.golden_geaendert }}
+      zweig: ${{ steps.offen.outputs.zweig }}
     env:
       ZWEIG: ${{ inputs.nulllauf && format('formatwache/nulllauf-{0}', github.run_id) || format('formatwache/fk-{0}', needs.pruefen.outputs.kennung) }}
+      NULLLAUF: ${{ inputs.nulllauf }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6
         with:
-          token: ${{ secrets.FORMATWACHE_TOKEN || github.token }}
+          persist-credentials: false
 
       - name: Schon in Arbeit?
         id: offen
         run: |
-          if git ls-remote --exit-code --heads origin "$ZWEIG" >/dev/null; then
+          echo "zweig=$ZWEIG" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --heads "https://github.com/${GITHUB_REPOSITORY}.git" "$ZWEIG" >/dev/null; then
             echo "Zweig $ZWEIG existiert bereits — kein zweiter Pull Request."
             echo "weiter=false" >> "$GITHUB_OUTPUT"
           else
             echo "weiter=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8
         if: steps.offen.outputs.weiter == 'true'
         with:
           name: befund
           path: ausgabe/wache/
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
         if: steps.offen.outputs.weiter == 'true'
         with:
-          python-version: '3.11'
-      - uses: actions/setup-node@v6
+          python-version: '3.13'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38  # v6
         if: steps.offen.outputs.weiter == 'true'
         with:
           node-version: 22
@@ -147,7 +174,7 @@ jobs:
         if: steps.offen.outputs.weiter == 'true'
         run: |
           sudo apt-get install -y -qq poppler-utils
-          pip install --quiet python-docx openpyxl ebdamame
+          pip install --quiet --require-hashes -r werkzeuge/requirements-formatwache.txt
           ARBEIT="$RUNNER_TEMP/arbeit"
           mkdir -p "$ARBEIT/edigen"
           ln -s "$GITHUB_WORKSPACE" "$ARBEIT/edigen/EdifactGenerator"
@@ -160,7 +187,7 @@ jobs:
       - name: Fehlerkorrekturen übernehmen (Lock, Änd-IDs, dokumentenstand.js)
         if: steps.offen.outputs.weiter == 'true'
         run: |
-          if [ "${{ inputs.nulllauf }}" = "true" ]; then
+          if [ "$NULLLAUF" = "true" ]; then
             mkdir -p ausgabe/wache
             echo "## Nulllauf — keine Fassung übernommen" > ausgabe/wache/uebernahme.md
           else
@@ -209,37 +236,102 @@ jobs:
             cat ausgabe/wache/befund.md
           } > ausgabe/wache/pr.md
 
-      - name: Pull Request anlegen
+      - name: Änderungen als Patch sichern
         if: steps.offen.outputs.weiter == 'true'
+        run: |
+          git add -A
+          git diff --cached --binary > ausgabe/wache/vorschlag.patch
+          git -c core.quotepath=off diff --cached --name-only > ausgabe/wache/vorschlag-dateien.txt
+          node scripts/pruefe_aenderungspfade.js
+          wc -c ausgabe/wache/vorschlag.patch
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+        if: steps.offen.outputs.weiter == 'true'
+        with:
+          name: vorschlag
+          path: |
+            ausgabe/wache/vorschlag.patch
+            ausgabe/wache/vorschlag-dateien.txt
+            ausgabe/wache/pr.md
+
+  vorschlagen:
+    # Einziger Job mit Schreibrechten: prüft den Patch erneut und legt den PR an.
+    # Er führt keinen Code aus dem Patch aus (nur git apply und die Wächter vom
+    # Stand main).
+    needs: [pruefen, aufbereiten]
+    if: needs.aufbereiten.outputs.weiter == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      ZWEIG: ${{ needs.aufbereiten.outputs.zweig }}
+      KENNUNG: ${{ needs.pruefen.outputs.kennung }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6
+        with:
+          token: ${{ secrets.FORMATWACHE_TOKEN || github.token }}
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38  # v6
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8
+        with:
+          name: vorschlag
+          path: ${{ runner.temp }}/vorschlag/
+
+      - name: Wächter vom Stand main sichern
+        run: |
+          mkdir -p "$RUNNER_TEMP/waechter"
+          cp scripts/pruefe_aenderungspfade.js scripts/pruefe_daten_html.js "$RUNNER_TEMP/waechter/"
+
+      - name: Patch anwenden und prüfen
+        run: |
+          P="$RUNNER_TEMP/vorschlag"
+          node "$RUNNER_TEMP/waechter/pruefe_aenderungspfade.js" --liste "$P/vorschlag-dateien.txt"
+          if [ -s "$P/vorschlag.patch" ]; then git apply --index "$P/vorschlag.patch"; fi
+          node "$RUNNER_TEMP/waechter/pruefe_aenderungspfade.js"
+          # Datenwächter mit dem Stand main gegen die neuen Daten
+          cp "$RUNNER_TEMP/waechter/pruefe_daten_html.js" scripts/pruefe_daten_html.js
+          node scripts/pruefe_daten_html.js
+          git checkout -- scripts/pruefe_daten_html.js
+
+      - name: Pull Request anlegen
         id: pr
-        uses: peter-evans/create-pull-request@v8
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1  # v8
         with:
           token: ${{ secrets.FORMATWACHE_TOKEN || github.token }}
           branch: ${{ env.ZWEIG }}
           commit-message: |
             Formatwache: Fehlerkorrektur der BDEW-Dokumente übernommen (bis fileId ${{ needs.pruefen.outputs.kennung }})
           title: "${{ inputs.nulllauf && 'Formatwache: Nulllauf (muss leer sein)' || format('Formatwache: Fehlerkorrektur übernommen (bis fileId {0})', needs.pruefen.outputs.kennung) }}"
-          body-path: ausgabe/wache/pr.md
+          body-path: ${{ runner.temp }}/vorschlag/pr.md
           labels: formatwache
           delete-branch: true
 
-      - name: Automatisch zusammenführen (nach FORMATWACHE_AUTOMERGE)
+      - name: Automatisch zusammenführen (nur „ohne-golden“)
         if: >-
           steps.pr.outputs.pull-request-number && !inputs.nulllauf &&
-          (vars.FORMATWACHE_AUTOMERGE == 'immer' ||
-           (vars.FORMATWACHE_AUTOMERGE == 'ohne-golden' && steps.golden.outputs.golden_geaendert == '0'))
+          vars.FORMATWACHE_AUTOMERGE == 'ohne-golden' && needs.aufbereiten.outputs.golden_geaendert == '0'
         env:
           GH_TOKEN: ${{ secrets.FORMATWACHE_TOKEN || github.token }}
-        run: gh pr merge "${{ steps.pr.outputs.pull-request-number }}" --squash --delete-branch
+          PR_NR: ${{ steps.pr.outputs.pull-request-number }}
+        run: gh pr merge "$PR_NR" --squash --delete-branch
 
-      - name: Bei Fehler Issue anlegen
-        if: failure()
+  fehler:
+    needs: [pruefen, formatwechsel, aufbereiten, vorschlagen]
+    if: failure()
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Issue anlegen
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          KENNUNG: ${{ needs.pruefen.outputs.kennung }}
+          LAUF: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           gh label create formatwache --color 1D76DB 2>/dev/null || true
           gh issue create --label formatwache \
-            --title "Formatwache: Übernahme fehlgeschlagen (bis fileId ${{ needs.pruefen.outputs.kennung }})" \
-            --body "Lauf: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-
-          $(cat ausgabe/wache/befund.md 2>/dev/null)"
+            --title "Formatwache: Lauf fehlgeschlagen (bis fileId ${KENNUNG:-unbekannt})" \
+            --body "Lauf: $LAUF"

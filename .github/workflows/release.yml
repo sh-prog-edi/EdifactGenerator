@@ -5,6 +5,9 @@
 # BDEW-Dokumente gar nicht erst enthalten sein). Vorher laufen Paket-Prüfung und
 # Smoke-Regression als Wächter; das ZIP hängt am GitHub-Release des Tags.
 #
+# Sicherheit (Sicherheitsaudit SEC-04, 08.12.2026): Schreibrecht nur für das Anlegen des
+# Release, Actions auf Commit-SHA gepinnt, kein gespeichertes Token im Arbeitsordner.
+#
 # Benutzung:  git tag -a v0.9.1 -m "…"  &&  git push origin v0.9.1
 name: Release
 
@@ -13,14 +16,18 @@ on:
     tags: ['v*']
 
 permissions:
-  contents: write   # zum Anlegen des GitHub-Release
+  contents: read
 
 jobs:
   release:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write   # zum Anlegen des GitHub-Release
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38  # v6
         with:
           node-version: 22
 
@@ -42,8 +49,9 @@ jobs:
       - name: GitHub-Release anlegen und ZIP anhängen
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ZIP_NAME: ${{ steps.zip.outputs.name }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" \
-            "${{ steps.zip.outputs.name }}" \
+          gh release create "${GITHUB_REF_NAME}" "${ZIP_NAME}" \
             --title "EdifactGenerator ${GITHUB_REF_NAME}" \
             --generate-notes

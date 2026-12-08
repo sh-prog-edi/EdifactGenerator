@@ -3,8 +3,11 @@
 # Zwei Stufen:
 #   smoke      — Node-Kern ohne Browser (< 1 Minute): domsim/golden/selfvalidate über
 #                alle vier Golden-Ziele, Paket-Prüfung, PID-Konsistenz, VM-Tests.
-#   regression — volle Regression inkl. Playwright-Browser-Tests (~8 Minuten):
+#   regression — volle Regression inkl. Playwright-Browser-Tests (~15 Minuten):
 #                auf main, per Hand (workflow_dispatch) und wöchentlich montags.
+#
+# Sicherheit (Sicherheitsaudit SEC-04, 08.12.2026): nur Leserechte, kein gespeichertes
+# Token im Arbeitsordner, Actions auf Commit-SHA gepinnt.
 name: CI
 
 on:
@@ -15,13 +18,18 @@ on:
   schedule:
     - cron: '0 5 * * 1'   # montags 05:00 UTC (06:00/07:00 deutscher Zeit)
 
+permissions:
+  contents: read
+
 jobs:
   smoke:
     name: Smoke (Node-Kern)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38  # v6
         with:
           node-version: 22
       - name: Smoke-Regression
@@ -33,8 +41,10 @@ jobs:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38  # v6
         with:
           node-version: 22
       - name: Abhängigkeiten (Playwright, exakt gepinnt)
