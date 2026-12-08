@@ -4,6 +4,27 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **08.12.2026** – **Sicherheitsaudit: Befunde behoben (Teil von 0.11.0-beta).** Ein eigener
+  Agent prüfte das Projekt aus Sicht der IT-Sicherheit (`docs/SICHERHEITSAUDIT_20261207.md`):
+  Gesamtbewertung niedrig bis mittel, kein kritischer oder hoher Befund; präparierte
+  Partnerdateien führen nirgends zu Skriptausführung. Behoben (Übersicht `docs/SICHERHEIT.md`):
+  - **SEC-01** Texte aus den Datendateien (BDEW-Dokumente) werden in Engine-Formularen und
+    Validator kodiert ausgegeben; neuer Wächter `scripts/pruefe_daten_html.js` in der Regression
+    (stoppt die Formatwache bei HTML-/Skriptmustern); Test `scripts/test_daten_escaping.js`.
+  - **SEC-02/11** Python-Pakete der Formatwache mit Hashes (`werkzeuge/requirements-formatwache.txt`,
+    inkl. `defusedxml`); Patch-Wächter `scripts/pruefe_aenderungspfade.js`. Die Workflow-Vorlage
+    trennt Aufbereitung ohne Schreibrechte und PR-Anlage (vom Inhaber einzuspielen).
+  - **SEC-03** Nachschlagetabellen ohne Objekt-Prototyp; Validator, Ablehnungs-Abgleich und
+    Importprüfung zeigen „Auswertung abgebrochen“ statt eines alten Ergebnisses;
+    Test `scripts/test_proto_schluessel.js`.
+  - **SEC-05** `github_status.ps1` erkennt fremde PRs mit Formatwache-Zweignamen und filtert
+    Steuerzeichen.
+  - **SEC-06** `#antwort=` auf CONTRL/APERAK setzt nur noch erlaubte Felder.
+  - **SEC-07** Umbau lehnt übergroße Eingaben ab (5 Mio. Zeichen / 300 000 Felder).
+  - **SEC-08** Content-Security-Policy auf allen Seiten; Test `scripts/test_sicherheit_seiten.js`.
+  - **SEC-10/12** vollständiges Escaping in `index.html`, Datenschutzhinweis zur BDEW-Abfrage,
+    `rel="noopener"`, `.gitignore` um `*.xlsx`/`*.edi`.
+
 - **07.12.2026** – **Version 0.11.0-beta: Befunde des unabhängigen Audits behoben.** Vor dem
   Release prüfte ein eigener Agent (ohne Kenntnis der Umsetzung) die Änderungen seit 0.10.0:
   volle Regression grün, kein kritischer Befund, 6 wichtige und 7 geringe. Alle sind behoben,

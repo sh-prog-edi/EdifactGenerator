@@ -2,6 +2,10 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
+<!-- Content-Security-Policy (Sicherheitsaudit SEC-08): nur eigene Skripte/Styles, keine
+     fremden Verbindungen, kein <base>, keine Formularziele. 'unsafe-inline' bleibt nötig,
+     solange die Seiten Inline-Skripte und onclick-Handler nutzen. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Testnachricht aus Produktivnachricht (Umbau)</title>
 <link rel="stylesheet" href="_engine/edigen.css">
@@ -189,11 +193,13 @@ let vorgangsListe = [];
 let nachrichtenListe = [];   // SG4-Vorgänge (IDE+24) mit Segmentbereich und Prüf-ID
 
 // DECODER des Validators invertieren: je Segmenttag Position -> Datenelement-Nummer.
+// Tabellen ohne Objekt-Prototyp: nachgeschlagen wird mit Segmentnamen aus der Datei
+// (Sicherheitsaudit SEC-03).
 const DE_NAME = (() => {
-  const karte = {};
+  const karte = Object.create(null);
   const dec = (window.AhbValidator || {}).DECODER || {};
   Object.keys(dec).forEach(tag => {
-    karte[tag] = {};
+    karte[tag] = Object.create(null);
     Object.keys(dec[tag]).forEach(de => {
       const p = dec[tag][de];
       const k = p[0] + ':' + (p[1] || 0);
@@ -206,7 +212,7 @@ const DE_NAME = (() => {
 // BDEW-Feldformat je "SEG DENR" aus mig-formate.js — über alle Typen des Formatstands
 // gesammelt, da die Umbau-Seite typunabhängig arbeitet (erster Treffer gewinnt).
 const MIG_FMT = (() => {
-  const karte = {};
+  const karte = Object.create(null);
   const alle = window.migFormate || {};
   Object.keys(alle).forEach(stand => Object.keys(alle[stand]).forEach(typ => {
     const felder = (alle[stand][typ] || {}).felder || {};
@@ -226,7 +232,14 @@ function feldTitel(tag, elIdx, kompIdx){
 function einlesen(){
   const text = $('eingabe').value;
   if (!text.trim()) return;
+  // Obergrenze für den Editor: Er legt je Element und Komponente eigene Eingabefelder
+  // an. Eine präparierte Datei (z. B. 3 MB „+") brachte so den Browser-Tab zum Absturz
+  // (Sicherheitsaudit SEC-07, 08.12.2026). Echte Übertragungsdateien liegen weit darunter.
+  const MAX_ZEICHEN = 5000000, MAX_FELDER = 300000;   // reicht für eine Jahres-MSCONS (¼-h-Werte)
+  if (text.length > MAX_ZEICHEN) { zuGross(`${text.length.toLocaleString('de-DE')} Zeichen`); return; }
   segmente = EdiUmbau.zerlege(text);
+  const felder = segmente.reduce((n, s) => n + s.elemente.reduce((m, el) => m + Math.max(1, el.length), 0), 0);
+  if (felder > MAX_FELDER) { segmente = null; zuGross(`${felder.toLocaleString('de-DE')} Datenfelder`); return; }
   umgebaut = false;
   if (!segmente.length){
     segmente = null;
@@ -240,6 +253,15 @@ function einlesen(){
   zeigeEditor();
   $('umbauHinweis').style.display = 'none';
   $('umbauBericht').innerHTML = '';
+  $('panelAusgabe').style.display = 'none';
+}
+
+function zuGross(was){
+  segmente = null;
+  $('panelErkennung').style.display = '';
+  $('erkennung').innerHTML = `<dt>Problem</dt><dd>Die Eingabe ist für den Umbau-Editor zu groß (${esc(was)}; `
+    + `höchstens 5 Mio. Zeichen bzw. 300 000 Datenfelder). Bitte die Datei teilen.</dd>`;
+  $('panelSegmente').style.display = 'none';
   $('panelAusgabe').style.display = 'none';
 }
 
@@ -282,8 +304,8 @@ function zeigeEditor(){
   nachrichtenListe.forEach((n, x) => { nachrichtAnSegment[n.von] = x; });
   const mehrereNachrichten = nachrichtenListe.length > 1;
   // Anzeigename der anhakbaren Einheit je Trigger-Segment (siehe EdiUmbau.vorgaenge)
-  const EINHEIT = { IDE: 'Vorgang', LIN: 'Vorgang', DOC: 'Rechnung', NAD: 'Lieferstelle',
-                    CNI: 'Vorgang', EQD: 'Vorgang', PGI: 'Preisgruppe' };
+  const EINHEIT = Object.assign(Object.create(null), { IDE: 'Vorgang', LIN: 'Vorgang', DOC: 'Rechnung',
+                    NAD: 'Lieferstelle', CNI: 'Vorgang', EQD: 'Vorgang', PGI: 'Preisgruppe' });
 
   segmente.forEach((seg, i) => {
     const zeile = document.createElement('div');

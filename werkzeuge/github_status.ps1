@@ -33,6 +33,12 @@ $Kopf = @{ "Accept" = "application/vnd.github+json"; "X-GitHub-Api-Version" = "2
 if ($env:GITHUB_TOKEN) { $Kopf["Authorization"] = "Bearer $($env:GITHUB_TOKEN)" }
 
 $script:OhneToken = $false
+# Texte aus der GitHub-API ohne Steuerzeichen ausgeben (ANSI-/VT-Sequenzen in
+# PR-Titeln würden sonst im Terminal wirken — Sicherheitsaudit SEC-05).
+function Sauber([object]$Text) {
+  return ([string]$Text) -replace '[\x00-\x1F\x7F\x9B]', ''
+}
+
 function Api([string]$Pfad) {
   # Ohne Pfad die Repository-Adresse selbst — ein Schrägstrich am Ende ergäbe 404.
   $url = "https://api.github.com/repos/$Repo"
@@ -121,7 +127,7 @@ foreach ($wf in $Workflows) {
     Write-Host $e.Text -ForegroundColor $e.Farbe
   }
   $letzter = $runs[0]
-  Write-Host "  Letzter Lauf: $($letzter.html_url)" -ForegroundColor DarkGray
+  Write-Host "  Letzter Lauf: $(Sauber $letzter.html_url)" -ForegroundColor DarkGray
 
   # Formatwache: Was hat der letzte abgeschlossene Lauf getan?
   if ($wf.Datei -eq "format-wache.yml") {
@@ -138,7 +144,7 @@ foreach ($wf in $Workflows) {
           Write-Host ("    Schritt {0,-14} {1}" -f $j.name, $j.conclusion) -ForegroundColor $f
         }
         # Ob wirklich etwas Neues da ist, zeigt erst ein offener Pull Request oder ein
-        # Issue (unten): Ein Nulllauf durchläuft „aktualisieren" ebenfalls, ohne etwas
+        # Issue (unten): Ein Nulllauf durchläuft „aufbereiten"/„vorschlagen" ebenfalls, ohne etwas
         # anzulegen.
         Write-Host "  (Aktualisierung gelaufen — Ergebnis siehe „Offen“; ohne Eintrag dort war es ein Nulllauf ohne Änderung)" -ForegroundColor DarkGray
       }
@@ -159,14 +165,26 @@ Write-Host "Offen (Label formatwache)" -ForegroundColor White
 try {
   # Windows PowerShell 5.1 reicht eine leere Liste als ein (leeres) Objekt weiter —
   # deshalb nur Einträge mit Nummer zählen.
-  $prs = @(Api "pulls?state=open&per_page=50" | ForEach-Object { $_ } |
+  # Ein Zweigname „formatwache/…“ allein beweist nichts: Jeder kann ihn in einem Fork
+  # anlegen. Echt ist ein PR nur aus DIESEM Repository und mit dem Label „formatwache“
+  # (Labels setzen nur Berechtigte). Andere erscheinen als Warnung (SEC-05).
+  $kandidaten = @(Api "pulls?state=open&per_page=50" | ForEach-Object { $_ } |
            Where-Object { $_.number -and $_.head.ref -like "formatwache/*" })
+  $prs = @($kandidaten | Where-Object {
+           $_.head.repo -and $_.head.repo.full_name -eq $Repo -and
+           (@($_.labels | ForEach-Object { $_.name }) -contains "formatwache") })
+  $fremd = @($kandidaten | Where-Object { $prs -notcontains $_ })
   $iss = @(Api "issues?state=open&labels=formatwache&per_page=50" | ForEach-Object { $_ } |
            Where-Object { $_.number -and -not $_.pull_request })
-  if ($prs.Count -eq 0 -and $iss.Count -eq 0) { Write-Host "  nichts offen" -ForegroundColor Green }
-  foreach ($p in $prs) { Write-Host "  PR #$($p.number)  $($p.title)  $($p.html_url)" -ForegroundColor Yellow }
-  foreach ($i in $iss) { Write-Host "  Issue #$($i.number)  $($i.title)  $($i.html_url)" -ForegroundColor Yellow }
+  if ($prs.Count -eq 0 -and $iss.Count -eq 0 -and $fremd.Count -eq 0) { Write-Host "  nichts offen" -ForegroundColor Green }
+  foreach ($p in $prs) { Write-Host "  PR #$($p.number)  $(Sauber $p.title)  $(Sauber $p.html_url)" -ForegroundColor Yellow }
+  foreach ($i in $iss) { Write-Host "  Issue #$($i.number)  $(Sauber $i.title)  $(Sauber $i.html_url)" -ForegroundColor Yellow }
+  foreach ($f in $fremd) {
+    $von = if ($f.head.repo) { Sauber $f.head.repo.full_name } else { "gelöschtes Repository" }
+    Write-Host "  ACHTUNG: PR #$($f.number) heißt wie die Formatwache, stammt aber NICHT von ihr ($von, $(Sauber $f.user.login)): $(Sauber $f.title)" -ForegroundColor Red
+  }
   if ($prs.Count -or $iss.Count) { [void]$warnungen.Add("offene Pull Requests/Issues der Formatwache") }
+  if ($fremd.Count) { [void]$warnungen.Add("fremder Pull Request mit Formatwache-Zweignamen — nicht zusammenführen") }
 } catch {
   Write-Host "  nicht abrufbar: $($_.Exception.Message)" -ForegroundColor Yellow
 }

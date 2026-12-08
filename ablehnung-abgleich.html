@@ -2,6 +2,10 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
+<!-- Content-Security-Policy (Sicherheitsaudit SEC-08): nur eigene Skripte/Styles, keine
+     fremden Verbindungen, kein <base>, keine Formularziele. 'unsafe-inline' bleibt nötig,
+     solange die Seiten Inline-Skripte und onclick-Handler nutzen. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Ablehnungs-Abgleich: Nachricht gegen neg. CONTRL</title>
 <link rel="stylesheet" href="_engine/edigen.css">
@@ -534,7 +538,32 @@ function leseUnb(text){
 // (Audit 13.08.2026, B12).
 let linksLauf = 0;
 
+// Auswertung links/rechts: Ausnahmen sichtbar machen und den Zustand zurücksetzen.
+// Vorher blieb nach einem Abbruch das Ergebnis einer ANDEREN Datei stehen, und eine
+// zerstörte contrlErgebnis brachte jede weitere Auswertung zum Absturz, bis die Seite
+// neu geladen wurde (Sicherheitsaudit SEC-03, 07.12.2026).
+function abbruchHtml(ex){
+  console.error('[EdiGen] Auswertung abgebrochen:', ex);
+  return `<div class="globalbox rot">Die Auswertung wurde abgebrochen (${esc(ex && ex.message || ex)}). `
+    + `Diese Datei ist NICHT geprüft. Bitte den Fall melden.</div>`;
+}
 async function pruefeLinks(){
+  try { await pruefeLinksIntern(); }
+  catch (ex) {
+    linkeEinheiten = null; linkeDatei = null;
+    $('linksErgebnis').innerHTML = abbruchHtml(ex);
+    try { aktualisiereAbgleich(); } catch (e2) { console.error(e2); }
+  }
+}
+async function pruefeRechts(){
+  try { await pruefeRechtsIntern(); }
+  catch (ex) {
+    contrlErgebnis = null; aperakErgebnis = null;
+    $('rechtsErgebnis').innerHTML = abbruchHtml(ex);
+    try { aktualisiereAbgleich(); } catch (e2) { console.error(e2); }
+  }
+}
+async function pruefeLinksIntern(){
   const text = $('eingabeLinks').value;
   const box = $('linksErgebnis');
   const lauf = ++linksLauf;
@@ -618,7 +647,7 @@ function leseAperak(text){
   // SG2: Referenzen auf Datei-/Nachrichtenebene (vor dem ersten ERC).
   const iErc = segs.findIndex(s => s.tag === 'ERC');
   const kopfEnde = iErc >= 0 ? iErc : segs.length;
-  const kopfRff = {};
+  const kopfRff = Object.create(null);
   for (let i = 0; i < kopfEnde; i++)
     if (segs[i].tag === 'RFF') kopfRff[de(segs[i], 0)] = de(segs[i], 0, 1);
 
@@ -628,7 +657,7 @@ function leseAperak(text){
   for (let i = 0; i < segs.length; i++){
     const s = segs[i];
     if (s.tag === 'ERC'){
-      aktuell = { code: de(s, 0), rff: {}, ftx: [] };
+      aktuell = { code: de(s, 0), rff: Object.create(null), ftx: [] };   // Schlüssel aus der Nachricht
       bloecke.push(aktuell);
       continue;
     }
@@ -793,13 +822,14 @@ function fehlertext0085(code, segment, de){
 // welchem ANWENDUNGSFALL sie verwendet werden dürfen (Empfangsbestätigung /
 // Syntaxfehlermeldung in der Übertragungsdatei / … in der Nachricht) und trifft
 // im Fließtext Aussagen zu einzelnen Codes. Quelle: _engine/daten/contrl-ahb.js.
-const AHB_PFAD = { UCI: 'UCI', UCM: 'SG1 UCM', UCS: 'SG2 UCS', UCD: 'SG2 UCD' };
+const AHB_PFAD = Object.assign(Object.create(null), { UCI: 'UCI', UCM: 'SG1 UCM', UCS: 'SG2 UCS', UCD: 'SG2 UCD' });
 
 function ahbBefund(code, segment, de){
   if (typeof contrlAhbZulaessig !== 'function' || !AHB_PFAD[segment]) return null;
   const z = contrlAhbZulaessig(code, AHB_PFAD[segment], de || '0085');
   const hinweise = (typeof contrlAhb !== 'undefined' && contrlAhb.hinweise)
-    ? (contrlAhb.hinweise[String(code)] || []) : [];
+    && Object.prototype.hasOwnProperty.call(contrlAhb.hinweise, String(code))
+    ? (contrlAhb.hinweise[String(code)] || []) : [];   // Code aus der Nachricht (SEC-03)
   return { zulaessig: z, hinweise: hinweise };
 }
 
@@ -884,7 +914,7 @@ function findeAperakSegment(einheit, orts){
   return null;
 }
 
-async function pruefeRechts(){
+async function pruefeRechtsIntern(){
   const text = $('eingabeRechts').value;
   const box = $('rechtsErgebnis');
   if (!text.trim()){
@@ -957,7 +987,7 @@ function springeUndHebeHervor(unitIdx, nummer){
 // Code 28 als „Ungültige Segmentreihenfolge" geführt war — der MIG-Text lautet
 // „Referenzen stimmen nicht überein" (UNB/UNZ bzw. UNH/UNT), das Stichwortmuster
 // suchte also nach der falschen Art von Befund.
-const CODE_STICHWORT = {
+const CODE_STICHWORT = Object.assign(Object.create(null), {
   // 12 Ungültiger Wert / 13 Fehlt
   '13': /fehlt|nicht vorgesehen|Pflichtangabe/i,
   '12': /zulässig sind|kein Code|nicht in den? Codelisten|nicht vorgesehen/i,
@@ -989,7 +1019,7 @@ const CODE_STICHWORT = {
   // 39/40 Datenelement zu lang / zu kurz
   '39': /Länge \d+, erlaubt max/i,
   '40': /Länge \d+, erlaubt genau/i,
-};
+});
 
 // Generische, AHB-unabhängige Positionsprüfung: liest den tatsächlichen Rohwert
 // an genau der von der CONTRL benannten Element-/Komponentenposition und meldet

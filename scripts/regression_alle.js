@@ -115,6 +115,7 @@ const NODE_TESTS = [
     'scripts/test_seq_bindung.js',
     'scripts/test_ketten_aktivierung.js',
     'scripts/test_audit_befunde.js',
+    'scripts/pruefe_daten_html.js',
     'scripts/test_zeichensatz.js',
     'scripts/test_befund_ids.js',
     'scripts/test_ebd_codelisten.js',
@@ -144,6 +145,9 @@ const BROWSER_TESTS = [
     'scripts/test_pruefbericht_export.js',
     'scripts/test_ablehnung_abgleich.js',
     'scripts/test_seiten_pflichtgruppen.js',
+    'scripts/test_daten_escaping.js',
+    'scripts/test_proto_schluessel.js',
+    'scripts/test_sicherheit_seiten.js',
 ];
 
 let hart = 0, weich = 0;

@@ -2,6 +2,10 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
+<!-- Content-Security-Policy (Sicherheitsaudit SEC-08): nur eigene Skripte/Styles, keine
+     fremden Verbindungen, kein <base>, keine Formularziele. 'unsafe-inline' bleibt nötig,
+     solange die Seiten Inline-Skripte und onclick-Handler nutzen. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>INSRPT EDIFACT Test-Generator (AHB 1.1g (gültig ab 30.03.2023, kein neuer Stand zu 202610))</title>
 <link rel="stylesheet" href="../../_engine/edigen.css">

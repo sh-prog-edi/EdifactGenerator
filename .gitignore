@@ -29,3 +29,7 @@ Thumbs.db
 # Standard-Ablage <Arbeitsordner>/referenznachrichten/, nie ins Repository.
 referenznachrichten/
 referenz/
+
+# Arbeitsdateien mit möglichen Echtdaten (Sicherheitsaudit SEC-12)
+*.xlsx
+*.edi

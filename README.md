@@ -93,7 +93,7 @@ GitHub-Action („Formatwache") hält sie bei Fehlerkorrekturen des BDEW automat
 Prüf-ID-Formularen** (UTILMD Strom 187/189, UTILMD Gas 88/89). Der Validator deckt
 dieselben Formatstände über die zentrale Registry ab (`_engine/daten/validator-registry.js`).
 
-- **Regression grün**: 51 Läufe (`npm run regression`) — alle Prüf-IDs erzeugen fehlerfrei,
+- **Regression grün**: 55 Läufe (`npm run regression`) — alle Prüf-IDs erzeugen fehlerfrei,
   Golden-Snapshots unverändert, Abgleich gegen AHB, MIG, EBD und Prozess-Meta ohne Befund,
   Node- und Browser-Tests (Playwright).
 - **Formatwache in Betrieb** seit Dezember 2026: täglich per externem Auslöser plus zwei
@@ -107,7 +107,8 @@ dieselben Formatstände über die zentrale Registry ab (`_engine/daten/validator
   EBD-Prüfschritte auch für E_0406/E_0407, Regeln zur Übertragungsdatei (EG-R19–R21),
   ganz fehlende Pflicht-Segmentgruppen (EG-A11, je Vorgang) mit Eingabefeldern und
   Speichersperre in den UTILMD-Masken, PLZ-Pflicht nach Ländercode [268].
-  Vor Version 0.11.0-beta lief ein unabhängiges Audit; seine Befunde sind behoben.
+  Vor Version 0.11.0-beta liefen ein fachliches und ein Sicherheitsaudit; ihre Befunde
+  sind behoben (`docs/SICHERHEIT.md`).
 
 Offene Punkte stehen in [`docs/OFFENE_ASPEKTE.md`](docs/OFFENE_ASPEKTE.md) — u. a. die
 Prüfung gegen echte Marktnachrichten (Referenz), ein Marktpartner-Verzeichnis
@@ -266,7 +267,7 @@ Golden-Ziele plus sämtliche Testskripte:
 ```bash
 npm install            # einmalig: Playwright (Version passend zum Browser gepinnt)
 npm run smoke          # Node-Kern ohne Browser (< 1 Minute)
-npm run regression     # volle Regression: 51 Läufe, rund 15 Minuten
+npm run regression     # volle Regression: 55 Läufe, rund 15 Minuten
 npm run golden:update  # Golden-Snapshots NEU einfrieren — nur bei GEWOLLTER Änderung
 npm run paket          # Paketprüfung: nichts im Repo, was nicht hineingehört
 npm run referenz       # echte (lokale) Referenznachrichten prüfen, siehe docs/REFERENZNACHRICHTEN.md

@@ -2,6 +2,10 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
+<!-- Content-Security-Policy (Sicherheitsaudit SEC-08): nur eigene Skripte/Styles, keine
+     fremden Verbindungen, kein <base>, keine Formularziele. 'unsafe-inline' bleibt nötig,
+     solange die Seiten Inline-Skripte und onclick-Handler nutzen. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>CONTRL EDIFACT Test-Generator (AHB 1.0)</title>
 <link rel="stylesheet" href="../../_engine/edigen.css">
@@ -312,14 +316,22 @@ onUsecase();
     const m = /[#&]antwort=([^&]+)/.exec(location.hash || "");
     if (!m) return;
     const v = JSON.parse(decodeURIComponent(m[1]));
-    if (v.usecase && document.getElementById('usecase')) {
-      document.getElementById('usecase').value = v.usecase;
+    // Nur die Felder, die der Validator übergibt (baueServiceAntworten), und nur als
+    // kurzer Text ohne Steuerzeichen. Ein Link konnte vorher JEDES Feld setzen, auch
+    // die erzeugte Nachricht im Ausgabefeld (Sicherheitsaudit SEC-06, 08.12.2026).
+    const ERLAUBT = ['absender', 'empfaenger', 'refDar', 'origAbs', 'origEmp'];
+    const sauber = w => String(w == null ? '' : w).replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 70);
+    const uc = document.getElementById('usecase');
+    if (v.usecase && uc && Array.from(uc.options).some(o => o.value === String(v.usecase))) {
+      uc.value = String(v.usecase);
       if (typeof onUsecase === 'function') onUsecase();
     }
-    for (const [id, wert] of Object.entries(v.felder || {})) {
+    const felder = (v.felder && typeof v.felder === 'object') ? v.felder : {};
+    ERLAUBT.forEach(id => {
+      if (!Object.prototype.hasOwnProperty.call(felder, id)) return;
       const el = document.getElementById(id);
-      if (el) el.value = wert;
-    }
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'SELECT')) el.value = sauber(felder[id]);
+    });
   } catch (e) { /* Vorbelegung optional */ }
 })();
 </script>

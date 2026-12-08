@@ -164,6 +164,14 @@
     return { unb: "500", nad: "293", name: "BDEW" };
   }
   function istMuss(expr) { return /^Muss\s*$/.test(expr || ""); }
+  // HTML-Kodierung für alle Texte aus Meta- und Datendateien (AHB-Bezeichnungen,
+  // Codetexte, Bedingungsausdrücke, EBD-Antwortcodes). Sie stammen wörtlich aus den
+  // BDEW-Dokumenten und kommen über die Formatwache ins Repository — ein Text mit
+  // „<" darf nicht als HTML wirken (Sicherheitsaudit SEC-01, 07.12.2026).
+  function escHtml(s) {
+    return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
   // CAV mit zwei Merkmalswerten DE7110 (Vor-/Nachkommastellen des Zählwerks)
   function zweiWerteCav(inst) {
     return !!inst && inst.seg === "CAV" && /Vor- und Nachkommastellen/.test(inst.section || "");
@@ -234,9 +242,9 @@
     const a = AC.auswahl(ebds, cluster, vorgabeCode, "", ebdKontext());
     if (!a.optionen.length) return "";
     const opts = (pflicht ? "" : `<option value="">– keine Angabe –</option>`) +
-      a.optionen.map(o => `<option value="${o.code}" data-ebd="${o.ebd}"${o.v === a.vorgabe ? " selected" : ""}>${o.t}</option>`).join("");
-    return `<div class="field"><label>DE${deE.de}: ${deE.name || "Antwortcode"}${bedingungsSpan(deE)}</label>`
-         + `<select id="${id}">${opts}</select><div class="mighint">${a.hinweis}</div></div>`;
+      a.optionen.map(o => `<option value="${escHtml(o.code)}" data-ebd="${escHtml(o.ebd)}"${o.v === a.vorgabe ? " selected" : ""}>${escHtml(o.t)}</option>`).join("");
+    return `<div class="field"><label>DE${escHtml(deE.de)}: ${escHtml(deE.name || "Antwortcode")}${bedingungsSpan(deE)}</label>`
+         + `<select id="${id}">${opts}</select><div class="mighint">${escHtml(a.hinweis)}</div></div>`;
   }
 
   function feldHtml(pfad, inst, deE) {
@@ -262,23 +270,23 @@
       const bedingt = !/^[MR]$/.test(deE.migSt || "") && !pflicht;
       const vorgabe = bevorzugteErgaenzung(codes.map(c => c[0]));
       const opts = (bedingt ? `<option value="">– keine Angabe –</option>` : "") +
-        codes.map(([c, n]) => `<option value="${c}"${c === vorgabe ? " selected" : ""}>${c}${n ? " – " + n.slice(0, 60) : ""}</option>`).join("");
-      return `<div class="field"><label>DE${deE.de}: ${deE.name || ""} (Element ${(deE.pos || 0) + 1})${bedingungsSpan(deE)}</label><select id="${id}">${opts}</select></div>`;
+        codes.map(([c, n]) => `<option value="${escHtml(c)}"${c === vorgabe ? " selected" : ""}>${escHtml(c)}${n ? " – " + escHtml(n.slice(0, 60)) : ""}</option>`).join("");
+      return `<div class="field"><label>DE${escHtml(deE.de)}: ${escHtml(deE.name || "")} (Element ${(deE.pos || 0) + 1})${bedingungsSpan(deE)}</label><select id="${id}">${opts}</select></div>`;
     }
     if (codes.length > 1) {
       const opts = (pflicht ? "" : `<option value="">– keine Angabe –</option>`) +
-        codes.map(([c, n]) => `<option value="${c}">${c}${n ? " – " + n.slice(0, 60) : ""}</option>`).join("");
-      return `<div class="field"><label>DE${deE.de}: ${deE.name || ""}${bedingungsSpan(deE)}</label><select id="${id}">${opts}</select></div>`;
+        codes.map(([c, n]) => `<option value="${escHtml(c)}">${escHtml(c)}${n ? " – " + escHtml(n.slice(0, 60)) : ""}</option>`).join("");
+      return `<div class="field"><label>DE${escHtml(deE.de)}: ${escHtml(deE.name || "")}${bedingungsSpan(deE)}</label><select id="${id}">${opts}</select></div>`;
     }
     if (codes.length === 1) {
-      return `<div class="fix">DE${deE.de} fest: <code>${codes[0][0]}</code> ${codes[0][1] ? "– " + codes[0][1].slice(0, 60) : ""}${bedingungsSpan(deE)}</div>`;
+      return `<div class="fix">DE${escHtml(deE.de)} fest: <code>${escHtml(codes[0][0])}</code> ${codes[0][1] ? "– " + escHtml(codes[0][1].slice(0, 60)) : ""}${bedingungsSpan(deE)}</div>`;
     }
     if (DATUM_DE.has(deE.de)) {
       const fmt = (inst.des.find(x => x.de === "2379") || { codes: [] }).codes.map(c => c[0]);
       // Z01 = ZZRB (Kündigungsfrist, MIG UTILMD): ZZ Anzahl, R Einheit (T/W/M),
       // B Bezugszeitpunkt (M/Q/H/J/T/R), z. B. 30TM = 30 Tage zum Monatsende.
       if (fmt.includes("Z01") && !fmt.some(c => /^\d/.test(c)))
-        return `<div class="field"><label>${deE.name || "Frist"}${pflicht ? "" : " (optional)"}${bedingungsSpan(deE)}</label><input id="${id}" placeholder="ZZRB, z. B. 30TM"></div>`;
+        return `<div class="field"><label>${escHtml(deE.name || "Frist")}${pflicht ? "" : " (optional)"}${bedingungsSpan(deE)}</label><input id="${id}" placeholder="ZZRB, z. B. 30TM"></div>`;
       const hatZeit = fmt.includes("303") || fmt.includes("304") || fmt.includes("203") || !fmt.length;
       const ph = fmt.includes("610") ? "MM.JJJJ"
         : (fmt.includes("102") && !hatZeit ? "TT.MM.JJJJ"
@@ -301,7 +309,7 @@
       // (Format 303: CCYYMMDDHHMM+00). Ein Termin „zum 01.09.2026" ist damit das
       // Tagesende des 31.08.2026 — in der Nachricht steht 202608312200+00 (MESZ).
       // Ohne diesen Hinweis wirkt die Ausgabe wie ein anderer Tag als die Eingabe.
-      return `<div class="field"><label>${deE.name || "Datum/Zeit"}${pflicht ? "" : " (optional)"}${bedingungsSpan(deE)}</label>${eingabe}`
+      return `<div class="field"><label>${escHtml(deE.name || "Datum/Zeit")}${pflicht ? "" : " (optional)"}${bedingungsSpan(deE)}</label>${eingabe}`
            + `<div class="mighint dtm-utc" id="${id}_utc"></div></div>`;
     }
     // Freitextfeld: MIG-Feldformat (Zeichenart + Länge) als Hinweis + maxlength
@@ -311,8 +319,8 @@
            + `<input id="${id}" placeholder="Vorkomma:Nachkomma, z. B. 8:3">`
            + `<div class="mighint">MIG: zwei Merkmalswerte DE7110 (je n..35), in der Nachricht CAV+:::8:3</div></div>`;
     const maxAttr = mig ? ` maxlength="${mig.laenge}"` : "";
-    const hinweis = mig ? `<div class="mighint">MIG: ${mig.text}</div>` : "";
-    return `<div class="field"><label>DE${deE.de}: ${deE.name || ""}${pflicht ? "" : " (optional)"}${bedingungsSpan(deE)}</label><input id="${id}"${maxAttr}>${hinweis}</div>`;
+    const hinweis = mig ? `<div class="mighint">MIG: ${escHtml(mig.text)}</div>` : "";
+    return `<div class="field"><label>DE${escHtml(deE.de)}: ${escHtml(deE.name || "")}${pflicht ? "" : " (optional)"}${bedingungsSpan(deE)}</label><input id="${id}"${maxAttr}>${hinweis}</div>`;
   }
 
   // ---- Bedingungsausdrücke sichtbar machen -------------------------------
@@ -338,7 +346,7 @@
     });
     if (ausCodes.length) teile.push("Codes: " + ausCodes.join(", "));
     if (!teile.length) return "";
-    return ` <span class="expr">${teile.join(" · ")}</span>`;
+    return ` <span class="expr">${escHtml(teile.join(" · "))}</span>`;
   }
 
   function instanzHtml(pfad, inst) {
@@ -348,7 +356,7 @@
       // Nur die Anwendungsreferenz (DE0026) ist variabel; Rest wird automatisch erzeugt.
       const d26 = inst.des.find(d => d.de === "0026");
       if (d26 && (d26.codes || []).length > 1) {
-        const opts = d26.codes.map(([c, n]) => `<option value="${c}">${c}${n ? " – " + n.slice(0, 50) : ""}</option>`).join("");
+        const opts = d26.codes.map(([c, n]) => `<option value="${escHtml(c)}">${escHtml(c)}${n ? " – " + escHtml(n.slice(0, 50)) : ""}</option>`).join("");
         return `<div class="segblock"><h3>UNB <span class="expr">Nutzdaten-Kopf</span></h3>
           <div class="field"><label>DE0026: Anwendungsreferenz</label><select id="f_${pfad}_unb26">${opts}</select></div></div>`;
       }
@@ -357,13 +365,13 @@
     if (seg === "NAD") {
       const q = ((inst.des.find(d => d.de === "3035") || {}).codes || [])[0];
       if (q && (q[0] === "MS" || q[0] === "MR"))
-        return `<div class="fix">NAD+${q[0]} – ${q[0] === "MS" ? "Absender" : "Empfänger"} (globales Feld)</div>`;
+        return `<div class="fix">NAD+${escHtml(q[0])} – ${q[0] === "MS" ? "Absender" : "Empfänger"} (globales Feld)</div>`;
     }
     if (seg === "CTA" || seg === "COM") return "";
     if (seg === "RFF") {
       const q = ((inst.des.find(d => d.de === "1153") || {}).codes || [])[0];
       if (q && q[0] === "Z13")
-        return `<div class="fix">${inst.sg || ""} RFF+Z13 – Prüfidentifikator (automatisch)</div>`;
+        return `<div class="fix">${escHtml(inst.sg || "")} RFF+Z13 – Prüfidentifikator (automatisch)</div>`;
     }
     // Der Bedingungsausdruck der Segmentgruppe steht im AHB an der Gruppe, nicht am
     // Segment (SG5 „Ruhende Marktlokation" = Muss [2061] ∧ [96], das LOC selbst nur
@@ -371,7 +379,7 @@
     // unterscheidet — deshalb wird er vorangestellt.
     const gruppenAusdruck = (inst.sgExpr && inst.sgExpr !== inst.expr && hatBedingung(inst.sgExpr))
       ? `${inst.sg || "Segmentgruppe"}: ${inst.sgExpr} · ` : "";
-    const kopfzeile = `${inst.sg ? inst.sg + " " : ""}${seg} <span class="expr">${gruppenAusdruck}${inst.expr || ""}${inst.section ? " · " + inst.section : ""}</span>`;
+    const kopfzeile = `${escHtml(inst.sg ? inst.sg + " " : "")}${escHtml(seg)} <span class="expr">${escHtml(gruppenAusdruck + (inst.expr || "") + (inst.section ? " · " + inst.section : ""))}</span>`;
     let inner = "";
     const uebersprungen = [];
     inst.des.forEach((deE, k) => {
@@ -395,7 +403,7 @@
     const schalterAttr = (inst.schalter && inst.schalter.length)
       ? ` data-instanz="${pfad}" data-schalter='${JSON.stringify(inst.schalter).replace(/'/g, "&#39;")}'` : "";
     const schalterHinweis = (inst.schalter && inst.schalter.length)
-      ? `<div class="hint">Gilt, ${inst.schalter.map(s => `wenn ${s.sg ? s.sg + " " : ""}${s.seg}+${s.qualifier} den Code <code>${s.code}</code> ${s.art === "code_fehlt" ? "nicht enthält" : "enthält"} [${s.nr}]`).join(" und ")}.</div>`
+      ? `<div class="hint">Gilt, ${inst.schalter.map(s => `wenn ${escHtml(s.sg ? s.sg + " " : "")}${escHtml(s.seg)}+${escHtml(s.qualifier)} den Code <code>${escHtml(s.code)}</code> ${s.art === "code_fehlt" ? "nicht enthält" : "enthält"} [${escHtml(s.nr)}]`).join(" und ")}.</div>`
       : "";
     return `<div class="segblock${status}"${schalterAttr}><h3>${kopfzeile}</h3>${schalterHinweis}${inner || '<div class="fix">keine variablen Angaben</div>'}</div>`;
   }
@@ -1654,8 +1662,6 @@
       errBox.style.display = meldungen.length ? 'block' : 'none';
       // Meldungen sind reiner Text, enthalten aber Nutzerwerte (z. B. „RFF+Z18:<Wert>
       // wurde nicht übernommen") — vor dem Einsetzen escapen (Audit G1, 07.12.2026).
-      const escHtml = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
       errBox.innerHTML = meldungen.map(escHtml).join('<br>');
     }
     const okBox = EL('okBox'), ediOut = EL('ediOut');

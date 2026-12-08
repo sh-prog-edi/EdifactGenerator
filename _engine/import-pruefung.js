@@ -198,13 +198,19 @@
       return null;
     }
     if (summary) summary.innerHTML = '<div class="hint">Prüfgrundlage wird geladen …</div>';
+    if ($("coloredOutput")) $("coloredOutput").innerHTML = "";
+    if ($("validationResults")) $("validationResults").innerHTML = "";
     let ergebnis;
-    try { ergebnis = await pruefe(rohtext); }
+    try { ergebnis = await pruefe(rohtext); zeigeErgebnis(ergebnis); }
     catch (e) {
-      if (summary) summary.innerHTML = `<div class="v-head">Prüfung nicht möglich: ${esc(e.message)}</div>`;
+      // Auch Fehler bei der Anzeige abfangen; nichts vom vorigen Ergebnis stehen lassen
+      // (Sicherheitsaudit SEC-03).
+      console.error("[EdiGen] Importprüfung abgebrochen:", e);
+      if ($("coloredOutput")) $("coloredOutput").innerHTML = "";
+      if ($("validationResults")) $("validationResults").innerHTML = "";
+      if (summary) summary.innerHTML = `<div class="v-head">Prüfung nicht möglich: ${esc(e && e.message || e)}</div>`;
       return null;
     }
-    zeigeErgebnis(ergebnis);
     return ergebnis;
   }
 

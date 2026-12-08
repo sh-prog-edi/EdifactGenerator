@@ -98,22 +98,27 @@
 
   // Wiederholte Gruppendatenelemente je Segment-Element (Allg. Festlegungen
   // Kap. 2.17/6.10): dieselbe DE-Nummer wiederholt sich als Komponenten.
-  const WIEDERHOLUNGS_DE = {
+  // Nachschlagetabellen ohne Objekt-Prototyp: Schlüssel kommen aus fremden Nachrichten.
+  // In einem normalen Objektliteral liefert ein Wert wie „toString" oder „__proto__"
+  // eine geerbte Funktion statt undefined — der Folgeaufruf brach die Auswertung ab,
+  // und die Seite zeigte weiter das alte Ergebnis (Sicherheitsaudit SEC-03, 07.12.2026).
+  const ohneProto = o => Object.freeze(Object.assign(Object.create(null), o));
+  const WIEDERHOLUNGS_DE = ohneProto({
     "NAD:2": { de: "3124", gruppe: "C058", was: "Zusatzinformation zur Identifizierung" },
     "NAD:3": { de: "3036", gruppe: "C080", was: "Name des Beteiligten" },
     "NAD:4": { de: "3042", gruppe: "C059", was: "Straße/Postfach" },
     "FTX:3": { de: "4440", gruppe: "C108", was: "Freitext" },
-  };
+  });
 
   // Zusätzliche belegbare Composite-Komponenten, die der Decoder (ein DE je
   // Position) nicht abbilden kann, weil sich ein DE im selben Composite
   // wiederholt: CAV C889 trägt am Ende ZWEI Merkmalswerte DE7110 (Komponenten 4
   // und 5). Der Decoder kennt nur die erste (7110 → [0,3]); ein Wert an der
   // zweiten (z. B. „CAV+:::6:1") ist laut MIG regelkonform und kein Aufbaufehler.
-  const KOMP_ZUSATZ = { "CAV:0": [4] };   // Element 0, Komponente 4 (0-basiert) = 2. DE7110
+  const KOMP_ZUSATZ = ohneProto({ "CAV:0": [4] });   // Element 0, Komponente 4 (0-basiert) = 2. DE7110
 
   // ---- Decoder: Segment+DE -> Element/Komponente (BDEW-MIG-Layouts) --------
-  const DECODER = {
+  const DECODER = ohneProto({
     UNH: { "0062": [0, 0], "0065": [1, 0], "0052": [1, 1], "0054": [1, 2], "0051": [1, 3], "0057": [1, 4] },
     BGM: { "1001": [0, 0], "1004": [1, 0], "1225": [2, 0] },
     DTM: { "2005": [0, 0], "2380": [0, 1], "2379": [0, 2] },
@@ -170,15 +175,15 @@
     ERC: { "9321": [0, 0] },
     UCI: { "0020": [0, 0], "0083": [3, 0] },
     UCM: { "0062": [0, 0], "0083": [2, 0] },
-  };
+  });
 
   // Qualifier-DE je Segment (zur Zuordnung Segment -> AHB-Instanz)
-  const QUAL_DE = { DTM: "2005", NAD: "3035", LOC: "3227", RFF: "1153", STS: "9015",
+  const QUAL_DE = ohneProto({ DTM: "2005", NAD: "3035", LOC: "3227", RFF: "1153", STS: "9015",
     SEQ: "1229", CCI: "7059", CTA: "3139", QTY: "6063", MEA: "6311", MOA: "5025",
     PYT: "4279", PCD: "5245", ALC: "5463", IMD: "7081", GEI: "9649", DOC: "1001",
     AJT: "4465", CUX: "6347", PRI: "5125", GIN: "7405", RNG: "6167", CAV: "7111",
     FII: "3035", PGI: "5379", EQD: "8053", EFI: "7008", TAX: "5283", FTX: "4451",
-    LIN: "1229", IDE: "7495", PIA: "4347", DLI: "1073", ERC: "9321", UNS: "0081" };
+    LIN: "1229", IDE: "7495", PIA: "4347", DLI: "1073", ERC: "9321", UNS: "0081" });
 
   const OBIS_RE = /^\d-(?:\d{1,2}|b):\d{1,3}\.(?:\d{1,3}|[a-z])\.(?:\d{1,3}|[a-z])$/;
   // Echte EDIFACT-Codewerte (Großbuchstaben/Ziffern); filtert Namensfragmente
@@ -251,7 +256,7 @@
     const p = n => String(n).padStart(2, "0");
     return { lokal: p(l.getUTCHours()) + p(l.getUTCMinutes()), mesz };
   }
-  const UB_GRENZEN = { "1": ["0000"], "2": ["0600"], "3": ["0000", "0600"] };
+  const UB_GRENZEN = ohneProto({ "1": ["0000"], "2": ["0600"], "3": ["0000", "0600"] });
   // Steht die UB-Bedingung an erster Stelle eines DE-Ausdrucks ("X [UB1]",
   // "X [UB1] ∧ [495]"), gilt sie für jeden angegebenen Wert. Seit 06.12.2026 prüft der
   // Validator alle UB-Ausdrücke über ubBaum/kleene (auch Alternativen); ubPflicht bleibt
@@ -331,13 +336,13 @@
       + `(= ${z.lokal.slice(0, 2)}:${z.lokal.slice(2)} Uhr deutscher Zeit)`;
   }
 
-  const DTM_FORMATE = { "303": /^\d{12}\+00$/, "304": /^\d{12}(\d{2})?\+00$/, "203": /^\d{12}$/,
+  const DTM_FORMATE = ohneProto({ "303": /^\d{12}\+00$/, "304": /^\d{12}(\d{2})?\+00$/, "203": /^\d{12}$/,
                         "102": /^\d{8}$/, "610": /^\d{6}$/, "106": /^\d{4}$/,
                         "104": /^\d{4}-?\d{4}$/, "802": /^\d{1,2}$/, "602": /^\d{4}$/,
                         "501": /^\d{8}(\+00)?$/,
                         // Z01 = ZZRB (Kündigungsfrist, MIG UTILMD): Anzahl + Einheit T/W/M
                         // + Bezugszeitpunkt M/Q/H/J/T/R, z. B. 30TM
-                        "Z01": /^\d{2}[TWM][MQHJTR]$/ };
+                        "Z01": /^\d{2}[TWM][MQHJTR]$/ });
 
   function obisBekannt(v, liste) {
     if (liste.includes(v)) return true;
@@ -830,7 +835,7 @@
       // gleichnamigen Instanz einer ANDEREN SEQ zu und meldete dort fehlende
       // Pflichtangaben, statt zu sagen, dass der AHB das Segment unter SEQ+Z27
       // nicht (mehr) führt (conuti 55043/55168/55169, AHB S2.2 Änd-ID 27313).
-      const SEQ_KINDER = { SG9: 1, SG10: 1 };
+      const SEQ_KINDER = ohneProto({ SG9: 1, SG10: 1 });
       let seqBlock = null;   // { start, ende, label }
       function seqBlockAb(idx, seg) {
         let ende = idx + 1;
@@ -1378,7 +1383,7 @@
       // Erstellungsdatum der Bezugsnachricht direkt zur Hand. Nennt die Bedingung
       // ein Segment DIESER Nachricht (z. B. NAD+MR, MOA+113), wird dessen
       // Vorhandensein/Wert gezeigt.
-      const BEZUG_RFF = { OI: "Ursprungsrechnung", ACW: "vorherige Nachricht", TN: "referenzierter Vorgang" };
+      const BEZUG_RFF = ohneProto({ OI: "Ursprungsrechnung", ACW: "vorherige Nachricht", TN: "referenzierter Vorgang" });
       function bezugDatum(idx) {
         const d = segs[idx + 1];
         if (!d || d.tag !== "DTM") return "";

@@ -2,6 +2,10 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
+<!-- Content-Security-Policy (Sicherheitsaudit SEC-08): nur eigene Skripte/Styles, keine
+     fremden Verbindungen, kein <base>, keine Formularziele. 'unsafe-inline' bleibt nötig,
+     solange die Seiten Inline-Skripte und onclick-Handler nutzen. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://bdew-mako.de; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>EdifactGenerator – Deutscher Energiemarkt</title>
 <link rel="stylesheet" href="_engine/edigen.css">
@@ -550,7 +554,8 @@ initVersion();
   var ziel = document.getElementById('dokstand');
   if (!D || !ziel) return;
   var aktiv = (window.EdiStand && EdiStand.aktiv && EdiStand.aktiv()) || '';
-  var esc = function(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;'); };
+  // vollständige HTML-Kodierung (Sicherheitsaudit SEC-10)
+  var esc = function(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); };
   var karten = '';
   var summe = 0;
   Object.keys(D.staende).forEach(function(stand){
@@ -612,9 +617,14 @@ initVersion();
   if (!D || !host) return;
   var BASIS = 'https://bdew-mako.de/api';
   var recorded = D.hoechsteMakoFileId || 0;
-  var esc = function(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;'); };
-  host.innerHTML = '<button id="netzPruefBtn" class="netzbtn" type="button">Auf neue BDEW-Dokumente prüfen</button>'
-    + '<span id="netzStatus" class="netzstatus"></span><div id="netzErgebnis" class="netzerg"></div>';
+  // vollständige HTML-Kodierung (Sicherheitsaudit SEC-10)
+  var esc = function(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); };
+  host.innerHTML = '<button id="netzPruefBtn" class="netzbtn" type="button" '
+    + 'title="Fragt die öffentliche Dokumentenliste auf bdew-mako.de ab; dabei erhält der BDEW Ihre IP-Adresse.">'
+    + 'Auf neue BDEW-Dokumente prüfen</button>'
+    + '<span id="netzStatus" class="netzstatus"></span><div id="netzErgebnis" class="netzerg"></div>'
+    + '<div class="netzstatus" style="display:block;margin-top:4px">Hinweis: Die Abfrage geht an bdew-mako.de '
+    + '(der BDEW erhält dabei Ihre IP-Adresse); sonst sendet EdiGen keine Daten nach außen.</div>';
   var btn = document.getElementById('netzPruefBtn');
   var stat = document.getElementById('netzStatus');
   var erg = document.getElementById('netzErgebnis');
@@ -661,10 +671,10 @@ initVersion();
         neuere.sort(function(a,b){ return (b.fileId||0) - (a.fileId||0); });
         var liste = neuere.slice(0,8).map(function(d){
           var korr = d.isErrorCorrection ? ' · Fehlerkorrektur' + (d.correctionDate ? ' ' + esc(String(d.correctionDate).slice(0,10)) : '') : '';
-          return '<li><code>' + (d.fileId||'') + '</code> ' + esc(d.title||'') + korr + '</li>';
+          return '<li><code>' + esc(d.fileId||'') + '</code> ' + esc(d.title||'') + korr + '</li>';
         }).join('');
         erg.innerHTML = '<div class="netzneu"><p><strong>' + neuere.length + ' neuere Dokument-Fassung(en)</strong> auf der Plattform '
-          + '(höchste Datei-ID ' + maxId + ' &gt; verarbeitet ' + recorded + ').</p>'
+          + '(höchste Datei-ID ' + esc(maxId) + ' &gt; verarbeitet ' + esc(recorded) + ').</p>'
           + '<ul>' + liste + '</ul>'
           + '<p>Detailabgleich und Einarbeitung: <code>python3 werkzeuge/mako_plattform.py --dokumente</code>.</p></div>';
       } else {
