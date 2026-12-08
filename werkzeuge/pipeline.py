@@ -66,6 +66,9 @@ SCHRITTE: list[tuple[str, list[str]]] = [
     # die Validator-Registry wird am Ende des Laufs neu gebaut (siehe main).
     ("aperak_ahb",               ["werkzeuge/lies_aperak_ahb.py"]),
     ("contrl_ahb",               ["werkzeuge/lies_contrl_ahb.py"]),
+    # Segmentregeln der drei CONTRL-Anwendungsfälle aus contrl-ahb.js (der allgemeine
+    # Tabellenleser erkennt die CONTRL-Tabelle nicht)
+    ("contrl_regeln",            ["werkzeuge/baue_contrl_regeln.py"]),
     ("contrl_fehlercodes",       ["werkzeuge/lies_contrl_fehlercodes.py"]),
     ("antwort_mappings",         ["scripts/baue_antwort_mappings.py"]),
 ]

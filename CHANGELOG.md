@@ -4,6 +4,21 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **08.12.2026** – **CONTRL-Regeldateien aus der Pipeline, AHB-Übersicht wieder sichtbar.**
+  Die AHB-Tabelle der CONTRL-Seite zeigte in allen Anwendungsfällen „Keine AHB-Daten
+  geladen“: Die Regeldateien `pruef-ids/CONTRL_*.js` stammten aus dem ersten Import, führten
+  keine Segmente (der allgemeine Tabellenleser erkennt die CONTRL-Tabelle nicht), und zwei
+  Variablennamen passten nicht zur Seite. Neu:
+  - `werkzeuge/baue_contrl_regeln.py` (Pipeline-Schritt `contrl_regeln`, direkt nach
+    `contrl_ahb`) erzeugt die drei Regeldateien beider Formatstände aus
+    `_engine/daten/contrl-ahb.js`: Segmente, Gruppen und Datenelemente mit Status und
+    Bedingungen je Anwendungsfall, in Nachrichtenreihenfolge.
+  - Variablennamen fest vergeben: `ahbRulesCONTRL_Empfangs_bestätigung`,
+    `ahbRulesCONTRL_Syntaxfehlermeldung_in_der_Übertragung`,
+    `ahbRulesCONTRL_Syntaxfehler_meldung_in_der_Nachricht`.
+  - Tests: `test_contrl_regeln.js` (Dateien aktuell zu `contrl-ahb.js`),
+    `test_sicherheit_seiten.js` (Tabelle je Anwendungsfall und Formatstand gefüllt).
+
 - **08.12.2026** – **Drittes Sicherheitsaudit, Teil 2 (ASEC-02, ASEC-06, ASEC-08).**
   - **ASEC-02** Restliche Ausgaben von Datenwerten kodiert: Validator (Seitenpfade aus der
     Registry nur als relativer `.html`-Pfad, Stand/Variante/Fehlermeldung), CONTRL/APERAK

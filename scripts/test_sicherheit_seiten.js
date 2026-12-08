@@ -59,6 +59,22 @@ catch (e) {   // ohne Git (ausgepacktes ZIP): Seiten selbst suchen
     ok(r.feld === '9900000000003[31m', `${rel}: erlaubtes Feld gesetzt, Steuerzeichen entfernt (ist „${r.feld}“)`);
   }
 
+  // ---- CONTRL: AHB-Übersicht je Anwendungsfall gefüllt (Variablennamen der Regeldateien,
+  //      Übersicht aus contrl-ahb.js) — funktional, mit Stichproben je Spalte -----------
+  for (const stand of ['202604', '202610']) {
+    await page.goto(url('Servicenachrichten/CONTRL/index.html', '?stand=' + stand));
+    const r = await page.evaluate(() => ['empfang', 'fehlerdatei', 'fehlernachricht'].map(uc => {
+      document.getElementById('usecase').value = uc; onUsecase();
+      return { uc, regel: typeof USECASE_RULES[uc] === 'object' && USECASE_RULES[uc] !== null,
+               text: document.getElementById('ahbTabelle').innerText };
+    }));
+    ok(r.every(x => x.regel), `CONTRL ${stand}: Regeldateien aller drei Anwendungsfälle geladen`);
+    ok(/UCI/.test(r[0].text) && !/SG1 UCM/.test(r[0].text), `CONTRL ${stand}: Empfangsbestätigung ohne SG1 UCM`);
+    ok(/UCI DE0098/.test(r[1].text), `CONTRL ${stand}: Fehler in der Übertragungsdatei mit UCI DE0098`);
+    ok(/SG1 UCM DE0085/.test(r[2].text) && /SG2 UCS/.test(r[2].text), `CONTRL ${stand}: Fehler in der Nachricht mit SG1 UCM/SG2`);
+  }
+  await page.goto('about:blank');   // folgende #antwort=-Aufrufe sonst nur Hash-Wechsel ohne Neuladen
+
   // ---- NSEC-05: MP-ID-Felder nur mit gültiger MP-ID; Generator weist Trennzeichen ab ----
   const INJ = "9900000000001:500+X'FTX+AAO+++EINGESCHLEUST'UNB+Y";
   for (const rel of ['Servicenachrichten/CONTRL/index.html', 'Servicenachrichten/APERAK/index.html']) {

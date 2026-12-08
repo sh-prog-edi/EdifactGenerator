@@ -118,6 +118,7 @@ const NODE_TESTS = [
     'scripts/pruefe_daten_html.js',
     'scripts/test_formatwache_waechter.js',
     'scripts/test_mako_wache.js',
+    'scripts/test_contrl_regeln.js',
     'scripts/test_zeichensatz.js',
     'scripts/test_befund_ids.js',
     'scripts/test_ebd_codelisten.js',

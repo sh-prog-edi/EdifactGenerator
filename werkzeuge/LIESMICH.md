@@ -62,6 +62,7 @@ python3 werkzeuge/baue_prozessketten.py         # Folgenachrichten
 python3 scripts/codelisten_extractor.py         # Codelisten-PDF -> codelisten.js
 python3 werkzeuge/lies_aperak_ahb.py            # APERAK je Formatstand -> aperak-ahb.js
 python3 werkzeuge/lies_contrl_ahb.py            # -> contrl-ahb.js
+python3 werkzeuge/baue_contrl_regeln.py         # -> pruef-ids/CONTRL_*.js (beide Formatstände)
 python3 werkzeuge/lies_contrl_fehlercodes.py    # -> uci-fehlercodes.js
 python3 scripts/baue_antwort_mappings.py        # -> antwort-mappings-generiert.js
 python3 scripts/baue_validator_registry.py      # Registry folgt der neuen Meta
@@ -140,6 +141,7 @@ für Sonderfälle.
 | `bedingungs_delta_live.py` | Reine Gegenüberstellung: Neuextraktion einer AHB-DOCX gegen die Texte in `_bedingungen.js`, ohne etwas zu ändern. Grundlage für die Beurteilung, bevor nachgezogen wird. |
 | `lies_aenderungshistorie.py` | Liest die Tabelle „Änderungshistorie“ einer konsolidierten Lesefassung (DOCX und XLSX) → Änd-ID, Ort, Bisher/Neu, Grund, Status. Gibt Tabelle, JSON oder fertige Einträge für `dokumentenstand.js aenderungen[]` aus (Protokoll Abschnitt 83). **`--stand TT.MM.JJJJ` ist Pflicht, wenn nur die neue Korrektur gemeint ist**: Manche Historien sind kumulativ (Anwendungsübersicht), andere enthalten nur das Delta (MSCONS-AHB) — maßgeblich ist allein das Feld Status. Selbsttest ohne BDEW-Dokumente: `python3 werkzeuge/lies_aenderungshistorie.py --selbsttest`. |
 | `lies_contrl_ahb.py` | Liest die tabellarische Darstellung des AHB CONTRL → `contrl-ahb.js`: Zulässigkeit der Codes **je Anwendungsfall**, AHB-Status samt Bedingungen je Segment/Segmentgruppe/DE und die Fließtextregeln zu einzelnen Fehlercodes (Protokoll Abschnitt 75). |
+| `baue_contrl_regeln.py` | Baut aus `contrl-ahb.js` die Segmentregeln der drei CONTRL-Anwendungsfälle (`<Formatstand>/Servicenachrichten/CONTRL/pruef-ids/CONTRL_*.js`), die die AHB-Übersicht der CONTRL-Seite anzeigt. Der allgemeine Tabellenleser erkennt die CONTRL-Tabelle nicht. `--pruefen` meldet veraltete Dateien (Regression: `test_contrl_regeln.js`). |
 | `ergaenze_zeitscheiben.py` | Verwendungszeitraum (SG6 RFF + DTM+Z25/Z26) in den UTILMD-Regeldateien. |
 | `aktualisiere_utilmd_regeln.py` | Gleicht die kuratierten UTILMD-Regeldateien gegen den AHB ab. |
 | `korrigiere_prozess_meta.py` | Prozess-Meta (Transaktionsgrund, EBD-Nummer, Antwortcode) gegen AHB und EBD. |

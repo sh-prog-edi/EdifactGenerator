@@ -132,7 +132,8 @@
 // ------------------------------------------------------------------
 // CONTRL-Generator. Die Nachricht ist ein reiner Servicebericht ohne
 // Prüfidentifikatoren; die drei Meldungsarten entsprechen den Spalten des
-// CONTRL-AHB 1.0 (siehe pruef-ids/CONTRL_*.js, maschinell extrahiert).
+// CONTRL-AHB 1.0 (siehe pruef-ids/CONTRL_*.js, erzeugt von werkzeuge/baue_contrl_regeln.py
+// aus _engine/daten/contrl-ahb.js).
 // Aufbau: UNB / UNH / UCI [/ SG1 UCM [/ SG2 UCS/UCD]] / UNT / UNZ.
 // ------------------------------------------------------------------
 const $ = id => document.getElementById(id);
@@ -154,7 +155,7 @@ const USECASE_INFO = {
 };
 const USECASE_RULES = {
   empfang:        typeof ahbRulesCONTRL_Empfangs_bestätigung !== 'undefined' ? ahbRulesCONTRL_Empfangs_bestätigung : null,
-  fehlerdatei:    typeof ahbRulesCONTRL_Syntaxfehler_meldung_in_der_Übertra_gung !== 'undefined' ? ahbRulesCONTRL_Syntaxfehler_meldung_in_der_Übertra_gung : null,
+  fehlerdatei:    typeof ahbRulesCONTRL_Syntaxfehlermeldung_in_der_Übertragung !== 'undefined' ? ahbRulesCONTRL_Syntaxfehlermeldung_in_der_Übertragung : null,
   fehlernachricht:typeof ahbRulesCONTRL_Syntaxfehler_meldung_in_der_Nachricht !== 'undefined' ? ahbRulesCONTRL_Syntaxfehler_meldung_in_der_Nachricht : null
 };
 
