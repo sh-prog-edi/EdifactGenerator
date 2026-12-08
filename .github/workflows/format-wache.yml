@@ -5,8 +5,10 @@
 #   aufbereiten    bei Fehlerkorrektur: Spiegel im Runner nachbauen, neue Fassung
 #                  übernehmen, Pipeline + Golden-Update + Smoke — OHNE Schreibrechte
 #                  und ohne Secrets; Ergebnis ist ein Patch (Artefakt „vorschlag“)
-#   vorschlagen    Patch prüfen (nur erlaubte Pfade, keine HTML-/Skriptmuster) und
-#                  daraus den Pull Request anlegen — einziger Job mit Schreibrechten
+#   vorschlagen    Patch prüfen und daraus den Pull Request anlegen — einziger Job mit
+#                  Schreibrechten. Wächter (Stand main): nur erlaubte Pfade, nur
+#                  Änderungen bestehender Dateien, kein Code außerhalb der Daten,
+#                  keine HTML-/Skriptmuster in neuen Texten
 #   formatwechsel  bei neuer Version: Issue anlegen (neuer Formatstand-Ordner nötig)
 #   fehler         schlägt ein Job fehl: Issue anlegen
 #
@@ -14,6 +16,10 @@
 # werden nur in Jobs ohne Schreib-Token verarbeitet (persist-credentials: false).
 # Actions sind auf Commit-SHA gepinnt, Python-Pakete mit Hashes
 # (werkzeuge/requirements-formatwache.txt).
+# Sicherheitsaudit 2 (NSEC-01/02/07): Der Schreib-Job vertraut keinem Ergebnis des Jobs
+# „aufbereiten“ außer dem Patch selbst, und den prüft er strukturell
+# (scripts/pruefe_datenstruktur.js). Zweig, Golden-Signal und Dateiliste ermittelt er
+# selbst; die PR-Beschreibung bekommt einen eigenen, geprüften Kopf.
 #
 # Die BDEW-Dokumente entstehen nur im Runner-Arbeitsordner ($RUNNER_TEMP) und
 # kommen nie ins Repository (.gitignore: *.docx, *.pdf).
@@ -135,8 +141,6 @@ jobs:
       contents: read
     outputs:
       weiter: ${{ steps.offen.outputs.weiter }}
-      golden_geaendert: ${{ steps.golden.outputs.golden_geaendert }}
-      zweig: ${{ steps.offen.outputs.zweig }}
     env:
       ZWEIG: ${{ inputs.nulllauf && format('formatwache/nulllauf-{0}', github.run_id) || format('formatwache/fk-{0}', needs.pruefen.outputs.kennung) }}
       NULLLAUF: ${{ inputs.nulllauf }}
@@ -148,7 +152,6 @@ jobs:
       - name: Schon in Arbeit?
         id: offen
         run: |
-          echo "zweig=$ZWEIG" >> "$GITHUB_OUTPUT"
           if git ls-remote --exit-code --heads "https://github.com/${GITHUB_REPOSITORY}.git" "$ZWEIG" >/dev/null; then
             echo "Zweig $ZWEIG existiert bereits — kein zweiter Pull Request."
             echo "weiter=false" >> "$GITHUB_OUTPUT"
@@ -243,6 +246,7 @@ jobs:
           git diff --cached --binary > ausgabe/wache/vorschlag.patch
           git -c core.quotepath=off diff --cached --name-only > ausgabe/wache/vorschlag-dateien.txt
           node scripts/pruefe_aenderungspfade.js
+          node scripts/pruefe_datenstruktur.js
           wc -c ausgabe/wache/vorschlag.patch
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
@@ -257,7 +261,8 @@ jobs:
   vorschlagen:
     # Einziger Job mit Schreibrechten: prüft den Patch erneut und legt den PR an.
     # Er führt keinen Code aus dem Patch aus (nur git apply und die Wächter vom
-    # Stand main).
+    # Stand main) und übernimmt aus „aufbereiten“ nur den Patch und den Textteil
+    # der PR-Beschreibung — Zweig und Golden-Signal ermittelt er selbst.
     needs: [pruefen, aufbereiten]
     if: needs.aufbereiten.outputs.weiter == 'true'
     runs-on: ubuntu-latest
@@ -265,12 +270,14 @@ jobs:
       contents: write
       pull-requests: write
     env:
-      ZWEIG: ${{ needs.aufbereiten.outputs.zweig }}
+      ZWEIG: ${{ inputs.nulllauf && format('formatwache/nulllauf-{0}', github.run_id) || format('formatwache/fk-{0}', needs.pruefen.outputs.kennung) }}
       KENNUNG: ${{ needs.pruefen.outputs.kennung }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6
         with:
-          token: ${{ secrets.FORMATWACHE_TOKEN || github.token }}
+          # Kein Token in .git/config, solange der Patch verarbeitet wird (NSEC-07);
+          # create-pull-request meldet sich mit seinem eigenen token-Eingang an.
+          persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38  # v6
         with:
           node-version: 22
@@ -282,18 +289,43 @@ jobs:
       - name: Wächter vom Stand main sichern
         run: |
           mkdir -p "$RUNNER_TEMP/waechter"
-          cp scripts/pruefe_aenderungspfade.js scripts/pruefe_daten_html.js "$RUNNER_TEMP/waechter/"
+          cp scripts/pruefe_aenderungspfade.js scripts/pruefe_datenstruktur.js \
+             scripts/pruefe_daten_html.js "$RUNNER_TEMP/waechter/"
 
       - name: Patch anwenden und prüfen
+        id: pruefung
         run: |
           P="$RUNNER_TEMP/vorschlag"
-          node "$RUNNER_TEMP/waechter/pruefe_aenderungspfade.js" --liste "$P/vorschlag-dateien.txt"
+          W="$RUNNER_TEMP/waechter"
+          node "$W/pruefe_aenderungspfade.js" --liste "$P/vorschlag-dateien.txt"
           if [ -s "$P/vorschlag.patch" ]; then git apply --index "$P/vorschlag.patch"; fi
-          node "$RUNNER_TEMP/waechter/pruefe_aenderungspfade.js"
-          # Datenwächter mit dem Stand main gegen die neuen Daten
-          cp "$RUNNER_TEMP/waechter/pruefe_daten_html.js" scripts/pruefe_daten_html.js
-          node scripts/pruefe_daten_html.js
-          git checkout -- scripts/pruefe_daten_html.js
+          # Pfade, Status (nur M) und Modus (nur 100644) — Umbenennung, Löschung,
+          # neue Datei, Symlink werden abgelehnt (NSEC-02)
+          node "$W/pruefe_aenderungspfade.js"
+          # Struktur: außerhalb der Daten-Literale exakt der Stand main (NSEC-01)
+          node "$W/pruefe_datenstruktur.js"
+          # Datenwächter: dekodierte Texte aller Datendateien
+          node "$W/pruefe_daten_html.js" --wurzel "$GITHUB_WORKSPACE"
+          # Arbeitsordner = Index, keine unversionierten Dateien (create-pull-request
+          # übernimmt den Arbeitsordner)
+          git diff --quiet
+          test -z "$(git ls-files --others --exclude-standard)"
+          # Golden-Signal selbst bestimmen, nicht aus dem Job „aufbereiten“ übernehmen
+          n=$(git -c core.quotepath=off diff --cached --name-only -- '*/golden/messages.json' | wc -l)
+          echo "golden_geaendert=$n" >> "$GITHUB_OUTPUT"
+          # PR-Beschreibung: geprüfter Kopf aus diesem Job, danach der Bericht aus
+          # „aufbereiten“ (gekürzt; GitHub erlaubt höchstens 65 536 Zeichen)
+          {
+            echo "> **Vom Schreib-Job ermittelt** (der Bericht darunter stammt aus dem Job, der die"
+            echo "> BDEW-Dokumente verarbeitet hat, und ist nur ein Hinweis): $n Golden-Datei(en) geändert."
+            echo "> Alle Wächter bestanden: nur Werte in bestehenden Datendateien geändert, kein Code."
+            echo
+            echo '```'
+            git diff --cached --stat=100 | tail -n 40
+            echo '```'
+            echo
+            head -c 55000 "$P/pr.md"
+          } > "$RUNNER_TEMP/pr-body.md"
 
       - name: Pull Request anlegen
         id: pr
@@ -304,14 +336,14 @@ jobs:
           commit-message: |
             Formatwache: Fehlerkorrektur der BDEW-Dokumente übernommen (bis fileId ${{ needs.pruefen.outputs.kennung }})
           title: "${{ inputs.nulllauf && 'Formatwache: Nulllauf (muss leer sein)' || format('Formatwache: Fehlerkorrektur übernommen (bis fileId {0})', needs.pruefen.outputs.kennung) }}"
-          body-path: ${{ runner.temp }}/vorschlag/pr.md
+          body-path: ${{ runner.temp }}/pr-body.md
           labels: formatwache
           delete-branch: true
 
       - name: Automatisch zusammenführen (nur „ohne-golden“)
         if: >-
           steps.pr.outputs.pull-request-number && !inputs.nulllauf &&
-          vars.FORMATWACHE_AUTOMERGE == 'ohne-golden' && needs.aufbereiten.outputs.golden_geaendert == '0'
+          vars.FORMATWACHE_AUTOMERGE == 'ohne-golden' && steps.pruefung.outputs.golden_geaendert == '0'
         env:
           GH_TOKEN: ${{ secrets.FORMATWACHE_TOKEN || github.token }}
           PR_NR: ${{ steps.pr.outputs.pull-request-number }}
