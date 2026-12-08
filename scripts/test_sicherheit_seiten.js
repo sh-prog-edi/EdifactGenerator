@@ -118,6 +118,23 @@ catch (e) {   // ohne Git (ausgepacktes ZIP): Seiten selbst suchen
   });
   ok(r7b > 0, 'Umbau: normale Nachricht wird weiterhin bearbeitet');
 
+  // ---- ASEC-06: lange Trennzeichenfolgen ohne quadratische Laufzeit, Eingabegrenzen ------
+  const r6 = await page.evaluate(() => {
+    const t0 = performance.now();
+    EdiUmbau.serialisiere([{ tag: 'FTX', elemente: [['ACB'], [], [], [':'.repeat(200000).split(':').concat(['x', ''])]] }]);
+    return Math.round(performance.now() - t0);
+  });
+  ok(r6 < 1000, `Umbau: Serialisieren von 200 000 Trennzeichen dauert ${r6} ms`);
+  for (const [rel, feld, start] of [['validator.html', '#eingabe', 'starte'],
+                                     ['ablehnung-abgleich.html', '#eingabeLinks', 'pruefeLinks']]) {
+    await page.goto(url(rel));
+    await page.evaluate(([f]) => { document.querySelector(f).value = 'A'.repeat(5000001); }, [feld]);
+    await page.evaluate(fn => window[fn](), start);
+    await page.waitForTimeout(500);
+    const text = await page.evaluate(() => document.body.textContent);
+    ok(/Eingabe zu groß/.test(text), `${rel}: Eingabe über 5 Mio. Zeichen wird abgewiesen`);
+  }
+
   await browser.close();
   console.log(fails ? `\n${fails} Test(s) FEHLGESCHLAGEN` : '\nAlle Tests bestanden.');
   process.exit(fails ? 1 : 0);

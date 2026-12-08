@@ -562,9 +562,11 @@ initVersion();
     var s = D.staende[stand];
     summe += (s.dokumente || []).length;
     var zeilen = s.dokumente.map(function(d){
-      var ver = d.pdf
-        ? '<a class="pdflink" href="https://bdew-mako.de/api/downloadFile/' + d.pdf +
-          '" target="bdew-pdf-' + d.pdf + '" rel="noopener noreferrer" ' +
+      // fileId nur als Ganzzahl in Link und Fensternamen (Sicherheitsaudit 3, ASEC-02)
+      var pdf = /^\d{1,9}$/.test(String(d.pdf)) ? String(d.pdf) : '';
+      var ver = pdf
+        ? '<a class="pdflink" href="https://bdew-mako.de/api/downloadFile/' + pdf +
+          '" target="bdew-pdf-' + pdf + '" rel="noopener noreferrer" ' +
           'title="Konsolidierte Lesefassung (PDF) auf bdew-mako.de öffnen — wiederholte Klicks nutzen dasselbe Fenster">' +
           esc(d.version) + ' ↗</a>'
         : esc(d.version);
@@ -616,7 +618,8 @@ initVersion();
   var host = document.getElementById('doknetz');
   if (!D || !host) return;
   var BASIS = 'https://bdew-mako.de/api';
-  var recorded = D.hoechsteMakoFileId || 0;
+  // nur als Ganzzahl verwenden (Sicherheitsaudit 3, ASEC-02): erscheint in HTML und Vergleichen
+  var recorded = Number.isInteger(D.hoechsteMakoFileId) ? D.hoechsteMakoFileId : 0;
   // vollständige HTML-Kodierung (Sicherheitsaudit SEC-10)
   var esc = function(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); };
   host.innerHTML = '<button id="netzPruefBtn" class="netzbtn" type="button" '

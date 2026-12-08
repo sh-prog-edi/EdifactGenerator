@@ -54,6 +54,39 @@ datenDateien(KOPIE).forEach(f => {
     'art: "x\\x22\\x3e\\x3cimg src\\x3dx onerror\\x3d__x(0)\\x3e"'), 'utf8');
 }
 
+// Kurze Werte an gezielten Stellen (Sicherheitsaudit 3, ASEC-02): Seitenpfade der
+// Registry, PDF-ID und Höchst-ID im Dokumentenstand, AHB-Tabellen von CONTRL/APERAK,
+// Produktdaten 55001 — diese erreicht die allgemeine Vergiftung (≥ 8 Zeichen mit
+// Leerzeichen) nicht.
+const NUTZ = n => '<img src=x onerror=__x(' + n + ')>';
+function ersetze(rel, fn) { const f = path.join(KOPIE, rel); fs.writeFileSync(f, fn(fs.readFileSync(f, 'utf8')), 'utf8'); }
+ersetze('_engine/daten/validator-registry.js', s => s
+  .replace('"seite":"Servicenachrichten/CONTRL/index.html?stand=202610"', '"seite":' + JSON.stringify('x">' + NUTZ(901)))
+  .replace('"seite":"Servicenachrichten/APERAK/index.html?stand=202610"', '"seite":' + JSON.stringify('x">' + NUTZ(902)))
+  .replace('"seite":"Stammdaten/UTILMD/Strom/vollformular.html?stand=202610"', '"seite":' + JSON.stringify('x">' + NUTZ(903) + 'vollformular.html')));
+ersetze('_engine/daten/dokumentenstand.js', s => s
+  .replace(/pdf: \d+/g, 'pdf: ' + JSON.stringify('1">' + NUTZ(904)))
+  .replace(/hoechsteMakoFileId: \d+/, 'hoechsteMakoFileId: ' + JSON.stringify(NUTZ(905))));
+const kurzVergiften = (rel, n0) => {
+  const f = path.join(KOPIE, rel);
+  const text = fs.readFileSync(f, 'utf8');
+  const { werte } = analysiere(text);
+  let aus = '', pos = 0, n = n0;
+  for (const w of werte.filter(w => /[a-zäöü]/.test(w.wert) && w.wert.length >= 3)) {
+    aus += text.slice(pos, w.a) + JSON.stringify(NUTZ(n++) + w.wert); pos = w.e;
+  }
+  fs.writeFileSync(f, aus + text.slice(pos), 'utf8');
+};
+fs.readdirSync(path.join(KOPIE, '202610/Servicenachrichten/CONTRL/pruef-ids')).filter(f => /^CONTRL_/.test(f))
+  .forEach(f => kurzVergiften('202610/Servicenachrichten/CONTRL/pruef-ids/' + f, 910));
+fs.readdirSync(path.join(KOPIE, '202610/Servicenachrichten/APERAK/pruef-ids')).filter(f => /^APERAK_/.test(f))
+  .forEach(f => kurzVergiften('202610/Servicenachrichten/APERAK/pruef-ids/' + f, 920));
+kurzVergiften('202610/Stammdaten/UTILMD/Strom/pruef-ids/_produkte-55001.js', 930);
+// Die CONTRL-Regeldateien führen (noch) keine Segmente — für den Test eine Zeile einsetzen,
+// damit die AHB-Tabelle überhaupt etwas ausgibt.
+ersetze('202610/Servicenachrichten/CONTRL/pruef-ids/CONTRL_Syntaxfehler_meldung_in_der_Nachricht.js', s =>
+  s.replace(/segments: \[\s*\]/, 'segments: [' + JSON.stringify({ name: NUTZ(941), status: NUTZ(942), rule: NUTZ(943) }) + ']'));
+
 let fails = 0;
 const ok = (b, t) => { console.log((b ? '  OK  ' : ' FAIL ') + t); if (!b) fails++; };
 
@@ -101,6 +134,45 @@ const ok = (b, t) => { console.log((b ? '  OK  ' : ' FAIL ') + t); if (!b) fails
   ok(beschreibungText, 'Validator zeigt die Nutzlast als Text (Anwendungsfall)');
   ok(vorschlaege > 0, `Validator: ${vorschlaege} Antwort-Vorschläge angezeigt`);
   ok(await treffer() === 0, `Validator (${Object.keys(golden).length} Nachrichten): keine Skriptausführung aus Meta/Antwort-Mappings`);
+
+  // Startseite: Dokumentenstand mit PDF-Links und Höchst-ID
+  await page.goto('file://' + path.join(KOPIE, 'index.html'));
+  await page.waitForTimeout(500);
+  await page.evaluate(() => { const b = document.getElementById('netzPruefBtn'); if (b) b.click(); });
+  await page.waitForTimeout(500);
+  ok(await treffer() === 0, 'Startseite: keine Skriptausführung aus dem Dokumentenstand');
+
+  // CONTRL/APERAK: AHB-Tabelle aller Anwendungsfälle
+  for (const rel of ['Servicenachrichten/CONTRL/index.html', 'Servicenachrichten/APERAK/index.html']) {
+    await page.goto('file://' + path.join(KOPIE, rel) + '?stand=202610');
+    const ucs = await page.evaluate(() => Array.from(document.getElementById('usecase').options).map(o => o.value));
+    let zellen = 0;
+    for (const uc of ucs) {
+      await page.selectOption('#usecase', uc);
+      await page.evaluate(() => onUsecase());
+      zellen += await page.evaluate(() => document.querySelectorAll('#ahbTabelle td').length);
+    }
+    ok(zellen > 0 && await treffer() === 0, `${rel}: AHB-Tabelle (${ucs.length} Anwendungsfälle, ${zellen} Zellen) ohne Skriptausführung`);
+  }
+
+  // UTILMD-Maske 55001: Produktpaket-Block mit allen Produkten
+  await page.goto('file://' + path.join(KOPIE, 'Stammdaten/UTILMD/Strom/index.html') + '?stand=202610');
+  await page.selectOption('#prufId', '55001').catch(() => {});
+  await page.evaluate(() => { try { renderForm(); } catch (e) {} });
+  await page.waitForTimeout(500);
+  const pp = await page.evaluate(() => {
+    try {
+      if (typeof fuegePaketHinzu !== 'function') return -1;
+      fuegePaketHinzu();
+      const pi = produktpaketState.pakete.length - 1;
+      produkte55001.forEach((p, k) => { if (k) fuegeProduktHinzu(pi); produktpaketState.pakete[pi].produkte[k].code = p.code; });
+      produktpaketState.pakete[pi].produkte.forEach((x, k) => { x.wert = '"><img src=x onerror=__x(999)>'; });
+      regenProduktpaket(true);
+      return document.querySelectorAll('#produktpaketContainer option').length;
+    } catch (e) { return -2; }
+  });
+  ok(pp > 0, `UTILMD 55001: Produktpaket-Block aufgebaut (${pp} Optionen)`);
+  ok(await treffer() === 0, 'UTILMD 55001: keine Skriptausführung aus Produktdaten und Wertedetail');
 
   // Bedingungshilfe (ORDERS): Popover mit Bedingungstexten und -arten öffnen
   await page.goto('file://' + path.join(KOPIE, 'Bestellvorgang/ORDERS/index.html') + '?stand=202610');

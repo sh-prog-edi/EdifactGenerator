@@ -278,7 +278,7 @@ function zeigeErkennung(text){
     const typ = det.typ || (unh ? (unh.elemente[1] || [])[0] : '') || 'unbekannt';
     zeilen += `<dt>Nachrichtentyp</dt><dd>${esc(typ)}${det.version ? ' (Version ' + esc(det.version) + ')' : ''}</dd>`;
     if (det.eintrag && !det.fehler){
-      zeilen += `<dt>Formatstand</dt><dd>${det.eintrag.stand}</dd>`;
+      zeilen += `<dt>Formatstand</dt><dd>${esc(det.eintrag.stand)}</dd>`;
       zeilen += `<dt>Prüf-ID</dt><dd>${det.pruefi ? esc(det.pruefi) : '– (keine RFF+Z13)'}</dd>`;
     } else {
       zeilen += `<dt>Zuordnung</dt><dd>nicht erkannt — der Umbau arbeitet generisch weiter` +
@@ -423,7 +423,7 @@ function umbauen(){
   $('umbauHinweis').textContent = `${bericht.length} Felder ersetzt — alle Werte bleiben editierbar.`;
   $('umbauHinweis').style.display = 'inline-block';
   $('umbauBericht').innerHTML = '<div class="hinweisbox">' +
-    bericht.map(b => `<strong>${b.feld}</strong> → <code>${b.wert.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</code> (${b.grund})`).join('<br>') +
+    bericht.map(b => `<strong>${esc(b.feld)}</strong> → <code>${esc(b.wert)}</code> (${esc(b.grund)})`).join('<br>') +
     '</div>';
   felderInDieAusgabe();
 }

@@ -18,6 +18,17 @@
 // falls noch nicht vorhanden).
 let produktpaketState = null;
 
+// Kodierung für HTML-Ausgaben (Sicherheitsaudit 3, ASEC-02/08): Produktdaten stammen aus
+// _produkte-55001.js, der Wertedetail-Text aus der Eingabe — beides nur als Text ausgeben.
+function ppEsc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+// EDIFACT-Freigabezeichen für freie Werte (CAV+ZV4)
+function ppEdi(s) {
+    return String(s == null ? '' : s).replace(/\?/g, '??').replace(/\+/g, '?+').replace(/:/g, '?:').replace(/'/g, "?'");
+}
+
 function initProduktpaketState() {
     produktpaketState = {
         pakete: [
@@ -63,7 +74,7 @@ function renderProduktpaket(container) {
 
         // Paket-ID (positive Ganzzahl)
         html += `<label style="font-size:12px;">Produktpaket-ID (> 0, ganzzahlig)</label>`;
-        html += `<input type="number" min="1" step="1" value="${paket.paketId}" `
+        html += `<input type="number" min="1" step="1" value="${ppEsc(paket.paketId)}" `
               + `onchange="setPaketId(${pi}, this.value)" style="margin-bottom:6px;">`;
 
         // Umsetzungsgrad (SG10 CCI+Z65)
@@ -82,8 +93,8 @@ function renderProduktpaket(container) {
             html += `<label style="font-size:12px;">Produkt-Code (PIA+5)</label>`;
             html += `<select onchange="setProduktCode(${pi}, ${xi}, this.value)">`;
             produkte55001.forEach(p => {
-                html += `<option value="${p.code}"${p.code === prod.code ? ' selected' : ''}>`
-                      + `${p.code} - ${p.name}</option>`;
+                html += `<option value="${ppEsc(p.code)}"${p.code === prod.code ? ' selected' : ''}>`
+                      + `${ppEsc(p.code)} - ${ppEsc(p.name)}</option>`;
             });
             html += `</select>`;
 
@@ -92,16 +103,16 @@ function renderProduktpaket(container) {
                 html += `<label style="font-size:12px;">Produkteigenschaft (CAV+ZH9)</label>`;
                 html += `<select onchange="setProduktEigenschaft(${pi}, ${xi}, this.value)">`;
                 pdef.eigenschaften.forEach(e => {
-                    html += `<option value="${e.code}"${e.code === prod.eigenschaft ? ' selected' : ''}>`
-                          + `${e.code} - ${e.label}</option>`;
+                    html += `<option value="${ppEsc(e.code)}"${e.code === prod.eigenschaft ? ' selected' : ''}>`
+                          + `${ppEsc(e.code)} - ${ppEsc(e.label)}</option>`;
                 });
                 html += `</select>`;
             }
 
             // Wertedetail (CAV+ZV4) - nur wenn das Produkt einen freien Wert erwartet
             if (pdef && pdef.wertdetail) {
-                html += `<label style="font-size:12px;">Wertedetail (CAV+ZV4): ${pdef.wertdetail}</label>`;
-                html += `<input type="text" value="${prod.wert || ''}" `
+                html += `<label style="font-size:12px;">Wertedetail (CAV+ZV4): ${ppEsc(pdef.wertdetail)}</label>`;
+                html += `<input type="text" value="${ppEsc(prod.wert)}" `
                       + `oninput="setProduktWert(${pi}, ${xi}, this.value)" placeholder="Merkmalswert...">`;
             }
 
@@ -170,7 +181,7 @@ function buildProduktpaketSegments() {
             }
             // CAV+ZV4 (Wertedetail) nur wenn das Produkt einen freien Wert erwartet und einer gesetzt ist
             if (pdef && pdef.wertdetail && prod.wert) {
-                segs.push(`CAV+ZV4:::${prod.wert}'`);
+                segs.push(`CAV+ZV4:::${ppEdi(prod.wert)}'`);
             }
         });
     });

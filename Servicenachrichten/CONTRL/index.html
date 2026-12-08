@@ -210,13 +210,17 @@ function onUsecase(){
   renderAhb(uc);
 }
 
+function escHtml(s){
+  return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
 function renderAhb(uc){
   const rules = USECASE_RULES[uc];
   const box = $('ahbTabelle');
   if(!rules){ box.innerHTML = '<em>Keine AHB-Daten geladen.</em>'; return; }
   let html = `<table class="ahb"><tr><th>Segment</th><th>Status</th><th>Regel</th></tr>`;
   rules.segments.forEach(s=>{
-    html += `<tr><td>${s.name}</td><td class="status-${(s.status||'').replace(/[^A-Za-z-]/g,'')}">${s.status||''}</td><td class="expr">${s.rule||''}</td></tr>`;
+    // Texte aus den AHB-Daten kodiert ausgeben (Sicherheitsaudit 3, ASEC-02)
+    html += `<tr><td>${escHtml(s.name)}</td><td class="status-${String(s.status||'').replace(/[^A-Za-z-]/g,'')}">${escHtml(s.status)}</td><td class="expr">${escHtml(s.rule)}</td></tr>`;
   });
   box.innerHTML = html + '</table>';
 }
@@ -293,7 +297,7 @@ function generateContrl(){
 
   const errBox = $('errorBox');
   errBox.style.display = errors.length ? 'block' : 'none';
-  errBox.innerHTML = errors.join('<br>');
+  errBox.innerHTML = errors.map(escHtml).join('<br>');
   if (errors.length) { $('okBox').style.display='none'; return; }
 
   // UNT zählt alle Segmente von UNH bis einschließlich UNT.

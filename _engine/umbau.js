@@ -77,11 +77,15 @@
     return String(wert == null ? "" : wert).replace(/([?'+:])/g, "?$1");
   }
 
+  // Zeichen z am Ende entfernen — als Schleife statt /z+$/: der reguläre Ausdruck läuft
+  // bei langen Folgen ohne Treffer am Ende quadratisch (Sicherheitsaudit 3, ASEC-06).
+  function ohneEnde(s, z) { var e = s.length; while (e && s[e - 1] === z) e--; return s.slice(0, e); }
+
   function serialisiere(segmente) {
     var zeilen = ["UNA:+.? '"];
     segmente.forEach(function (seg) {
       var elemente = seg.elemente.map(function (el) {
-        return el.map(stelleFrei).join(":").replace(/:+$/, "");
+        return ohneEnde(el.map(stelleFrei).join(":"), ":");
       });
       // Leere Elemente am Ende entfallen — wie in erzeugten Nachrichten üblich.
       while (elemente.length && elemente[elemente.length - 1] === "") elemente.pop();

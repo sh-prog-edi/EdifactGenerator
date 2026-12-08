@@ -4,6 +4,19 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **08.12.2026** – **Drittes Sicherheitsaudit, Teil 2 (ASEC-02, ASEC-06, ASEC-08).**
+  - **ASEC-02** Restliche Ausgaben von Datenwerten kodiert: Validator (Seitenpfade aus der
+    Registry nur als relativer `.html`-Pfad, Stand/Variante/Fehlermeldung), CONTRL/APERAK
+    (AHB-Tabelle, Fehlermeldungen), Startseite (PDF-ID und Höchst-ID nur als Zahl),
+    Produktpaket 55001, Umbau.
+  - **ASEC-06** Endzeichen werden per Schleife statt mit `/:+$/` bzw. `/'+$/` entfernt;
+    Befund-Klassifikation nur auf den ersten 2 000 Zeichen; Validator und Ablehnungs-Abgleich
+    nehmen höchstens 5 Mio. Zeichen an.
+  - **ASEC-08** Wertedetail im Produktpaket-Block kodiert; in CAV+ZV4 mit Freigabezeichen.
+  - Tests: `test_daten_escaping.js` vergiftet gezielt kurze Werte (Registry-Seiten, PDF-ID,
+    AHB-Tabellen, Produktdaten) und bedient Startseite, CONTRL/APERAK und Produktpaket;
+    `test_sicherheit_seiten.js` prüft Laufzeit und Eingabegrenzen.
+
 - **08.12.2026** – **Drittes Sicherheitsaudit, Teil 1 (ASEC-01, ASEC-04, ASEC-07).**
   - **ASEC-01** Die Wächter der Formatwache lasen Oktal-Escapes (`\74` = „<“) anders als der
     Browser. Jetzt sind in Daten-Strings nur JSON-Escapes erlaubt; dekodiert wird mit

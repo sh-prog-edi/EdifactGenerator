@@ -450,6 +450,10 @@
   // Kennung und Kurztitel zu einem Befundtext. Fehlende Muss-Segmente (Liste
   // fehlendeMuss) haben keinen eigenen Satzbau — dafür art = "fehlendeMuss".
   function befundId(text, art) {
+    // Nur den Anfang klassifizieren: Befundtexte enthalten Werte aus der geprüften Datei,
+    // die Muster mit „.*“ liefen auf sehr langen Texten quadratisch (Sicherheitsaudit 3,
+    // ASEC-06). Alle Satzbausteine stehen in den ersten Zeichen.
+    text = String(text || "").slice(0, 2000);
     if (art === "fehlendeMuss" && !/— Bedingung erfüllt \(|fehlt vollständig/.test(text))
       return { id: "EG-A10", titel: "Muss-Segment fehlt" };
     for (const [id, re, titel] of BEFUND_KATALOG)

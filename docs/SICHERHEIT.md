@@ -52,13 +52,13 @@ Fuzzing ohne Treffer).
 | Kennung | Befund | Stand | Umsetzung / Test |
 |---|---|---|---|
 | ASEC-01 | Oktal-Escapes (`\74` = „<“) umgingen die Wächter | behoben | Wächter lassen in Daten-Strings nur JSON-Escapes zu, Dekodierung über `JSON.parse`; Test `test_formatwache_waechter.js` (Oktal-, `\0`-, `\8`-Fälle, auch in einfachen Anführungszeichen) |
-| ASEC-02 | Weitere unkodierte Ausgaben von Datenwerten | offen | |
+| ASEC-02 | Weitere unkodierte Ausgaben von Datenwerten | behoben | Validator (Registry-Seiten nur als relativer `.html`-Pfad, alle Texte kodiert), CONTRL/APERAK-Tabelle und Fehlermeldungen, Startseite (PDF-ID und Höchst-ID nur als Zahl), Produktpaket, Umbau; Test `test_daten_escaping.js` vergiftet zusätzlich kurze Werte an diesen Stellen |
 | ASEC-03 | Golden-Signal aus dem Patch, Auto-Merge | offen (**Workflow: Steffen**) | |
 | ASEC-04 | Lock-Eintrag mit hoher fileId macht die Wache blind | behoben | Strukturwächter: Lock nur um neue Einträge mit fileId knapp über dem Höchstwert erweiterbar; `mako_wache.py pruefen` bricht ab, wenn das Lock fileIds über der Plattform enthält; Test wie oben und `--selbsttest` |
 | ASEC-05 | PR-Beschreibung aus dem unvertrauenswürdigen Job | offen (**Workflow: Steffen**) | |
-| ASEC-06 | Quadratische reguläre Ausdrücke (Validator, Ablehnungs-Abgleich) | offen | |
-| ASEC-07 | Testlücken | teilweise | Oktal-Fälle, Positivprobe für den Datenwächter, Lock-Fälle; `mako_wache.py --selbsttest` in der Regression (`test_mako_wache.js`) |
-| ASEC-08 | Self-XSS im Produktpaket | offen | |
+| ASEC-06 | Quadratische reguläre Ausdrücke (Validator, Ablehnungs-Abgleich) | behoben | Endzeichen per Schleife statt `/x+$/`, Befund-Klassifikation auf den Textanfang begrenzt, Validator und Ablehnungs-Abgleich höchstens 5 Mio. Zeichen; Test `test_sicherheit_seiten.js` |
+| ASEC-07 | Testlücken | weitgehend behoben | Oktal-Fälle, Positivprobe für den Datenwächter, Lock-Fälle; `mako_wache.py --selbsttest` in der Regression (`test_mako_wache.js`); `test_daten_escaping.js` deckt Startseite, CONTRL/APERAK und Produktpaket ab. Offen: Browser-Tests nicht bei PRs |
+| ASEC-08 | Self-XSS im Produktpaket | behoben | Wertedetail kodiert (HTML) bzw. mit Freigabezeichen (EDIFACT) |
 | ASEC-09 | Hygiene | offen | |
 
 ## Einstellungen auf GitHub (nur durch den Repository-Inhaber)

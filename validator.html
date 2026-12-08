@@ -188,6 +188,11 @@ const $ = id => document.getElementById(id);
 // Datenelement (z. B. UNH-Nachrichtentyp oder RFF+Z13-Wert) beliebiges HTML
 // in die Seite einschleusen — Validator und Umbau prüfen bewusst auch nicht
 // vertrauenswürdige, von Marktpartnern erhaltene Dateien.
+// Seitenpfade aus der Registry nur in der erwarteten Form in Links übernehmen
+// (Sicherheitsaudit 3, ASEC-02): relativer Pfad auf eine .html-Seite.
+function sichereSeite(s){
+  return typeof s === 'string' && /^[A-Za-z0-9_\/.\-]+\.html(\?stand=\d{6})?$/.test(s) && !/(^|\/)\.\.(\/|$)/.test(s) ? s : '#';
+}
 function esc(s){
   return String(s == null ? '' : s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -294,6 +299,10 @@ async function starte(){
     .forEach(id => { if ($(id)) $(id).innerHTML = ''; });
   letzteBerichte = [];
   try {
+    // Obergrenze wie im Umbau (Sicherheitsaudit 3, ASEC-06): Übertragungsdateien liegen
+    // weit darunter; präparierte Riesendateien blockierten sonst den Tab.
+    if (text.length > 5000000)
+      throw new Error(`Eingabe zu groß: ${text.length.toLocaleString('de-DE')} Zeichen (höchstens 5 000 000)`);
     const einheiten = baueEinheiten(text);
     if (einheiten.length <= 1){ await starteEinzeln(text); return; }
     await starteMehrfach(einheiten, text);
@@ -394,7 +403,7 @@ function codenummernBoxHtml(parsed){
   });
   if (!gefunden.size) return '';
   const zeilen = [...gefunden.entries()].map(([id, v]) =>
-    `<li><code>${id}</code> — ${v.label} · <a href="${v.url}" target="_blank" rel="noopener">bei ${v.name} prüfen ↗</a></li>`).join('');
+    `<li><code>${esc(id)}</code> — ${esc(v.label)} · <a href="${esc(v.url)}" target="_blank" rel="noopener">bei ${esc(v.name)} prüfen ↗</a></li>`).join('');
   return `<div class="globalbox info"><strong>Marktpartner-Codenummern bei der Vergabestelle prüfen</strong> ` +
     `(der Validator prüft nur Format und Konsistenz, nicht die tatsächliche Vergabe):` +
     `<ul class="cnliste">${zeilen}</ul></div>`;
@@ -619,9 +628,9 @@ async function pruefeEinText(text){
       // Texte der Prüfgrundlage (BDEW-Dokumente) kodiert ausgeben (SEC-01)
       if (b) erk += `<dt>Anwendungsfall</dt><dd>${esc(b)}${meta.kommunikation ? ' · ' + esc(meta.kommunikation) : ''}</dd>`;
     } else if (det.pruefi){
-      erk += `<dt>Achtung</dt><dd>Prüf-ID ${esc(det.pruefi)} ist im AHB ${e.format} ${e.stand} nicht enthalten.</dd>`;
+      erk += `<dt>Achtung</dt><dd>Prüf-ID ${esc(det.pruefi)} ist im AHB ${esc(e.format)} ${esc(e.stand)} nicht enthalten.</dd>`;
     }
-  } catch (ex){ erk += `<dt>Achtung</dt><dd>${ex.message}</dd>`; }
+  } catch (ex){ erk += `<dt>Achtung</dt><dd>${esc(ex && ex.message)}</dd>`; }
 
   const migKey = e.format === 'UTILMD' ? (e.sparte === 'Gas' ? 'UTILMD_GAS' : 'UTILMD_STROM') : e.format;
   // Bedingungen des Typs laden (für ahbicht-gestützte Muss-Auswertung + Hilfe-Popover)
@@ -665,7 +674,7 @@ async function pruefeEinText(text){
     if (best){
       res = best.res; e = best.kand; meta = best.meta;
       if (kandidatenGleich.length > 1 && best.kand.stand)
-        erk += `<dt>Stand-Wahl</dt><dd>${best.kand.stand} (beste Übereinstimmung bei identischer UNH-Kennung)</dd>`;
+        erk += `<dt>Stand-Wahl</dt><dd>${esc(best.kand.stand)} (beste Übereinstimmung bei identischer UNH-Kennung)</dd>`;
       if (meta && meta.beschreibung && !erk.includes('Anwendungsfall'))
         erk += `<dt>Anwendungsfall</dt><dd>${esc(meta.beschreibung)}</dd>`;
     } else {
@@ -677,7 +686,7 @@ async function pruefeEinText(text){
       const m = await ladeMeta(e, null);
       const best = AhbValidator.besteVariante(parsed, ctx, m.alle || {});
       res = best.res; variantenHinweis = best.key;
-      erk += `<dt>AHB-Variante</dt><dd>${best.key.replace(/_/g, ' ')} (beste Übereinstimmung)</dd>`;
+      erk += `<dt>AHB-Variante</dt><dd>${esc(String(best.key).replace(/_/g, ' '))} (beste Übereinstimmung)</dd>`;
     } catch (ex){ res = AhbValidator.validiere(parsed, ctx); }
   } else {
     res = AhbValidator.validiere(parsed, ctx);
@@ -687,7 +696,7 @@ async function pruefeEinText(text){
   if (det.typ === 'UTILMD'){
     utilmdHinweisHtml = `<div class="globalbox info">UTILMD: für die geführte Prozess-Validierung
       (EBD-Antwortlogik, Produktpakete) steht zusätzlich die kuratierte Maske bereit:
-      <a href="${e.seite.replace('vollformular.html','index.html')}">${e.stand} UTILMD ${e.sparte}</a></div>`;
+      <a href="${esc(sichereSeite(String(e.seite).replace('vollformular.html','index.html')))}">${esc(e.stand)} UTILMD ${esc(e.sparte)}</a></div>`;
   }
   return { parsed, det, e, meta, res, variantenHinweis, erkennungHtml: erk, utilmdHinweisHtml };
 }
@@ -861,7 +870,7 @@ function baueServiceAntworten(det, eintrag, parsed, res){
     font-size:12.5px;color:var(--muted)">Servicenachrichten (auf jede Übertragungsdatei möglich):</div>`;
   const link = (seite, payload, label) => `<div style="margin:8px 0"><a class="go secondary"
     style="text-decoration:none;display:inline-block" target="_blank" rel="noopener"
-    href="${seite}#antwort=${encodeURIComponent(JSON.stringify(payload))}">${label}</a></div>`;
+    href="${esc(sichereSeite(seite))}#antwort=${encodeURIComponent(JSON.stringify(payload))}">${esc(label)}</a></div>`;
   if (contrlSeite){
     const felder = { absender: qEmp, empfaenger: qAbs, refDar: dar, origAbs: qAbs, origEmp: qEmp };
     html += link(contrlSeite.seite, { usecase: 'empfang', felder },

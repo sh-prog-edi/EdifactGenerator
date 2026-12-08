@@ -565,6 +565,9 @@ async function pruefeRechts(){
 }
 async function pruefeLinksIntern(){
   const text = $('eingabeLinks').value;
+  // Obergrenze wie im Umbau (Sicherheitsaudit 3, ASEC-06)
+  if (text.length > 5000000)
+    throw new Error(`Eingabe zu groß: ${text.length.toLocaleString('de-DE')} Zeichen (höchstens 5 000 000)`);
   const box = $('linksErgebnis');
   const lauf = ++linksLauf;
   if (!text.trim()){
@@ -896,7 +899,9 @@ function aperakOrtsangabe(block){
 function findeAperakSegment(einheit, orts){
   if (!einheit || !orts) return null;
   const zeilen = (einheit.res && einheit.res.zeilen) || [];
-  const norm = t => String(t || '').replace(/\s+/g, '').replace(/'+$/, '');
+  // Apostrophe am Ende per Schleife entfernen, nicht per /'+$/ (quadratisch bei
+  // präparierten Ortsangaben; Sicherheitsaudit 3, ASEC-06)
+  const norm = t => { const s = String(t || '').replace(/\s+/g, ''); let e = s.length; while (e && s[e - 1] === "'") e--; return s.slice(0, e); };
   if (orts.segmentRoh){
     const gesucht = norm(orts.segmentRoh);
     let idx = zeilen.findIndex(z => norm(z.raw) === gesucht);
@@ -916,6 +921,9 @@ function findeAperakSegment(einheit, orts){
 
 async function pruefeRechtsIntern(){
   const text = $('eingabeRechts').value;
+  // Obergrenze wie im Umbau (Sicherheitsaudit 3, ASEC-06)
+  if (text.length > 5000000)
+    throw new Error(`Eingabe zu groß: ${text.length.toLocaleString('de-DE')} Zeichen (höchstens 5 000 000)`);
   const box = $('rechtsErgebnis');
   if (!text.trim()){
     box.innerHTML = ''; contrlErgebnis = null; aperakErgebnis = null;

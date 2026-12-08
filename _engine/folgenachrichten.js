@@ -134,7 +134,8 @@
 
   // Basiskürzel einer Rollenbezeichnung: „NB (entspricht NBA)“ -> „NB“.
   function basis(rolle) {
-    return String(rolle || "").replace(/\s*\(.*$/, "").trim();
+    const s = String(rolle || ""), k = s.indexOf("(");   // ohne regulären Ausdruck (ASEC-06)
+    return (k >= 0 ? s.slice(0, k) : s).trim();
   }
 
   function synonyme(rolle) {
