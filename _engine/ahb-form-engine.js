@@ -580,14 +580,16 @@
     const v = VORB;
     if (!v || vorbAngewendet) return;
     vorbAngewendet = true;
-    if (v.absender && $('absender')) $('absender').value = v.absender;
-    if (v.empfaenger && $('empfaenger')) $('empfaenger').value = v.empfaenger;
+    // Nur gültige MP-IDs übernehmen (n13; Sicherheitsaudit 2, NSEC-05).
+    const mpId = w => typeof w === "string" && /^\d{13}$/.test(w);
+    if (mpId(v.absender) && $('absender')) $('absender').value = v.absender;
+    if (mpId(v.empfaenger) && $('empfaenger')) $('empfaenger').value = v.empfaenger;
     // Marktpartner, deren Rolle die Quellnachricht nicht führt (etwa der alte
     // Lieferant bei einer Anmeldung des neuen), bleiben leer und werden als
     // Ergänzungsbedarf gekennzeichnet — geraten wird hier nichts.
-    (v.offen || []).forEach(id => {
-      const el = $(id);
-      if (!el) return;
+    (Array.isArray(v.offen) ? v.offen : []).forEach(id => {
+      const el = typeof id === "string" ? $(id) : null;
+      if (!el || el.tagName !== "INPUT") return;
       el.value = "";
       el.placeholder = "MP-ID ergänzen – aus der Quellnachricht nicht ableitbar";
       if (el.classList) el.classList.add("mp-offen");
@@ -1543,6 +1545,12 @@
     // Kuratierte Masken (Testmodus): Die Vorschau entsteht auch ohne MP-IDs —
     // die Speicherfreigabe der Maske sperrt, solange Pflichtangaben fehlen.
     if (!abs || !emp) (CFG.testmodus ? warn : errors).push("MP-ID Absender und Empfänger sind Pflicht.");
+    // MP-ID ist n13 (UNB DE0004/DE0010, NAD DE3039). Ohne diese Prüfung gelangten
+    // Trennzeichen aus einem #antwort=-Link als fremde Segmente in die Datei
+    // (Sicherheitsaudit 2, NSEC-05).
+    [["Absender", abs], ["Empfänger", emp]].forEach(([wer, id]) => {
+      if (id && !/^\d{13}$/.test(id)) errors.push(`MP-ID ${wer} muss aus 13 Ziffern bestehen.`);
+    });
     // Der Ansprechpartner ist in den meisten Prüf-IDs eine Kann-Angabe (SG3 „Kann").
     // Pflicht ist er nur in den Gruppen, die der AHB als „Muss" führt — welche das
     // sind, steht am CTA-Segment der jeweiligen Segmentgruppe.

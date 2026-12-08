@@ -4,6 +4,18 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **08.12.2026** – **Nachaudit: restliche Befunde NSEC-03 bis NSEC-08.**
+  - **NSEC-03** Bedingungshilfe übernimmt die Bedingungsart nur aus der festen Liste.
+  - **NSEC-04** Umbau zählt für die Größengrenze auch leere Segmente.
+  - **NSEC-05** MP-IDs aus `#antwort=`-Links nur als 13 Ziffern; CONTRL, APERAK und alle
+    Engine-Seiten weisen MP-IDs ab, die nicht aus 13 Ziffern bestehen (vorher gelangten
+    Trennzeichen als fremde Segmente in die Datei).
+  - **NSEC-06** `test_daten_escaping.js` vergiftet alle Text-Werte aller Datendateien
+    (134 000 Texte) und prüft Validator (alle 189 UTILMD-Golden) und Bedingungshilfe;
+    `test_sicherheit_seiten.js` um NSEC-04/05 ergänzt.
+  - **NSEC-08** `mako_wache.py` prüft die Einträge von `quellen.lock.json` und die Ablageorte
+    neuer Fassungen (Ordner, Dateiname, fileId, sha256); Downloads höchstens 200 MB.
+
 - **08.12.2026** – **Nachaudit: Wächter der Formatwache strukturell.** Ein zweites
   Sicherheitsaudit bestätigte die Korrekturen und fand, dass die Wächter der Formatwache nur
   Dateinamen und HTML-Muster prüften (NSEC-01/02). Neu:

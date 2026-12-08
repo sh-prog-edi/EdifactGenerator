@@ -231,6 +231,12 @@ function generateContrl(){
   if(!abs || !emp) errors.push("MP-ID Absender und Empfänger der CONTRL sind Pflicht.");
   if(!refDar) errors.push("Die Datenaustauschreferenz der geprüften Datei (UCI DE0020) ist Pflicht.");
   if(!origAbs || !origEmp) errors.push("Absender und Empfänger der geprüften Datei (UCI DE0004/DE0010) sind Pflicht.");
+  // MP-IDs sind n13 — sonst gelangten Trennzeichen als fremde Segmente in die Datei
+  // (Sicherheitsaudit 2, NSEC-05).
+  [["Absender der CONTRL", abs], ["Empfänger der CONTRL", emp], ["Absender der geprüften Datei", origAbs],
+   ["Empfänger der geprüften Datei", origEmp]].forEach(([wer, id]) => {
+    if (id && !/^\d{13}$/.test(id)) errors.push(`MP-ID ${wer} muss aus 13 Ziffern bestehen.`);
+  });
 
   const now = new Date();
   const pad = n => String(n).padStart(2,'0');
@@ -330,7 +336,10 @@ onUsecase();
     ERLAUBT.forEach(id => {
       if (!Object.prototype.hasOwnProperty.call(felder, id)) return;
       const el = document.getElementById(id);
-      if (el && (el.tagName === 'INPUT' || el.tagName === 'SELECT')) el.value = sauber(felder[id]);
+      const w = sauber(felder[id]);
+      // MP-ID-Felder nur mit gültiger MP-ID (n13; Sicherheitsaudit 2, NSEC-05)
+      if (['absender', 'empfaenger', 'origAbs', 'origEmp'].includes(id) && !/^\d{13}$/.test(w)) return;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'SELECT')) el.value = w;
     });
   } catch (e) { /* Vorbelegung optional */ }
 })();

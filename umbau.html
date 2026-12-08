@@ -238,8 +238,10 @@ function einlesen(){
   const MAX_ZEICHEN = 5000000, MAX_FELDER = 300000;   // reicht für eine Jahres-MSCONS (¼-h-Werte)
   if (text.length > MAX_ZEICHEN) { zuGross(`${text.length.toLocaleString('de-DE')} Zeichen`); return; }
   segmente = EdiUmbau.zerlege(text);
-  const felder = segmente.reduce((n, s) => n + s.elemente.reduce((m, el) => m + Math.max(1, el.length), 0), 0);
-  if (felder > MAX_FELDER) { segmente = null; zuGross(`${felder.toLocaleString('de-DE')} Datenfelder`); return; }
+  // Jedes Segment legt eigene Knoten an, auch ohne Elemente („AB'“) — daher Segmente
+  // mitzählen (Sicherheitsaudit 2, NSEC-04).
+  const felder = segmente.length + segmente.reduce((n, s) => n + s.elemente.reduce((m, el) => m + Math.max(1, el.length), 0), 0);
+  if (felder > MAX_FELDER) { segmente = null; zuGross(`${felder.toLocaleString('de-DE')} Segmente und Datenfelder`); return; }
   umgebaut = false;
   if (!segmente.length){
     segmente = null;

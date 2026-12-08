@@ -78,7 +78,10 @@
       h += '<div class="edi-bh-sec">Referenzierte Bedingungen</div>';
       a.codes.forEach(function (nr) {
         var b = bedingung(nr);
-        var art = b ? '<span class="edi-bh-art edi-bh-art-' + (b.art || "sonstige") + '">' + (ART[b.art] || "Bedingung") + "</span> " : "";
+        // Art nur aus der festen Liste übernehmen (Sicherheitsaudit 2, NSEC-03): der Wert
+        // landet in einem class-Attribut; Unbekanntes wird zu „sonstige“.
+        var artKey = b && typeof b.art === "string" && Object.prototype.hasOwnProperty.call(ART, b.art) ? b.art : "sonstige";
+        var art = b ? '<span class="edi-bh-art edi-bh-art-' + artKey + '">' + esc(ART[artKey] || "Bedingung") + "</span> " : "";
         var txt = b ? esc(b.text) : "<em>Text noch nicht hinterlegt</em>";
         h += '<div class="edi-bh-row"><span class="edi-bh-nr">[' + esc(nr) + "]</span><span>" + art + txt + "</span></div>";
       });

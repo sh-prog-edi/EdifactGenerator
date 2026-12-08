@@ -47,7 +47,7 @@ catch (e) {   // ohne Git (ausgepacktes ZIP): Seiten selbst suchen
 
   // ---- SEC-06: #antwort= nur für erlaubte Felder ---------------------------------------
   const page = await browser.newPage();
-  for (const [rel, erlaubt] of [['Servicenachrichten/CONTRL/index.html', 'origAbs'],
+  for (const [rel, erlaubt] of [['Servicenachrichten/CONTRL/index.html', 'refDar'],
                                 ['Servicenachrichten/APERAK/index.html', 'refAgo']]) {
     const nutz = { usecase: 'gibtsnicht', felder: { ediOut: "UNA:+.? 'UNB+UNOC:3+GEFAELSCHT", [erlaubt]: '9900000000003\u001b[31m',
                    __proto__x: 'x' } };
@@ -57,6 +57,40 @@ catch (e) {   // ohne Git (ausgepacktes ZIP): Seiten selbst suchen
                                            feld: (document.getElementById(id) || {}).value || '' }), erlaubt);
     ok(!/GEFAELSCHT/.test(r.aus), `${rel}: Ausgabefeld lässt sich per Link nicht füllen`);
     ok(r.feld === '9900000000003[31m', `${rel}: erlaubtes Feld gesetzt, Steuerzeichen entfernt (ist „${r.feld}“)`);
+  }
+
+  // ---- NSEC-05: MP-ID-Felder nur mit gültiger MP-ID; Generator weist Trennzeichen ab ----
+  const INJ = "9900000000001:500+X'FTX+AAO+++EINGESCHLEUST'UNB+Y";
+  for (const rel of ['Servicenachrichten/CONTRL/index.html', 'Servicenachrichten/APERAK/index.html']) {
+    const nutz = { felder: { absender: INJ, empfaenger: '9900000000004' } };
+    await page.goto(url(rel, '?stand=202610#antwort=' + encodeURIComponent(JSON.stringify(nutz))));
+    await page.waitForTimeout(300);
+    const r = await page.evaluate(() => ({ abs: document.getElementById('absender').value,
+                                           emp: document.getElementById('empfaenger').value }));
+    ok(!/EINGESCHLEUST/.test(r.abs) && r.emp === '9900000000004',
+       `${rel}: Link setzt nur gültige MP-IDs (absender „${r.abs}“, empfaenger „${r.emp}“)`);
+    const aus = await page.evaluate(inj => {
+      document.getElementById('absender').value = inj;
+      try { (window.generateContrl || window.generateAperak || function () {})(); } catch (e) {}
+      return { aus: (document.getElementById('ediOut') || {}).value || '',
+               fehler: (document.getElementById('errorBox') || {}).textContent || '' };
+    }, INJ);
+    ok(!/EINGESCHLEUST/.test(aus.aus) && /13 Ziffern/.test(aus.fehler),
+       `${rel}: Generator weist MP-ID mit Trennzeichen ab`);
+  }
+  {
+    const nutz = { absender: INJ, empfaenger: '9900000000004', felder: [] };
+    await page.goto(url('Bestellvorgang/ORDERS/index.html', '?stand=202610#antwort=' + encodeURIComponent(JSON.stringify(nutz))));
+    await page.waitForTimeout(500);
+    const r = await page.evaluate(inj => {
+      const vorher = document.getElementById('absender').value;
+      document.getElementById('absender').value = inj;
+      try { onPruefi(); erzeuge(); } catch (e) {}
+      const out = document.getElementById('ediOut') || document.querySelector('textarea');
+      return { vorher, aus: out ? out.value : '', text: document.body.innerText };
+    }, INJ);
+    ok(!/EINGESCHLEUST/.test(r.vorher), `Engine (ORDERS): Link setzt keine ungültige MP-ID (ist „${r.vorher}“)`);
+    ok(!/EINGESCHLEUST/.test(r.aus) && /13 Ziffern/.test(r.text), 'Engine (ORDERS): Generator weist MP-ID mit Trennzeichen ab');
   }
 
   // ---- SEC-07: übergroße Eingabe im Umbau ----------------------------------------------
@@ -69,6 +103,14 @@ catch (e) {   // ohne Git (ausgepacktes ZIP): Seiten selbst suchen
              knoten: document.getElementById('segmentEditor').getElementsByTagName('*').length };
   });
   ok(/zu groß/.test(r7.erkennung) && r7.knoten === 0, `Umbau: 3 MB „+" abgelehnt (${Date.now() - t0} ms, ${r7.knoten} Knoten)`);
+  // NSEC-04: leere Segmente zählen mit (400 000 × „AB'“ = 1,2 MB, unter der Zeichengrenze)
+  const r7a = await page.evaluate(() => {
+    document.getElementById('eingabe').value = "UNA:+.? '" + "AB'".repeat(400000);
+    einlesen();
+    return { erkennung: document.getElementById('erkennung').innerText,
+             knoten: document.getElementById('segmentEditor').getElementsByTagName('*').length };
+  });
+  ok(/zu groß/.test(r7a.erkennung) && r7a.knoten === 0, `Umbau: 400 000 leere Segmente abgelehnt (${r7a.knoten} Knoten)`);
   const r7b = await page.evaluate(() => {
     document.getElementById('eingabe').value = "UNA:+.? 'UNB+UNOC:3+9900000000001:500+9900000000002:500+260801:0800+REF1'UNH+1+UTILMD:D:11A:UN:S2.2'BGM+E01+X'UNT+3+1'UNZ+1+REF1'";
     einlesen();

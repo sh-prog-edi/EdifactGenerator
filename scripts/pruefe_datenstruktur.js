@@ -208,11 +208,12 @@ function dekodiereString(lit) {
 // ---------------------------------------------------------------------------------------
 function leseLiteral(tokens, k) {
   const texte = [];
+  const werte = [];   // String-Tokens in Wert-Position (für Tests: gezielt ersetzen)
   let proto = false;
   function wert(j) {
     const t = tokens[j];
     if (!t) return -1;
-    if (t.t === 'str') { texte.push(dekodiereString(t.v)); return j + 1; }
+    if (t.t === 'str') { const w = dekodiereString(t.v); texte.push(w); werte.push({ a: t.a, e: t.e, wert: w }); return j + 1; }
     if (t.t === 'num') return j + 1;
     if (t.t === 'p' && t.v === '-' && tokens[j + 1] && tokens[j + 1].t === 'num') return j + 2;
     if (t.t === 'id' && (t.v === 'true' || t.v === 'false' || t.v === 'null')) return j + 1;
@@ -246,7 +247,7 @@ function leseLiteral(tokens, k) {
     return -1;
   }
   const ende = wert(k);
-  return ende < 0 ? null : { ende, texte, proto };
+  return ende < 0 ? null : { ende, texte, werte, proto };
 }
 
 // ---------------------------------------------------------------------------------------
@@ -257,7 +258,7 @@ function leseLiteral(tokens, k) {
 function analysiere(text) {
   const tokens = zerlege(text);
   const geruest = [];
-  const texte = [];
+  const texte = [], werte = [];
   let proto = false, tiefe = 0, bereiche = 0;
   for (let k = 0; k < tokens.length; k++) {
     const t = tokens[k];
@@ -267,6 +268,7 @@ function analysiere(text) {
       if (lit) {
         geruest.push((t.nl ? '\n' : '') + '=', (tokens[k + 1].nl ? '\n' : '') + '«DATEN»');
         lit.texte.forEach(s => texte.push(s));
+        lit.werte.forEach(w => werte.push(w));
         if (lit.proto) proto = true;
         bereiche++;
         k = lit.ende - 1;
@@ -281,7 +283,7 @@ function analysiere(text) {
     geruest.push((t.nl ? '\n' : '') + t.t + ':' + t.v);
   }
   if (tiefe !== 0) throw new Zerlegungsfehler('Klammern unausgeglichen');
-  return { geruest, texte, proto, bereiche };
+  return { geruest, texte, werte, proto, bereiche };
 }
 
 // Alle Strings eines JSON-Werts (Schlüssel und Werte) einsammeln.

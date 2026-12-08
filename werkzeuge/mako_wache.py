@@ -57,6 +57,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 BASIS = "https://bdew-mako.de/api"
+MAX_DOWNLOAD = 200 << 20   # 200 MB je Abruf (NSEC-08)
 REPO = Path(__file__).resolve().parents[1]
 LOCK = REPO / "werkzeuge" / "quellen.lock.json"
 AUSGABE = REPO / "ausgabe" / "wache"
@@ -228,7 +229,11 @@ def hole(url: str, versuche: int = 3) -> bytes:
         try:
             anfrage = urllib.request.Request(url, headers={"User-Agent": "EdifactGenerator-Formatwache"})
             with urllib.request.urlopen(anfrage, timeout=300) as antwort:
-                return antwort.read()
+                # Obergrenze (Sicherheitsaudit 2, NSEC-08): BDEW-Dokumente sind wenige MB groß
+                daten = antwort.read(MAX_DOWNLOAD + 1)
+                if len(daten) > MAX_DOWNLOAD:
+                    raise ValueError(f"Antwort größer als {MAX_DOWNLOAD // (1 << 20)} MB")
+                return daten
         except Exception as e:  # noqa: BLE001 — Plattform bricht gelegentlich ab
             fehler = e
             time.sleep(2 ** i * 3)
@@ -250,11 +255,47 @@ def sha256(pfad: Path) -> str:
     return h.hexdigest()
 
 
+# Erlaubte Lock-Einträge (Sicherheitsaudit 2, NSEC-08): Das Lock ist ein erlaubter Pfad
+# für Vorschläge der Formatwache; seine Einträge werden zu Dateipfaden und Download-URLs.
+LOCK_ORDNER = re.compile(r"(?:eem/edi_energy_de/FV\d{4}|wdb/Wissensdatenbank/Wissensdatenbank(?:/[a-z0-9-]+)*)")
+LOCK_DATEI = re.compile(r"[A-Za-z0-9_()+,&-][A-Za-z0-9._()+,&-]*")
+LOCK_SHA = re.compile(r"[0-9a-f]{64}")
+
+
+def pruefe_lock(lock: dict) -> list[str]:
+    """Liefert Fehlertexte für ungültige Lock-Einträge (leer = in Ordnung)."""
+    fehler: list[str] = []
+    dateien = lock.get("dateien") if isinstance(lock, dict) else None
+    if not isinstance(dateien, list):
+        return ["Feld „dateien“ fehlt oder ist keine Liste"]
+    for i, e in enumerate(dateien):
+        if not isinstance(e, dict) or not ({"ordner", "datei", "fileId", "sha256"} <= set(e)
+                                           <= {"ordner", "datei", "fileId", "sha256", "uebernommen"}):
+            fehler.append(f"Eintrag {i}: Felder ordner, datei, fileId, sha256 (uebernommen) erwartet")
+            continue
+        if "uebernommen" in e and not (isinstance(e["uebernommen"], str)
+                                       and re.fullmatch(r"\d{4}-\d{2}-\d{2}", e["uebernommen"])):
+            fehler.append(f"Eintrag {i}: uebernommen ist kein Datum")
+        if not isinstance(e["ordner"], str) or not LOCK_ORDNER.fullmatch(e["ordner"]):
+            fehler.append(f"Eintrag {i}: Ordner nicht erlaubt: {e['ordner']!r}")
+        if not isinstance(e["datei"], str) or not LOCK_DATEI.fullmatch(e["datei"]) or len(e["datei"]) > 200:
+            fehler.append(f"Eintrag {i}: Dateiname nicht erlaubt: {e['datei']!r}")
+        if type(e["fileId"]) is not int or not 0 < e["fileId"] < 10**9:
+            fehler.append(f"Eintrag {i}: fileId keine positive Ganzzahl: {e['fileId']!r}")
+        if not isinstance(e["sha256"], str) or not LOCK_SHA.fullmatch(e["sha256"]):
+            fehler.append(f"Eintrag {i}: sha256 ungültig")
+    return fehler
+
+
 def lies_lock() -> dict:
     if not LOCK.exists():
         sys.exit(f"ABBRUCH: {LOCK.relative_to(REPO)} fehlt. Einmalig lokal erzeugen:\n"
                  f"  python3 werkzeuge/mako_wache.py lock-aus-spiegel")
-    return json.loads(LOCK.read_text(encoding="utf-8"))
+    lock = json.loads(LOCK.read_text(encoding="utf-8"))
+    fehler = pruefe_lock(lock)
+    if fehler:
+        sys.exit("ABBRUCH: werkzeuge/quellen.lock.json ungültig:\n  " + "\n  ".join(fehler[:20]))
+    return lock
 
 
 def schreibe_lock(lock: dict) -> None:
@@ -493,6 +534,9 @@ def cmd_uebernehmen(_: argparse.Namespace) -> int:
             continue
         aend: list[dict] = []
         for ordner, name in orte:
+            # Ablageort aus Plattform-Metadaten: gleiche Regeln wie für das Lock (NSEC-08)
+            if not LOCK_ORDNER.fullmatch(ordner) or not LOCK_DATEI.fullmatch(name):
+                raise RuntimeError(f"Ablageort nicht erlaubt: {ordner!r} / {name!r} (fileId {d.fileId})")
             ziel = ARBEITSORDNER / ordner / name
             pruef = lade(d.fileId, ziel)
             lock["dateien"].append({"ordner": ordner, "datei": name, "fileId": d.fileId,

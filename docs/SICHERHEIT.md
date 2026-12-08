@@ -32,14 +32,14 @@ Gesamtbewertung: **niedrig, ein Punkt mittel**. SEC-01, 03, 04, 06, 08, 09, 10, 
 
 | Kennung | Befund | Stand | Umsetzung / Test |
 |---|---|---|---|
-| NSEC-01 | Wächter der Formatwache prüfen nur Pfade und Muster, nicht die Struktur | behoben, **Workflow: Steffen** | Strukturwächter `scripts/pruefe_datenstruktur.js`: außerhalb der Daten-Literale muss jede Datei exakt dem Stand `main` entsprechen; Texte werden dekodiert geprüft. `pruefe_daten_html.js` prüft alle Datendateien dekodiert. Golden-Signal und Zweig bestimmt der Schreib-Job selbst. Test `scripts/test_formatwache_waechter.js` |
-| NSEC-02 | Umbenennungen verbergen Löschungen; Symlinks, Modi | behoben, **Workflow: Steffen** | `pruefe_aenderungspfade.js` mit `--no-renames --raw`: nur Status M, nur Modus 100644; Test wie oben |
-| NSEC-03 | Attribut in der Bedingungshilfe unkodiert | offen | |
-| NSEC-04 | Umbau-Grenze mit leeren Segmenten umgehbar | offen | |
-| NSEC-05 | `#antwort=`-Felder ohne Formatprüfung | offen | |
-| NSEC-06 | Lücken in den Sicherheitstests | teilweise | `pruefe_daten_html.js` deckt jetzt alle Datendateien ab; Test für die Pfad-/Strukturwächter neu |
-| NSEC-07 | `vorschlagen` ohne `persist-credentials: false` | behoben, **Workflow: Steffen** | |
-| NSEC-08 | `quellen.lock.json` ungeprüft | offen | |
+| NSEC-01 | Wächter der Formatwache prüfen nur Pfade und Muster, nicht die Struktur | behoben (`5b9ee2a`, Workflow `1ceed01`) | Strukturwächter `scripts/pruefe_datenstruktur.js`: außerhalb der Daten-Literale muss jede Datei exakt dem Stand `main` entsprechen; Texte werden dekodiert geprüft. `pruefe_daten_html.js` prüft alle Datendateien dekodiert. Golden-Signal und Zweig bestimmt der Schreib-Job selbst. Test `scripts/test_formatwache_waechter.js` |
+| NSEC-02 | Umbenennungen verbergen Löschungen; Symlinks, Modi | behoben (`5b9ee2a`) | `pruefe_aenderungspfade.js` mit `--no-renames --raw`: nur Status M, nur Modus 100644; Test wie oben |
+| NSEC-03 | Attribut in der Bedingungshilfe unkodiert | behoben | Art nur aus fester Liste (`hasOwnProperty`), sonst „sonstige“; Test `scripts/test_daten_escaping.js` |
+| NSEC-04 | Umbau-Grenze mit leeren Segmenten umgehbar | behoben | Segmente zählen mit; Test `scripts/test_sicherheit_seiten.js` |
+| NSEC-05 | `#antwort=`-Felder ohne Formatprüfung | behoben | MP-IDs per Link nur als 13 Ziffern; CONTRL, APERAK und Engine weisen MP-IDs ohne 13 Ziffern ab; Test `scripts/test_sicherheit_seiten.js` |
+| NSEC-06 | Lücken in den Sicherheitstests | behoben (bis auf PR-Lauf) | `test_daten_escaping.js` vergiftet alle Text-Werte aller 104 Datendateien, prüft Validator mit allen UTILMD-Golden und die Bedingungshilfe; Gegenproben (Kodierung zurückgedreht) schlagen an. Wächter-Test `test_formatwache_waechter.js`. Offen: Browser-Sicherheitstests laufen nur in der vollen Regression, nicht bei PRs |
+| NSEC-07 | `vorschlagen` ohne `persist-credentials: false` | behoben (`1ceed01`) | |
+| NSEC-08 | `quellen.lock.json` ungeprüft | behoben | `mako_wache.py`: Ordner, Dateiname, fileId, sha256 je Eintrag geprüft, Ablageorte aus Plattformdaten ebenso; Downloads höchstens 200 MB |
 | NSEC-09 | Doku/Hygiene | teilweise | diese Übersicht aktualisiert |
 
 ## Einstellungen auf GitHub (nur durch den Repository-Inhaber)
