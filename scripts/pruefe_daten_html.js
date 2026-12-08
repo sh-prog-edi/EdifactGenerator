@@ -7,15 +7,19 @@
 // ist Teil der Regression — die Formatwache bricht damit ab, statt einen PR anzulegen
 // oder ihn automatisch zusammenzuführen.
 //
-// Gesucht wird in jedem String-Literal: „<" gefolgt von Buchstabe, „/", „!" oder „?",
-// „javascript:", „data:text/html" und Ereignis-Attribute wie „onerror=".
-// Aufruf: node scripts/pruefe_daten_html.js
+// Gesucht wird in den DEKODIERTEN Werten aller Daten-Bereiche (Sicherheitsaudit 2,
+// NSEC-01/NSEC-06): \x3c, \u003c usw. werden vor der Suche aufgelöst; geprüft werden
+// alle Dateien unter _engine/daten/ und alle pruef-ids/*.js (nicht nur fünf Dateiarten).
+// Muster: „<" gefolgt von Buchstabe, „/", „!" oder „?", „javascript:", „data:text/html",
+// Ereignis-Attribute wie „onerror=" sowie Schlüssel __proto__. Die Zerlegung stammt aus
+// pruefe_datenstruktur.js (gleicher Ordner — der Workflow kopiert beide Dateien).
+// Aufruf: node scripts/pruefe_daten_html.js [--wurzel <Repository-Ordner>]
 const fs = require('fs');
 const path = require('path');
+const { analysiere, MUSTER } = require('./pruefe_datenstruktur.js');
 
-const ROOT = path.join(__dirname, '..');
-const MUSTER = /<[a-z!\/?]|javascript\s*:|data\s*:\s*text\/html|\bon[a-z]{3,}\s*=/i;
-const STR = /"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g;
+const iw = process.argv.indexOf('--wurzel');
+const ROOT = iw > 0 ? path.resolve(process.argv[iw + 1]) : path.join(__dirname, '..');
 
 function dateien() {
   const liste = fs.readdirSync(path.join(ROOT, '_engine/daten'))
@@ -23,29 +27,24 @@ function dateien() {
   const laufe = dir => fs.readdirSync(dir, { withFileTypes: true }).forEach(e => {
     const p = path.join(dir, e.name);
     if (e.isDirectory()) laufe(p);
-    // maschinell erzeugte Dateien je Prüf-ID-Ordner (handgeschriebene Module wie
-    // _produktpaket.js oder _nutzdaten-katalog.js enthalten bewusst HTML-Vorlagen)
-    else if (/[\\/]pruef-ids[\\/]_(form-meta|bedingungen|mig-codelisten|prozess-meta|regeln)\.js$/.test(p)) liste.push(p);
+    else if (/[\\/]pruef-ids[\\/][^\\/]+\.js$/.test(p)) liste.push(p);
   });
   fs.readdirSync(ROOT).filter(d => /^20\d{4}$/.test(d)).forEach(d => laufe(path.join(ROOT, d)));
   return liste;
 }
 
 let funde = 0, geprueft = 0;
+const melde = (f, text) => {
+  funde++;
+  if (funde <= 20) console.log(`FUND  ${path.relative(ROOT, f)}: ${text}`);
+};
 for (const f of dateien()) {
-  const text = fs.readFileSync(f, 'utf8');
   geprueft++;
-  let m;
-  STR.lastIndex = 0;
-  while ((m = STR.exec(text))) {
-    let wert;
-    try { wert = JSON.parse(m[0][0] === '"' ? m[0] : '"' + m[0].slice(1, -1).replace(/"/g, '\\"') + '"'); }
-    catch (e) { wert = m[0]; }
-    if (MUSTER.test(wert)) {
-      funde++;
-      if (funde <= 20) console.log(`FUND  ${path.relative(ROOT, f)}: ${JSON.stringify(wert).slice(0, 160)}`);
-    }
-  }
+  let r;
+  try { r = analysiere(fs.readFileSync(f, 'utf8')); }
+  catch (e) { melde(f, `nicht zerlegbar (${e.message})`); continue; }
+  if (r.proto) melde(f, 'Schlüssel __proto__');
+  for (const wert of r.texte) if (MUSTER.test(wert)) melde(f, JSON.stringify(wert).slice(0, 160));
 }
-console.log(`${geprueft} Datendateien geprüft, ${funde} Texte mit HTML-/Skriptmustern.`);
+console.log(`${geprueft} Datendateien geprüft, ${funde} Befund(e) (HTML-/Skriptmuster, __proto__).`);
 process.exit(funde ? 1 : 0);

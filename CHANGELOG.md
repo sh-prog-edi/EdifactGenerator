@@ -4,6 +4,21 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **08.12.2026** – **Nachaudit: Wächter der Formatwache strukturell.** Ein zweites
+  Sicherheitsaudit bestätigte die Korrekturen und fand, dass die Wächter der Formatwache nur
+  Dateinamen und HTML-Muster prüften (NSEC-01/02). Neu:
+  - `scripts/pruefe_datenstruktur.js` zerlegt jede geänderte Datendatei in Tokens: Außerhalb
+    der Daten-Literale (Objekte/Arrays aus Strings, Zahlen, true/false/null) muss sie exakt dem
+    Stand vor dem Patch entsprechen — ein Vorschlag ändert damit nur Werte, nie Code. Neue Texte
+    werden dekodiert (`\x3c`, `\u003c`) auf HTML-/Skriptmuster geprüft, `__proto__` abgelehnt.
+  - `scripts/pruefe_aenderungspfade.js`: nur Status M und Modus 100644 (keine neuen, gelöschten,
+    umbenannten Dateien, keine Symlinks); Umbenennungen werden mit `--no-renames` sichtbar.
+  - `scripts/pruefe_daten_html.js` prüft alle 151 Datendateien mit dekodierten Werten.
+  - Workflow-Vorlage `format-wache.yml`: Strukturwächter in beiden Jobs, Golden-Signal und Zweig
+    im Schreib-Job ermittelt, geprüfter Kopf der PR-Beschreibung, `persist-credentials: false`
+    (vom Inhaber einzuspielen).
+  - Test `scripts/test_formatwache_waechter.js` (19 Fälle: 3 harmlose, 16 Angriffe).
+
 - **08.12.2026** – **Sicherheitsaudit: Befunde behoben (Teil von 0.11.0-beta).** Ein eigener
   Agent prüfte das Projekt aus Sicht der IT-Sicherheit (`docs/SICHERHEITSAUDIT_20261207.md`):
   Gesamtbewertung niedrig bis mittel, kein kritischer oder hoher Befund; präparierte

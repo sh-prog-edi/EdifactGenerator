@@ -1,7 +1,8 @@
 # Sicherheit
 
 Stand: 08.12.2026 · Grundlage: unabhängiges Sicherheitsaudit vom 07.12.2026
-([Bericht](SICHERHEITSAUDIT_20261207.md), Stand des Codes `248e039`).
+([Bericht](SICHERHEITSAUDIT_20261207.md), Stand des Codes `248e039`) und Nachaudit vom
+08.12.2026 (Stand `0d1bee2`; der Bericht wird nach Abschluss aller Befunde veröffentlicht).
 
 Gesamtbewertung des Audits: **niedrig bis mittel**, kein kritischer oder hoher Befund. Der
 wichtigste Angriffsweg — eine präparierte EDIFACT-, CONTRL- oder APERAK-Datei eines
@@ -12,17 +13,34 @@ Marktpartners — führt in keinem Werkzeug zur Skriptausführung.
 | Kennung | Befund | Stand | Umsetzung / Test |
 |---|---|---|---|
 | SEC-01 | Texte aus den Datendateien ungeschützt als HTML | behoben | `escHtml` in `ahb-form-engine.js`, `esc` in `validator.html`; Wächter `scripts/pruefe_daten_html.js` (Regression, Formatwache); Test `scripts/test_daten_escaping.js` |
-| SEC-02 | Formatwache verarbeitet Fremddokumente mit Schreib-Token | Code behoben, **Workflow: Steffen** | Patch-Wächter `scripts/pruefe_aenderungspfade.js`; Pakete mit Hashes `werkzeuge/requirements-formatwache.txt`; neuer Workflow trennt Aufbereitung (nur Lesen) und PR (Schreiben) — Vorlage siehe unten |
+| SEC-02 | Formatwache verarbeitet Fremddokumente mit Schreib-Token | behoben (Wächter nachgeschärft: NSEC-01/02) | Pakete mit Hashes `werkzeuge/requirements-formatwache.txt`; Workflow trennt Aufbereitung (nur Lesen) und PR (Schreiben), eingespielt mit `0d1bee2` |
 | SEC-03 | `toString`/`__proto__` bricht die Auswertung ab, altes Ergebnis bleibt stehen | behoben | Tabellen ohne Prototyp, `try/catch` mit sichtbarer Meldung; Test `scripts/test_proto_schluessel.js` |
-| SEC-04 | Actions nicht gepinnt, Rechte zu weit | **Workflow: Steffen** | SHA-Pins, `permissions` je Job, `persist-credentials: false` — Vorlagen für `ci.yml`, `release.yml`, `format-wache.yml` |
+| SEC-04 | Actions nicht gepinnt, Rechte zu weit | behoben (`0d1bee2`) | SHA-Pins, `permissions` je Job, `persist-credentials: false` — Vorlagen für `ci.yml`, `release.yml`, `format-wache.yml` |
 | SEC-05 | `github_status.ps1` hält fremde PRs für Formatwache-PRs | behoben | Herkunft (eigenes Repository + Label) geprüft, fremde PRs rot gewarnt; Steuerzeichen gefiltert |
 | SEC-06 | `#antwort=` setzt beliebige Felder | behoben | Positivliste, Länge und Zeichen begrenzt; Test `scripts/test_sicherheit_seiten.js` |
 | SEC-07 | Umbau: Tab-Absturz bei 3 MB | behoben | Obergrenze 5 Mio. Zeichen / 300 000 Datenfelder; Test wie oben |
 | SEC-08 | keine Content-Security-Policy | behoben (Stufe 1) | CSP per Meta-Tag auf allen 24 Seiten (`'unsafe-inline'` bleibt nötig); Test wie oben |
-| SEC-09 | `${{ … }}` in `run:` | **Workflow: Steffen** | in den Vorlagen über `env:` |
+| SEC-09 | `${{ … }}` in `run:` | behoben (`0d1bee2`) | Ausdrücke nur noch über `env:` |
 | SEC-10 | `index.html`: Escaping unvollständig, Anfrage an Dritte | behoben | vollständiges `esc`, Datenschutzhinweis am Knopf |
 | SEC-11 | XML-Schutz hängt von Bibliotheken ab | behoben | `defusedxml` in den gepinnten Paketen; Parsen ohne Schreib-Token (SEC-02) |
 | SEC-12 | Kleinigkeiten | teilweise | `.gitignore` um `*.xlsx`, `*.edi` ergänzt; `rel="noopener"` an allen `target="_blank"` |
+
+## Nachaudit (08.12.2026)
+
+Gesamtbewertung: **niedrig, ein Punkt mittel**. SEC-01, 03, 04, 06, 08, 09, 10, 11 bestätigt
+(Angriffe gegen den neuen Stand wiederholt), SEC-05 laut Code.
+
+| Kennung | Befund | Stand | Umsetzung / Test |
+|---|---|---|---|
+| NSEC-01 | Wächter der Formatwache prüfen nur Pfade und Muster, nicht die Struktur | behoben, **Workflow: Steffen** | Strukturwächter `scripts/pruefe_datenstruktur.js`: außerhalb der Daten-Literale muss jede Datei exakt dem Stand `main` entsprechen; Texte werden dekodiert geprüft. `pruefe_daten_html.js` prüft alle Datendateien dekodiert. Golden-Signal und Zweig bestimmt der Schreib-Job selbst. Test `scripts/test_formatwache_waechter.js` |
+| NSEC-02 | Umbenennungen verbergen Löschungen; Symlinks, Modi | behoben, **Workflow: Steffen** | `pruefe_aenderungspfade.js` mit `--no-renames --raw`: nur Status M, nur Modus 100644; Test wie oben |
+| NSEC-03 | Attribut in der Bedingungshilfe unkodiert | offen | |
+| NSEC-04 | Umbau-Grenze mit leeren Segmenten umgehbar | offen | |
+| NSEC-05 | `#antwort=`-Felder ohne Formatprüfung | offen | |
+| NSEC-06 | Lücken in den Sicherheitstests | teilweise | `pruefe_daten_html.js` deckt jetzt alle Datendateien ab; Test für die Pfad-/Strukturwächter neu |
+| NSEC-07 | `vorschlagen` ohne `persist-credentials: false` | behoben, **Workflow: Steffen** | |
+| NSEC-08 | `quellen.lock.json` ungeprüft | offen | |
+| NSEC-09 | Doku/Hygiene | teilweise | diese Übersicht aktualisiert |
 
 ## Einstellungen auf GitHub (nur durch den Repository-Inhaber)
 
