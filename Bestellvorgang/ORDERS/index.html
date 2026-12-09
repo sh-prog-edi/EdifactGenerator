@@ -6,6 +6,10 @@
      fremden Verbindungen, kein <base>, keine Formularziele. 'unsafe-inline' bleibt nötig,
      solange die Seiten Inline-Skripte und onclick-Handler nutzen. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<!-- Schutz gegen Einbetten in fremde Seiten (Audit 4, BSEC-07): eingebettet bleibt die
+     Seite unsichtbar und versucht, sich als Hauptfenster zu öffnen. -->
+<style id="edigenEinbettschutz">html{display:none !important}</style>
+<script>if (self === top) { document.getElementById('edigenEinbettschutz').remove(); } else { try { top.location = self.location.href; } catch (e) {} }</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ORDERS EDIFACT Test-Generator (AHB 1.1b)</title>
 <link rel="stylesheet" href="../../_engine/edigen.css">

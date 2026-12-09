@@ -4,6 +4,12 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **09.12.2026** – **Einbettschutz, Abschluss Audit 4.** Alle 24 Seiten bleiben in einem
+  fremden Rahmen (iframe) unsichtbar und öffnen sich als Hauptfenster (BSEC-07, Schutz gegen
+  Clickjacking; Test in `test_sicherheit_seiten.js`). `docs/SICHERHEIT.md`: Pages-Quelle,
+  Tag-Schutz `release-tags`, Actions-Einstellungen, bewusst zurückgestellte Punkte und das
+  Vorhaben „CSP ohne `'unsafe-inline'`“.
+
 - **09.12.2026** – **Viertes Sicherheitsaudit, Teil 3 (BSEC-04, -08, -09): Workflows und
   Einstellungen.** Vorlagen (vom Inhaber einzuspielen): schreibende Jobs der Formatwache nur
   auf `main`; Befund mit Plattformtiteln in Issue und Job-Zusammenfassung nur als Codeblock;

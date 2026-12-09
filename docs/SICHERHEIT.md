@@ -88,13 +88,22 @@ Durchläufe ohne Ausführung; Strukturwächter deckungsgleich mit einem echten J
 | BSEC-04 | Alte Formatwache auf Tag `v0.11.0-beta` startbar | behoben (**Workflow und Einstellungen: Steffen**) | `FORMATWACHE_AUTOMERGE` gelöscht, Ruleset verlangt Freigabe (kein Bot-Merge, gleich welche Workflow-Fassung); schreibende Jobs der Formatwache nur auf `main`; Token bei cron-job.org fein-granular (nur dieses Repository, nur „Actions“) |
 | BSEC-05 | „Speichern“ verändert die Segmentstruktur bei `?’` | behoben | Freistellung nur bei gerader Zahl vorangehender `?`; Zerleger mit Zustand; Test `test_edifact_injektion.js` |
 | BSEC-06 | Zip-Bomben, Importprüfung ohne Größengrenze | behoben | `mako_wache.py`: DOCX/XLSX höchstens 2 GiB entpackt und 300:1, sonst abgelehnt (`zip-pruefen` kontrolliert den Spiegel); Importprüfung höchstens 5 Mio. Zeichen; Formatwache `vorschlagen` mit Zeitlimit; Tests `--selbsttest`, `test_sicherheit_seiten.js` |
-| BSEC-07 | CSP `'unsafe-inline'`, kein Clickjacking-Schutz | bekannt (CSP Stufe 2, siehe unten) | |
+| BSEC-07 | CSP `'unsafe-inline'`, kein Clickjacking-Schutz | Einbettschutz behoben; CSP ohne `'unsafe-inline'` zurückgestellt (siehe „Mittelfristig“) | Jede Seite bleibt in einem fremden Rahmen unsichtbar und öffnet sich als Hauptfenster; Test `test_sicherheit_seiten.js` |
 | BSEC-08 | Plattformtitel ungefiltert in Issues | behoben (**Workflow: Steffen**) | Befund in Issue und Job-Zusammenfassung nur als Codeblock (`@` entschärft, Backticks entfernt, 50 000 Byte); `pr.md` vor der Zaun-Schleife gekürzt |
 | BSEC-09 | Supply-Chain-Härtung | weitgehend behoben (**Workflow: Steffen**) | `pip --only-binary :all:` (alle 23 Pakete als Wheel), `apt-get update` und poppler-Version im Log, Dependabot-Wartezeit 7 Tage, Release mit `.sha256`-Anhang. Offen: PDF-Lesen im Container mit festem Image, Playwright-Browser ungepinnt (Job ohne Schreibrecht) |
 | BSEC-10 | Klarname/Gmail in alten Commits | bekannt (noreply ab 09.12.2026) | |
 | BSEC-11 | Testlücken | behoben | Gegenproben-Lücken G02 (Importprüfung), G04 (`sichereSeite`), G09 (`javascript:`), G15 (PDF-ID) haben Tests; Temp-Datei im Abgleich-Test per `mkdtemp` |
 
 ## Hinweise
+
+- **GitHub Pages** liefert aus dem Zweig `main` aus („Deploy from a branch“, eingerichtet
+  vom Inhaber, Stand 09.12.2026). Jeder Push auf `main` ist damit sofort öffentlich — deshalb
+  Ruleset mit Pflicht-Pull-Request für alle außer dem Inhaber.
+- **Release-Tags** `v*` sind per Ruleset `release-tags` geschützt (kein Verschieben, kein
+  Löschen, kein Force-Push; ohne Ausnahme, auch nicht für Admins; neue Tags bleiben möglich).
+  Getestet am 09.12.2026: Umhängen von `v0.11.0-beta` mit GH013 abgelehnt.
+- **Actions-Einstellungen** (09.12.2026): nur Actions von GitHub und
+  `peter-evans/create-pull-request`; volle Commit-SHA Pflicht; Standardrechte nur Lesen.
 
 - **Gemeinsamer Pages-Ursprung.** GitHub Pages liefert alle Projekte des Kontos unter
   `sh-prog-edi.github.io` aus. `'self'` in der CSP und `localStorage` (nur `edigenTheme`)
@@ -108,6 +117,23 @@ Durchläufe ohne Ausführung; Strukturwächter deckungsgleich mit einem echten J
   Ubuntu signiert.
 
 ## Mittelfristig
+
+- **Bewusst zurückgestellt nach Audit 4 (09.12.2026), Ziel jeweils anders erreicht:**
+  - *Formatprüfung jedes Generatorfelds gegen das MIG-Format* (BSEC-01): Struktur-Injektion
+    ist durch Maskierung aller Werte und die Abschlussprüfung ausgeschlossen; eine
+    vollständige n/an/Längenprüfung wäre eine fachliche Erweiterung.
+  - *Feldbezogene Positivlisten im Strukturwächter* (BSEC-02) und *Abgleich neuer
+    Lock-Einträge mit den exakten Ablageorten* (BSEC-03): Die Seiten prüfen Pfade und Links
+    selbst; neue Lock-Einträge sind an den Befund des Jobs „pruefen“ und das Namensschema
+    gebunden.
+  - *PDF-Lesen im Container mit festem Image* und *gepinnte Playwright-Browser* (BSEC-09):
+    beide nur in Jobs ohne Schreibrecht; Pakete signiert, Versionen im Log; ein festes
+    Image bekäme Sicherheitskorrekturen nur bei aktiver Pflege.
+  - *Herkunftsnachweis (Attestierung) für Releases* und *Dependabot für pip*: `.sha256`-
+    Anhang genügt; Python-Pakete mit Hashes von Hand per `pip-compile`.
+- **Eigenes Vorhaben: CSP ohne `'unsafe-inline'`** (BSEC-07): Inline-Handler durch
+  `addEventListener` ersetzen, Inline-Skripte auslagern, dann `script-src 'self'`. Zweite
+  Schutzschicht hinter der Kodierung (die in 1 850 Fuzzing-Läufen von Audit 4 gehalten hat).
 
 - **`"use strict"` in den Datendateien — bewusst zurückgestellt (09.12.2026).** Der strikte
   Modus würde Legacy-Oktal-Escapes (`\74`) in Datenwerten schon beim Laden ablehnen. Die

@@ -42,6 +42,10 @@ catch (e) {   // ohne Git (ausgepacktes ZIP): Seiten selbst suchen
     await page.goto(url(rel, rel.includes('/') && rel !== 'index.html' ? '?stand=202610' : ''));
     await page.waitForTimeout(400);
     ok(probleme.length === 0, `${rel}: lädt ohne CSP-Verletzung${probleme.length ? ' — ' + probleme[0] : ''}`);
+    // Einbettschutz (Audit 4, BSEC-07): im Hauptfenster sichtbar
+    ok(/id="edigenEinbettschutz"/.test(html) && await page.evaluate(() =>
+         getComputedStyle(document.documentElement).display !== 'none' && !document.getElementById('edigenEinbettschutz')),
+       `${rel}: Einbettschutz vorhanden, Seite im Hauptfenster sichtbar`);
     await page.close();
   }
 
@@ -149,6 +153,34 @@ catch (e) {   // ohne Git (ausgepacktes ZIP): Seiten selbst suchen
     await page.waitForTimeout(500);
     const text = await page.evaluate(() => document.body.textContent);
     ok(/Eingabe zu groß/.test(text), `${rel}: Eingabe über 5 Mio. Zeichen wird abgewiesen`);
+  }
+
+  // ---- Audit 4, BSEC-07: Einbetten in eine fremde Seite ----------------------------
+  {
+    const os = require('os');
+    const ordner = fs.mkdtempSync(path.join(os.tmpdir(), 'edigen-rahmen-'));
+    const fremd = path.join(ordner, 'fremd.html');
+    fs.writeFileSync(fremd, `<!DOCTYPE html><html><body><h1>Fremde Seite</h1>
+      <iframe id="f" src="${url('validator.html')}" width="800" height="600"></iframe></body></html>`);
+    const p = await browser.newPage();
+    await p.goto('file://' + fremd);
+    await p.waitForTimeout(800);
+    const r = await p.evaluate(() => {
+      if (!/fremd\.html$/.test(location.pathname)) return { umgeleitet: true };
+      const f = document.getElementById('f');
+      let unsichtbar = null;
+      try { unsichtbar = getComputedStyle(f.contentDocument.documentElement).display === 'none'; } catch (e) { unsichtbar = 'unzugänglich'; }
+      return { umgeleitet: false, unsichtbar };
+    });
+    let frameUnsichtbar = r.unsichtbar === true;
+    if (r.unsichtbar === 'unzugänglich') {
+      const fr = p.frames().find(x => /validator\.html/.test(x.url()));
+      frameUnsichtbar = !!fr && await fr.evaluate(() => getComputedStyle(document.documentElement).display === 'none');
+    }
+    ok(r.umgeleitet || frameUnsichtbar,
+       `Einbettschutz: validator.html in fremder Seite ${r.umgeleitet ? 'öffnet sich als Hauptfenster' : 'bleibt unsichtbar'}`);
+    await p.close();
+    fs.rmSync(ordner, { recursive: true, force: true });
   }
 
   // ---- Audit 4, BSEC-02: Registry-Pfade, Seitenlinks -------------------------------
