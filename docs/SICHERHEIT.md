@@ -75,6 +75,25 @@ Fuzzing ohne Treffer).
    requests“ muss für die Formatwache eingeschaltet bleiben.
 4. **Fork-PRs** (Settings → Actions → General): „Require approval for all outside collaborators“.
 
+## Viertes Audit (09.12.2026, unabhängig, Stand `12db0c1`)
+
+Gesamtbewertung: **niedrig bis mittel**, kein kritischer oder hoher Befund. 1 850 XSS-Fuzzing-
+Durchläufe ohne Ausführung; Strukturwächter deckungsgleich mit einem echten JS-Parser.
+
+| Kennung | Befund | Stand | Umsetzung / Test |
+|---|---|---|---|
+| BSEC-01 | EDIFACT-Injektion über unmaskierte Generatorfelder und die Antwortkette | behoben | alle Werte mit `edi()`, MOA-Betrag als Zahl geprüft, Abschlussprüfung auf Segmentenden; Test `test_edifact_injektion.js` |
+| BSEC-02 | Registry-Werte steuern Links und Skriptpfade im Validator | offen | |
+| BSEC-03 | Lock-Grenze 5 000 lässt sich zum Blenden nutzen | offen | |
+| BSEC-04 | Alte Formatwache auf Tag `v0.11.0-beta` startbar | offen (**Inhaber**) | |
+| BSEC-05 | „Speichern“ verändert die Segmentstruktur bei `?’` | behoben | Freistellung nur bei gerader Zahl vorangehender `?`; Zerleger mit Zustand; Test `test_edifact_injektion.js` |
+| BSEC-06 | Zip-Bomben, Importprüfung ohne Größengrenze | offen | |
+| BSEC-07 | CSP `'unsafe-inline'`, kein Clickjacking-Schutz | bekannt (CSP Stufe 2, siehe unten) | |
+| BSEC-08 | Plattformtitel ungefiltert in Issues | offen (**Workflow**) | |
+| BSEC-09 | Supply-Chain-Härtung | offen | |
+| BSEC-10 | Klarname/Gmail in alten Commits | bekannt (noreply ab 09.12.2026) | |
+| BSEC-11 | Testlücken | teilweise | |
+
 ## Hinweise
 
 - **Gemeinsamer Pages-Ursprung.** GitHub Pages liefert alle Projekte des Kontos unter
@@ -89,6 +108,13 @@ Fuzzing ohne Treffer).
   Ubuntu signiert.
 
 ## Mittelfristig
+
+- **`"use strict"` in den Datendateien — bewusst zurückgestellt (09.12.2026).** Der strikte
+  Modus würde Legacy-Oktal-Escapes (`\74`) in Datenwerten schon beim Laden ablehnen. Die
+  Lücke ist seit ASEC-01 anders geschlossen (Wächter erlauben nur JSON-Escapes), und ohne
+  Auto-Merge geht kein Vorschlag ungesehen nach `main`. Der Aufwand (rund ein Dutzend
+  Generatoren, Verhaltensänderungen in handgeschriebenen Dateien mit Funktionen) stünde in
+  keinem Verhältnis. Bei Bedarf: nur für rein maschinell erzeugte Datendateien einführen.
 
 - Inline-Skripte und `onclick`-Handler auslagern, dann `'unsafe-inline'` aus `script-src`
   streichen (CSP Stufe 2).

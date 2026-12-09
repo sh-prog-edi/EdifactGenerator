@@ -41,10 +41,23 @@
     }
     const roh = String(text).replace(/\r?\n/g, "");
     const segmente = [];
-    roh.split(/(?<!\?)'/).forEach(s => {
+    // Zerlegung mit Zustand statt Lookbehind: „??'“ ist ein echtes Segmentende
+    // (Audit 4, BSEC-05).
+    const teile = (s, t) => {
+      const aus = [""];
+      let f = false;
+      for (const z of s) {
+        if (f) { aus[aus.length - 1] += z; f = false; continue; }
+        if (z === "?") { aus[aus.length - 1] += z; f = true; continue; }
+        if (z === t) { aus.push(""); continue; }
+        aus[aus.length - 1] += z;
+      }
+      return aus;
+    };
+    teile(roh, "'").forEach(s => {
       s = s.trim();
       if (!s || s.startsWith("UNA")) return;
-      const elemente = s.split(/(?<!\?)\+/).map(e => e.split(/(?<!\?):/));
+      const elemente = teile(s, "+").map(e => teile(e, ":"));
       const tag = (elemente.shift() || [""])[0];
       segmente.push({ tag: tag, elemente: elemente });
     });

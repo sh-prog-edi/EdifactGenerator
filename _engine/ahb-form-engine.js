@@ -155,7 +155,7 @@
   }
 
   function edi(s) {
-    return String(s).replace(/\?/g, "??").replace(/\+/g, "?+").replace(/:/g, "?:").replace(/'/g, "?'");
+    return String(s == null ? "" : s).replace(/\?/g, "??").replace(/\+/g, "?+").replace(/:/g, "?:").replace(/'/g, "?'");
   }
   function codevergabe(mpId) {
     for (const c of ((CFG.formatConfig || {}).codevergabe || [])) {
@@ -1106,7 +1106,7 @@
       case "BGM": {
         const c = g("1001"), doc = g("1004") || "DOC-1", f1225 = g("1225");
         if (!c) { if (pflicht) errors.push("BGM: Nachrichtenart (DE1001) wählen."); return; }
-        out.push(`BGM+${c}+${edi(doc)}${f1225 ? "+" + f1225 : ""}'`); return;
+        out.push(`BGM+${edi(c)}+${edi(doc)}${f1225 ? "+" + edi(f1225) : ""}'`); return;
       }
       case "DTM": {
         const q = g("2005");
@@ -1119,7 +1119,7 @@
           } else if (pflicht) errors.push(`DTM+${q} (${inst.section || ""}): Datum erforderlich.`);
           return;
         }
-        out.push(`DTM+${q}:${edi(w[0])}:${w[1]}'`);
+        out.push(`DTM+${edi(q)}:${edi(w[0])}:${edi(w[1])}'`);
         if (q === "163") ctx.hat163 = true;
         if (q === "164") ctx.hat164 = true;
         return;
@@ -1131,7 +1131,7 @@
         const fmt = g("7077"), c72 = g("7081"), c73 = g("7009"), txt = g("7008");
         if (!c72 && !c73 && !txt) { if (pflicht) errors.push(`IMD (${inst.section || ""}): Code wählen.`); return; }
         const c273 = (c73 || "") + (txt ? ":::" + edi(txt) : "");
-        out.push(`IMD+${fmt || ""}+${c72 || ""}${c273 ? "+" + c273 : ""}'`); return;
+        out.push(`IMD+${edi(fmt || "")}+${edi(c72 || "")}${c273 ? "+" + edi(c273) : ""}'`); return;
       }
       case "FTX": {
         const q = g("4451"), txt = g("4440"), c1131 = g("1131");
@@ -1269,14 +1269,14 @@
         const obis = g("7140"), liste = g("7143") || "SRW";
         const q4347 = g("4347") || "5";
         if (!obis) { if (pflicht) errors.push("PIA: OBIS/Produkt (DE7140) angeben."); return; }
-        out.push(`PIA+${q4347}+${edi(obis)}:${liste}'`); return;
+        out.push(`PIA+${edi(q4347)}+${edi(obis)}:${edi(liste)}'`); return;
       }
       case "QTY": {
         const q = g("6063"), w = g("6060"), e = g("6411");
         if (!w) { if (pflicht) errors.push("QTY: Menge (DE6060) angeben."); return; }
         const zahl = String(w).replace(",", ".");
         if (isNaN(Number(zahl))) { errors.push("QTY: Menge (DE6060) muss eine Zahl sein."); return; }
-        out.push(`QTY+${q || "220"}:${zahl}${e ? ":" + e : ""}'`); return;
+        out.push(`QTY+${edi(q || "220")}:${zahl}${e ? ":" + edi(e) : ""}'`); return;
       }
       // STS: Aufbau laut MIG   STS + C601 + C555 + C556 [+ C556 [+ C556]]
       //                              9015    4405    9013:1131:3055:9012
@@ -1334,8 +1334,8 @@
       case "CCI": {
         const q = g("7059"), c = g("7037"), frei = g("7036");
         if (!q && !c) return;
-        const auspraegung = c ? c : (frei ? edi(frei) : "");
-        out.push(auspraegung ? `CCI+${q || ""}++${auspraegung}'` : `CCI+${q}'`); return;
+        const auspraegung = c ? edi(c) : (frei ? edi(frei) : "");
+        out.push(auspraegung ? `CCI+${edi(q || "")}++${auspraegung}'` : `CCI+${edi(q)}'`); return;
       }
       case "CAV": {
         // C889: DE7111 (Code) : DE1131 : DE3055 : DE7110. Regelfall ist der Wert im
@@ -1366,7 +1366,11 @@
       case "MOA": {
         const q = g("5025"), betrag = g("5004");
         if (!betrag) { if (pflicht) errors.push("MOA: Betrag (DE5004) angeben."); return; }
-        out.push(`MOA+${q || "9"}:${String(betrag).replace(",", ".")}'`); return;
+        // Betrag ist n..35 (MIG) — wie QTY/PRI als Zahl prüfen; sonst gelangten
+        // Trennzeichen aus Eingabe oder #antwort=-Link in die Nachricht (Audit 4, BSEC-01).
+        const zahl = String(betrag).trim().replace(",", ".");
+        if (!/^-?\d+(\.\d+)?$/.test(zahl)) { errors.push(`MOA: Betrag (DE5004) muss eine Zahl sein (ist „${betrag}“).`); return; }
+        out.push(`MOA+${edi(q || "9")}:${zahl}'`); return;
       }
       case "AGR": {
         // C543 = 7431:7433 („AGR+9:Z04"). Bisher wurde nur EIN Code geschrieben und
@@ -1381,7 +1385,7 @@
           if (pflicht) errors.push("AGR: Vereinbarungsart (DE7433, z. B. Z04/Z06) wählen.");
           return;
         }
-        out.push(`AGR+${art}:${code}'`); return;
+        out.push(`AGR+${edi(art)}:${edi(code)}'`); return;
       }
       case "MEA": {
         const q = g("6311"), attr = g("6313"), einheit = g("6411"), w = g("6314");
@@ -1395,12 +1399,12 @@
         // Ablehnungsgrund (ORDRSP): DE4465 Grund-Code, DE1082 Positionsbezug/EBD-Code
         const grund = g("4465"), pos1082 = g("1082");
         if (!grund && !pos1082) { if (pflicht) errors.push("AJT: Ablehnungsgrund wählen."); return; }
-        out.push(`AJT+${grund || pos1082}${grund && pos1082 ? "+" + edi(pos1082) : ""}'`); return;
+        out.push(`AJT+${edi(grund || pos1082)}${grund && pos1082 ? "+" + edi(pos1082) : ""}'`); return;
       }
       case "CUX": {
         // Währungsangabe: C504 = 6347:6345:6343
         const q = g("6347") || "2", waehrung = g("6345") || "EUR", art = g("6343");
-        out.push(`CUX+${q}:${waehrung}${art ? ":" + art : ""}'`); return;
+        out.push(`CUX+${edi(q)}:${edi(waehrung)}${art ? ":" + edi(art) : ""}'`); return;
       }
       case "GIN": {
         const q = g("7405"), nr = g("7402");
@@ -1416,7 +1420,7 @@
         // 5284/6411 sind i.d.R. codelistengeführt (Auswahlfeld); ohne Codeliste
         // rendert die Engine trotzdem ein freies Eingabefeld — deshalb wie jeder
         // andere freie Wert über edi() escapen (siehe RNG unten, selbe Ursache).
-        out.push(`PRI+${q}:${zahl}${art ? "::" + art : ""}${basis || einheit ? "+" + edi(basis || "") : ""}${einheit ? "+" + edi(einheit) : ""}'`); return;
+        out.push(`PRI+${edi(q)}:${zahl}${art ? "::" + edi(art) : ""}${basis || einheit ? "+" + edi(basis || "") : ""}${einheit ? "+" + edi(einheit) : ""}'`); return;
       }
       case "RNG": {
         // Bereichsangabe: 6167 + C280 = 6411:6162:6152
@@ -1435,7 +1439,7 @@
         // Zu-/Abschlag (INVOIC SG39): 5463 + C552 (1230 unbenutzt, 5189) -> "ALC+A+:Z01"
         const q = g("5463"), art = g("5189");
         if (!q) { if (pflicht) errors.push("ALC: Zu-/Abschlag (DE5463) wählen."); return; }
-        out.push(`ALC+${q}${art ? "+:" + art : ""}'`); return;
+        out.push(`ALC+${edi(q)}${art ? "+:" + edi(art) : ""}'`); return;
       }
       case "CNI": {
         // Sendungsinformation (IFTSTA): 1490 = Vorgangsnummer -> "CNI+1"
@@ -1461,7 +1465,7 @@
         // Datei-Identifikation (IFTSTA): C077 (1508 unbenutzt, 7008) -> "EFI+:Z01"
         const c = g("7008");
         if (!c) { if (pflicht) errors.push("EFI: Kennzeichnung (DE7008) wählen."); return; }
-        out.push(`EFI+:${c}'`); return;
+        out.push(`EFI+:${edi(c)}'`); return;
       }
       case "EQD": {
         // Equipment (IFTSTA): 8053 + C237=8260 (Vorgangsnummer) -> "EQD+Z01+1"
@@ -1478,7 +1482,7 @@
         const inhaber = i92.length ? wert(pfad, i92[0]) : "";
         const inhaber2 = i92.length > 1 ? wert(pfad, i92[1]) : "";
         if (!iban) { if (pflicht) errors.push("FII: IBAN (DE3194) angeben."); return; }
-        let s = `FII+${q}+${edi(iban)}${inhaber ? ":" + edi(inhaber) : ""}${inhaber2 ? ":" + edi(inhaber2) : ""}`;
+        let s = `FII+${edi(q)}+${edi(iban)}${inhaber ? ":" + edi(inhaber) : ""}${inhaber2 ? ":" + edi(inhaber2) : ""}`;
         if (bic || bank) s += `+${edi(bic || "")}${bank ? "::::::" + edi(bank) : ""}`;
         out.push(s + "'"); return;
       }
@@ -1488,7 +1492,7 @@
         if (!c && pflicht && inst.des.some(d => d.de === "7365")) {
           errors.push(`GEI+${q}: Verarbeitungsindikator (DE7365) wählen.`); return;
         }
-        out.push(`GEI+${q}${c ? "+" + c : ""}'`); return;
+        out.push(`GEI+${edi(q)}${c ? "+" + edi(c) : ""}'`); return;
       }
       case "GID": {
         // Sendungsposition (IFTSTA): 1496 -> "GID+1"
@@ -1508,11 +1512,11 @@
         // Produktgruppe (PRICAT): 5379 -> "PGI+9"
         const c = g("5379");
         if (!c) { if (pflicht) errors.push("PGI: Produktgruppen-Art (DE5379) wählen."); return; }
-        out.push(`PGI+${c}'`); return;
+        out.push(`PGI+${edi(c)}'`); return;
       }
       case "PYT": {
         // Zahlungsbedingungen (INVOIC): 4279 -> "PYT+3"
-        out.push(`PYT+${g("4279") || "3"}'`); return;
+        out.push(`PYT+${edi(g("4279") || "3")}'`); return;
       }
       case "TAX": {
         // Steuerangaben (INVOIC): 5283 + C241=5153 + C533/5286 unbenutzt +
@@ -1527,7 +1531,7 @@
           if (isNaN(Number(zahl))) { errors.push("TAX: Steuersatz (DE5278) muss eine Zahl sein."); return; }
           satzTeil = `:::${zahl}`;
         }
-        let s = `TAX+${f}+${art}+++${satzTeil}${kat ? "+" + kat : ""}`;
+        let s = `TAX+${edi(f)}+${edi(art)}+++${satzTeil}${kat ? "+" + edi(kat) : ""}`;
         s = s.replace(/\++$/, "");  // leere Endelemente kürzen
         out.push(s + "'"); return;
       }
@@ -1663,6 +1667,21 @@
     }
     if (hatUNS && !unsVorPositionen) ctx.seg.push("UNS+S'");
     schluss.forEach((inst, j) => emittiere(inst, `s_${j}`, ctx));
+
+    // Abschlussprüfung (Audit 4, BSEC-01): Jedes Segment endet an genau EINEM nicht
+    // freigestellten Apostroph. Steht eines mittendrin, hat eine Eingabe ein Segment-
+    // ende eingeschleust (unmaskierter Wert) — dann keine Ausgabe.
+    ctx.seg.forEach(s => {
+      if (/^UNA/.test(s)) return;
+      let enden = 0, frei = false;
+      for (let i = 0; i < s.length; i++) {
+        if (frei) { frei = false; continue; }
+        if (s[i] === "?") frei = true;
+        else if (s[i] === "'") { enden++; if (i !== s.length - 1) enden = 99; }
+      }
+      if (enden !== 1)
+        errors.push(`Segment ${s.slice(0, 3)}: Ein Wert enthält ein Segmentende (') oder Freigabezeichen an falscher Stelle — bitte Eingaben prüfen.`);
+    });
 
     const errBox = EL('errorBox');
     const meldungen = errors.concat(warn.map(w => "Hinweis: " + w));

@@ -35,13 +35,24 @@
       komponente = una[1][0]; element = una[1][1]; frei = una[1][3]; ende = una[1][5];
       roh = roh.slice(9);
     }
-    var esc = function (z) { return z.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); };
-    var teiler = function (t) { return new RegExp("(?<!" + esc(frei) + ")" + esc(t)); };
-    return roh.split(new RegExp("(?<!" + esc(frei) + ")" + esc(ende))).map(function (s) {
+    // Zerlegung mit Zustand statt Lookbehind (Audit 4, BSEC-05): „??'“ ist ein
+    // freigestelltes „?“ und danach ein ECHTES Segmentende — ein Lookbehind auf „?“
+    // hielte es für freigestellt.
+    var teile = function (s, t) {
+      var aus = [""], f = false;
+      for (var i = 0; i < s.length; i++) {
+        var z = s[i];
+        if (f) { aus[aus.length - 1] += z; f = false; continue; }
+        if (z === frei) { aus[aus.length - 1] += z; f = true; continue; }
+        if (z === t) { aus.push(""); continue; }
+        aus[aus.length - 1] += z;
+      }
+      return aus;
+    };
+    return teile(roh, ende).map(function (s) {
       s = s.trim();
       if (!s) return null;
-      var el = s.split(new RegExp(teiler(element).source, "g"))
-        .map(function (e) { return e.split(new RegExp(teiler(komponente).source, "g")); });
+      var el = teile(s, element).map(function (e) { return teile(e, komponente); });
       return { tag: (el.shift() || [""])[0], elemente: el };
     }).filter(Boolean);
   }
@@ -99,10 +110,21 @@
   var ERSATZ = { "–": "-", "—": "-", "‘": "?'", "’": "?'",
                  "‚": "?'", "“": "\"", "”": "\"", "„": "\"",
                  "…": "...", " ": " ", "−": "-", "˝": "\"" };
+  // Steht vor dem typografischen Apostroph bereits eine UNGERADE Zahl von „?“, ist er
+  // schon freigestellt („?’“) — dann nur „'“ einsetzen. Aus „?’“ würde sonst „??'“:
+  // ein freigestelltes „?“ und ein echtes Segmentende (Audit 4, BSEC-05).
+  var APOSTROPHE = { "‘": 1, "’": 1, "‚": 1 };
   function alsLatin1(text) {
     var aus = [];
     for (var i = 0; i < text.length; i++) {
       var z = text[i];
+      if (APOSTROPHE[z]) {
+        var n = 0;
+        while (n < aus.length && aus[aus.length - 1 - n] === 0x3F) n++;
+        if (n % 2 === 0) aus.push(0x3F);
+        aus.push(0x27);
+        continue;
+      }
       if (ERSATZ[z]) { for (var k = 0; k < ERSATZ[z].length; k++) aus.push(ERSATZ[z].charCodeAt(k)); continue; }
       var c = text.charCodeAt(i);
       aus.push(c <= 0xFF ? c : 0x2D);   // 0x2D = '-'

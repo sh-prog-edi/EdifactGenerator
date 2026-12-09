@@ -4,6 +4,22 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **09.12.2026** – **Viertes Sicherheitsaudit, Teil 1 (BSEC-01, BSEC-05): EDIFACT-Struktur
+  erzeugter und gespeicherter Nachrichten.**
+  - **BSEC-01** Die Formular-Engine gab einige Werte ohne Freigabezeichen aus (u. a. MOA-Betrag,
+    AJT-Grund, CCI-Code, Qualifier und Codes in QTY, CUX, ALC, GEI, PGI, EFI, AGR, TAX, FII,
+    IMD, PIA, PRI, BGM, DTM). Ein Apostroph in einem solchen Feld — auch über einen
+    `#antwort=`-Link aus einer fremden Nachricht — schleuste ganze Segmente oder Nachrichten
+    ein. Jetzt werden alle Werte mit `edi()` maskiert, der MOA-Betrag wie QTY/PRI als Zahl
+    geprüft, und eine Abschlussprüfung verweigert die Ausgabe, wenn ein Segment ein nicht
+    freigestelltes Segmentende enthält.
+  - **BSEC-05** „Speichern“ machte aus einem bereits freigestellten typografischen Apostroph
+    (`?’`) die Folge `??'` — ein echtes Segmentende. Jetzt wird nur freigestellt, wenn davor
+    eine gerade Zahl von `?` steht. Die Zerleger in Speichern und Folgenachrichten arbeiten
+    mit Zustand statt Lookbehind und trennen `??'` wie der Validator.
+  - Test `test_edifact_injektion.js` (Engine-Seiten mit Trennzeichen in allen Textfeldern,
+    Antwortkette INVOIC → Validator → REMADV, Speichern); Regression 59 Läufe.
+
 - **09.12.2026** – **CONTRL/APERAK: Silbentrennung aus Namen entfernt.** Der AHB trennt
   Kopfzellen („Empfangs-bestätigung“, „Syntaxfehler-meldung“, „Übertra-gung“); diese
   Trennungen standen in Prüfidentifikatoren, Dateinamen, Variablennamen und Beschreibungen.

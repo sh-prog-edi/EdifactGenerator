@@ -130,6 +130,7 @@ const BROWSER_TESTS = [
     'scripts/test_engine_pages.js',
     'scripts/test_html_escaping.js',
     'scripts/test_edi_escaping.js',
+    'scripts/test_edifact_injektion.js',
     'scripts/test_folgenachrichten.js',
     'scripts/test_vorgangsnummer.js',
     'scripts/test_abhaengige_segmente.js',
