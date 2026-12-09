@@ -151,6 +151,44 @@ catch (e) {   // ohne Git (ausgepacktes ZIP): Seiten selbst suchen
     ok(/Eingabe zu groß/.test(text), `${rel}: Eingabe über 5 Mio. Zeichen wird abgewiesen`);
   }
 
+  // ---- Audit 4, BSEC-02: Registry-Pfade, Seitenlinks -------------------------------
+  for (const rel of ['validator.html', 'ablehnung-abgleich.html']) {
+    await page.goto(url(rel));
+    const r = await page.evaluate(() => {
+      const wirft = (p, v) => { try { pruefeRegistryPfad(p, v); return false; } catch (e) { return true; } };
+      return { gut: !wirft('202610/Rechnungsstellung/REMADV/pruef-ids/_form-meta.js', 'formMeta'),
+               boese: ['../../../../tmp/evil.js', '/etc/x.js', 'https://evil.example/x.js',
+                       '202610/x/../../evil/pruef-ids/_form-meta.js'].every(p => wirft(p, 'formMeta')),
+               variable: wirft('202610/Rechnungsstellung/REMADV/pruef-ids/_form-meta.js', 'alert(1)') };
+    });
+    ok(r.gut && r.boese && r.variable, `${rel}: Registry-Pfade und -Variablen nur aus der Positivliste`);
+  }
+  await page.goto(url('validator.html'));
+  ok(await page.evaluate(() => ['java\tscript:alert(1)', 'javascript:alert(1)', '../../x.html', 'https://x/y.html']
+      .every(s => sichereSeite(s) === '#') && sichereSeite('Rechnungsstellung/REMADV/index.html?stand=202604') !== '#'),
+    'validator.html: sichereSeite() lässt nur relative .html-Pfade zu');
+  {
+    const quelle = fs.readFileSync(path.join(ROOT, 'validator.html'), 'utf8');
+    const ohne = quelle.split('\n').filter(z => /href/.test(z) && /\.seite\b/.test(z) && !/sichereSeite\(/.test(z));
+    ok(ohne.length === 0, `validator.html: jeder Link aus einer Registry-Seite läuft über sichereSeite() (${ohne.length} ohne)`);
+  }
+
+  // ---- Audit 4: Importprüfung der Masken — Kodierung (BSEC-11/G02) und Größengrenze ---
+  {
+    const golden = JSON.parse(fs.readFileSync(path.join(ROOT, '202610/Stammdaten/UTILMD/Strom/golden/messages.json'), 'utf8'));
+    const nachricht = Object.values(golden)[0].replace(/(IDE\+24\+)([^'+]+)/, '$1<img src=x onerror=__x(1)>');
+    await page.goto(url('Stammdaten/UTILMD/Strom/index.html', '?stand=202610'));
+    await page.evaluate(() => { window.__treffer = 0; window.__x = () => { window.__treffer++; }; });
+    await page.evaluate(n => EdiImportPruefung.pruefeUndZeige(n), nachricht);
+    await page.waitForTimeout(500);
+    const r = await page.evaluate(() => ({ treffer: window.__treffer,
+      text: (document.getElementById('coloredOutput') || {}).textContent || '' }));
+    ok(/<img src=x/.test(r.text) && r.treffer === 0, `Importprüfung: Nachrichtenwerte als Text, keine Skriptausführung (${r.treffer})`);
+    const gross = await page.evaluate(() => EdiImportPruefung.pruefeUndZeige('A'.repeat(5000001))
+      .then(() => document.getElementById('validationSummary').textContent));
+    ok(/Eingabe zu groß/.test(gross), 'Importprüfung: Eingabe über 5 Mio. Zeichen wird abgewiesen');
+  }
+
   await browser.close();
   console.log(fails ? `\n${fails} Test(s) FEHLGESCHLAGEN` : '\nAlle Tests bestanden.');
   process.exit(fails ? 1 : 0);

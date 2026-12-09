@@ -31,7 +31,7 @@ git(ROOT, ['clone', '-q', '--shared', '--no-checkout', ROOT, basis]);
 git(basis, ['checkout', '-q', 'HEAD']);
 // Wächter selbst immer im Arbeitsstand verwenden (sie werden in diesem Commit entwickelt)
 
-function fall(name, erwartet, aendere) {
+function fall(name, erwartet, aendere, befund) {
   const ziel = fs.mkdtempSync(path.join(os.tmpdir(), 'fw-fall-'));
   git(basis, ['worktree', 'add', '-q', '--detach', ziel, 'HEAD']);
   try {
@@ -43,16 +43,23 @@ function fall(name, erwartet, aendere) {
     WAECHTER.forEach(w => fs.copyFileSync(w, path.join(wd, path.basename(w))));
     fs.copyFileSync(path.join(wd, 'pruefe_daten_html.js'), path.join(ziel, 'scripts', 'pruefe_daten_html.js'));
     fs.copyFileSync(path.join(wd, 'pruefe_datenstruktur.js'), path.join(ziel, 'scripts', 'pruefe_datenstruktur.js'));
+    // befund: gemeldete Fehlerkorrekturen wie im Job „vorschlagen“ (--befund, BSEC-03)
+    const befundArg = [];
+    if (befund) {
+      const bf = path.join(wd, 'befund.json');
+      fs.writeFileSync(bf, JSON.stringify({ korrekturen: befund.map(fileId => ({ fileId })) }));
+      befundArg.push('--befund', bf);
+    }
     const ergebnisse = [
       spawnSync(process.execPath, [path.join(wd, 'pruefe_aenderungspfade.js')], { cwd: ziel, encoding: 'utf8' }),
-      spawnSync(process.execPath, [path.join(wd, 'pruefe_datenstruktur.js')], { cwd: ziel, encoding: 'utf8' }),
+      spawnSync(process.execPath, [path.join(wd, 'pruefe_datenstruktur.js'), ...befundArg], { cwd: ziel, encoding: 'utf8' }),
       spawnSync(process.execPath, [path.join(ziel, 'scripts', 'pruefe_daten_html.js')], { cwd: ziel, encoding: 'utf8' }),
     ];
     fs.rmSync(wd, { recursive: true, force: true });
     const bestanden = ergebnisse.every(r => r.status === 0);
     // Zuständiger Wächter muss selbst anschlagen (nicht nur irgendeiner):
     // NSEC-01 → Strukturwächter, NSEC-02/Pfade → Pfadwächter.
-    const zustaendig = /^(NSEC-01|ASEC-01|ASEC-04)/.test(name) ? 1 : /^(NSEC-02|Pfad)/.test(name) ? 0
+    const zustaendig = /^(NSEC-01|ASEC-01|ASEC-04|BSEC-02|BSEC-03)/.test(name) ? 1 : /^(NSEC-02|Pfad)/.test(name) ? 0
       : /^Datenwächter/.test(name) ? 2 : -1;
     const ok = erwartet === 'durch' ? bestanden
       : !bestanden && (zustaendig < 0 || ergebnisse[zustaendig].status !== 0);
@@ -69,6 +76,7 @@ const BEDINGUNGEN = '202610/Bestellvorgang/ORDERS/pruef-ids/_bedingungen.js';
 const PRODUKTPAKET = '202610/Stammdaten/UTILMD/Strom/pruef-ids/_produktpaket.js';
 const FORMAT_IFTSTA = '202604/Berichte/IFTSTA/pruef-ids/_format.js';
 const LOCK = 'werkzeuge/quellen.lock.json';
+const DOKSTAND = '_engine/daten/dokumentenstand.js';
 const GOLDEN = (() => {
   const g = git(ROOT, ['ls-files', '*/golden/messages.json']).trim().split('\n')[0];
   return g;
@@ -148,6 +156,36 @@ const faelle = [
     const l = JSON.parse(lies(d, LOCK)); l.dateien.shift();
     schreibe(d, LOCK, JSON.stringify(l, null, 1) + '\n');
   }],
+  // BSEC-02 (Audit 4): URL-Schemata, auch mit Tabulator/unsichtbaren Zeichen dazwischen
+  ['BSEC-02: javascript: in Datenwert', 'ab', d =>
+    schreibe(d, CODELISTEN, lies(d, CODELISTEN).replace('"Leistung pauschal"', '"javascript:alert(1)//"'))],
+  ['BSEC-02: java<TAB>script: (JSON-Escape \\t)', 'ab', d =>
+    schreibe(d, CODELISTEN, lies(d, CODELISTEN).replace('"Leistung pauschal"', String.raw`"java\tscript:alert(1)//"`))],
+  ['BSEC-02: java<U+200B>script:', 'ab', d =>
+    schreibe(d, CODELISTEN, lies(d, CODELISTEN).replace('"Leistung pauschal"', '"java\u200bscript:alert(1)//"'))],
+  // BSEC-03 (Audit 4): mit befund.json nur gemeldete Fehlerkorrekturen ins Lock
+  ['harmlos: Lock-Eintrag für gemeldete Korrektur (befund)', 'durch', d => {
+    const l = JSON.parse(lies(d, LOCK)); const max = Math.max(...l.dateien.map(e => e.fileId));
+    l.dateien.push({ ordner: 'eem/edi_energy_de/FV2610', datei: `AHB_TEST_1.0_${max + 7}.docx`, fileId: max + 7,
+                     sha256: 'a'.repeat(64), uebernommen: '2026-12-09' });
+    schreibe(d, LOCK, JSON.stringify(l, null, 1) + '\n');
+    schreibe(d, DOKSTAND, lies(d, DOKSTAND).replace(/hoechsteMakoFileId: \d+/, `hoechsteMakoFileId: ${max + 7}`));
+  }, 'lockMax+7'],
+  ['BSEC-03: Lock-Eintrag ohne Meldung im befund', 'ab', d => {
+    const l = JSON.parse(lies(d, LOCK)); const max = Math.max(...l.dateien.map(e => e.fileId));
+    l.dateien.push({ ordner: 'eem/edi_energy_de/FV2610', datei: `AHB_TEST_1.0_${max + 400}.docx`, fileId: max + 400,
+                     sha256: 'a'.repeat(64) });
+    schreibe(d, LOCK, JSON.stringify(l, null, 1) + '\n');
+  }, 'lockMax+7'],
+  ['BSEC-03: Dateiname passt nicht zur fileId', 'ab', d => {
+    const l = JSON.parse(lies(d, LOCK)); const max = Math.max(...l.dateien.map(e => e.fileId));
+    l.dateien.push({ ordner: 'eem/edi_energy_de/FV2610', datei: 'AHB_TEST_1.0_1.docx', fileId: max + 7,
+                     sha256: 'a'.repeat(64) });
+    schreibe(d, LOCK, JSON.stringify(l, null, 1) + '\n');
+  }, 'lockMax+7'],
+  ['BSEC-03: hoechsteMakoFileId ohne Meldung angehoben', 'ab', d =>
+    schreibe(d, DOKSTAND, lies(d, DOKSTAND).replace(/hoechsteMakoFileId: (\d+)/, (m, n) => `hoechsteMakoFileId: ${Number(n) + 400}`)),
+  'lockMax+7'],
   ['Pfad außerhalb der Positivliste', 'ab', d =>
     schreibe(d, 'validator.html', lies(d, 'validator.html') + '\n<!-- x -->\n')],
 ];
@@ -155,9 +193,10 @@ const faelle = [
 // Symlinks und Dateimodi lassen sich unter Windows nicht zuverlässig nachstellen.
 const nurUnix = new Set(['NSEC-02: Symlink in _engine/daten', 'NSEC-02: Modusänderung (ausführbar)']);
 let fehler = 0;
-for (const [name, erwartet, aendere] of faelle) {
+const lockMax = Math.max(...JSON.parse(fs.readFileSync(path.join(basis, LOCK), 'utf8')).dateien.map(e => e.fileId));
+for (const [name, erwartet, aendere, befund] of faelle) {
   if (process.platform === 'win32' && nurUnix.has(name)) { console.log(`--    ${name}: unter Windows übersprungen`); continue; }
-  if (!fall(name, erwartet, aendere)) fehler++;
+  if (!fall(name, erwartet, aendere, befund === 'lockMax+7' ? [lockMax + 7] : undefined)) fehler++;
 }
 fs.rmSync(basis, { recursive: true, force: true });
 console.log(`${faelle.length} Fälle, ${fehler} Fehler.`);

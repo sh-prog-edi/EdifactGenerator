@@ -26,6 +26,11 @@
 const { execFileSync } = require('child_process');
 
 const MUSTER = /<[a-z!\/?]|javascript\s*:|data\s*:\s*text\/html|\bon[a-z]{3,}\s*=/i;
+// Browser entfernen beim Auswerten einer URL Tabulator und Zeilenumbrüche („java<TAB>script:“
+// wird zu „javascript:“), andere Stellen übergehen Steuer- und unsichtbare Zeichen. Die
+// Muster werden deshalb zusätzlich auf den bereinigten Text angewandt (Audit 4, BSEC-02).
+const UNSICHTBAR = /[\u0000-\u001f\u007f-\u009f\u00ad\u200b-\u200f\u2028\u2029\u2060\ufeff]/g;
+function gefaehrlich(s) { return MUSTER.test(s) || MUSTER.test(String(s).replace(UNSICHTBAR, '')); }
 const SCHLUESSELWORTE_VOR_REGEX = new Set(['return', 'typeof', 'instanceof', 'in', 'of', 'new',
   'delete', 'void', 'throw', 'case', 'do', 'else', 'yield', 'await']);
 
@@ -309,7 +314,11 @@ function analysiereJson(text) {
 // Ein Eintrag mit sehr hoher fileId machte die Wache sonst dauerhaft blind.
 const LOCK_ORDNER = /^(?:eem\/edi_energy_de\/FV\d{4}|wdb\/Wissensdatenbank\/Wissensdatenbank(?:\/[a-z0-9-]+)*)$/;
 const LOCK_DATEI = /^[A-Za-z0-9_()+,&-][A-Za-z0-9._()+,&-]{0,199}$/;
-function pruefeLock(alt, neu) {
+// erlaubt: Menge der fileIds, die der vertrauenswürdige Job „pruefen“ als Fehlerkorrektur
+// gemeldet hat (befund.json, Audit 4, BSEC-03). Ist sie angegeben, darf jeder neue
+// Eintrag nur eine dieser fileIds tragen, und der Dateiname endet auf _<fileId>.<Endung>.
+// Ohne Angabe (Job „aufbereiten“, Tests) gilt nur die Spanne über dem Höchstwert.
+function pruefeLock(alt, neu, erlaubt) {
   const befunde = [];
   const kanon = e => JSON.stringify(Object.keys(e).sort().map(k => [k, e[k]]));
   if (!alt || !Array.isArray(alt.dateien) || !neu || !Array.isArray(neu.dateien)) return ['Lock ohne Liste „dateien“'];
@@ -330,6 +339,10 @@ function pruefeLock(alt, neu) {
     if (felder !== 'datei,fileId,ordner,sha256' && felder !== 'datei,fileId,ordner,sha256,uebernommen') { befunde.push(`neuer Lock-Eintrag mit Feldern ${felder}`); continue; }
     if (!Number.isInteger(e.fileId) || e.fileId <= maxAlt || e.fileId > maxAlt + 5000)
       befunde.push(`neuer Lock-Eintrag: fileId ${JSON.stringify(e.fileId)} nicht im Bereich ${maxAlt + 1}…${maxAlt + 5000}`);
+    else if (erlaubt && !erlaubt.has(e.fileId))
+      befunde.push(`neuer Lock-Eintrag: fileId ${e.fileId} ist keine gemeldete Fehlerkorrektur (befund.json)`);
+    if (erlaubt && typeof e.datei === 'string' && !new RegExp(`_${e.fileId}\\.[a-z]+$`).test(e.datei))
+      befunde.push(`neuer Lock-Eintrag: Dateiname ${JSON.stringify(e.datei)} endet nicht auf _${e.fileId}.<Endung>`);
     if (typeof e.ordner !== 'string' || !LOCK_ORDNER.test(e.ordner)) befunde.push(`neuer Lock-Eintrag: Ordner ${JSON.stringify(e.ordner)}`);
     if (typeof e.datei !== 'string' || !LOCK_DATEI.test(e.datei)) befunde.push(`neuer Lock-Eintrag: Datei ${JSON.stringify(e.datei)}`);
     if (typeof e.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(e.sha256)) befunde.push('neuer Lock-Eintrag: sha256 ungültig');
@@ -339,12 +352,20 @@ function pruefeLock(alt, neu) {
   return befunde;
 }
 
-function pruefeDatei(pfad, alt, neu) {
+function pruefeDatei(pfad, alt, neu, erlaubt) {
   const befunde = [];
   if (pfad === 'werkzeuge/quellen.lock.json') {
     let a, b;
     try { a = JSON.parse(alt); b = JSON.parse(neu); } catch (e) { return [`kein gültiges JSON (${e.message})`]; }
-    befunde.push(...pruefeLock(a, b));
+    befunde.push(...pruefeLock(a, b, erlaubt));
+  }
+  // Höchste übernommene fileId der Startseite: darf nur auf eine gemeldete Korrektur
+  // steigen (Audit 4, BSEC-03) — sonst meldete die Seite „Prüfgrundlage aktuell“.
+  if (pfad === '_engine/daten/dokumentenstand.js' && erlaubt) {
+    const wert = s => { const m = /hoechsteMakoFileId:\s*(\d+)/.exec(s); return m ? Number(m[1]) : null; };
+    const va = wert(alt), vn = wert(neu);
+    if (vn !== va && !(vn !== null && va !== null && vn > va && erlaubt.has(vn)))
+      befunde.push(`hoechsteMakoFileId ${va} → ${vn}: keine gemeldete Fehlerkorrektur (befund.json)`);
   }
   if (pfad.endsWith('.json')) {
     let a, b;
@@ -352,7 +373,7 @@ function pruefeDatei(pfad, alt, neu) {
     try { a = analysiereJson(alt); } catch (e) { a = { texte: [] }; }
     if (b.proto) befunde.push('Schlüssel __proto__');
     const bekannt = new Set(a.texte);
-    b.texte.filter(s => !bekannt.has(s) && MUSTER.test(s)).slice(0, 5)
+    b.texte.filter(s => !bekannt.has(s) && gefaehrlich(s)).slice(0, 5)
       .forEach(s => befunde.push(`neuer Text mit HTML-/Skriptmuster: ${JSON.stringify(s).slice(0, 120)}`));
     return befunde;
   }
@@ -369,7 +390,7 @@ function pruefeDatei(pfad, alt, neu) {
   }
   if (b.proto && !a.proto) befunde.push('Schlüssel __proto__ in den Daten');
   const bekannt = new Set(a.texte);
-  b.texte.filter(s => !bekannt.has(s) && MUSTER.test(s)).slice(0, 5)
+  b.texte.filter(s => !bekannt.has(s) && gefaehrlich(s)).slice(0, 5)
     .forEach(s => befunde.push(`neuer Text mit HTML-/Skriptmuster: ${JSON.stringify(s).slice(0, 120)}`));
   return befunde;
 }
@@ -392,6 +413,14 @@ function aenderungen() {
 
 function hauptprogramm() {
   const git = args => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 1 << 28 });
+  // --befund <befund.json>: gemeldete Fehlerkorrekturen aus dem Job „pruefen“ (BSEC-03)
+  let erlaubt = null;
+  const ib = process.argv.indexOf('--befund');
+  if (ib > 0) {
+    const b = JSON.parse(require('fs').readFileSync(process.argv[ib + 1], 'utf8'));
+    erlaubt = new Set((b.korrekturen || []).map(e => e.fileId).filter(Number.isInteger));
+    console.log(`Gemeldete Fehlerkorrekturen: ${[...erlaubt].join(', ') || 'keine'}`);
+  }
   let fehler = 0, n = 0;
   for (const a of aenderungen()) {
     n++;
@@ -400,11 +429,11 @@ function hauptprogramm() {
     if (a.altModus !== '100644' || a.neuModus !== '100644') { melde(`Modus ${a.altModus} → ${a.neuModus}`); continue; }
     const alt = git(['show', `HEAD:${a.pfad}`]);
     const neu = git(['show', `:${a.pfad}`]);
-    pruefeDatei(a.pfad, alt, neu).forEach(melde);
+    pruefeDatei(a.pfad, alt, neu, erlaubt).forEach(melde);
   }
   console.log(`${n} geänderte Datei(en) strukturell geprüft, ${fehler} Befund(e).`);
   process.exit(fehler ? 1 : 0);
 }
 
-module.exports = { zerlege, analysiere, analysiereJson, pruefeDatei, pruefeLock, dekodiereString, MUSTER, Zerlegungsfehler };
+module.exports = { zerlege, analysiere, analysiereJson, pruefeDatei, pruefeLock, gefaehrlich, dekodiereString, MUSTER, Zerlegungsfehler };
 if (require.main === module) hauptprogramm();

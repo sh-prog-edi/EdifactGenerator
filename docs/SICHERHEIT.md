@@ -83,16 +83,16 @@ Durchläufe ohne Ausführung; Strukturwächter deckungsgleich mit einem echten J
 | Kennung | Befund | Stand | Umsetzung / Test |
 |---|---|---|---|
 | BSEC-01 | EDIFACT-Injektion über unmaskierte Generatorfelder und die Antwortkette | behoben | alle Werte mit `edi()`, MOA-Betrag als Zahl geprüft, Abschlussprüfung auf Segmentenden; Test `test_edifact_injektion.js` |
-| BSEC-02 | Registry-Werte steuern Links und Skriptpfade im Validator | offen | |
-| BSEC-03 | Lock-Grenze 5 000 lässt sich zum Blenden nutzen | offen | |
+| BSEC-02 | Registry-Werte steuern Links und Skriptpfade im Validator | behoben | `sichereSeite()` an allen Registry-Links (Validator, Importprüfung, Folgenachrichten); `metaPfad`/`metaVar` nur aus Positivliste (Validator, Abgleich, Importprüfung); Wächter prüfen Muster auch nach Entfernen von Tab/Steuer-/unsichtbaren Zeichen; Tests `test_formatwache_waechter.js`, `test_sicherheit_seiten.js` |
+| BSEC-03 | Lock-Grenze 5 000 lässt sich zum Blenden nutzen | behoben (**Workflow: Steffen**) | Strukturwächter mit `--befund`: neue Lock-Einträge und `hoechsteMakoFileId` nur für Fehlerkorrekturen, die der Job „pruefen“ gemeldet hat; Dateiname endet auf `_<fileId>`; Test `test_formatwache_waechter.js` |
 | BSEC-04 | Alte Formatwache auf Tag `v0.11.0-beta` startbar | offen (**Inhaber**) | |
 | BSEC-05 | „Speichern“ verändert die Segmentstruktur bei `?’` | behoben | Freistellung nur bei gerader Zahl vorangehender `?`; Zerleger mit Zustand; Test `test_edifact_injektion.js` |
-| BSEC-06 | Zip-Bomben, Importprüfung ohne Größengrenze | offen | |
+| BSEC-06 | Zip-Bomben, Importprüfung ohne Größengrenze | behoben | `mako_wache.py`: DOCX/XLSX höchstens 2 GiB entpackt und 300:1, sonst abgelehnt (`zip-pruefen` kontrolliert den Spiegel); Importprüfung höchstens 5 Mio. Zeichen; Formatwache `vorschlagen` mit Zeitlimit; Tests `--selbsttest`, `test_sicherheit_seiten.js` |
 | BSEC-07 | CSP `'unsafe-inline'`, kein Clickjacking-Schutz | bekannt (CSP Stufe 2, siehe unten) | |
 | BSEC-08 | Plattformtitel ungefiltert in Issues | offen (**Workflow**) | |
 | BSEC-09 | Supply-Chain-Härtung | offen | |
 | BSEC-10 | Klarname/Gmail in alten Commits | bekannt (noreply ab 09.12.2026) | |
-| BSEC-11 | Testlücken | teilweise | |
+| BSEC-11 | Testlücken | behoben | Gegenproben-Lücken G02 (Importprüfung), G04 (`sichereSeite`), G09 (`javascript:`), G15 (PDF-ID) haben Tests; Temp-Datei im Abgleich-Test per `mkdtemp` |
 
 ## Hinweise
 

@@ -4,6 +4,20 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **09.12.2026** – **Viertes Sicherheitsaudit, Teil 2 (BSEC-02, -03, -06, -11).**
+  - **BSEC-02** Validator, Abgleich und Importprüfung laden Prüfgrundlagen nur von Pfaden
+    `<Formatstand>/…/pruef-ids/_name.js` mit schlichtem Variablennamen; alle Links aus
+    Registry-Seiten laufen über eine Pfadprüfung (eine Stelle im Validator fehlte). Die
+    Wächter wenden ihre Muster auch nach Entfernen von Tab- und unsichtbaren Zeichen an
+    (`java<TAB>script:`).
+  - **BSEC-03** Mit `--befund` (Workflow-Vorlage) nimmt der Strukturwächter nur Lock-Einträge
+    und `hoechsteMakoFileId` an, die der Job „pruefen“ als Fehlerkorrektur gemeldet hat.
+  - **BSEC-06** `mako_wache.py` lehnt DOCX/XLSX über 2 GiB entpackt oder 300:1 ab
+    (`zip-pruefen` kontrolliert die Grenzen am eigenen Spiegel); Importprüfung der Masken
+    höchstens 5 Mio. Zeichen; Formatwache-Job „vorschlagen“ mit Zeitlimit (Vorlage).
+  - **BSEC-11** Tests für die Gegenproben-Lücken (Importprüfung, `sichereSeite`,
+    `javascript:`, PDF-ID); Abgleich-Test mit eigenem Temp-Ordner.
+
 - **09.12.2026** – **Viertes Sicherheitsaudit, Teil 1 (BSEC-01, BSEC-05): EDIFACT-Struktur
   erzeugter und gespeicherter Nachrichten.**
   - **BSEC-01** Die Formular-Engine gab einige Werte ohne Freigabezeichen aus (u. a. MOA-Betrag,

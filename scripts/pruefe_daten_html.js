@@ -16,7 +16,7 @@
 // Aufruf: node scripts/pruefe_daten_html.js [--wurzel <Repository-Ordner>]
 const fs = require('fs');
 const path = require('path');
-const { analysiere, MUSTER } = require('./pruefe_datenstruktur.js');
+const { analysiere, gefaehrlich } = require('./pruefe_datenstruktur.js');
 
 const iw = process.argv.indexOf('--wurzel');
 const ROOT = iw > 0 ? path.resolve(process.argv[iw + 1]) : path.join(__dirname, '..');
@@ -44,7 +44,7 @@ for (const f of dateien()) {
   try { r = analysiere(fs.readFileSync(f, 'utf8')); }
   catch (e) { melde(f, `nicht zerlegbar (${e.message})`); continue; }
   if (r.proto) melde(f, 'Schlüssel __proto__');
-  for (const wert of r.texte) if (MUSTER.test(wert)) melde(f, JSON.stringify(wert).slice(0, 160));
+  for (const wert of r.texte) if (gefaehrlich(wert)) melde(f, JSON.stringify(wert).slice(0, 160));
 }
 console.log(`${geprueft} Datendateien geprüft, ${funde} Befund(e) (HTML-/Skriptmuster, __proto__).`);
 process.exit(funde ? 1 : 0);

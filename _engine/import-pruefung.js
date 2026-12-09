@@ -51,7 +51,13 @@
 
   // Die Meta-Dateien belegen alle dieselbe globale Variable (formMeta, msconsFormMeta …).
   // Nach dem Laden wird deshalb eine Momentaufnahme gesichert.
+  // Registry-Einträge steuern, welches Skript geladen wird (Audit 4, BSEC-02)
+  const REGISTRY_PFAD = /^20\d{4}\/[A-Za-z]+(\/[A-Za-z]+){1,2}\/pruef-ids\/_[a-z-]+\.js$/;
+  const REGISTRY_VAR = /^[A-Za-z][A-Za-z0-9]{0,40}$/;
+  const SEITE = /^[A-Za-z0-9_\/.\-]+\.html(\?stand=\d{6})?$/;
   async function ladeMeta(eintrag) {
+    if (!REGISTRY_PFAD.test(String(eintrag.metaPfad)) || !REGISTRY_VAR.test(String(eintrag.metaVar)))
+      throw new Error("Registry-Eintrag ungültig: " + String(eintrag.metaPfad).slice(0, 80));
     const key = eintrag.metaPfad;
     if (!metaCache[key]) {
       const eigene = global[eintrag.metaVar];
@@ -147,7 +153,9 @@
       kopf += `<div class="hint">Die Nachricht gehört nicht zu dieser Maske `
         + `(${esc((typeof formatConfig !== "undefined" && formatConfig.unhKennung) || "")}) — `
         + `geprüft wurde trotzdem gegen ihr eigenes AHB. `
-        + `<a href="${esc(wurzel() + fremd.seite)}" target="_blank" rel="noopener">zuständige Maske öffnen</a></div>`;
+        + (SEITE.test(String(fremd.seite)) && !/(^|\/)\.\.(\/|$)/.test(fremd.seite)
+          ? `<a href="${esc(wurzel() + fremd.seite)}" target="_blank" rel="noopener">zuständige Maske öffnen</a>` : "")
+        + `</div>`;
     if (ladefehler)
       kopf += `<div class="hint">${esc(ladefehler)} — nur Rahmen- und Syntaxprüfung.</div>`;
 
@@ -193,6 +201,13 @@
     const summary = $("validationSummary");
     if (!rohtext || !rohtext.trim()) {
       if (summary) summary.innerHTML = '<div class="hint">Bitte zuerst eine EDIFACT-Nachricht einfügen oder laden.</div>';
+      if ($("coloredOutput")) $("coloredOutput").innerHTML = "";
+      if ($("validationResults")) $("validationResults").innerHTML = "";
+      return null;
+    }
+    // Obergrenze wie Validator, Umbau und Abgleich (Audit 4, BSEC-06)
+    if (rohtext.length > 5000000) {
+      if (summary) summary.innerHTML = `<div class="v-head">Eingabe zu groß: ${rohtext.length.toLocaleString("de-DE")} Zeichen (höchstens 5 000 000)</div>`;
       if ($("coloredOutput")) $("coloredOutput").innerHTML = "";
       if ($("validationResults")) $("validationResults").innerHTML = "";
       return null;

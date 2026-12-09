@@ -52,6 +52,7 @@ import subprocess
 import sys
 import time
 import urllib.request
+import zipfile
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -464,12 +465,38 @@ def cmd_pruefen(_: argparse.Namespace) -> int:
 
 # --------------------------------------------------------------------------- Spiegel
 
+# Zip-Bomben (Audit 4, BSEC-06): DOCX/XLSX sind ZIP-Archive. Die Download-Grenze begrenzt
+# nur die gepackte Größe; python-docx liest document.xml vollständig in den Speicher.
+# Echte BDEW-Dokumente liegen weit unter beiden Grenzen (prüfbar mit „zip-pruefen“).
+ZIP_MAX_ENTPACKT = 2 << 30     # 2 GiB entpackt insgesamt
+ZIP_MAX_VERHAELTNIS = 300      # entpackt : gepackt (Deflate-Bomben liegen bei ~1000:1)
+
+
+def pruefe_zip(pfad: Path) -> tuple[int, float]:
+    """Entpackte Größe und Verhältnis eines ZIP-Formats; ValueError über den Grenzen."""
+    with zipfile.ZipFile(pfad) as z:
+        infos = z.infolist()
+        gesamt = sum(i.file_size for i in infos)
+        gepackt = sum(i.compress_size for i in infos) or 1
+    verhaeltnis = gesamt / gepackt
+    if gesamt > ZIP_MAX_ENTPACKT or verhaeltnis > ZIP_MAX_VERHAELTNIS:
+        raise ValueError(f"{pfad.name}: entpackt {gesamt >> 20} MB, Verhältnis {verhaeltnis:.0f}:1 — "
+                         f"über der Grenze ({ZIP_MAX_ENTPACKT >> 20} MB, {ZIP_MAX_VERHAELTNIS}:1), abgelehnt")
+    return gesamt, verhaeltnis
+
+
 def lade(fid: int, ziel: Path, erwartet: str | None = None) -> str:
     ziel.parent.mkdir(parents=True, exist_ok=True)
     if ziel.exists() and erwartet and sha256(ziel) == erwartet:
         return erwartet
     tmp = ziel.with_suffix(ziel.suffix + ".tmp")
     tmp.write_bytes(hole(f"{BASIS}/downloadFile/{fid}"))
+    if ziel.suffix.lower() in (".docx", ".xlsx"):
+        try:
+            pruefe_zip(tmp)
+        except (ValueError, zipfile.BadZipFile) as fehler:
+            tmp.unlink()
+            raise RuntimeError(f"fileId {fid}: {fehler}") from None
     pruef = sha256(tmp)
     if erwartet and pruef != erwartet:
         tmp.unlink()
@@ -477,6 +504,24 @@ def lade(fid: int, ziel: Path, erwartet: str | None = None) -> str:
                            f"liefert unter derselben ID eine andere Datei. Lock prüfen.")
     tmp.replace(ziel)
     return pruef
+
+
+def cmd_zip_pruefen(_: argparse.Namespace) -> int:
+    """Alle DOCX/XLSX des Spiegels gegen die Zip-Grenzen prüfen (Kontrolle der Grenzwerte)."""
+    fehler = 0
+    dateien = sorted(p for p in ARBEITSORDNER.rglob("*") if p.suffix.lower() in (".docx", ".xlsx"))
+    groesste = (0, 0.0, "")
+    for pfad in dateien:
+        try:
+            gesamt, verh = pruefe_zip(pfad)
+            if gesamt > groesste[0]:
+                groesste = (gesamt, verh, pfad.name)
+        except (ValueError, zipfile.BadZipFile) as ex:
+            print("ÜBER DER GRENZE:", ex)
+            fehler += 1
+    print(f"{len(dateien)} Dateien geprüft, {fehler} über der Grenze; größte: {groesste[2]} "
+          f"({groesste[0] >> 20} MB entpackt, {groesste[1]:.0f}:1)")
+    return 1 if fehler else 0
 
 
 def cmd_spiegel(_: argparse.Namespace) -> int:
@@ -747,6 +792,25 @@ def selbsttest() -> int:
             or pruefe_lock_gegen_plattform({"dateien": [gut]}, neu) != []:
         print("FEHLER: Lock-fileId über der Plattform nicht erkannt")
         fehler += 1
+    # Zip-Grenzen (BSEC-06): normales DOCX besteht, Zip-Bombe wird abgelehnt
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        normal, bombe = Path(tmp) / "normal.docx", Path(tmp) / "bombe.docx"
+        with zipfile.ZipFile(normal, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("word/document.xml", "<w:document>" + os.urandom(20000).hex() + "</w:document>")
+        with zipfile.ZipFile(bombe, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("word/document.xml", "A" * (20 << 20))
+        try:
+            pruefe_zip(normal)
+        except ValueError:
+            print("FEHLER: normales DOCX als Zip-Bombe abgelehnt")
+            fehler += 1
+        try:
+            pruefe_zip(bombe)
+            print("FEHLER: Zip-Bombe nicht erkannt")
+            fehler += 1
+        except ValueError:
+            pass
     print("Selbsttest", "bestanden" if not fehler else f"mit {fehler} Fehler(n)")
     return 1 if fehler else 0
 
@@ -754,7 +818,7 @@ def selbsttest() -> int:
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description="Formatwache der BDEW-MaKo-Plattform")
     p.add_argument("befehl", nargs="?", choices=["lock-aus-spiegel", "pruefen", "spiegel", "uebernehmen",
-                                                   "golden-bericht"])
+                                                   "golden-bericht", "zip-pruefen"])
     p.add_argument("--selbsttest", action="store_true")
     a = p.parse_args()
     if a.selbsttest:
@@ -763,4 +827,4 @@ if __name__ == "__main__":
         p.error("Befehl angeben")
     raise SystemExit({"lock-aus-spiegel": cmd_lock_aus_spiegel, "pruefen": cmd_pruefen,
                       "spiegel": cmd_spiegel, "uebernehmen": cmd_uebernehmen,
-                      "golden-bericht": cmd_golden_bericht}[a.befehl](a))
+                      "golden-bericht": cmd_golden_bericht, "zip-pruefen": cmd_zip_pruefen}[a.befehl](a))

@@ -226,8 +226,17 @@ const bedCache = {};      // Pfad -> Bedingungen des Typs ({nn:{text,art,check}}
 // Pfad aus metaPfad ableiten (enthält den Formatstand), NICHT aus `seite` — dort steckt der
 // Stand nur als ?stand=-Parameter, sodass das Stand-Verzeichnis im Pfad fehlte (Bedingungen
 // wurden nie geladen, alle konditionalen Muss blieben Warnungen).
+// Registry-Einträge steuern, welches Skript geladen wird (Audit 4, BSEC-02): nur
+// Prüfgrundlagen unter <Formatstand>/…/pruef-ids/_name.js und schlichte Variablennamen.
+const REGISTRY_PFAD = /^20\d{4}\/[A-Za-z]+(\/[A-Za-z]+){1,2}\/pruef-ids\/_[a-z-]+\.js$/;
+const REGISTRY_VAR = /^[A-Za-z][A-Za-z0-9]{0,40}$/;
+function pruefeRegistryPfad(pfad, variable){
+  if (!REGISTRY_PFAD.test(String(pfad)) || (variable !== undefined && !REGISTRY_VAR.test(String(variable))))
+    throw new Error('Registry-Eintrag ungültig: ' + String(pfad).slice(0, 80));
+}
 async function ladeBedingungen(metaPfad){
   const pfad = metaPfad.replace(/[^/]*$/, '_bedingungen.js');
+  pruefeRegistryPfad(pfad);
   if (!(pfad in bedCache)){
     const vorher = window.EdiBedingungen;
     window.EdiBedingungen = {};
@@ -247,6 +256,7 @@ function ladeSkript(pfad){
 }
 async function ladeMeta(eintrag, pruefi){
   const key = eintrag.metaPfad;
+  pruefeRegistryPfad(eintrag.metaPfad, eintrag.metaVar);
   if (!metaCache[key]){
     await ladeSkript(eintrag.metaPfad);
     // Momentaufnahme sichern: nächste Ladung überschreibt die globale Variable
@@ -834,7 +844,8 @@ function baueAntwortPanel(det, eintrag, parsed, res){
         }
       }
     }
-    const href = zielEintrag.seite + '#antwort=' + encodeURIComponent(JSON.stringify(payload));
+    // Seitenpfad nur in der erwarteten Form (Audit 4, BSEC-02 — hier fehlte die Prüfung)
+    const href = sichereSeite(zielEintrag.seite) + '#antwort=' + encodeURIComponent(JSON.stringify(payload));
     html += `<div style="margin:8px 0"><a class="go" style="text-decoration:none;display:inline-block"
       href="${esc(href)}" target="_blank" rel="noopener">${esc(ziel.label)} → ${esc(ziel.zielFormat)} ${esc(zielPruefi)} (${esc(zielEintrag.stand)})</a>
       ${ziel.hinweis ? `<span style="font-size:12.5px;color:var(--muted);margin-left:10px">${esc(ziel.hinweis)}</span>` : ''}</div>`;

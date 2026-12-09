@@ -508,7 +508,9 @@ const ok = (b, t) => { console.log((b ? '  OK  ' : ' FAIL ') + t); if (!b) fails
   // ---- Datei-Import (FileReader-Pfad) löst den vollständigen Ablauf aus -----
   await page.fill('#eingabeRechts', CONTRL_TREFFER);
   const fs = require('fs');
-  const tmp = path.join(require('os').tmpdir(), 'ablehnung_abgleich_test.txt');
+  // eigener Temp-Ordner statt fester Datei in /tmp (Audit 4, BSEC-11)
+  const tmpOrdner = fs.mkdtempSync(path.join(require('os').tmpdir(), 'edigen-abl-'));
+  const tmp = path.join(tmpOrdner, 'ablehnung_abgleich_test.txt');
   fs.writeFileSync(tmp, KAPUTT);
   await page.setInputFiles('#dateiLinks', tmp);
   await page.waitForTimeout(700);
@@ -518,7 +520,7 @@ const ok = (b, t) => { console.log((b ? '  OK  ' : ' FAIL ') + t); if (!b) fails
     'Datei-Import (links) löst automatische Prüfung aus');
   ok((await page.evaluate(() => document.getElementById('abgleichErgebnis').innerHTML.length)) > 50,
     'Datei-Import (links) aktualisiert auch den Abgleich (kombinierter Ablauf, nicht nur pruefeLinks)');
-  fs.unlinkSync(tmp);
+  fs.rmSync(tmpOrdner, { recursive: true, force: true });
 
   ok(errors.length === 0, 'Keine Konsolen-/Seitenfehler: ' + JSON.stringify(errors));
 

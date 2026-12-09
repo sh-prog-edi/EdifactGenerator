@@ -349,7 +349,9 @@
         vonRolle: abs.rolle || s.von, anRolle: emp.rolle || s.an,
         absender: abs.id || "", empfaenger: emp.id || "", offen: offen,
         uebernommen: felder.length, moeglich: (s.felder || []).length,
-        href: `${basis}/${ziel.seite}#antwort=` + encodeURIComponent(JSON.stringify(payload)),
+        // Zielseite aus den Daten nur als relativer .html-Pfad (Audit 4, BSEC-02)
+        href: (/^[A-Za-z0-9_\/.\-]+\.html(\?stand=\d{6})?$/.test(String(ziel.seite)) && !/(^|\/)\.\.(\/|$)/.test(ziel.seite)
+          ? `${basis}/${ziel.seite}` : "#") + "#antwort=" + encodeURIComponent(JSON.stringify(payload)),
       });
     });
     return { kette: kette, eintraege: eintraege, rollen: karte };
