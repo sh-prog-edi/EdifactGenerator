@@ -1,6 +1,6 @@
 # Node (nur für die Regression: Playwright)
 node_modules/
-package-lock.json
+# package-lock.json wird versioniert (Sicherheitsaudit 3, ASEC-09: npm ci mit Lockfile)
 npm-debug.log*
 
 # Python (Extraktionswerkzeuge)
@@ -24,6 +24,9 @@ Thumbs.db
 # Original-Dokumente des BDEW (nicht Teil des Repositorys)
 *.pdf
 *.docx
+# BDEW-Archive und XML-Arbeitsdateien (Sicherheitsaudit 3, ASEC-09)
+*.zip
+*.xml
 
 # Echte Referenznachrichten von Marktpartnern (offener Punkt A): bleiben LOKAL —
 # Standard-Ablage <Arbeitsordner>/referenznachrichten/, nie ins Repository.

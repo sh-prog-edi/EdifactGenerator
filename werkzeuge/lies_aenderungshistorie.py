@@ -216,17 +216,21 @@ def als_js(befunde: list[dict], formatstand: str, datum: str) -> str:
     """Einträge für `aenderungen[]` in _engine/daten/dokumentenstand.js."""
     def kurz(b: dict) -> str:
         teile = [t for t in (b["ort"], b["grund"]) if t]
-        text = ": ".join(teile) if len(teile) == 2 else (teile[0] if teile else "")
-        return text.replace("\\", "").replace('"', "'")
+        return ": ".join(teile) if len(teile) == 2 else (teile[0] if teile else "")
+
+    # Alle Werte stammen aus dem DOCX: als JSON-Strings einsetzen (Sicherheitsaudit 3,
+    # ASEC-09) — Anführungszeichen, Backslashes und Zeilentrenner sind dann maskiert.
+    def js(s: object) -> str:
+        return json.dumps(str(s), ensure_ascii=False).replace("\u2028", "\\u2028").replace("\u2029", "\\u2029").replace("</", "<\\/")
 
     aus = ["    // Maschinell gelesen: werkzeuge/lies_aenderungshistorie.py",
            "    // Vor der Übernahme je Eintrag entscheiden, ob er die Prüfgrundlage",
            "    // berührt — `kurz` ist der Rohtext des Dokuments, nicht die Bewertung."]
     for b in befunde:
         aus.append(
-            f'    {{ id: "{b["aendId"]}", stand: "{formatstand}", '
-            f'dok: "{dokumentname(b["quelle"])}", datum: "{datum or b["status"]}", '
-            f'eingearbeitet: false,\n      kurz: "{kurz(b)}" }},')
+            f'    {{ id: {js(b["aendId"])}, stand: {js(formatstand)}, '
+            f'dok: {js(dokumentname(b["quelle"]))}, datum: {js(datum or b["status"])}, '
+            f'eingearbeitet: false,\n      kurz: {js(kurz(b))} }},')
     return "\n".join(aus)
 
 

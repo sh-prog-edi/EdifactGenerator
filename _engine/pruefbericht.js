@@ -63,7 +63,10 @@
     var d = jetzt || new Date();
     var p = function (n) { return String(n).padStart(2, "0"); };
     var pids = (berichte || []).map(function (b) { return b.pruefi; }).filter(Boolean);
-    var teil = pids.length === 1 ? pids[0] : (pids.length ? "Datei" : "unbekannt");
+    // Prüf-ID stammt aus der geprüften Datei (RFF+Z13): im Dateinamen nur Buchstaben,
+    // Ziffern, _ und - (Sicherheitsaudit 3, ASEC-09)
+    var teil = pids.length === 1 ? String(pids[0]).replace(/[^A-Za-z0-9ÄÖÜäöüß_-]/g, "_").slice(0, 40)
+      : (pids.length ? "Datei" : "unbekannt");
     return "Pruefbericht_" + teil + "_" + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate())
       + "_" + p(d.getHours()) + p(d.getMinutes()) + "." + endung;
   }

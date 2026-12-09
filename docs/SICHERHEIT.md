@@ -33,12 +33,12 @@ Gesamtbewertung: **niedrig, ein Punkt mittel**. SEC-01, 03, 04, 06, 08, 09, 10, 
 
 | Kennung | Befund | Stand | Umsetzung / Test |
 |---|---|---|---|
-| NSEC-01 | Wächter der Formatwache prüfen nur Pfade und Muster, nicht die Struktur | behoben (`5b9ee2a`, Workflow `1ceed01`) | Strukturwächter `scripts/pruefe_datenstruktur.js`: außerhalb der Daten-Literale muss jede Datei exakt dem Stand `main` entsprechen; Texte werden dekodiert geprüft. `pruefe_daten_html.js` prüft alle Datendateien dekodiert. Golden-Signal und Zweig bestimmt der Schreib-Job selbst. Test `scripts/test_formatwache_waechter.js` |
+| NSEC-01 | Wächter der Formatwache prüfen nur Pfade und Muster, nicht die Struktur | behoben (`5b9ee2a`, Workflow `1ceed01`; Oktal-Lücke erst mit ASEC-01 geschlossen) | Strukturwächter `scripts/pruefe_datenstruktur.js`: außerhalb der Daten-Literale muss jede Datei exakt dem Stand `main` entsprechen; Texte werden dekodiert geprüft. `pruefe_daten_html.js` prüft alle Datendateien dekodiert. Golden-Signal und Zweig bestimmt der Schreib-Job selbst. Test `scripts/test_formatwache_waechter.js` |
 | NSEC-02 | Umbenennungen verbergen Löschungen; Symlinks, Modi | behoben (`5b9ee2a`) | `pruefe_aenderungspfade.js` mit `--no-renames --raw`: nur Status M, nur Modus 100644; Test wie oben |
 | NSEC-03 | Attribut in der Bedingungshilfe unkodiert | behoben | Art nur aus fester Liste (`hasOwnProperty`), sonst „sonstige“; Test `scripts/test_daten_escaping.js` |
 | NSEC-04 | Umbau-Grenze mit leeren Segmenten umgehbar | behoben | Segmente zählen mit; Test `scripts/test_sicherheit_seiten.js` |
 | NSEC-05 | `#antwort=`-Felder ohne Formatprüfung | behoben | MP-IDs per Link nur als 13 Ziffern; CONTRL, APERAK und Engine weisen MP-IDs ohne 13 Ziffern ab; Test `scripts/test_sicherheit_seiten.js` |
-| NSEC-06 | Lücken in den Sicherheitstests | behoben (bis auf PR-Lauf) | `test_daten_escaping.js` vergiftet alle längeren Text-Werte (≥ 8 Zeichen mit Leerzeichen) aller Datendateien, prüft Validator mit allen UTILMD-Golden und die Bedingungshilfe; Gegenproben (Kodierung zurückgedreht) schlagen an. Wächter-Test `test_formatwache_waechter.js`. Offen: Browser-Sicherheitstests laufen nur in der vollen Regression, nicht bei PRs |
+| NSEC-06 | Lücken in den Sicherheitstests | teilweise, ergänzt durch ASEC-07 | `test_daten_escaping.js` vergiftet alle längeren Text-Werte (≥ 8 Zeichen mit Leerzeichen) aller Datendateien, prüft Validator mit allen UTILMD-Golden und die Bedingungshilfe; Gegenproben (Kodierung zurückgedreht) schlagen an. Wächter-Test `test_formatwache_waechter.js`. Offen: Browser-Sicherheitstests laufen nur in der vollen Regression, nicht bei PRs |
 | NSEC-07 | `vorschlagen` ohne `persist-credentials: false` | behoben (`1ceed01`) | |
 | NSEC-08 | `quellen.lock.json` ungeprüft | behoben | `mako_wache.py`: Ordner, Dateiname, fileId, sha256 je Eintrag geprüft, Ablageorte aus Plattformdaten ebenso; Downloads höchstens 200 MB |
 | NSEC-09 | Doku/Hygiene | teilweise | diese Übersicht aktualisiert |
@@ -59,7 +59,7 @@ Fuzzing ohne Treffer).
 | ASEC-06 | Quadratische reguläre Ausdrücke (Validator, Ablehnungs-Abgleich) | behoben | Endzeichen per Schleife statt `/x+$/`, Befund-Klassifikation auf den Textanfang begrenzt, Validator und Ablehnungs-Abgleich höchstens 5 Mio. Zeichen; Test `test_sicherheit_seiten.js` |
 | ASEC-07 | Testlücken | weitgehend behoben | Oktal-Fälle, Positivprobe für den Datenwächter, Lock-Fälle; `mako_wache.py --selbsttest` in der Regression (`test_mako_wache.js`); `test_daten_escaping.js` deckt Startseite, CONTRL/APERAK und Produktpaket ab. Offen: Browser-Tests nicht bei PRs |
 | ASEC-08 | Self-XSS im Produktpaket | behoben | Wertedetail kodiert (HTML) bzw. mit Freigabezeichen (EDIFACT) |
-| ASEC-09 | Hygiene | offen | |
+| ASEC-09 | Hygiene | weitgehend behoben (Workflow und Konto: Steffen) | `.gitignore` um `*.zip`/`*.xml`; `package-lock.json` versioniert, CI mit `npm ci`; `.github/dependabot.yml` (Actions, npm; monatlich); Release: Prüfung in eigenem Job ohne Schreibrecht; `lies_aenderungshistorie.py --js` schreibt JSON-Strings; Prüf-ID im Export-Dateinamen bereinigt. Commit-E-Mail: GitHub-noreply-Adresse (Inhaber). Pages-Ursprung: siehe unten |
 
 ## Einstellungen auf GitHub (nur durch den Repository-Inhaber)
 
@@ -74,6 +74,19 @@ Fuzzing ohne Treffer).
    selbst an, wo sie sie brauchen. „Allow GitHub Actions to create and approve pull
    requests“ muss für die Formatwache eingeschaltet bleiben.
 4. **Fork-PRs** (Settings → Actions → General): „Require approval for all outside collaborators“.
+
+## Hinweise
+
+- **Gemeinsamer Pages-Ursprung.** GitHub Pages liefert alle Projekte des Kontos unter
+  `sh-prog-edi.github.io` aus. `'self'` in der CSP und `localStorage` (nur `edigenTheme`)
+  teilen sich deshalb alle Projekte dieses Kontos. Weitere Projekte unter dem Konto sind
+  damit Teil der Vertrauensgrenze. `frame-ancestors` lässt sich per Meta-Tag nicht setzen;
+  die Seiten haben keine zustandsändernden Aktionen, Clickjacking wirkt kaum.
+- **Python-Pakete der Formatwache** (`werkzeuge/requirements-formatwache.txt`, mit Hashes)
+  erneuert Dependabot nicht. Von Hand: `pip-compile --generate-hashes` (pip-tools) mit
+  Python 3.13 und den vier direkten Paketen (python-docx, openpyxl, ebdamame, defusedxml).
+- **`apt-get install poppler-utils`** in der Formatwache ist ungepinnt; die Pakete sind von
+  Ubuntu signiert.
 
 ## Mittelfristig
 

@@ -4,6 +4,17 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **09.12.2026** – **Drittes Sicherheitsaudit, Teil 4 (ASEC-09, Hygiene).**
+  - `.gitignore`: `*.zip` und `*.xml` (BDEW-Archive, XML-Arbeitsdateien).
+  - `package-lock.json` wird versioniert (Playwright 1.56.1 mit Prüfsummen); CI-Vorlage
+    mit `npm ci`.
+  - `.github/dependabot.yml`: monatliche Sammel-PRs für die gepinnten Actions und npm.
+  - Release-Vorlage: Paket-Prüfung und Smoke in eigenem Job ohne Schreibrecht.
+  - `lies_aenderungshistorie.py --js` schreibt alle Werte als JSON-Strings.
+  - Export-Dateiname: Prüf-ID nur mit Buchstaben, Ziffern, `_`, `-`.
+  - `docs/SICHERHEIT.md`: Status NSEC-01/06 korrigiert, Hinweise zu Pages-Ursprung,
+    Python-Paketen und apt.
+
 - **09.12.2026** – **Drittes Sicherheitsaudit, Teil 3 (ASEC-03, ASEC-05): Formatwache ohne
   Auto-Merge.** Workflow-Vorlage `format-wache.yml` (vom Inhaber einzuspielen): Der Schritt
   „Automatisch zusammenführen“ entfällt, `FORMATWACHE_AUTOMERGE` wird nicht mehr ausgewertet.
