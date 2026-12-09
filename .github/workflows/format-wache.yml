@@ -264,6 +264,7 @@ jobs:
     needs: [pruefen, aufbereiten]
     if: needs.aufbereiten.outputs.weiter == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: write
       pull-requests: write
@@ -283,6 +284,12 @@ jobs:
         with:
           name: vorschlag
           path: ${{ runner.temp }}/vorschlag/
+      # Befund des Jobs „pruefen“ (verarbeitet keine Dokumente): Welche fileIds sind als
+      # Fehlerkorrektur gemeldet? Nur diese dürfen ins Lock (Audit 4, BSEC-03).
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8
+        with:
+          name: befund
+          path: ${{ runner.temp }}/befund/
 
       - name: Wächter vom Stand main sichern
         run: |
@@ -300,8 +307,9 @@ jobs:
           # Pfade, Status (nur M) und Modus (nur 100644) — Umbenennung, Löschung,
           # neue Datei, Symlink werden abgelehnt (NSEC-02)
           node "$W/pruefe_aenderungspfade.js"
-          # Struktur: außerhalb der Daten-Literale exakt der Stand main (NSEC-01)
-          node "$W/pruefe_datenstruktur.js"
+          # Struktur: außerhalb der Daten-Literale exakt der Stand main (NSEC-01); neue
+          # Lock-Einträge und hoechsteMakoFileId nur für gemeldete Korrekturen (BSEC-03)
+          node "$W/pruefe_datenstruktur.js" --befund "$RUNNER_TEMP/befund/befund.json"
           # Datenwächter: dekodierte Texte aller Datendateien
           node "$W/pruefe_daten_html.js" --wurzel "$GITHUB_WORKSPACE"
           # Arbeitsordner = Index, keine unversionierten Dateien (create-pull-request
