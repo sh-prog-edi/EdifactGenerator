@@ -4,6 +4,14 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **09.12.2026** – **Viertes Sicherheitsaudit, Teil 3 (BSEC-04, -08, -09): Workflows und
+  Einstellungen.** Vorlagen (vom Inhaber einzuspielen): schreibende Jobs der Formatwache nur
+  auf `main`; Befund mit Plattformtiteln in Issue und Job-Zusammenfassung nur als Codeblock;
+  `pr.md` vor der Zaun-Schleife gekürzt; `pip --only-binary :all:`, `apt-get update` mit
+  poppler-Version im Log; Release hängt `EdiGen_<Datum>.zip.sha256` an. Im Repository:
+  Dependabot wartet 7 Tage auf neue Versionen (`cooldown`). Einstellungen laut
+  `docs/SICHERHEIT.md`.
+
 - **09.12.2026** – **Viertes Sicherheitsaudit, Teil 2 (BSEC-02, -03, -06, -11).**
   - **BSEC-02** Validator, Abgleich und Importprüfung laden Prüfgrundlagen nur von Pfaden
     `<Formatstand>/…/pruef-ids/_name.js` mit schlichtem Variablennamen; alle Links aus

@@ -1,6 +1,7 @@
 # Dependabot (Sicherheitsaudit 3, ASEC-09): meldet neue Versionen der gepinnten
 # GitHub Actions (SHA-Pins samt Versionskommentar) und von Playwright (package.json +
-# package-lock.json) als Pull Request. Monatlich, je Ökosystem ein gebündelter PR.
+# package-lock.json) als Pull Request. Monatlich, je Ökosystem ein gebündelter PR,
+# neue Versionen frühestens nach 7 Tagen.
 # Die Python-Pakete der Formatwache (werkzeuge/requirements-formatwache.txt, mit
 # Hashes) werden von Hand mit pip-compile erneuert — siehe docs/SICHERHEIT.md.
 version: 2
@@ -9,6 +10,10 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    # frisch veröffentlichte Versionen erst nach einer Woche vorschlagen (Audit 4, BSEC-09):
+    # kompromittierte Veröffentlichungen fallen meist in den ersten Tagen auf
+    cooldown:
+      default-days: 7
     groups:
       actions:
         patterns: ["*"]
@@ -19,6 +24,10 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    # frisch veröffentlichte Versionen erst nach einer Woche vorschlagen (Audit 4, BSEC-09):
+    # kompromittierte Veröffentlichungen fallen meist in den ersten Tagen auf
+    cooldown:
+      default-days: 7
     groups:
       npm:
         patterns: ["*"]
