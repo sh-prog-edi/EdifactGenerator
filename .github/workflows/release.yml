@@ -57,6 +57,10 @@ jobs:
             -o "${NAME}" "${GITHUB_REF_NAME}"
           echo "name=${NAME}" >> "$GITHUB_OUTPUT"
           unzip -l "${NAME}" | tail -2
+          # Prüfsumme als eigener Anhang (Audit 4, BSEC-09): Wer das ZIP lädt, kann es
+          # mit Get-FileHash bzw. sha256sum gegen diese Datei prüfen.
+          sha256sum "${NAME}" > "${NAME}.sha256"
+          cat "${NAME}.sha256"
 
       - name: GitHub-Release anlegen und ZIP anhängen
         env:
@@ -64,6 +68,6 @@ jobs:
           GH_REPO: ${{ github.repository }}
           ZIP_NAME: ${{ steps.zip.outputs.name }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" "${ZIP_NAME}" \
+          gh release create "${GITHUB_REF_NAME}" "${ZIP_NAME}" "${ZIP_NAME}.sha256" \
             --title "EdifactGenerator ${GITHUB_REF_NAME}" \
             --generate-notes

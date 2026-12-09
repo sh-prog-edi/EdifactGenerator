@@ -86,7 +86,8 @@ jobs:
           python3 werkzeuge/mako_wache.py pruefen
           rc=$?
           set -e
-          cat ausgabe/wache/befund.md >> "$GITHUB_STEP_SUMMARY"
+          # Dokumenttitel stammen von der Plattform: nur als Codeblock anzeigen (BSEC-08)
+          { echo '```text'; head -c 50000 ausgabe/wache/befund.md | tr -d '`'; echo; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           # 0 = nichts, 10 = Fehlerkorrektur, 20 = Formatwechsel; alles andere ist ein Fehler
           case $rc in 0|10|20) exit 0 ;; *) exit $rc ;; esac
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
@@ -96,7 +97,9 @@ jobs:
 
   formatwechsel:
     needs: pruefen
-    if: needs.pruefen.outputs.formatwechsel == 'true'
+    # Nur auf main (Audit 4, BSEC-04): Ein Start auf einem Tag oder Zweig mit älterer
+    # Workflow-Fassung schreibt nichts.
+    if: github.ref == 'refs/heads/main' && needs.pruefen.outputs.formatwechsel == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -124,7 +127,12 @@ jobs:
             echo "die Formatstand-Liste in den Werkzeugen und eine Änderungsbewertung"
             echo "(Vorbild: docs/AENDERUNGSBEWERTUNG_202610.md)."
             echo
-            cat ausgabe/wache/befund.md
+            # Befund mit Dokumenttiteln der Plattform nur als Codeblock: dort wirken weder
+            # Links, Bilder, Tabellen noch @-Erwähnungen (Audit 4, BSEC-08)
+            echo '```text'
+            head -c 50000 ausgabe/wache/befund.md | tr -d '`' | sed -e 's/@/@\xe2\x80\x8b/g'
+            echo
+            echo '```'
           } > issue.md
           gh label create formatwache --color 1D76DB 2>/dev/null || true
           gh issue create --title "$titel" --body-file issue.md --label formatwache
@@ -174,8 +182,12 @@ jobs:
       - name: Werkzeuge und Arbeitsordner
         if: steps.offen.outputs.weiter == 'true'
         run: |
+          # poppler (pdftotext liest fremde PDF): Paketquellen aktualisieren, Version im Log
+          sudo apt-get update -qq
           sudo apt-get install -y -qq poppler-utils
-          pip install --quiet --require-hashes -r werkzeuge/requirements-formatwache.txt
+          pdftotext -v 2>&1 | head -1
+          # nur fertige Wheels mit geprüften Hashes — keine Build-Skripte bei der Installation
+          pip install --quiet --require-hashes --only-binary :all: -r werkzeuge/requirements-formatwache.txt
           ARBEIT="$RUNNER_TEMP/arbeit"
           mkdir -p "$ARBEIT/edigen"
           ln -s "$GITHUB_WORKSPACE" "$ARBEIT/edigen/EdifactGenerator"
@@ -262,7 +274,8 @@ jobs:
     # Stand main) und übernimmt aus „aufbereiten“ nur den Patch und den Textteil
     # der PR-Beschreibung — Zweig und Golden-Signal ermittelt er selbst.
     needs: [pruefen, aufbereiten]
-    if: needs.aufbereiten.outputs.weiter == 'true'
+    # Nur auf main (Audit 4, BSEC-04); Läufe auf Tags/Zweigen legen keinen PR an.
+    if: github.ref == 'refs/heads/main' && needs.aufbereiten.outputs.weiter == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -322,8 +335,11 @@ jobs:
           # nur als Codeblock — dort wirken weder Markdown/HTML (Kommentare, <details>,
           # Bilder, nachgemachte Kopfzeilen) noch „Closes #n“ oder @-Erwähnungen. Der
           # Zaun ist länger als jede Backtick-Folge im Bericht; @ zusätzlich entschärft.
+          # zuerst kürzen, dann den Zaun bestimmen (BSEC-08: sonst liest die Schleife eine
+          # beliebig große Datei immer wieder)
+          head -c 50000 "$P/pr.md" | iconv -f UTF-8 -t UTF-8 -c > "$RUNNER_TEMP/pr-kurz.md"
           zaun='````'
-          while grep -qF "$zaun" "$P/pr.md"; do zaun="$zaun\`"; done
+          while grep -qF "$zaun" "$RUNNER_TEMP/pr-kurz.md"; do zaun="$zaun\`"; done
           {
             echo "### Vorschlag der Formatwache — bitte vor dem Zusammenführen prüfen"
             echo
@@ -338,7 +354,7 @@ jobs:
             echo "<details><summary>Bericht aus dem Job „aufbereiten“ (ungeprüft, nur Hinweis)</summary>"
             echo
             echo "${zaun}text"
-            head -c 50000 "$P/pr.md" | iconv -f UTF-8 -t UTF-8 -c | sed -e 's/@/@\xe2\x80\x8b/g'
+            sed -e 's/@/@\xe2\x80\x8b/g' "$RUNNER_TEMP/pr-kurz.md"
             echo
             echo "$zaun"
             echo
