@@ -24,11 +24,9 @@
 # Die BDEW-Dokumente entstehen nur im Runner-Arbeitsordner ($RUNNER_TEMP) und
 # kommen nie ins Repository (.gitignore: *.docx, *.pdf).
 #
-# Repository-Variable FORMATWACHE_AUTOMERGE (Settings → Variables):
-#   aus          (Standard) Pull Request bleibt zum Review offen
-#   ohne-golden  automatisch zusammenführen, wenn sich KEINE erzeugte Nachricht ändert
-# („immer“ gibt es nicht mehr: ohne Review gelangten sonst auch geänderte Texte ungeprüft
-#  auf die öffentliche Seite.)
+# Kein automatisches Zusammenführen (Sicherheitsaudit 3, ASEC-03): Jeder Vorschlag
+# bleibt als Pull Request offen, bis ein Mensch ihn prüft und zusammenführt. Die frühere
+# Repository-Variable FORMATWACHE_AUTOMERGE wird nicht mehr ausgewertet.
 #
 # Hinweis: Pull Requests, die mit GITHUB_TOKEN angelegt werden, starten ci.yml nicht.
 # Smoke läuft deshalb hier im Job; wer die volle CI am PR will, hinterlegt ein PAT als
@@ -310,21 +308,33 @@ jobs:
           # übernimmt den Arbeitsordner)
           git diff --quiet
           test -z "$(git ls-files --others --exclude-standard)"
-          # Golden-Signal selbst bestimmen, nicht aus dem Job „aufbereiten“ übernehmen
+          # Golden-Dateien im Patch zählen (nur Hinweis im PR-Kopf)
           n=$(git -c core.quotepath=off diff --cached --name-only -- '*/golden/messages.json' | wc -l)
-          echo "golden_geaendert=$n" >> "$GITHUB_OUTPUT"
-          # PR-Beschreibung: geprüfter Kopf aus diesem Job, danach der Bericht aus
-          # „aufbereiten“ (gekürzt; GitHub erlaubt höchstens 65 536 Zeichen)
+          # PR-Beschreibung (ASEC-05): Kopf aus diesem Job; der Bericht aus „aufbereiten“
+          # nur als Codeblock — dort wirken weder Markdown/HTML (Kommentare, <details>,
+          # Bilder, nachgemachte Kopfzeilen) noch „Closes #n“ oder @-Erwähnungen. Der
+          # Zaun ist länger als jede Backtick-Folge im Bericht; @ zusätzlich entschärft.
+          zaun='````'
+          while grep -qF "$zaun" "$P/pr.md"; do zaun="$zaun\`"; done
           {
-            echo "> **Vom Schreib-Job ermittelt** (der Bericht darunter stammt aus dem Job, der die"
-            echo "> BDEW-Dokumente verarbeitet hat, und ist nur ein Hinweis): $n Golden-Datei(en) geändert."
-            echo "> Alle Wächter bestanden: nur Werte in bestehenden Datendateien geändert, kein Code."
+            echo "### Vorschlag der Formatwache — bitte vor dem Zusammenführen prüfen"
             echo
-            echo '```'
-            git diff --cached --stat=100 | tail -n 40
+            echo "Vom Schreib-Job ermittelt: alle Wächter bestanden (nur Werte in bestehenden"
+            echo "Datendateien geändert, kein Code). Geänderte Golden-Dateien im Patch: $n."
+            echo "Automatisch zusammengeführt wird nicht."
+            echo
+            echo '```text'
+            git -c core.quotepath=off diff --cached --stat=100 | tail -n 40
             echo '```'
             echo
-            head -c 55000 "$P/pr.md"
+            echo "<details><summary>Bericht aus dem Job „aufbereiten“ (ungeprüft, nur Hinweis)</summary>"
+            echo
+            echo "${zaun}text"
+            head -c 50000 "$P/pr.md" | iconv -f UTF-8 -t UTF-8 -c | sed -e 's/@/@\xe2\x80\x8b/g'
+            echo
+            echo "$zaun"
+            echo
+            echo "</details>"
           } > "$RUNNER_TEMP/pr-body.md"
 
       - name: Pull Request anlegen
@@ -339,15 +349,6 @@ jobs:
           body-path: ${{ runner.temp }}/pr-body.md
           labels: formatwache
           delete-branch: true
-
-      - name: Automatisch zusammenführen (nur „ohne-golden“)
-        if: >-
-          steps.pr.outputs.pull-request-number && !inputs.nulllauf &&
-          vars.FORMATWACHE_AUTOMERGE == 'ohne-golden' && steps.pruefung.outputs.golden_geaendert == '0'
-        env:
-          GH_TOKEN: ${{ secrets.FORMATWACHE_TOKEN || github.token }}
-          PR_NR: ${{ steps.pr.outputs.pull-request-number }}
-        run: gh pr merge "$PR_NR" --squash --delete-branch
 
   fehler:
     needs: [pruefen, formatwechsel, aufbereiten, vorschlagen]
