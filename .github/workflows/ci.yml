@@ -47,8 +47,8 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38  # v6
         with:
           node-version: 22
-      - name: Abhängigkeiten (Playwright, exakt gepinnt)
-        run: npm install --no-fund --no-audit
+      - name: Abhängigkeiten (Playwright, aus package-lock.json mit Prüfsummen)
+        run: npm ci --no-fund --no-audit
       - name: Chromium installieren
         run: npx playwright install --with-deps chromium
       - name: Volle Regression
