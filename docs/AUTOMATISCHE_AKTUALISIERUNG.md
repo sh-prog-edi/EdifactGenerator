@@ -55,8 +55,9 @@ SHA-256. Die Dokumente selbst kommen nie ins Repository.
 2. `werkzeuge/quellen.lock.json` committen.
 3. GitHub → Settings → Actions → General: **„Allow GitHub Actions to create and approve
    pull requests"** einschalten.
-4. Optional: Variable `FORMATWACHE_AUTOMERGE` = `ohne-golden` oder `immer`; Secret
-   `FORMATWACHE_TOKEN` (PAT), damit `ci.yml` auch am Pull Request läuft.
+4. Optional: Secret `FORMATWACHE_TOKEN` (PAT), damit `ci.yml` auch am Pull Request läuft.
+   Automatisch zusammengeführt wird nicht (Sicherheitsaudit 3, ASEC-03): Jeder Vorschlag
+   wartet als Pull Request auf ein Review.
 5. **Nulllauf** (Actions → Formatwache → Run workflow → „nulllauf"): Er baut den
    Spiegel aus dem Lock nach und fährt die Pipeline **ohne** neue Fassung. Danach
    darf **kein** Pull Request entstehen. Entsteht doch einer, ist der Repo-Stand

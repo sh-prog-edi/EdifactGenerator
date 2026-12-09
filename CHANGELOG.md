@@ -4,6 +4,14 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **09.12.2026** – **Drittes Sicherheitsaudit, Teil 3 (ASEC-03, ASEC-05): Formatwache ohne
+  Auto-Merge.** Workflow-Vorlage `format-wache.yml` (vom Inhaber einzuspielen): Der Schritt
+  „Automatisch zusammenführen“ entfällt, `FORMATWACHE_AUTOMERGE` wird nicht mehr ausgewertet.
+  Die PR-Beschreibung besteht aus einem Kopf und der Dateiliste aus dem Schreib-Job; der
+  Bericht aus „aufbereiten“ steht nur noch eingeklappt als Codeblock (kein Markdown/HTML,
+  keine wirksamen „Closes #n“ oder Erwähnungen). Doku: SICHERHEIT.md,
+  AUTOMATISCHE_AKTUALISIERUNG.md.
+
 - **08.12.2026** – **CONTRL-Regeldateien aus der Pipeline, AHB-Übersicht wieder sichtbar.**
   Die AHB-Tabelle der CONTRL-Seite zeigte in allen Anwendungsfällen „Keine AHB-Daten
   geladen“: Die Regeldateien `pruef-ids/CONTRL_*.js` stammten aus dem ersten Import, führten
