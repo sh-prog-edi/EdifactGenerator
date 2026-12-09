@@ -84,7 +84,7 @@ fs.readdirSync(path.join(KOPIE, '202610/Servicenachrichten/APERAK/pruef-ids')).f
 kurzVergiften('202610/Stammdaten/UTILMD/Strom/pruef-ids/_produkte-55001.js', 930);
 // Die CONTRL-Regeldateien führen (noch) keine Segmente — für den Test eine Zeile einsetzen,
 // damit die AHB-Tabelle überhaupt etwas ausgibt.
-ersetze('202610/Servicenachrichten/CONTRL/pruef-ids/CONTRL_Syntaxfehler_meldung_in_der_Nachricht.js', s =>
+ersetze('202610/Servicenachrichten/CONTRL/pruef-ids/CONTRL_Syntaxfehlermeldung_in_der_Nachricht.js', s =>
   s.replace(/segments: \[\s*\]/, 'segments: [' + JSON.stringify({ name: NUTZ(941), status: NUTZ(942), rule: NUTZ(943) }) + ']'));
 
 let fails = 0;

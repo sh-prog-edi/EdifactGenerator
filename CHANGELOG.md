@@ -4,6 +4,14 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **09.12.2026** – **CONTRL/APERAK: Silbentrennung aus Namen entfernt.** Der AHB trennt
+  Kopfzellen („Empfangs-bestätigung“, „Syntaxfehler-meldung“, „Übertra-gung“); diese
+  Trennungen standen in Prüfidentifikatoren, Dateinamen, Variablennamen und Beschreibungen.
+  Neu: `CONTRL_Empfangsbestätigung`, `CONTRL_Syntaxfehlermeldung_in_der_Übertragung`,
+  `CONTRL_Syntaxfehlermeldung_in_der_Nachricht` (Dateien, Formular-Meta, Validator-Registry,
+  `baue_contrl_regeln.py`, CONTRL-Seite; Variablen jeweils `ahbRules…`), Beschreibungen
+  „Empfangsbestätigung“, „Syntaxfehlermeldung in der …“, APERAK „Anerkennungsmeldung“.
+
 - **09.12.2026** – **Drittes Sicherheitsaudit, Teil 4 (ASEC-09, Hygiene).**
   - `.gitignore`: `*.zip` und `*.xml` (BDEW-Archive, XML-Arbeitsdateien).
   - `package-lock.json` wird versioniert (Playwright 1.56.1 mit Prüfsummen); CI-Vorlage

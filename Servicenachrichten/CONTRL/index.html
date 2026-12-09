@@ -125,9 +125,9 @@
     <script src="../../_engine/layout.js"></script>
     <script src="../../_engine/nachricht-speichern.js"></script>
 <script>EdiStand.lade('pruef-ids/_format.js');</script>
-<script>EdiStand.lade('pruef-ids/CONTRL_Empfangs_bestätigung.js');</script>
-<script>EdiStand.lade('pruef-ids/CONTRL_Syntaxfehler_meldung_in_der_Übertra_gung.js');</script>
-<script>EdiStand.lade('pruef-ids/CONTRL_Syntaxfehler_meldung_in_der_Nachricht.js');</script>
+<script>EdiStand.lade('pruef-ids/CONTRL_Empfangsbestätigung.js');</script>
+<script>EdiStand.lade('pruef-ids/CONTRL_Syntaxfehlermeldung_in_der_Übertragung.js');</script>
+<script>EdiStand.lade('pruef-ids/CONTRL_Syntaxfehlermeldung_in_der_Nachricht.js');</script>
 <script>
 // ------------------------------------------------------------------
 // CONTRL-Generator. Die Nachricht ist ein reiner Servicebericht ohne
@@ -154,9 +154,9 @@ const USECASE_INFO = {
   fehlernachricht:"Einzelne Nachrichten der Datei sind fehlerhaft: je Nachricht ein SG1 UCM mit DE0083 = 4; optional Segment- (UCS) und Datenelement-Fehleranzeige (UCD)."
 };
 const USECASE_RULES = {
-  empfang:        typeof ahbRulesCONTRL_Empfangs_bestätigung !== 'undefined' ? ahbRulesCONTRL_Empfangs_bestätigung : null,
+  empfang:        typeof ahbRulesCONTRL_Empfangsbestätigung !== 'undefined' ? ahbRulesCONTRL_Empfangsbestätigung : null,
   fehlerdatei:    typeof ahbRulesCONTRL_Syntaxfehlermeldung_in_der_Übertragung !== 'undefined' ? ahbRulesCONTRL_Syntaxfehlermeldung_in_der_Übertragung : null,
-  fehlernachricht:typeof ahbRulesCONTRL_Syntaxfehler_meldung_in_der_Nachricht !== 'undefined' ? ahbRulesCONTRL_Syntaxfehler_meldung_in_der_Nachricht : null
+  fehlernachricht:typeof ahbRulesCONTRL_Syntaxfehlermeldung_in_der_Nachricht !== 'undefined' ? ahbRulesCONTRL_Syntaxfehlermeldung_in_der_Nachricht : null
 };
 
 function codevergabe(mpId){

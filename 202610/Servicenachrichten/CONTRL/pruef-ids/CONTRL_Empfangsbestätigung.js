@@ -1,10 +1,10 @@
-// CONTRL_Empfangs_bestätigung.js - Empfangsbestätigung
-// Segmentregeln für Prüf-ID CONTRL_Empfangs_bestätigung (CONTRL AHB, Formatstand 202604).
+// CONTRL_Empfangsbestätigung.js - Empfangsbestätigung
+// Segmentregeln für Prüf-ID CONTRL_Empfangsbestätigung (CONTRL AHB, Formatstand 202610).
 // MASCHINELL ERZEUGT durch werkzeuge/baue_contrl_regeln.py aus
 // _engine/daten/contrl-ahb.js (werkzeuge/lies_contrl_ahb.py; Quelle: AHB_CONTRL_1.0_20251001_99991231_20251211_oxox_12004.docx).
 // Nicht von Hand pflegen.
-const ahbRulesCONTRL_Empfangs_bestätigung = {
-    pruefidentifikator: "CONTRL_Empfangs_bestätigung",
+const ahbRulesCONTRL_Empfangsbestätigung = {
+    pruefidentifikator: "CONTRL_Empfangsbestätigung",
     bezeichnung: "Empfangsbestätigung",
     segments: [
         {"id": "UNH", "name": "UNH", "status": "Muss"},
@@ -22,4 +22,4 @@ const ahbRulesCONTRL_Empfangs_bestätigung = {
     ]
 };
 
-if (typeof module !== 'undefined') module.exports = ahbRulesCONTRL_Empfangs_bestätigung;
+if (typeof module !== 'undefined') module.exports = ahbRulesCONTRL_Empfangsbestätigung;

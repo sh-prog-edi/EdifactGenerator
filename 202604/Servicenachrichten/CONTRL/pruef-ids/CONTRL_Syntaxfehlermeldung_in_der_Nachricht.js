@@ -1,10 +1,10 @@
-// CONTRL_Syntaxfehler_meldung_in_der_Nachricht.js - Syntaxfehlermeldung in der Nachricht
-// Segmentregeln für Prüf-ID CONTRL_Syntaxfehler_meldung_in_der_Nachricht (CONTRL AHB, Formatstand 202604).
+// CONTRL_Syntaxfehlermeldung_in_der_Nachricht.js - Syntaxfehlermeldung in der Nachricht
+// Segmentregeln für Prüf-ID CONTRL_Syntaxfehlermeldung_in_der_Nachricht (CONTRL AHB, Formatstand 202604).
 // MASCHINELL ERZEUGT durch werkzeuge/baue_contrl_regeln.py aus
 // _engine/daten/contrl-ahb.js (werkzeuge/lies_contrl_ahb.py; Quelle: AHB_CONTRL_1.0_20251001_99991231_20251211_oxox_12004.docx).
 // Nicht von Hand pflegen.
-const ahbRulesCONTRL_Syntaxfehler_meldung_in_der_Nachricht = {
-    pruefidentifikator: "CONTRL_Syntaxfehler_meldung_in_der_Nachricht",
+const ahbRulesCONTRL_Syntaxfehlermeldung_in_der_Nachricht = {
+    pruefidentifikator: "CONTRL_Syntaxfehlermeldung_in_der_Nachricht",
     bezeichnung: "Syntaxfehlermeldung in der Nachricht",
     segments: [
         {"id": "UNH", "name": "UNH", "status": "Muss"},
@@ -40,4 +40,4 @@ const ahbRulesCONTRL_Syntaxfehler_meldung_in_der_Nachricht = {
     ]
 };
 
-if (typeof module !== 'undefined') module.exports = ahbRulesCONTRL_Syntaxfehler_meldung_in_der_Nachricht;
+if (typeof module !== 'undefined') module.exports = ahbRulesCONTRL_Syntaxfehlermeldung_in_der_Nachricht;

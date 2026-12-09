@@ -1,11 +1,11 @@
-// APERAK_Anerkennungsmeldung.js - Anerkennungs- meldung
+// APERAK_Anerkennungsmeldung.js - Anerkennungsmeldung
 // Segmentregeln für Prüf-ID APERAK_Anerkennungsmeldung (APERAK AHB 1.1, Formatstand 202610).
 // AUTOMATISCH aus dem AHB generiert (neues BDEW-Tabellenlayout); Quelle: AHB_APERAK_12148.docx.
 // Vollständige Segmentliste des Anwendungsfalls; Kuratierung (Formularauswahl,
 // isSelect-Optionen, Prozess-Meta) kann wie bei UTILMD Strom nachgezogen werden.
 const ahbRulesAPERAK_Anerkennungsmeldung = {
     pruefidentifikator: "APERAK_Anerkennungsmeldung",
-    bezeichnung: "Anerkennungs- meldung",
+    bezeichnung: "Anerkennungsmeldung",
     segments: [
         { id: "UNH", name: "UNH+D: X", status: "Muss" },
         { id: "BGM", name: "BGM+312: Anerkennungsmeldung", status: "Muss" },

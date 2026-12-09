@@ -39,11 +39,11 @@ STAENDE = ("202604", "202610")
 #: Anwendungsfall laut AHB (Spalte in contrlAhb) -> (Datei/Prüfidentifikator, Variablenname)
 ANWENDUNGSFAELLE = {
     "Empfangsbestätigung":
-        ("CONTRL_Empfangs_bestätigung", "ahbRulesCONTRL_Empfangs_bestätigung"),
+        ("CONTRL_Empfangsbestätigung", "ahbRulesCONTRL_Empfangsbestätigung"),
     "Syntaxfehlermeldung in der Übertragungsdatei":
-        ("CONTRL_Syntaxfehler_meldung_in_der_Übertra_gung", "ahbRulesCONTRL_Syntaxfehlermeldung_in_der_Übertragung"),
+        ("CONTRL_Syntaxfehlermeldung_in_der_Übertragung", "ahbRulesCONTRL_Syntaxfehlermeldung_in_der_Übertragung"),
     "Syntaxfehlermeldung in der Nachricht":
-        ("CONTRL_Syntaxfehler_meldung_in_der_Nachricht", "ahbRulesCONTRL_Syntaxfehler_meldung_in_der_Nachricht"),
+        ("CONTRL_Syntaxfehlermeldung_in_der_Nachricht", "ahbRulesCONTRL_Syntaxfehlermeldung_in_der_Nachricht"),
 }
 
 #: Reihenfolge der Segmente in der Nachricht

@@ -1,10 +1,10 @@
-// CONTRL_Syntaxfehler_meldung_in_der_Übertra_gung.js - Syntaxfehlermeldung in der Übertragungsdatei
-// Segmentregeln für Prüf-ID CONTRL_Syntaxfehler_meldung_in_der_Übertra_gung (CONTRL AHB, Formatstand 202610).
+// CONTRL_Syntaxfehlermeldung_in_der_Übertragung.js - Syntaxfehlermeldung in der Übertragungsdatei
+// Segmentregeln für Prüf-ID CONTRL_Syntaxfehlermeldung_in_der_Übertragung (CONTRL AHB, Formatstand 202610).
 // MASCHINELL ERZEUGT durch werkzeuge/baue_contrl_regeln.py aus
 // _engine/daten/contrl-ahb.js (werkzeuge/lies_contrl_ahb.py; Quelle: AHB_CONTRL_1.0_20251001_99991231_20251211_oxox_12004.docx).
 // Nicht von Hand pflegen.
 const ahbRulesCONTRL_Syntaxfehlermeldung_in_der_Übertragung = {
-    pruefidentifikator: "CONTRL_Syntaxfehler_meldung_in_der_Übertra_gung",
+    pruefidentifikator: "CONTRL_Syntaxfehlermeldung_in_der_Übertragung",
     bezeichnung: "Syntaxfehlermeldung in der Übertragungsdatei",
     segments: [
         {"id": "UNH", "name": "UNH", "status": "Muss"},
