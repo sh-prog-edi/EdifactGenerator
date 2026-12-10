@@ -96,7 +96,7 @@ try {
   $main = Api "commits/$($repoInfo.default_branch)"
   Write-Host ("Letzter Commit auf {0}: {1}  {2}  {3}" -f $repoInfo.default_branch,
     $main.sha.Substring(0, 7), (Zeit $main.commit.committer.date),
-    ($main.commit.message -split "`n")[0])
+    (Sauber (($main.commit.message -split "`n")[0])))   # Steuerzeichen filtern (Audit 5, CSEC-07)
 } catch {
   Write-Host "GitHub nicht erreichbar: $($_.Exception.Message)" -ForegroundColor Red
   Write-Host "PowerShell $($PSVersionTable.PSVersion) | GITHUB_TOKEN gesetzt: $([bool]$env:GITHUB_TOKEN)" -ForegroundColor DarkGray
