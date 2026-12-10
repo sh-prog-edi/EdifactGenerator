@@ -349,8 +349,10 @@
         vonRolle: abs.rolle || s.von, anRolle: emp.rolle || s.an,
         absender: abs.id || "", empfaenger: emp.id || "", offen: offen,
         uebernommen: felder.length, moeglich: (s.felder || []).length,
-        // Zielseite aus den Daten nur als relativer .html-Pfad (Audit 4, BSEC-02)
-        href: (/^[A-Za-z0-9_\/.\-]+\.html(\?stand=\d{6})?$/.test(String(ziel.seite)) && !/(^|\/)\.\.(\/|$)/.test(ziel.seite)
+        // Zielseite aus den Daten nur als relativer .html-Pfad (Audit 4, BSEC-02), ohne
+        // führenden Schrägstrich und ohne „//“ (Audit 5, CSEC-02)
+        href: (/^[A-Za-z0-9_][A-Za-z0-9_\/.\-]*\.html(\?stand=\d{6})?$/.test(String(ziel.seite))
+          && !/\/\//.test(ziel.seite) && !/(^|\/)\.\.(\/|$)/.test(ziel.seite)
           ? `${basis}/${ziel.seite}` : "#") + "#antwort=" + encodeURIComponent(JSON.stringify(payload)),
       });
     });

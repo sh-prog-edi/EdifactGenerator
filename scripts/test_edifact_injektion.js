@@ -137,6 +137,21 @@ async function befuelle(page, inj) {
     ok(!r.edi.trim() ? /MOA/.test(r.fehler) : true, `REMADV abgewiesen mit Hinweis auf MOA (${r.fehler.slice(0, 80)})`);
     await p2.close();
   }
+  // ---- 2b. Speichern im Validator weist veränderten Aufbau ab (Audit 5, CSEC-03) ------
+  {
+    const umbruch = "UNA:+.? '\nUNB+UNOC:3+9900000000003:500+9900000000010:500+261210:0700+A1'\n" +
+      "UNH+1+UTILMD:D:11A:UN:S2.1'\nBGM+E01+DOC1'\nFTX+ACB+++Hinweis?\n?'UNH+2+UTILMD:D:11A:UN:S2.1'\n" +
+      "UNT+4+1'\nUNZ+1+A1'";
+    await page.goto(url('validator.html'));
+    await page.fill('#eingabe', umbruch);
+    let geladen = false;
+    page.once('download', () => { geladen = true; });
+    await page.click('text=Als marktkonforme Datei (.txt) speichern');
+    await page.waitForTimeout(800);
+    const hinweis = await page.evaluate(() => (document.getElementById('speicherHinweis') || {}).textContent || '');
+    ok(!geladen && /Nicht gespeichert/.test(hinweis),
+      `Validator: freigestellter Zeilenumbruch wird nicht gespeichert (${hinweis.slice(0, 60)})`);
+  }
   await browser.close();
 
   // ---- 3. Speichern und Zerleger -----------------------------------------------------
@@ -155,6 +170,22 @@ async function befuelle(page, inj) {
   const doppel = "UNH+1+X'FTX+ACB+++a??'UNH+2+Y'";
   ok(S.segmente(doppel).map(s => s.tag).join(' ') === vTags(doppel).join(' '),
     `Speichern-Zerleger trennt „??'“ wie der Validator (${S.segmente(doppel).map(s => s.tag).join(' ')})`);
+  // Audit 5, CSEC-03: (a) freigestellter Zeilenumbruch, (b) UNA mit eigenen Servicezeichen
+  const umbruch = "UNA:+.? 'UNB+X'UNH+1+X'FTX+ACB+++Hinweis?\n?'UNH+2+X'UNT+3+1'";
+  ok(vTags(S.inhalt(umbruch)).join(' ') === vTags(umbruch).join(' ') && S.freigestellterUmbruch(umbruch),
+    `freigestellter Zeilenumbruch: Inhalt behält den Aufbau und wird erkannt (${vTags(S.inhalt(umbruch)).join(' ')})`);
+  for (const [name, una] of [['Freigabe „!“', "UNA:+.! '"], ['eigene Trenner', 'UNA*~.\\ |']]) {
+    const sz = { k: una[3], e: una[4], f: una[6], s: una[8] };
+    const t = `${una}UNB${sz.e}X${sz.s}UNH${sz.e}1${sz.e}X${sz.s}FTX${sz.e}ACB${sz.e}${sz.e}${sz.e}Müller’s ` +
+      `UNH${sz.e}EVIL${sz.s}UNT${sz.e}3${sz.e}1${sz.s}`;
+    const a = Buffer.from(S.alsLatin1(S.inhalt(t))).toString('latin1');
+    ok(V.parse(a).segmente.map(s => s.tag).join(' ') === vTags(t).join(' ') && S.aufbau(a) === S.aufbau(t),
+      `UNA ${name}: Speichern erhält den Aufbau (vorher ${vTags(t).join(' ')}, nachher ${V.parse(a).segmente.map(s => s.tag).join(' ')})`);
+  }
+  // Zerleger von Speichern und Validator sehen denselben Aufbau
+  for (const t of [ein, umbruch, doppel, "UNA:+.! 'UNB+X'FTX+A+++a!'b?'UNT+1'"])
+    ok(S.aufbau(t) === V.parse(t).segmente.map(s => s.tag + '(' + s.elemente.map(e => e.length).join(',') + ')').join(' '),
+      `Aufbau wie Validator: ${t.slice(0, 40)}`);
   const quelle = fs.readFileSync(path.join(ROOT, '_engine/folgenachrichten.js'), 'utf8');
   ok(!/\(\?<!/.test(quelle) && !/\(\?<!/.test(fs.readFileSync(path.join(ROOT, '_engine/nachricht-speichern.js'), 'utf8')),
     'keine Lookbehind-Zerleger mehr in Folgenachrichten/Speichern');

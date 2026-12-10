@@ -25,7 +25,10 @@
 'use strict';
 const { execFileSync } = require('child_process');
 
-const MUSTER = /<[a-z!\/?]|javascript\s*:|data\s*:\s*text\/html|\bon[a-z]{3,}\s*=/i;
+// „//“ und „\\“ (Audit 5, CSEC-02): protokollrelative Adressen („//host/x.html“), Adressen
+// mit Schema („https://…“) und UNC-Pfade („\\host\x“). Kein Datentext enthält sie (Stand
+// 10.12.2026: 0 von 1,38 Mio. Texten); als Seitenpfad führten sie auf fremde Rechner.
+const MUSTER = /<[a-z!\/?]|javascript\s*:|data\s*:\s*text\/html|\bon[a-z]{3,}\s*=|[\/\\]{2}/i;
 // Browser entfernen beim Auswerten einer URL Tabulator und Zeilenumbrüche („java<TAB>script:“
 // wird zu „javascript:“), andere Stellen übergehen Steuer- und unsichtbare Zeichen. Die
 // Muster werden deshalb zusätzlich auf den bereinigten Text angewandt (Audit 4, BSEC-02).
@@ -413,13 +416,25 @@ function aenderungen() {
 
 function hauptprogramm() {
   const git = args => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 1 << 28 });
-  // --befund <befund.json>: gemeldete Fehlerkorrekturen aus dem Job „pruefen“ (BSEC-03)
+  // --korrekturen <id,id,…>: gemeldete Fehlerkorrekturen aus der Job-Ausgabe von „pruefen“
+  // (Audit 5, CSEC-01). Eine Job-Ausgabe kann kein anderer Job verändern.
+  // --befund <befund.json>: bisheriger Weg über das Artefakt (BSEC-03) — nur noch für
+  // ältere Workflow-Fassungen; das Artefakt kann der Job „aufbereiten“ ersetzen.
   let erlaubt = null;
+  const ik = process.argv.indexOf('--korrekturen');
   const ib = process.argv.indexOf('--befund');
-  if (ib > 0) {
+  if (ik > 0) {
+    const liste = process.argv[ik + 1];
+    if (typeof liste !== 'string' || !/^(\d{1,9}(,\d{1,9})*)?$/.test(liste)) {
+      console.log(`ABGELEHNT  --korrekturen: ungültige Liste ${JSON.stringify(String(liste)).slice(0, 80)}`);
+      process.exit(1);
+    }
+    erlaubt = new Set(liste ? liste.split(',').map(Number) : []);
+    console.log(`Gemeldete Fehlerkorrekturen (Job-Ausgabe): ${[...erlaubt].join(', ') || 'keine'}`);
+  } else if (ib > 0) {
     const b = JSON.parse(require('fs').readFileSync(process.argv[ib + 1], 'utf8'));
     erlaubt = new Set((b.korrekturen || []).map(e => e.fileId).filter(Number.isInteger));
-    console.log(`Gemeldete Fehlerkorrekturen: ${[...erlaubt].join(', ') || 'keine'}`);
+    console.log(`Gemeldete Fehlerkorrekturen (befund.json, veraltet): ${[...erlaubt].join(', ') || 'keine'}`);
   }
   let fehler = 0, n = 0;
   for (const a of aenderungen()) {

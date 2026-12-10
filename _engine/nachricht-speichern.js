@@ -26,35 +26,50 @@
   var doc = global.document;
 
   // ---- EDIFACT zerlegen ---------------------------------------------------
-  // Trennzeichen laut UNA bzw. Standardvorgabe; '?' stellt das folgende Zeichen frei.
+  // Trennzeichen laut UNA bzw. Standardvorgabe; das Freigabezeichen stellt das folgende
+  // Zeichen frei. Die Zerlegung folgt dem Validator (ahb-validator.js parse), damit die
+  // gespeicherte Datei an denselben Stellen getrennt wird wie die geprüfte Nachricht
+  // (Audit 5, CSEC-03): Nicht freigestellte Zeilenumbrüche sind reine Lesehilfe; ein
+  // freigestellter („?⏎“) gehört zum Wert.
+  function servicezeichen(text) {
+    var s = String(text || "");
+    var una = /^(\ufeff?\s*)UNA([^\r\n]{6})/.exec(s);
+    if (!una) return { komponente: ":", element: "+", frei: "?", ende: "'", start: 0 };
+    var z = una[2];
+    return { komponente: z[0], element: z[1], frei: z[3], ende: z[5], start: una[0].length };
+  }
+
   function segmente(text) {
-    var roh = String(text || "").replace(/\r?\n/g, "");
-    var una = /^UNA(.{6})/.exec(roh);
-    var komponente = ":", element = "+", frei = "?", ende = "'";
-    if (una) {
-      komponente = una[1][0]; element = una[1][1]; frei = una[1][3]; ende = una[1][5];
-      roh = roh.slice(9);
-    }
+    var sz = servicezeichen(text);
+    var roh = String(text || "").slice(sz.start);
     // Zerlegung mit Zustand statt Lookbehind (Audit 4, BSEC-05): „??'“ ist ein
-    // freigestelltes „?“ und danach ein ECHTES Segmentende — ein Lookbehind auf „?“
-    // hielte es für freigestellt.
-    var teile = function (s, t) {
+    // freigestelltes „?“ und danach ein ECHTES Segmentende.
+    var teile = function (s, t, umbruchWeg) {
       var aus = [""], f = false;
       for (var i = 0; i < s.length; i++) {
         var z = s[i];
         if (f) { aus[aus.length - 1] += z; f = false; continue; }
-        if (z === frei) { aus[aus.length - 1] += z; f = true; continue; }
+        if (z === sz.frei) { aus[aus.length - 1] += z; f = true; continue; }
+        if (umbruchWeg && (z === "\n" || z === "\r")) continue;
         if (z === t) { aus.push(""); continue; }
         aus[aus.length - 1] += z;
       }
       return aus;
     };
-    return teile(roh, ende).map(function (s) {
+    return teile(roh, sz.ende, true).map(function (s) {
       s = s.trim();
       if (!s) return null;
-      var el = teile(s, element).map(function (e) { return teile(e, komponente); });
+      var el = teile(s, sz.element).map(function (e) { return teile(e, sz.komponente); });
       return { tag: (el.shift() || [""])[0], elemente: el };
     }).filter(Boolean);
+  }
+
+  // Aufbau ohne Werte: Segmentname und Zahl der Komponenten je Element. Werte dürfen sich
+  // beim Speichern ändern (Zeichensatz), der Aufbau nicht.
+  function aufbau(text) {
+    return segmente(text).map(function (s) {
+      return s.tag + "(" + s.elemente.map(function (e) { return e.length; }).join(",") + ")";
+    }).join(" ");
   }
 
   function wert(seg, elIdx, kompIdx) {
@@ -95,7 +110,31 @@
   // ---- Inhalt -------------------------------------------------------------
   // In der Übertragungsdatei stehen die Segmente ohne Zeilenumbrüche hintereinander; die
   // Umbrüche im Ausgabefeld sind reine Lesehilfe (Schalter „Zeilenumbrüche im Editor").
-  function inhalt(text) { return String(text || "").replace(/\r?\n/g, ""); }
+  // Ein freigestellter Zeilenumbruch („?⏎“) bleibt stehen: Entfernt, stellte das
+  // Freigabezeichen sonst das nächste Zeichen frei — aus „?⏎?'“ würde ein echtes
+  // Segmentende, das die geprüfte Nachricht nicht hat (Audit 5, CSEC-03). speichere()
+  // weist solche Nachrichten ab.
+  function inhalt(text) {
+    var s = String(text || ""), sz = servicezeichen(s);
+    var aus = s.slice(0, sz.start).replace(/[\r\n]/g, ""), f = false;
+    for (var i = sz.start; i < s.length; i++) {
+      var z = s[i];
+      if (f) { aus += z; f = false; continue; }
+      if (z === sz.frei) { aus += z; f = true; continue; }
+      if (z === "\n" || z === "\r") continue;
+      aus += z;
+    }
+    return aus;
+  }
+  function freigestellterUmbruch(text) {
+    var s = String(text || ""), sz = servicezeichen(s), f = false;
+    for (var i = sz.start; i < s.length; i++) {
+      var z = s[i];
+      if (f) { if (z === "\n" || z === "\r") return true; f = false; continue; }
+      if (z === sz.frei) f = true;
+    }
+    return false;
+  }
 
   // UNB DE0001 führt den Zeichensatz, in der Marktkommunikation UNOC (ISO 8859-1).
   // Eine als UTF-8 geschriebene Datei läge damit neben der eigenen Vereinbarung: Umlaute
@@ -107,27 +146,39 @@
   // ist das Segmentende — aus „Müller’s" in einem FTX würde sonst mitten im Text ein
   // neues Segment, und der Rest der Nachricht wäre verschoben. Der Generator stellt
   // nur das ASCII-Apostroph frei (edi()), die typografischen kommen erst hier dazu.
-  var ERSATZ = { "–": "-", "—": "-", "‘": "?'", "’": "?'",
-                 "‚": "?'", "“": "\"", "”": "\"", "„": "\"",
+  var ERSATZ = { "–": "-", "—": "-", "‘": "'", "’": "'",
+                 "‚": "'", "“": "\"", "”": "\"", "„": "\"",
                  "…": "...", " ": " ", "−": "-", "˝": "\"" };
-  // Steht vor dem typografischen Apostroph bereits eine UNGERADE Zahl von „?“, ist er
-  // schon freigestellt („?’“) — dann nur „'“ einsetzen. Aus „?’“ würde sonst „??'“:
-  // ein freigestelltes „?“ und ein echtes Segmentende (Audit 4, BSEC-05).
-  var APOSTROPHE = { "‘": 1, "’": 1, "‚": 1 };
+  // Ersatzzeichen, die in dieser Nachricht ein Servicezeichen sind (Segmentende,
+  // Element-/Komponententrenner, Freigabe — laut UNA, sonst Standard), werden
+  // freigestellt: aus „Müller’s“ wird „Müller?'s“. Steht davor bereits eine UNGERADE Zahl
+  // von Freigabezeichen, ist das Zeichen schon freigestellt („?’“) — dann nur das Zeichen
+  // selbst einsetzen; aus „?’“ würde sonst „??'“, ein echtes Segmentende (Audit 4,
+  // BSEC-05). Bei eigener UNA gelten deren Zeichen, nicht „?“ und „'“ (Audit 5, CSEC-03).
   function alsLatin1(text) {
+    text = String(text || "");
+    var sz = servicezeichen(text);
+    var frei = sz.frei.charCodeAt(0);
+    var dienst = {};
+    [sz.komponente, sz.element, sz.frei, sz.ende].forEach(function (c) { dienst[c] = true; });
     var aus = [];
+    var setze = function (zeichen) {
+      for (var k = 0; k < zeichen.length; k++) {
+        var c = zeichen[k];
+        if (dienst[c]) {
+          var n = 0;
+          while (n < aus.length && aus[aus.length - 1 - n] === frei) n++;
+          if (n % 2 === 0) aus.push(frei);
+        }
+        aus.push(c.charCodeAt(0));
+      }
+    };
     for (var i = 0; i < text.length; i++) {
       var z = text[i];
-      if (APOSTROPHE[z]) {
-        var n = 0;
-        while (n < aus.length && aus[aus.length - 1 - n] === 0x3F) n++;
-        if (n % 2 === 0) aus.push(0x3F);
-        aus.push(0x27);
-        continue;
-      }
-      if (ERSATZ[z]) { for (var k = 0; k < ERSATZ[z].length; k++) aus.push(ERSATZ[z].charCodeAt(k)); continue; }
+      if (i >= sz.start && ERSATZ[z]) { setze(ERSATZ[z]); continue; }
       var c = text.charCodeAt(i);
-      aus.push(c <= 0xFF ? c : 0x2D);   // 0x2D = '-'
+      if (c <= 0xFF) { aus.push(c); continue; }
+      if (i >= sz.start) setze("-"); else aus.push(0x2D);   // 0x2D = '-'
     }
     return new Uint8Array(aus);
   }
@@ -142,6 +193,7 @@
     } else {
       text = String(quelle || "");
     }
+    var roh = text;
     text = inhalt(text);
     var hinweisEl = meldung && doc ? doc.getElementById(meldung) : null;
     if (!text.trim()) {
@@ -156,8 +208,27 @@
       }
       return false;
     }
+    var fehlertext = "";
+    var bytes = alsLatin1(text);
+    if (freigestellterUmbruch(roh)) {
+      fehlertext = "Nicht gespeichert: Die Nachricht enthält einen freigestellten Zeilenumbruch "
+        + "(Freigabezeichen direkt vor dem Zeilenende) — bitte die Stelle bereinigen.";
+    } else {
+      // Abschlussprüfung (Audit 5, CSEC-03): Die Datei muss denselben Aufbau haben wie
+      // die Nachricht im Ausgabefeld — gleiche Segmente, gleiche Elemente und Komponenten.
+      var datei = "";
+      for (var b = 0; b < bytes.length; b++) datei += String.fromCharCode(bytes[b]);
+      if (aufbau(roh) !== aufbau(datei))
+        fehlertext = "Nicht gespeichert: Beim Umwandeln in die Übertragungsdatei hätte sich der "
+          + "Segmentaufbau geändert — bitte Sonderzeichen in den Werten prüfen.";
+    }
+    if (fehlertext) {
+      if (hinweisEl) { hinweisEl.textContent = fehlertext; hinweisEl.style.display = "inline-block"; }
+      else if (global.alert) global.alert(fehlertext);
+      return false;
+    }
     var name = dateiname(text);
-    var blob = new Blob([alsLatin1(text)], { type: "text/plain;charset=ISO-8859-1" });
+    var blob = new Blob([bytes], { type: "text/plain;charset=ISO-8859-1" });
     var url = global.URL.createObjectURL(blob);
     var a = doc.createElement("a");
     a.href = url; a.download = name;
@@ -176,7 +247,9 @@
     inhalt: inhalt,
     alsLatin1: alsLatin1,
     speichere: speichere,
-    segmente: segmente
+    segmente: segmente,
+    aufbau: aufbau,
+    freigestellterUmbruch: freigestellterUmbruch
   };
   global.EdiSpeichern = api;
   // Unter Node (Regression) ist `this` in einem Modul nicht der globale Bereich —

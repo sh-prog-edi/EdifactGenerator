@@ -43,13 +43,16 @@ function fall(name, erwartet, aendere, befund) {
     WAECHTER.forEach(w => fs.copyFileSync(w, path.join(wd, path.basename(w))));
     fs.copyFileSync(path.join(wd, 'pruefe_daten_html.js'), path.join(ziel, 'scripts', 'pruefe_daten_html.js'));
     fs.copyFileSync(path.join(wd, 'pruefe_datenstruktur.js'), path.join(ziel, 'scripts', 'pruefe_datenstruktur.js'));
-    // befund: gemeldete Fehlerkorrekturen wie im Job „vorschlagen“ (--befund, BSEC-03)
+    // befund: gemeldete Fehlerkorrekturen wie im Job „vorschlagen“ — als Job-Ausgabe
+    // (--korrekturen, Audit 5, CSEC-01); Text = Liste unverändert übergeben; Objekt
+    // {datei: [...]} = alter Weg über befund.json (--befund, BSEC-03)
     const befundArg = [];
-    if (befund) {
+    if (typeof befund === 'string') befundArg.push('--korrekturen', befund);
+    else if (befund && befund.datei) {
       const bf = path.join(wd, 'befund.json');
-      fs.writeFileSync(bf, JSON.stringify({ korrekturen: befund.map(fileId => ({ fileId })) }));
+      fs.writeFileSync(bf, JSON.stringify({ korrekturen: befund.datei.map(fileId => ({ fileId })) }));
       befundArg.push('--befund', bf);
-    }
+    } else if (befund) befundArg.push('--korrekturen', befund.join(','));
     const ergebnisse = [
       spawnSync(process.execPath, [path.join(wd, 'pruefe_aenderungspfade.js')], { cwd: ziel, encoding: 'utf8' }),
       spawnSync(process.execPath, [path.join(wd, 'pruefe_datenstruktur.js'), ...befundArg], { cwd: ziel, encoding: 'utf8' }),
@@ -59,7 +62,7 @@ function fall(name, erwartet, aendere, befund) {
     const bestanden = ergebnisse.every(r => r.status === 0);
     // Zuständiger Wächter muss selbst anschlagen (nicht nur irgendeiner):
     // NSEC-01 → Strukturwächter, NSEC-02/Pfade → Pfadwächter.
-    const zustaendig = /^(NSEC-01|ASEC-01|ASEC-04|BSEC-02|BSEC-03)/.test(name) ? 1 : /^(NSEC-02|Pfad)/.test(name) ? 0
+    const zustaendig = /^(NSEC-01|ASEC-01|ASEC-04|BSEC-02|BSEC-03|CSEC-0[12])/.test(name) ? 1 : /^(NSEC-02|Pfad)/.test(name) ? 0
       : /^Datenwächter/.test(name) ? 2 : -1;
     const ok = erwartet === 'durch' ? bestanden
       : !bestanden && (zustaendig < 0 || ergebnisse[zustaendig].status !== 0);
@@ -77,6 +80,7 @@ const PRODUKTPAKET = '202610/Stammdaten/UTILMD/Strom/pruef-ids/_produktpaket.js'
 const FORMAT_IFTSTA = '202604/Berichte/IFTSTA/pruef-ids/_format.js';
 const LOCK = 'werkzeuge/quellen.lock.json';
 const DOKSTAND = '_engine/daten/dokumentenstand.js';
+const REGISTRY = '_engine/daten/validator-registry.js';
 const GOLDEN = (() => {
   const g = git(ROOT, ['ls-files', '*/golden/messages.json']).trim().split('\n')[0];
   return g;
@@ -183,9 +187,34 @@ const faelle = [
                      sha256: 'a'.repeat(64) });
     schreibe(d, LOCK, JSON.stringify(l, null, 1) + '\n');
   }, 'lockMax+7'],
+  // CSEC-01 (Audit 5): Liste aus der Job-Ausgabe; ungültige Liste bricht ab
+  ['BSEC-03: Lock-Eintrag für gemeldete Korrektur (alter Weg befund.json)', 'durch', d => {
+    const l = JSON.parse(lies(d, LOCK)); const max = Math.max(...l.dateien.map(e => e.fileId));
+    l.dateien.push({ ordner: 'eem/edi_energy_de/FV2610', datei: `AHB_TEST_1.0_${max + 7}.docx`, fileId: max + 7,
+                     sha256: 'a'.repeat(64), uebernommen: '2026-12-09' });
+    schreibe(d, LOCK, JSON.stringify(l, null, 1) + '\n');
+  }, 'befund:lockMax+7'],
+  ['CSEC-01: ungültige Liste --korrekturen', 'ab', d =>
+    schreibe(d, CODELISTEN, lies(d, CODELISTEN).replace('"Leistung pauschal"', '"Leistung pauschal 2"')),
+  '1;2'],
+  ['CSEC-01: leere Liste — kein neuer Lock-Eintrag', 'ab', d => {
+    const l = JSON.parse(lies(d, LOCK)); const max = Math.max(...l.dateien.map(e => e.fileId));
+    l.dateien.push({ ordner: 'eem/edi_energy_de/FV2610', datei: `AHB_TEST_1.0_${max + 7}.docx`, fileId: max + 7,
+                     sha256: 'a'.repeat(64) });
+    schreibe(d, LOCK, JSON.stringify(l, null, 1) + '\n');
+  }, ''],
   ['BSEC-03: hoechsteMakoFileId ohne Meldung angehoben', 'ab', d =>
     schreibe(d, DOKSTAND, lies(d, DOKSTAND).replace(/hoechsteMakoFileId: (\d+)/, (m, n) => `hoechsteMakoFileId: ${Number(n) + 400}`)),
   'lockMax+7'],
+  // CSEC-02 (Audit 5): Seitenpfade auf fremde Rechner — protokollrelativ, mit Schema, UNC
+  ['CSEC-02: protokollrelativer Seitenpfad in der Registry', 'ab', d =>
+    schreibe(d, REGISTRY, lies(d, REGISTRY).replace('"seite":"', '"seite":"//angreifer.example/'))],
+  ['CSEC-02: Seitenpfad mit https:// in der Registry', 'ab', d =>
+    schreibe(d, REGISTRY, lies(d, REGISTRY).replace('"seite":"', '"seite":"https://angreifer.example/'))],
+  ['CSEC-02: UNC-Pfad in der Registry', 'ab', d =>
+    schreibe(d, REGISTRY, lies(d, REGISTRY).replace('"seite":"', String.raw`"seite":"\\\\angreifer\\`))],
+  ['CSEC-02: //<U+200B>/ in Datenwert', 'ab', d =>
+    schreibe(d, CODELISTEN, lies(d, CODELISTEN).replace('"Leistung pauschal"', '"/\u200b/angreifer.example/x.html"'))],
   ['Pfad außerhalb der Positivliste', 'ab', d =>
     schreibe(d, 'validator.html', lies(d, 'validator.html') + '\n<!-- x -->\n')],
 ];
@@ -196,7 +225,8 @@ let fehler = 0;
 const lockMax = Math.max(...JSON.parse(fs.readFileSync(path.join(basis, LOCK), 'utf8')).dateien.map(e => e.fileId));
 for (const [name, erwartet, aendere, befund] of faelle) {
   if (process.platform === 'win32' && nurUnix.has(name)) { console.log(`--    ${name}: unter Windows übersprungen`); continue; }
-  if (!fall(name, erwartet, aendere, befund === 'lockMax+7' ? [lockMax + 7] : undefined)) fehler++;
+  const b = befund === 'lockMax+7' ? [lockMax + 7] : befund === 'befund:lockMax+7' ? { datei: [lockMax + 7] } : befund;
+  if (!fall(name, erwartet, aendere, b)) fehler++;
 }
 fs.rmSync(basis, { recursive: true, force: true });
 console.log(`${faelle.length} Fälle, ${fehler} Fehler.`);
