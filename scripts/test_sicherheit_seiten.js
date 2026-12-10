@@ -201,12 +201,47 @@ catch (e) {   // ohne Git (ausgepacktes ZIP): Seiten selbst suchen
       '//x/y.html', '//x/y.html?stand=202604', '/x.html', '\\\\x\\y.html', 'a//b.html']
       .every(s => sichereSeite(s) === '#') && sichereSeite('Rechnungsstellung/REMADV/index.html?stand=202604') !== '#'),
     'validator.html: sichereSeite() lässt nur relative .html-Pfade zu');
-  // Importprüfung und Folgenachrichten prüfen Seitenpfade ebenso (Audit 5, CSEC-02):
-  // ohne führenden Schrägstrich und ohne „//“
-  for (const datei of ['_engine/import-pruefung.js', '_engine/folgenachrichten.js']) {
-    const q = fs.readFileSync(path.join(ROOT, datei), 'utf8');
-    ok(/\^\[A-Za-z0-9_\]\[A-Za-z0-9_\\\/\.\\-\]\*\\\.html/.test(q) && /!\/\\\/\\\/\/\.test\(/.test(q),
-      `${datei}: Seitenpfad ohne führenden Schrägstrich und ohne „//“`);
+  // Importprüfung und Folgenachrichten prüfen Seitenpfade ebenso (Audit 5, CSEC-02) —
+  // funktional geprüft: Registry-Seiten mit fremden Adressen dürfen keinen Link ergeben
+  // (Audit 6, DSEC-03; vorher nur Quelltextmuster).
+  {
+    const BOESE = ['//angreifer.example/x.html', '/angreifer.html', 'https://angreifer.example/x.html',
+      '\\\\angreifer\\x.html', 'a//angreifer.html', '../angreifer.html'];
+    const GUT = 'Stammdaten/UTILMD/Strom/vollformular.html?stand=202604';
+    const golden = JSON.parse(fs.readFileSync(path.join(ROOT, '202604/Stammdaten/UTILMD/Strom/golden/messages.json'), 'utf8'));
+    await page.goto(url('Stammdaten/UTILMD/Strom/index.html', '?stand=202604'));
+    const r = await page.evaluate(({ BOESE, GUT, nachricht }) => {
+      const echt = JSON.parse(JSON.stringify(window.validatorRegistry));
+      const folge = seite => {
+        window.validatorRegistry = echt.map(e => Object.assign({}, e, { seite }));
+        const b = EdiFolgenachrichten.baueEintraege('202604', '55001', nachricht);
+        return (b && b.eintraege || []).map(e => e.href.split('#')[0]);
+      };
+      // Der Kopf (mit dem Link) steht vor der Meldungsliste; das gekürzte Ergebnisobjekt
+      // trägt keine Meldungen, daher darf die Anzeige danach abbrechen.
+      const importLink = seite => {
+        document.getElementById('validationSummary').innerHTML = '';
+        try { EdiImportPruefung.zeigeErgebnis({
+          det: { kennung: 'UTILMD', pruefi: '13002' }, eintrag: { format: 'MSCONS', sparte: '', stand: '202604' },
+          res: { zusammenfassung: { fehler: 0, hinweise: 0 }, bedingteMuss: [], zeilen: [], meldungen: [] },
+          fremd: { seite }, parsed: {}, meta: null }); } catch (e) { /* nach dem Kopf */ }
+        const a = document.querySelector('#validationSummary a');
+        return a ? a.getAttribute('href') : null;
+      };
+      const aus = { folgeBoese: [], importBoese: [] };
+      for (const s of BOESE) {
+        aus.folgeBoese.push(...folge(s).filter(h => h !== '#' && h !== ''));
+        try { const h = importLink(s); if (h) aus.importBoese.push(h); } catch (e) { aus.importBoese.push('Fehler: ' + e.message); }
+      }
+      aus.folgeGut = folge(GUT);
+      try { aus.importGut = importLink(GUT); } catch (e) { aus.importGut = 'Fehler: ' + e.message; }
+      window.validatorRegistry = echt;
+      return aus;
+    }, { BOESE, GUT, nachricht: golden['55001'] });
+    ok(r.folgeGut.length > 0 && r.folgeGut.every(h => h.endsWith('/' + GUT)) && r.folgeBoese.length === 0,
+      `Folgenachrichten: nur gültige Registry-Seiten ergeben Links (${r.folgeGut.length} gültig, fremd: ${r.folgeBoese.slice(0, 2).join(', ') || 'keine'})`);
+    ok(typeof r.importGut === 'string' && r.importGut.endsWith(GUT) && r.importBoese.length === 0,
+      `Importprüfung: nur gültige Seiten ergeben den Link „zuständige Maske öffnen“ (gültig: ${r.importGut}, fremd: ${r.importBoese.slice(0, 2).join(', ') || 'keine'})`);
   }
   {
     const quelle = fs.readFileSync(path.join(ROOT, 'validator.html'), 'utf8');

@@ -70,6 +70,51 @@ try {
     { cwd: tmp, encoding: 'utf8' });
   ok(kurz.length < 600 && /gekürzt/.test(kurz), 'Obergrenze --max-zeichen');
 
+  // 6. Audit 6: Zahl-Schreibweise (DSEC-02), doppelte Schlüssel, Kürzung (DSEC-04)
+  const lauf = () => execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'aenderungsliste.js'), '--max-zeichen', '25000'],
+    { cwd: tmp, encoding: 'utf8' });
+  const zurueck = () => { git(['reset', '-q', '--hard', 'HEAD']); };
+  zurueck();
+  const MIG = '_engine/daten/mig-formate.js';
+  fs.mkdirSync(path.join(tmp, '_engine/daten'), { recursive: true });
+  fs.copyFileSync(path.join(ROOT, MIG), path.join(tmp, MIG));
+  git(['add', '-A']); git(['commit', '-q', '-m', 'mig']);
+  const mig = fs.readFileSync(path.join(tmp, MIG), 'utf8');
+  const setze = (datei, text) => { fs.writeFileSync(path.join(tmp, datei), text); git(['add', '-A']); };
+
+  setze(MIG, mig.replace('"GEI":10', '"GEI":010'));
+  let a6 = lauf();
+  ok(/maxWdh\.GEI\n\s+alt: 10\n\s+neu: "⚠ Zahl-Schreibweise 010"/.test(a6), 'DSEC-02: „010“ erscheint als Änderung mit Warnzeichen');
+  zurueck();
+  setze(MIG, mig.replace('"GEI":10', '"GEI":10,"GEI":99'));
+  a6 = lauf();
+  ok(/\["GEI ⚠doppelt#2"\] = 99/.test(a6), 'DSEC-01: doppelter Schlüssel erscheint als eigener Eintrag');
+  zurueck();
+  setze(MIG, mig.replace('"GEI":10', '"GEI" : 10'));
+  a6 = lauf();
+  ok(/Datei geändert, aber kein Wert verschieden/.test(a6) && /⚠ 1 Datei\(en\) geändert ohne erkennbare Wertänderung/.test(a6),
+    'Datei ohne Wertänderung wird gemeldet');
+  zurueck();
+  // DSEC-04, Variante A: viele Änderungen in einer Datei verdrängen eine andere Datei nicht
+  let n6 = 0;
+  setze(MIG, mig.replace(/("maxWdh":\{[^}]*\})/g, b => b.replace(/:(\d+)/g, (m, z) => (n6 < 450 ? (n6++, ':' + (Number(z) + 1)) : m))));
+  const reg0 = fs.readFileSync(path.join(tmp, REGISTRY), 'utf8');
+  const s6 = /"seite":"(Stammdaten\/UTILMD\/Strom\/[^"]+)"/.exec(reg0);
+  setze(REGISTRY, reg0.replace(s6[0], '"seite":"Rechnungsstellung/INVOIC/index.html?stand=202604"'));
+  a6 = lauf();
+  ok(n6 === 450 && a6.includes('neu: "Rechnungsstellung/INVOIC/index.html?stand=202604"') && /⚠ Liste gekürzt/.test(a6),
+    `DSEC-04: Änderung in zweiter Datei trotz ${n6} Änderungen in der ersten sichtbar, Kürzung angezeigt`);
+  zurueck();
+  // DSEC-04, Variante B: 450 neue Werte vor einer Änderung in derselben Datei
+  const extra = Array.from({ length: 450 }, (_, i) => `"${29000 + i}"`).join(',');
+  let reg6 = reg0.replace('"21047"]', '"21047",' + extra + ']');
+  const s7 = /"seite":"(Stammdaten\/UTILMD\/Strom\/[^"]+)"/.exec(reg6);
+  setze(REGISTRY, reg6.replace(s7[0], '"seite":"Rechnungsstellung/INVOIC/index.html?stand=202604"'));
+  a6 = lauf();
+  ok(reg6 !== reg0 && a6.includes('neu: "Rechnungsstellung/INVOIC/index.html?stand=202604"'),
+    'DSEC-04: Änderung vor 450 neuen Werten derselben Datei gelistet');
+  zurueck();
+
   // 5. Deckungsgleich mit dem Strukturwächter: alle Texte aller Datendateien erfasst
   const { datenAusJs } = require('./aenderungsliste.js');
   const { analysiere } = require('./pruefe_datenstruktur.js');

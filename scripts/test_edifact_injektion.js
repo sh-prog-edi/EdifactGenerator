@@ -152,6 +152,34 @@ async function befuelle(page, inj) {
     ok(!geladen && /Nicht gespeichert/.test(hinweis),
       `Validator: freigestellter Zeilenumbruch wird nicht gespeichert (${hinweis.slice(0, 60)})`);
   }
+  // ---- 2c. Abschlussprüfung selbst (Audit 6, DSEC-03): eine Umwandlung, die den Aufbau
+  // ändert, wird abgewiesen — unabhängig davon, ob alsLatin1() heute so einen Fehler hat.
+  {
+    const normal = "UNA:+.? 'UNB+UNOC:3+9900000000003:500+9900000000010:500+261210:0700+A1'" +
+      "UNH+1+UTILMD:D:11A:UN:S2.1'BGM+E01+DOC1'FTX+ACB+++Hinweis'UNT+4+1'UNZ+1+A1'";
+    await page.goto(url('validator.html'));
+    await page.fill('#eingabe', normal);
+    let geladen = false;
+    page.once('download', () => { geladen = true; });
+    await page.click('text=Als marktkonforme Datei (.txt) speichern');
+    await page.waitForTimeout(800);
+    ok(geladen, 'Validator: unauffällige Nachricht wird gespeichert (Gegenstück)');
+    await page.evaluate(() => {
+      const echt = window.EdiSpeichern.alsLatin1;
+      // fehlerhafte Umwandlung: hängt ein zusätzliches Segment an
+      window.EdiSpeichern.alsLatin1 = t => {
+        const b = echt(t), zusatz = Array.from("UNH+2+X'", c => c.charCodeAt(0));
+        return new Uint8Array([...b, ...zusatz]);
+      };
+    });
+    geladen = false;
+    page.once('download', () => { geladen = true; });
+    await page.click('text=Als marktkonforme Datei (.txt) speichern');
+    await page.waitForTimeout(800);
+    const hinweis = await page.evaluate(() => (document.getElementById('speicherHinweis') || {}).textContent || '');
+    ok(!geladen && /Segmentaufbau geändert/.test(hinweis),
+      `Validator: Abschlussprüfung weist veränderten Aufbau ab (${hinweis.slice(0, 60)})`);
+  }
   await browser.close();
 
   // ---- 3. Speichern und Zerleger -----------------------------------------------------

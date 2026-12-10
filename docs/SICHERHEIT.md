@@ -112,6 +112,18 @@ Wert), Action-Pins, `pip-audit`, `npm audit` (ohne Befund).
 | CSEC-07 | `github_status.ps1`: eine Ausgabe ohne Steuerzeichenfilter | behoben | Commit-Nachricht über `Sauber()` |
 | CSEC-08 | Hygiene: Typprüfung `fileId`, Job `fehler` nur auf `main`, weitere Workflow-Punkte | behoben (**Workflow: Steffen**) | `fileId` der Plattform nur als Ganzzahl (`--selbsttest`); `fehler` nur auf `main`; `package-manager-cache: false` in allen `setup-node`-Schritten; `concurrency` im Release. Offen bewusst: `FORMATWACHE_TOKEN` ohne Environment (kein Secret gesetzt) |
 
+## Sechstes Audit (10.12.2026, Stand `55a824c`, unabhängiger Prüfer)
+
+Gesamtbewertung: **niedrig**, kein kritischer, hoher oder mittlerer Befund. Jede Korrektur
+ist mit einer Gegenprobe belegt: Der zugehörige Test wird rot, wenn die Korrektur fehlt.
+
+| Kennung | Befund | Stand | Umsetzung / Test |
+|---|---|---|---|
+| DSEC-01 | `hoechsteMakoFileId` per Regex gelesen; Zahlen wie `12370e3`, `012370`, doppelte Schlüssel oder `12371.0` im Lock täuschten Wächter bzw. legten die Formatwache still | behoben | Zahlen nur als Ganzzahl ohne führende Null, Komma oder Exponent; doppelte Schlüssel abgelehnt (JS- und JSON-Daten); `hoechsteMakoFileId` über die Token, genau einmal; Test `test_formatwache_waechter.js` |
+| DSEC-02 | Änderungsliste wertete `010` wie `10` (Browser: 8) | behoben | Zahl in anderer Schreibweise erscheint als Änderung mit Warnzeichen; Datei ohne erkennbare Wertänderung wird gemeldet; Test `test_aenderungsliste.js` |
+| DSEC-03 | Tests prüften Abschlussprüfung beim Speichern und Seitenprüfung in Importprüfung/Folgenachrichten nicht wirksam | behoben | Funktionale Tests (unterschobene fehlerhafte Umwandlung; Registry mit fremden Seiten) in `test_edifact_injektion.js`, `test_sicherheit_seiten.js` |
+| DSEC-04 | Änderungsliste konnte Änderungen hinter vielen anderen Einträgen abschneiden | behoben | Reihenfolge geändert → entfernt → neu, eigener Anteil je Datei, Kürzung oben deutlich gemeldet; Test `test_aenderungsliste.js` |
+
 ## Hinweise
 
 - **GitHub Pages** liefert aus dem Zweig `main` aus („Deploy from a branch“, eingerichtet
