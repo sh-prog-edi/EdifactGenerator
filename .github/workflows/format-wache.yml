@@ -181,6 +181,7 @@ jobs:
         if: steps.offen.outputs.weiter == 'true'
         with:
           node-version: 22
+          package-manager-cache: false   # kein automatischer Cache (Audit 5, CSEC-08)
 
       - name: Werkzeuge und Arbeitsordner
         if: steps.offen.outputs.weiter == 'true'
@@ -297,6 +298,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: 22
+          package-manager-cache: false   # kein automatischer Cache (Audit 5, CSEC-08)
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8
         with:
           name: vorschlag
@@ -310,7 +312,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/waechter"
           cp scripts/pruefe_aenderungspfade.js scripts/pruefe_datenstruktur.js \
-             scripts/pruefe_daten_html.js "$RUNNER_TEMP/waechter/"
+             scripts/pruefe_daten_html.js scripts/aenderungsliste.js "$RUNNER_TEMP/waechter/"
 
       - name: Patch anwenden und prüfen
         id: pruefung
@@ -334,13 +336,18 @@ jobs:
           test -z "$(git ls-files --others --exclude-standard)"
           # Golden-Dateien im Patch zählen (nur Hinweis im PR-Kopf)
           n=$(git -c core.quotepath=off diff --cached --name-only -- '*/golden/messages.json' | wc -l)
+          # Geänderte Werte je Datei mit Pfad (Audit 5, CSEC-04): Zerleger vom Stand main,
+          # Ausgabe als Codeblock, höchstens 25 000 Zeichen
+          node "$W/aenderungsliste.js" --max-zeichen 25000 > "$RUNNER_TEMP/aenderungen.md"
           # PR-Beschreibung (ASEC-05): Kopf aus diesem Job; der Bericht aus „aufbereiten“
           # nur als Codeblock — dort wirken weder Markdown/HTML (Kommentare, <details>,
           # Bilder, nachgemachte Kopfzeilen) noch „Closes #n“ oder @-Erwähnungen. Der
           # Zaun ist länger als jede Backtick-Folge im Bericht; @ zusätzlich entschärft.
           # zuerst kürzen, dann den Zaun bestimmen (BSEC-08: sonst liest die Schleife eine
           # beliebig große Datei immer wieder)
-          head -c 50000 "$P/pr.md" | iconv -f UTF-8 -t UTF-8 -c > "$RUNNER_TEMP/pr-kurz.md"
+          # 30 000 Byte: Kopf + Änderungsliste (≤ 25 000) + Bericht bleiben unter der
+          # GitHub-Grenze von 65 536 Zeichen; gekürzt wird nur der ungeprüfte Bericht
+          head -c 30000 "$P/pr.md" | iconv -f UTF-8 -t UTF-8 -c > "$RUNNER_TEMP/pr-kurz.md"
           zaun='````'
           while grep -qF "$zaun" "$RUNNER_TEMP/pr-kurz.md"; do zaun="$zaun\`"; done
           {
@@ -353,6 +360,12 @@ jobs:
             echo '```text'
             git -c core.quotepath=off diff --cached --stat=100 | tail -n 40
             echo '```'
+            echo
+            echo "<details open><summary>Geänderte Werte (vom Schreib-Job ermittelt — bitte jeden Eintrag prüfen)</summary>"
+            echo
+            cat "$RUNNER_TEMP/aenderungen.md"
+            echo
+            echo "</details>"
             echo
             echo "<details><summary>Bericht aus dem Job „aufbereiten“ (ungeprüft, nur Hinweis)</summary>"
             echo
