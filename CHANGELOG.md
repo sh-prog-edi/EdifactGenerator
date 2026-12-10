@@ -4,6 +4,16 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **10.12.2026** – **Fünftes Sicherheitsaudit: CSEC-04 bis -08.** Neues Skript
+  `scripts/aenderungsliste.js`: listet für die PR-Beschreibung der Formatwache jeden
+  geänderten, neuen und entfernten Datenwert mit Pfad (auch in einzeiligen Dateien),
+  ausgeführt vom Stand `main` im Schreib-Job (CSEC-04; Test `test_aenderungsliste.js`).
+  Folgenachrichten und Importprüfung bestimmen die Projektwurzel aus der Lage des eigenen
+  Skripts statt aus dem Ordnernamen „EdifactGenerator“ (CSEC-06). `github_status.ps1`
+  filtert Steuerzeichen auch in der Commit-Nachricht (CSEC-07). Workflow-Vorlagen (vom
+  Inhaber einzuspielen): Änderungsliste in der PR-Beschreibung, `package-manager-cache:
+  false`, `concurrency` im Release (CSEC-04, CSEC-08).
+
 - **10.12.2026** – **Fünftes Sicherheitsaudit: CSEC-01 bis -03.** Seitenpfade aus den
   Datendateien dürfen nicht mit „/“ beginnen und kein „//“ enthalten (Validator,
   Importprüfung, Folgenachrichten); die Wächter der Formatwache lehnen `//` und `\\` in

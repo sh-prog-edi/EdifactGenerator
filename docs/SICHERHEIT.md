@@ -106,11 +106,11 @@ Wert), Action-Pins, `pip-audit`, `npm audit` (ohne Befund).
 | CSEC-01 | Gemeldete Fehlerkorrekturen kamen als Artefakt in den Schreib-Job; Artefakte eines Laufs kann jeder seiner Jobs ersetzen | behoben (**Workflow: Steffen**) | `mako_wache.py pruefen` gibt `korrekturen` als Job-Ausgabe aus; Strukturwächter `--korrekturen` (Format geprüft); `--befund` nur noch für ältere Workflow-Fassungen; Test `test_formatwache_waechter.js` |
 | CSEC-02 | Seitenpfade wie `//host/x.html` galten als relativ | behoben | Seitenprüfung in Validator, Importprüfung, Folgenachrichten ohne führenden Schrägstrich und ohne `//`; Wächter lehnen `//` und `\\` in Datentexten ab; Tests `test_sicherheit_seiten.js`, `test_formatwache_waechter.js` |
 | CSEC-03 | „Speichern“ konnte die Segmentstruktur ändern (freigestellter Zeilenumbruch, UNA mit eigenen Servicezeichen) | behoben | Zerlegung wie im Validator, Servicezeichen aus der UNA, Abschlussprüfung „gleicher Aufbau“ vor dem Speichern; Test `test_edifact_injektion.js` |
-| CSEC-04 | Einzeilige Datendateien erschweren das Review von Formatwache-Vorschlägen | offen | geplant: Änderungsliste der Werte in der PR-Beschreibung |
-| CSEC-05 | Direkter Push auf `main` (Admin-Bypass) vor der Smoke-Prüfung | offen (Prozess, Inhaber) | Änderungen über Zweig und Pull Request einspielen |
-| CSEC-06 | Pfadableitung der Folgenachrichten/Importprüfung hängt am Ordnernamen | offen | |
-| CSEC-07 | `github_status.ps1`: eine Ausgabe ohne Steuerzeichenfilter | offen | |
-| CSEC-08 | Hygiene: Typprüfung `fileId`, Job `fehler` nur auf `main`, weitere Workflow-Punkte | teilweise (**Workflow: Steffen**) | `fileId` der Plattform nur als Ganzzahl (`--selbsttest`); `fehler` nur auf `main` |
+| CSEC-04 | Einzeilige Datendateien erschweren das Review von Formatwache-Vorschlägen | behoben (**Workflow: Steffen**) | `scripts/aenderungsliste.js` (Zerleger des Strukturwächters, Stand `main`) listet jeden geänderten, neuen und entfernten Wert mit Pfad als Codeblock in der PR-Beschreibung; Test `test_aenderungsliste.js` |
+| CSEC-05 | Direkter Push auf `main` (Admin-Bypass) vor der Smoke-Prüfung | behoben (Prozess, Inhaber) | Änderungen gehen über Zweig und Pull Request (seit 10.12.2026, PR #9/#10) |
+| CSEC-06 | Pfadableitung der Folgenachrichten/Importprüfung hängt am Ordnernamen | behoben | Wurzel aus der Lage des eigenen Skripts (`document.currentScript`); ohne Treffer relativ statt absolut; Regression in einem anders benannten Ordner grün |
+| CSEC-07 | `github_status.ps1`: eine Ausgabe ohne Steuerzeichenfilter | behoben | Commit-Nachricht über `Sauber()` |
+| CSEC-08 | Hygiene: Typprüfung `fileId`, Job `fehler` nur auf `main`, weitere Workflow-Punkte | behoben (**Workflow: Steffen**) | `fileId` der Plattform nur als Ganzzahl (`--selbsttest`); `fehler` nur auf `main`; `package-manager-cache: false` in allen `setup-node`-Schritten; `concurrency` im Release. Offen bewusst: `FORMATWACHE_TOKEN` ohne Environment (kein Secret gesetzt) |
 
 ## Hinweise
 

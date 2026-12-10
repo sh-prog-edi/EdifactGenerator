@@ -275,11 +275,24 @@
     return treffer[0];
   }
 
+  // Projektwurzel aus der Lage dieses Skripts (Audit 5, CSEC-06): Die Seiten binden es als
+  // "../../_engine/<name>.js" bzw. "../../../_engine/<name>.js" ein — das Präfix vor
+  // "_engine/" ist der Weg zur Wurzel, gleich wie der Ordner heißt. Nur wenn das nicht geht
+  // (Aufruf ohne <script src>, Tests unter Node), zählt der Ordnername wie bisher.
+  const SKRIPT_SRC = (typeof document !== "undefined" && document.currentScript
+    && document.currentScript.getAttribute("src")) || "";
+  function wurzelAusSkript() {
+    const m = /^((?:\.\.\/)*)_engine\/[A-Za-z0-9_-]+\.js(?:[?#].*)?$/.exec(SKRIPT_SRC);
+    return m ? m[1] : null;
+  }
   function basisPfad() {
     // Seitenangaben der Registry sind relativ zur Projektwurzel.
+    const w = wurzelAusSkript();
+    if (w !== null) return w.replace(/\/$/, "") || ".";
     const teile = (global.location ? global.location.pathname : "").split("/");
     const idx = teile.lastIndexOf("EdifactGenerator");
-    if (idx < 0) return "";
+    // ohne Treffer relativ bleiben (".") statt "" — sonst entstünde ein absoluter Pfad
+    if (idx < 0) return ".";
     return new Array(teile.length - idx - 2).fill("..").join("/") || ".";
   }
 
