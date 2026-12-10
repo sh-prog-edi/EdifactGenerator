@@ -20,6 +20,11 @@ on:
 permissions:
   contents: read
 
+# Je Tag höchstens ein Lauf zur selben Zeit (Audit 5, CSEC-08); ein zweiter wartet.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   # Prüfung ohne Schreibrecht (Sicherheitsaudit 3, ASEC-09): Code aus dem Repository
   # läuft nur hier; der Job mit Schreibrecht führt nur git archive und gh aus.
@@ -32,6 +37,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: 22
+          package-manager-cache: false   # kein automatischer Cache (Audit 5, CSEC-08)
 
       - name: Wächter — Paket-Prüfung und Smoke-Regression
         run: |
