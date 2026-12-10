@@ -4,6 +4,15 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **10.12.2026** – **Sechstes Sicherheitsaudit: DSEC-01 bis -04.** Strukturwächter:
+  Zahlen in Datendateien nur als Ganzzahl ohne führende Null, Komma oder Exponent,
+  doppelte Schlüssel abgelehnt (auch in JSON), `hoechsteMakoFileId` über die Token und
+  genau einmal (DSEC-01/02). Änderungsliste: andere Zahl-Schreibweise und doppelte
+  Schlüssel sichtbar, Hinweis bei Datei ohne Wertänderung, Änderungen vor Ergänzungen,
+  eigener Anteil je Datei, Kürzung oben gemeldet (DSEC-02/04). Funktionale Tests für die
+  Abschlussprüfung beim Speichern und die Seitenprüfung in Importprüfung und
+  Folgenachrichten (DSEC-03). Jede Korrektur mit Gegenprobe (Test wird ohne sie rot).
+
 - **10.12.2026** – **Fünftes Sicherheitsaudit: CSEC-04 bis -08.** Neues Skript
   `scripts/aenderungsliste.js`: listet für die PR-Beschreibung der Formatwache jeden
   geänderten, neuen und entfernten Datenwert mit Pfad (auch in einzeiligen Dateien),

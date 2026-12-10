@@ -209,16 +209,28 @@ function dekodiereString(lit) {
 // Ausdruck kein reines Literal ist. texte enthält alle dekodierten Strings (Schlüssel
 // und Werte); schluesselProto meldet einen Schlüssel __proto__.
 // ---------------------------------------------------------------------------------------
+// Zahl-Schreibweise (Audit 6, DSEC-01/02): nur Ganzzahlen ohne führende Null, ohne
+// Komma, Exponent, Hex/Oktal/Binär und Trennstriche. Alle Zahlen in den Datendateien
+// halten sich daran (Stand 10.12.2026: 6 044 von 6 044). „010“ ist im Browser 8 (alte
+// Oktalschreibweise), „12370e3“ ist 12 370 000, „12371.0“ liest Python als Kommazahl —
+// solche Schreibweisen täuschten Wächter, Änderungsliste und Review über den Wert.
+const ZAHL = /^(0|[1-9][0-9]*)$/;
+
 function leseLiteral(tokens, k) {
   const texte = [];
   const werte = [];   // String-Tokens in Wert-Position (für Tests: gezielt ersetzen)
+  const zahlen = [];  // Zahl-Tokens mit unzulässiger Schreibweise (DSEC-01/02)
+  const doppelt = []; // doppelte Schlüssel in einem Objekt (DSEC-01)
   let proto = false;
   function wert(j) {
     const t = tokens[j];
     if (!t) return -1;
     if (t.t === 'str') { const w = dekodiereString(t.v); texte.push(w); werte.push({ a: t.a, e: t.e, wert: w }); return j + 1; }
-    if (t.t === 'num') return j + 1;
-    if (t.t === 'p' && t.v === '-' && tokens[j + 1] && tokens[j + 1].t === 'num') return j + 2;
+    if (t.t === 'num') { if (!ZAHL.test(t.v)) zahlen.push(t.v); return j + 1; }
+    if (t.t === 'p' && t.v === '-' && tokens[j + 1] && tokens[j + 1].t === 'num') {
+      if (!ZAHL.test(tokens[j + 1].v)) zahlen.push('-' + tokens[j + 1].v);
+      return j + 2;
+    }
     if (t.t === 'id' && (t.v === 'true' || t.v === 'false' || t.v === 'null')) return j + 1;
     if (t.t === 'p' && t.v === '[') {
       j++;
@@ -231,12 +243,17 @@ function leseLiteral(tokens, k) {
     }
     if (t.t === 'p' && t.v === '{') {
       j++;
+      const namen = new Set();
       while (tokens[j] && !(tokens[j].t === 'p' && tokens[j].v === '}')) {
         const s = tokens[j];
         let name;
         if (s.t === 'str') name = dekodiereString(s.v);
         else if (s.t === 'id' || s.t === 'num') name = s.v;
         else return -1;
+        if (s.t === 'num' && !ZAHL.test(s.v)) zahlen.push(s.v);
+        // Ein Objekt mit zwei gleichen Schlüsseln: Es gilt der letzte — der erste täuscht.
+        if (namen.has(name)) doppelt.push(name);
+        namen.add(name);
         if (name === '__proto__') proto = true;
         texte.push(name);
         j++;
@@ -250,7 +267,7 @@ function leseLiteral(tokens, k) {
     return -1;
   }
   const ende = wert(k);
-  return ende < 0 ? null : { ende, texte, werte, proto };
+  return ende < 0 ? null : { ende, texte, werte, proto, zahlen, doppelt };
 }
 
 // ---------------------------------------------------------------------------------------
@@ -261,7 +278,7 @@ function leseLiteral(tokens, k) {
 function analysiere(text) {
   const tokens = zerlege(text);
   const geruest = [];
-  const texte = [], werte = [];
+  const texte = [], werte = [], zahlen = [], doppelt = [];
   let proto = false, tiefe = 0, bereiche = 0;
   for (let k = 0; k < tokens.length; k++) {
     const t = tokens[k];
@@ -272,6 +289,7 @@ function analysiere(text) {
         geruest.push((t.nl ? '\n' : '') + '=', (tokens[k + 1].nl ? '\n' : '') + '«DATEN»');
         lit.texte.forEach(s => texte.push(s));
         lit.werte.forEach(w => werte.push(w));
+        zahlen.push(...lit.zahlen); doppelt.push(...lit.doppelt);
         if (lit.proto) proto = true;
         bereiche++;
         k = lit.ende - 1;
@@ -286,7 +304,7 @@ function analysiere(text) {
     geruest.push((t.nl ? '\n' : '') + t.t + ':' + t.v);
   }
   if (tiefe !== 0) throw new Zerlegungsfehler('Klammern unausgeglichen');
-  return { geruest, texte, werte, proto, bereiche };
+  return { geruest, texte, werte, proto, bereiche, zahlen, doppelt };
 }
 
 // Alle Strings eines JSON-Werts (Schlüssel und Werte) einsammeln.
@@ -307,7 +325,25 @@ function analysiereJson(text) {
   const wert = JSON.parse(text);
   const texte = jsonTexte(wert, [], status);
   if (/"__proto__"\s*:/.test(text)) status.proto = true;
-  return { texte, proto: status.proto };
+  // Zahl-Schreibweise und doppelte Schlüssel wie bei JS-Daten (Audit 6, DSEC-01):
+  // JSON.parse liest „12371.0“ als 12371 und behält bei doppelten Schlüsseln den letzten.
+  const lit = leseLiteral(zerlege(text), 0);
+  return { texte, proto: status.proto, zahlen: lit ? lit.zahlen : [], doppelt: lit ? lit.doppelt : [] };
+}
+
+// Alle Angaben „hoechsteMakoFileId: <Zahl>“ einer Datei, über die Token gelesen (Audit 6,
+// DSEC-01; vorher per Regex auf dem Rohtext). null steht für einen Eintrag, dessen Wert
+// keine Zahl ist.
+function makoFileIds(text) {
+  const tokens = zerlege(text), aus = [];
+  for (let k = 0; k < tokens.length; k++) {
+    const t = tokens[k];
+    const name = t.t === 'str' ? dekodiereString(t.v) : t.t === 'id' ? t.v : null;
+    if (name !== 'hoechsteMakoFileId' || !(tokens[k + 1] && tokens[k + 1].t === 'p' && tokens[k + 1].v === ':')) continue;
+    const z = tokens[k + 2];
+    aus.push(z && z.t === 'num' && ZAHL.test(z.v) ? Number(z.v) : null);
+  }
+  return aus;
 }
 
 // Prüft eine Datei: alter und neuer Inhalt. Liefert Liste von Befundtexten.
@@ -343,7 +379,7 @@ function pruefeLock(alt, neu, erlaubt) {
     if (!Number.isInteger(e.fileId) || e.fileId <= maxAlt || e.fileId > maxAlt + 5000)
       befunde.push(`neuer Lock-Eintrag: fileId ${JSON.stringify(e.fileId)} nicht im Bereich ${maxAlt + 1}…${maxAlt + 5000}`);
     else if (erlaubt && !erlaubt.has(e.fileId))
-      befunde.push(`neuer Lock-Eintrag: fileId ${e.fileId} ist keine gemeldete Fehlerkorrektur (befund.json)`);
+      befunde.push(`neuer Lock-Eintrag: fileId ${e.fileId} ist keine gemeldete Fehlerkorrektur`);
     if (erlaubt && typeof e.datei === 'string' && !new RegExp(`_${e.fileId}\\.[a-z]+$`).test(e.datei))
       befunde.push(`neuer Lock-Eintrag: Dateiname ${JSON.stringify(e.datei)} endet nicht auf _${e.fileId}.<Endung>`);
     if (typeof e.ordner !== 'string' || !LOCK_ORDNER.test(e.ordner)) befunde.push(`neuer Lock-Eintrag: Ordner ${JSON.stringify(e.ordner)}`);
@@ -355,6 +391,17 @@ function pruefeLock(alt, neu, erlaubt) {
   return befunde;
 }
 
+// Zahl-Schreibweise und doppelte Schlüssel im Stand NACH dem Patch (Audit 6, DSEC-01/02)
+function zahlUndSchluessel(b) {
+  const aus = [];
+  if (b.zahlen && b.zahlen.length)
+    aus.push(`Zahl in unzulässiger Schreibweise (nur Ganzzahlen ohne führende Null, Komma oder Exponent): ` +
+      b.zahlen.slice(0, 5).map(z => JSON.stringify(z)).join(', '));
+  if (b.doppelt && b.doppelt.length)
+    aus.push(`doppelter Schlüssel in einem Objekt: ${b.doppelt.slice(0, 5).map(z => JSON.stringify(z)).join(', ')}`);
+  return aus;
+}
+
 function pruefeDatei(pfad, alt, neu, erlaubt) {
   const befunde = [];
   if (pfad === 'werkzeuge/quellen.lock.json') {
@@ -364,17 +411,24 @@ function pruefeDatei(pfad, alt, neu, erlaubt) {
   }
   // Höchste übernommene fileId der Startseite: darf nur auf eine gemeldete Korrektur
   // steigen (Audit 4, BSEC-03) — sonst meldete die Seite „Prüfgrundlage aktuell“.
+  // Über die Token gelesen und genau einmal (Audit 6, DSEC-01).
   if (pfad === '_engine/daten/dokumentenstand.js' && erlaubt) {
-    const wert = s => { const m = /hoechsteMakoFileId:\s*(\d+)/.exec(s); return m ? Number(m[1]) : null; };
-    const va = wert(alt), vn = wert(neu);
-    if (vn !== va && !(vn !== null && va !== null && vn > va && erlaubt.has(vn)))
-      befunde.push(`hoechsteMakoFileId ${va} → ${vn}: keine gemeldete Fehlerkorrektur (befund.json)`);
+    let la, ln;
+    try { la = makoFileIds(alt); ln = makoFileIds(neu); } catch (e) { la = ln = []; }
+    if (ln.length !== 1 || ln[0] === null)
+      befunde.push(`hoechsteMakoFileId ${ln.length}-mal bzw. nicht als einfache Zahl angegeben`);
+    else {
+      const va = la.length === 1 ? la[0] : null, vn = ln[0];
+      if (vn !== va && !(va !== null && vn > va && erlaubt.has(vn)))
+        befunde.push(`hoechsteMakoFileId ${va} → ${vn}: keine gemeldete Fehlerkorrektur`);
+    }
   }
   if (pfad.endsWith('.json')) {
     let a, b;
     try { b = analysiereJson(neu); } catch (e) { return [`kein gültiges JSON (${e.message})`]; }
     try { a = analysiereJson(alt); } catch (e) { a = { texte: [] }; }
     if (b.proto) befunde.push('Schlüssel __proto__');
+    befunde.push(...zahlUndSchluessel(b));
     const bekannt = new Set(a.texte);
     b.texte.filter(s => !bekannt.has(s) && gefaehrlich(s)).slice(0, 5)
       .forEach(s => befunde.push(`neuer Text mit HTML-/Skriptmuster: ${JSON.stringify(s).slice(0, 120)}`));
@@ -392,6 +446,7 @@ function pruefeDatei(pfad, alt, neu, erlaubt) {
       `jetzt ${JSON.stringify(b.geruest[k] || '–').slice(0, 60)})`);
   }
   if (b.proto && !a.proto) befunde.push('Schlüssel __proto__ in den Daten');
+  befunde.push(...zahlUndSchluessel(b));
   const bekannt = new Set(a.texte);
   b.texte.filter(s => !bekannt.has(s) && gefaehrlich(s)).slice(0, 5)
     .forEach(s => befunde.push(`neuer Text mit HTML-/Skriptmuster: ${JSON.stringify(s).slice(0, 120)}`));
@@ -450,5 +505,5 @@ function hauptprogramm() {
   process.exit(fehler ? 1 : 0);
 }
 
-module.exports = { zerlege, analysiere, analysiereJson, pruefeDatei, pruefeLock, gefaehrlich, dekodiereString, MUSTER, Zerlegungsfehler };
+module.exports = { zerlege, analysiere, analysiereJson, pruefeDatei, pruefeLock, gefaehrlich, dekodiereString, MUSTER, ZAHL, makoFileIds, Zerlegungsfehler };
 if (require.main === module) hauptprogramm();

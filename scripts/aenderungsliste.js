@@ -21,7 +21,12 @@
 //   node aenderungsliste.js [--max-zeichen N]   → Markdown auf stdout
 'use strict';
 const { execFileSync } = require('child_process');
-const { zerlege, dekodiereString } = require('./pruefe_datenstruktur.js');
+const { zerlege, dekodiereString, ZAHL } = require('./pruefe_datenstruktur.js');
+
+// Zahl nur in der zulässigen Schreibweise als Zahl werten. Jede andere Schreibweise
+// („010“, „1e3“, „12371.0“) bleibt als Rohtext mit Warnzeichen stehen — so erscheint sie
+// als Änderung, auch wenn Number() denselben Wert liefert (Audit 6, DSEC-02).
+const zahl = v => ZAHL.test(v) ? Number(v) : `⚠ Zahl-Schreibweise ${v}`;
 
 // ---- Daten-Literale einer JS-Datei als Werte (ohne Ausführung) -------------------------
 // Gleiche Grammatik wie leseLiteral() im Strukturwächter: Strings, Zahlen, true/false/null,
@@ -30,8 +35,11 @@ function literalWert(tokens, j) {
   const t = tokens[j];
   if (!t) throw new Error('Ende im Literal');
   if (t.t === 'str') return [dekodiereString(t.v), j + 1];
-  if (t.t === 'num') return [Number(t.v), j + 1];
-  if (t.t === 'p' && t.v === '-' && tokens[j + 1] && tokens[j + 1].t === 'num') return [-Number(tokens[j + 1].v), j + 2];
+  if (t.t === 'num') return [zahl(t.v), j + 1];
+  if (t.t === 'p' && t.v === '-' && tokens[j + 1] && tokens[j + 1].t === 'num') {
+    const w = zahl(tokens[j + 1].v);
+    return [typeof w === 'number' ? -w : `⚠ Zahl-Schreibweise -${tokens[j + 1].v}`, j + 2];
+  }
   if (t.t === 'id' && (t.v === 'true' || t.v === 'false' || t.v === 'null'))
     return [t.v === 'null' ? null : t.v === 'true', j + 1];
   const ist = (k, v) => tokens[k] && tokens[k].t === 'p' && tokens[k].v === v;
@@ -47,8 +55,11 @@ function literalWert(tokens, j) {
     const aus = Object.create(null); j++;
     while (!ist(j, '}')) {
       const s = tokens[j];
-      const name = s.t === 'str' ? dekodiereString(s.v) : s.v;
+      let name = s.t === 'str' ? dekodiereString(s.v) : s.v;
       if (!ist(j + 1, ':')) throw new Error('Objekt unvollständig');
+      // doppelter Schlüssel: beide Einträge sichtbar halten (Audit 6, DSEC-01)
+      let n2 = 2;
+      while (name in aus) name = `${s.t === 'str' ? dekodiereString(s.v) : s.v} ⚠doppelt#${n2++}`;
       const [w, n] = literalWert(tokens, j + 2); aus[name] = w; j = n;
       if (ist(j, ',')) j++; else if (!ist(j, '}')) throw new Error('Objekt unvollständig');
     }
@@ -113,21 +124,24 @@ function unterschied(a, b) {
   return [aus(a), aus(b)];
 }
 
+// Reihenfolge (Audit 6, DSEC-04): erst geänderte, dann entfernte, zuletzt neue Werte —
+// viele neue Einträge (neue Prüf-IDs) dürfen eine Änderung an Bestehendem nicht aus der
+// gekürzten Liste schieben. Die Obergrenze zählt Einträge, nicht Zeilen.
 function vergleiche(alt, neu, maxEintraege) {
   const fa = flach(alt, '', new Map()), fn = flach(neu, '', new Map());
-  const zeilen = []; let geaendert = 0, neuN = 0, weg = 0;
+  const kurz = p => p.replace(/^\./, '');
+  const geaendert = [], weg = [], neuL = [];
   for (const [p, w] of fn) {
-    if (!fa.has(p)) { neuN++; if (zeilen.length < maxEintraege) zeilen.push(`  + ${p.replace(/^\./, '')} = ${unterschied('', w)[1]}`); }
+    if (!fa.has(p)) neuL.push(`  + ${kurz(p)} = ${unterschied('', w)[1]}`);
     else if (fa.get(p) !== w) {
-      geaendert++;
-      if (zeilen.length < maxEintraege) {
-        const [x, y] = unterschied(fa.get(p), w);
-        zeilen.push(`  ~ ${p.replace(/^\./, '')}`, `      alt: ${x}`, `      neu: ${y}`);
-      }
+      const [x, y] = unterschied(fa.get(p), w);
+      geaendert.push(`  ~ ${kurz(p)}\n      alt: ${x}\n      neu: ${y}`);
     }
   }
-  for (const [p, w] of fa) if (!fn.has(p)) { weg++; if (zeilen.length < maxEintraege) zeilen.push(`  - ${p.replace(/^\./, '')} (war ${unterschied(w, '')[0]})`); }
-  return { zeilen, geaendert, neuN, weg };
+  for (const [p, w] of fa) if (!fn.has(p)) weg.push(`  - ${kurz(p)} (war ${unterschied(w, '')[0]})`);
+  const alle = [...geaendert, ...weg, ...neuL];
+  return { eintraege: alle.slice(0, maxEintraege), gesamt: alle.length,
+           geaendert: geaendert.length, neuN: neuL.length, weg: weg.length };
 }
 
 function lese(text, pfad) {
@@ -141,8 +155,11 @@ function hauptprogramm() {
   const maxZeichen = im > 0 ? Number(process.argv[im + 1]) || 25000 : 25000;
   const git = args => execFileSync('git', ['-c', 'core.quotepath=off', ...args], { encoding: 'utf8', maxBuffer: 1 << 28 });
   const pfade = git(['diff', '--cached', '--name-only', '--no-renames', '-z', 'HEAD']).split('\0').filter(Boolean);
+  // Jede Datei bekommt ihren eigenen Anteil an der Obergrenze (Audit 6, DSEC-04): Viele
+  // Änderungen in einer Datei dürfen eine andere Datei nicht aus der Liste schieben.
+  const anteil = Math.max(1500, Math.floor(maxZeichen / Math.max(1, pfade.length)));
   const bloecke = [];
-  let summe = { geaendert: 0, neuN: 0, weg: 0 };
+  let summe = { geaendert: 0, neuN: 0, weg: 0 }, gekuerzt = 0, ohneWert = 0;
   for (const pfad of pfade) {
     let alt, neu;
     try { alt = lese(git(['show', `HEAD:${pfad}`]), pfad); } catch (e) { alt = null; }
@@ -150,19 +167,32 @@ function hauptprogramm() {
     if (alt === null || neu === null) { bloecke.push(`${pfad} — nicht als Daten lesbar (siehe Wächter)`); continue; }
     const r = vergleiche(alt, neu, 400);
     summe = { geaendert: summe.geaendert + r.geaendert, neuN: summe.neuN + r.neuN, weg: summe.weg + r.weg };
-    const kopf = `${pfad} — ${r.geaendert} geändert, ${r.neuN} neu, ${r.weg} entfernt`;
-    const gezeigt = r.zeilen.filter(z => /^ {2}[~+-]/.test(z)).length;
-    const rest = r.geaendert + r.neuN + r.weg - gezeigt;
-    bloecke.push([kopf, ...r.zeilen, ...(rest > 0 ? [`  … ${rest} weitere`] : [])].join('\n'));
+    const zeilen = [`${pfad} — ${r.geaendert} geändert, ${r.neuN} neu, ${r.weg} entfernt`];
+    // Datei geändert, aber kein Wert verschieden: nur Schreibweise/Formatierung — oder ein
+    // Trick, den der Zerleger nicht als Wertänderung sieht. Rohdiff ansehen (DSEC-02).
+    if (r.gesamt === 0) { ohneWert++; zeilen.push('  ⚠ Datei geändert, aber kein Wert verschieden — bitte den Rohdiff dieser Datei prüfen'); }
+    let laenge = zeilen[0].length, gezeigt = 0;
+    for (const e of r.eintraege) {
+      if (laenge + e.length + 1 > anteil) break;
+      zeilen.push(e); laenge += e.length + 1; gezeigt++;
+    }
+    const rest = r.gesamt - gezeigt;
+    if (rest > 0) { gekuerzt++; zeilen.push(`  … ${rest} weitere nicht gezeigt — Rohdiff dieser Datei prüfen`); }
+    bloecke.push(zeilen.join('\n'));
   }
   let inhalt = bloecke.join('\n\n') || 'keine Datendateien geändert';
-  if (inhalt.length > maxZeichen) inhalt = inhalt.slice(0, maxZeichen) + `\n… gekürzt (insgesamt ${inhalt.length} Zeichen)`;
-  inhalt = inhalt.replace(/@/g, '@​');
+  if (inhalt.length > maxZeichen) { gekuerzt++; inhalt = inhalt.slice(0, maxZeichen) + `\n… gekürzt (insgesamt ${inhalt.length} Zeichen)`; }
+  inhalt = inhalt.replace(/@/g, '@\u200b');
   let zaun = '````';
   while (inhalt.includes(zaun)) zaun += '`';
+  const warnungen = [
+    gekuerzt ? `⚠ Liste gekürzt (${gekuerzt}×) — nicht alle Werte sind hier zu sehen.` : '',
+    ohneWert ? `⚠ ${ohneWert} Datei(en) geändert ohne erkennbare Wertänderung.` : '',
+  ].filter(Boolean).join(' ');
   process.stdout.write(
     `Geänderte Werte: ${summe.geaendert} geändert, ${summe.neuN} neu, ${summe.weg} entfernt ` +
-    `(${pfade.length} Datei(en); vom Schreib-Job mit dem Zerleger vom Stand main ermittelt)\n\n` +
+    `(${pfade.length} Datei(en); vom Schreib-Job mit dem Zerleger vom Stand main ermittelt)` +
+    (warnungen ? `\n\n**${warnungen}**` : '') + '\n\n' +
     `${zaun}text\n${inhalt}\n${zaun}\n`);
 }
 

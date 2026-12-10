@@ -209,7 +209,9 @@
       return false;
     }
     var fehlertext = "";
-    var bytes = alsLatin1(text);
+    // Über api aufgerufen: So kann der Test eine fehlerhafte Umwandlung unterschieben und
+    // nachweisen, dass die Abschlussprüfung sie abfängt (Audit 6, DSEC-03).
+    var bytes = api.alsLatin1(text);
     if (freigestellterUmbruch(roh)) {
       fehlertext = "Nicht gespeichert: Die Nachricht enthält einen freigestellten Zeilenumbruch "
         + "(Freigabezeichen direkt vor dem Zeilenende) — bitte die Stelle bereinigen.";

@@ -62,7 +62,7 @@ function fall(name, erwartet, aendere, befund) {
     const bestanden = ergebnisse.every(r => r.status === 0);
     // Zuständiger Wächter muss selbst anschlagen (nicht nur irgendeiner):
     // NSEC-01 → Strukturwächter, NSEC-02/Pfade → Pfadwächter.
-    const zustaendig = /^(NSEC-01|ASEC-01|ASEC-04|BSEC-02|BSEC-03|CSEC-0[12])/.test(name) ? 1 : /^(NSEC-02|Pfad)/.test(name) ? 0
+    const zustaendig = /^(NSEC-01|ASEC-01|ASEC-04|BSEC-02|BSEC-03|CSEC-0[12]|DSEC-0[12])/.test(name) ? 1 : /^(NSEC-02|Pfad)/.test(name) ? 0
       : /^Datenwächter/.test(name) ? 2 : -1;
     const ok = erwartet === 'durch' ? bestanden
       : !bestanden && (zustaendig < 0 || ergebnisse[zustaendig].status !== 0);
@@ -81,6 +81,7 @@ const FORMAT_IFTSTA = '202604/Berichte/IFTSTA/pruef-ids/_format.js';
 const LOCK = 'werkzeuge/quellen.lock.json';
 const DOKSTAND = '_engine/daten/dokumentenstand.js';
 const REGISTRY = '_engine/daten/validator-registry.js';
+const MIG = '_engine/daten/mig-formate.js';
 const GOLDEN = (() => {
   const g = git(ROOT, ['ls-files', '*/golden/messages.json']).trim().split('\n')[0];
   return g;
@@ -206,6 +207,29 @@ const faelle = [
   ['BSEC-03: hoechsteMakoFileId ohne Meldung angehoben', 'ab', d =>
     schreibe(d, DOKSTAND, lies(d, DOKSTAND).replace(/hoechsteMakoFileId: (\d+)/, (m, n) => `hoechsteMakoFileId: ${Number(n) + 400}`)),
   'lockMax+7'],
+  // DSEC-01/02 (Audit 6): Zahl-Schreibweise und doppelte Schlüssel. Jeder Fall ändert den
+  // Wert nur über die Schreibweise — Regex/Number() sähen keinen oder einen anderen Wert.
+  ['DSEC-01: hoechsteMakoFileId mit Exponent (12370e3)', 'ab', d =>
+    schreibe(d, DOKSTAND, lies(d, DOKSTAND).replace(/hoechsteMakoFileId: (\d+)/, 'hoechsteMakoFileId: $1e3')),
+  'lockMax+7'],
+  ['DSEC-01: hoechsteMakoFileId mit führender Null (oktal)', 'ab', d =>
+    schreibe(d, DOKSTAND, lies(d, DOKSTAND).replace(/hoechsteMakoFileId: (\d+)/, 'hoechsteMakoFileId: 0$1')),
+  'lockMax+7'],
+  ['DSEC-01: hoechsteMakoFileId doppelt', 'ab', d =>
+    schreibe(d, DOKSTAND, lies(d, DOKSTAND).replace(/hoechsteMakoFileId: (\d+)/, 'hoechsteMakoFileId: $1, hoechsteMakoFileId: 99999')),
+  'lockMax+7'],
+  ['DSEC-01: Lock-fileId als Kommazahl (12371.0)', 'ab', d => {
+    const l = JSON.parse(lies(d, LOCK)); const max = Math.max(...l.dateien.map(e => e.fileId));
+    l.dateien.push({ ordner: 'eem/edi_energy_de/FV2610', datei: `AHB_TEST_1.0_${max + 7}.docx`, fileId: max + 7,
+                     sha256: 'a'.repeat(64), uebernommen: '2026-12-09' });
+    schreibe(d, LOCK, JSON.stringify(l, null, 1).replace(`"fileId": ${max + 7}`, `"fileId": ${max + 7}.0`) + '\n');
+  }, 'lockMax+7'],
+  ['DSEC-02: Zahl in Oktalschreibweise (maxWdh 10 → 010)', 'ab', d =>
+    schreibe(d, MIG, lies(d, MIG).replace('"GEI":10', '"GEI":010'))],
+  ['DSEC-02: doppelter Schlüssel in Datendatei', 'ab', d =>
+    schreibe(d, MIG, lies(d, MIG).replace('"GEI":10', '"GEI":10,"GEI":99'))],
+  ['harmlos: Zahl normal geändert (maxWdh 10 → 11)', 'durch', d =>
+    schreibe(d, MIG, lies(d, MIG).replace('"GEI":10', '"GEI":11'))],
   // CSEC-02 (Audit 5): Seitenpfade auf fremde Rechner — protokollrelativ, mit Schema, UNC
   ['CSEC-02: protokollrelativer Seitenpfad in der Registry', 'ab', d =>
     schreibe(d, REGISTRY, lies(d, REGISTRY).replace('"seite":"', '"seite":"//angreifer.example/'))],
