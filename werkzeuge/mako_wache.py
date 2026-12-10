@@ -243,7 +243,10 @@ def hole(url: str, versuche: int = 3) -> bytes:
 
 def plattform() -> dict[int, Dokument]:
     daten = json.loads(hole(f"{BASIS}/documents"))["data"]
-    return {d["fileId"]: Dokument.aus_api(d) for d in daten if d.get("fileId") and d.get("fileType")}
+    # fileId nur als echte Ganzzahl (Audit 5, CSEC-08): Text bräche später ab, eine
+    # Kommazahl liefe bis in Lock und Job-Ausgaben.
+    return {d["fileId"]: Dokument.aus_api(d) for d in daten
+            if type(d.get("fileId")) is int and 0 < d["fileId"] < 10**9 and d.get("fileType")}
 
 
 # --------------------------------------------------------------------------- Lock
@@ -455,9 +458,13 @@ def cmd_pruefen(_: argparse.Namespace) -> int:
     (AUSGABE / "befund.md").write_text(bericht_md(befund), encoding="utf-8")
     print(bericht_md(befund))
     ids = [e["fileId"] for e in befund["korrekturen"] + befund["formatwechsel"]]
+    # korrekturen: gemeldete fileIds für den Strukturwächter im Job „vorschlagen“. Als
+    # Job-Ausgabe, nicht als Artefakt: Artefakte kann jeder Job desselben Laufs ersetzen,
+    # auch „aufbereiten“, der die fremden Dokumente verarbeitet (Audit 5, CSEC-01).
     github_output(korrektur=str(bool(befund["korrekturen"])).lower(),
                   formatwechsel=str(bool(befund["formatwechsel"])).lower(),
-                  kennung=str(max(ids)) if ids else "")
+                  kennung=str(max(ids)) if ids else "",
+                  korrekturen=",".join(str(e["fileId"]) for e in befund["korrekturen"]))
     if befund["formatwechsel"]:
         return EXIT_FORMATWECHSEL
     return EXIT_KORREKTUR if befund["korrekturen"] else EXIT_NICHTS
@@ -811,6 +818,19 @@ def selbsttest() -> int:
             fehler += 1
         except ValueError:
             pass
+    # fileId der Plattform nur als Ganzzahl (Audit 5, CSEC-08)
+    global hole
+    echt_hole = hole
+    try:
+        roh = [{"fileId": f, "fileType": "docx", "isFree": True, "title": "AHB UTILMD", "validFrom": "2026-10-01"}
+               for f in (12370, "12371", 12372.5, True, -3, 10**10)]
+        hole = lambda url, versuche=3: json.dumps({"data": roh}).encode()  # noqa: E731
+        ids = sorted(plattform())
+        if ids != [12370]:
+            print(f"FEHLER: Plattform-fileIds nicht auf Ganzzahlen begrenzt: {ids}")
+            fehler += 1
+    finally:
+        hole = echt_hole
     print("Selbsttest", "bestanden" if not fehler else f"mit {fehler} Fehler(n)")
     return 1 if fehler else 0
 

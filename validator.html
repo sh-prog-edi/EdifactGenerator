@@ -193,9 +193,12 @@ const $ = id => document.getElementById(id);
 // in die Seite einschleusen — Validator und Umbau prüfen bewusst auch nicht
 // vertrauenswürdige, von Marktpartnern erhaltene Dateien.
 // Seitenpfade aus der Registry nur in der erwarteten Form in Links übernehmen
-// (Sicherheitsaudit 3, ASEC-02): relativer Pfad auf eine .html-Seite.
+// (Sicherheitsaudit 3, ASEC-02): relativer Pfad auf eine .html-Seite. Kein führender
+// Schrägstrich und kein „//“ (Audit 5, CSEC-02): „//host/x.html“ wäre eine
+// protokollrelative Adresse auf einen fremden Rechner (unter file:// ein Netzwerkpfad).
 function sichereSeite(s){
-  return typeof s === 'string' && /^[A-Za-z0-9_\/.\-]+\.html(\?stand=\d{6})?$/.test(s) && !/(^|\/)\.\.(\/|$)/.test(s) ? s : '#';
+  return typeof s === 'string' && /^[A-Za-z0-9_][A-Za-z0-9_\/.\-]*\.html(\?stand=\d{6})?$/.test(s)
+    && !/\/\//.test(s) && !/(^|\/)\.\.(\/|$)/.test(s) ? s : '#';
 }
 function esc(s){
   return String(s == null ? '' : s)

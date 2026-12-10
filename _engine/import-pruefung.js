@@ -54,7 +54,9 @@
   // Registry-Einträge steuern, welches Skript geladen wird (Audit 4, BSEC-02)
   const REGISTRY_PFAD = /^20\d{4}\/[A-Za-z]+(\/[A-Za-z]+){1,2}\/pruef-ids\/_[a-z-]+\.js$/;
   const REGISTRY_VAR = /^[A-Za-z][A-Za-z0-9]{0,40}$/;
-  const SEITE = /^[A-Za-z0-9_\/.\-]+\.html(\?stand=\d{6})?$/;
+  // Seitenpfad: relativ, ohne führenden Schrägstrich, ohne „//“ und „..“ (Audit 5, CSEC-02)
+  const SEITE = /^[A-Za-z0-9_][A-Za-z0-9_\/.\-]*\.html(\?stand=\d{6})?$/;
+  const sichereSeite = s => SEITE.test(String(s)) && !/\/\//.test(s) && !/(^|\/)\.\.(\/|$)/.test(s);
   async function ladeMeta(eintrag) {
     if (!REGISTRY_PFAD.test(String(eintrag.metaPfad)) || !REGISTRY_VAR.test(String(eintrag.metaVar)))
       throw new Error("Registry-Eintrag ungültig: " + String(eintrag.metaPfad).slice(0, 80));
@@ -153,7 +155,7 @@
       kopf += `<div class="hint">Die Nachricht gehört nicht zu dieser Maske `
         + `(${esc((typeof formatConfig !== "undefined" && formatConfig.unhKennung) || "")}) — `
         + `geprüft wurde trotzdem gegen ihr eigenes AHB. `
-        + (SEITE.test(String(fremd.seite)) && !/(^|\/)\.\.(\/|$)/.test(fremd.seite)
+        + (sichereSeite(fremd.seite)
           ? `<a href="${esc(wurzel() + fremd.seite)}" target="_blank" rel="noopener">zuständige Maske öffnen</a>` : "")
         + `</div>`;
     if (ladefehler)

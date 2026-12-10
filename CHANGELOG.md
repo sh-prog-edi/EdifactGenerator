@@ -4,6 +4,17 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **10.12.2026** – **Fünftes Sicherheitsaudit: CSEC-01 bis -03.** Seitenpfade aus den
+  Datendateien dürfen nicht mit „/“ beginnen und kein „//“ enthalten (Validator,
+  Importprüfung, Folgenachrichten); die Wächter der Formatwache lehnen `//` und `\\` in
+  Datentexten ab (CSEC-02). „Speichern“ zerlegt wie der Validator, liest Freigabe- und
+  Trennzeichen aus der UNA und speichert nur, wenn die Datei denselben Segmentaufbau hat wie
+  die Nachricht; ein freigestellter Zeilenumbruch wird abgewiesen (CSEC-03). Formatwache:
+  gemeldete Fehlerkorrekturen als Job-Ausgabe `korrekturen`, Strukturwächter mit
+  `--korrekturen` (CSEC-01; Workflow-Vorlage vom Inhaber einzuspielen); `fileId` der
+  Plattform nur als Ganzzahl (CSEC-08). Tests in `test_sicherheit_seiten.js`,
+  `test_formatwache_waechter.js`, `test_edifact_injektion.js`, `mako_wache.py --selbsttest`.
+
 - **09.12.2026** – **Einbettschutz, Abschluss Audit 4.** Alle 24 Seiten bleiben in einem
   fremden Rahmen (iframe) unsichtbar und öffnen sich als Hauptfenster (BSEC-07, Schutz gegen
   Clickjacking; Test in `test_sicherheit_seiten.js`). `docs/SICHERHEIT.md`: Pages-Quelle,

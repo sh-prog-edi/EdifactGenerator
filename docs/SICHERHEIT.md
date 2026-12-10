@@ -1,6 +1,6 @@
 # Sicherheit
 
-Stand: 08.12.2026 · Grundlage: unabhängiges Sicherheitsaudit vom 07.12.2026
+Stand: 10.12.2026 · Grundlage: unabhängiges Sicherheitsaudit vom 07.12.2026
 ([Bericht](SICHERHEITSAUDIT_20261207.md), Stand des Codes `248e039`) und Nachaudit vom
 08.12.2026 (Stand `0d1bee2`) sowie drittes Audit vom 08.12.2026 (Stand `5027758`). Die Berichte
 der Nachaudits werden nach Abschluss aller Befunde veröffentlicht.
@@ -93,6 +93,24 @@ Durchläufe ohne Ausführung; Strukturwächter deckungsgleich mit einem echten J
 | BSEC-09 | Supply-Chain-Härtung | weitgehend behoben (**Workflow: Steffen**) | `pip --only-binary :all:` (alle 23 Pakete als Wheel), `apt-get update` und poppler-Version im Log, Dependabot-Wartezeit 7 Tage, Release mit `.sha256`-Anhang. Offen: PDF-Lesen im Container mit festem Image, Playwright-Browser ungepinnt (Job ohne Schreibrecht) |
 | BSEC-10 | Klarname/Gmail in alten Commits | bekannt (noreply ab 09.12.2026) | |
 | BSEC-11 | Testlücken | behoben | Gegenproben-Lücken G02 (Importprüfung), G04 (`sichereSeite`), G09 (`javascript:`), G15 (PDF-ID) haben Tests; Temp-Datei im Abgleich-Test per `mkdtemp` |
+
+## Fünftes Audit (10.12.2026, Stand `e466166`)
+
+Gesamtbewertung: **niedrig**, kein kritischer, hoher oder mittlerer Befund. Neu geprüft:
+Firefox (Sicherheitstests grün), Einbettschutz in vier Rahmenvarianten (bleibt verborgen),
+Element-/Komponentenverschiebung über alle Prüf-IDs (308 Nachrichten, kein unmaskierter
+Wert), Action-Pins, `pip-audit`, `npm audit` (ohne Befund).
+
+| Kennung | Befund | Stand | Umsetzung / Test |
+|---|---|---|---|
+| CSEC-01 | Gemeldete Fehlerkorrekturen kamen als Artefakt in den Schreib-Job; Artefakte eines Laufs kann jeder seiner Jobs ersetzen | behoben (**Workflow: Steffen**) | `mako_wache.py pruefen` gibt `korrekturen` als Job-Ausgabe aus; Strukturwächter `--korrekturen` (Format geprüft); `--befund` nur noch für ältere Workflow-Fassungen; Test `test_formatwache_waechter.js` |
+| CSEC-02 | Seitenpfade wie `//host/x.html` galten als relativ | behoben | Seitenprüfung in Validator, Importprüfung, Folgenachrichten ohne führenden Schrägstrich und ohne `//`; Wächter lehnen `//` und `\\` in Datentexten ab; Tests `test_sicherheit_seiten.js`, `test_formatwache_waechter.js` |
+| CSEC-03 | „Speichern“ konnte die Segmentstruktur ändern (freigestellter Zeilenumbruch, UNA mit eigenen Servicezeichen) | behoben | Zerlegung wie im Validator, Servicezeichen aus der UNA, Abschlussprüfung „gleicher Aufbau“ vor dem Speichern; Test `test_edifact_injektion.js` |
+| CSEC-04 | Einzeilige Datendateien erschweren das Review von Formatwache-Vorschlägen | offen | geplant: Änderungsliste der Werte in der PR-Beschreibung |
+| CSEC-05 | Direkter Push auf `main` (Admin-Bypass) vor der Smoke-Prüfung | offen (Prozess, Inhaber) | Änderungen über Zweig und Pull Request einspielen |
+| CSEC-06 | Pfadableitung der Folgenachrichten/Importprüfung hängt am Ordnernamen | offen | |
+| CSEC-07 | `github_status.ps1`: eine Ausgabe ohne Steuerzeichenfilter | offen | |
+| CSEC-08 | Hygiene: Typprüfung `fileId`, Job `fehler` nur auf `main`, weitere Workflow-Punkte | teilweise (**Workflow: Steffen**) | `fileId` der Plattform nur als Ganzzahl (`--selbsttest`); `fehler` nur auf `main` |
 
 ## Hinweise
 

@@ -196,9 +196,18 @@ catch (e) {   // ohne Git (ausgepacktes ZIP): Seiten selbst suchen
     ok(r.gut && r.boese && r.variable, `${rel}: Registry-Pfade und -Variablen nur aus der Positivliste`);
   }
   await page.goto(url('validator.html'));
-  ok(await page.evaluate(() => ['java\tscript:alert(1)', 'javascript:alert(1)', '../../x.html', 'https://x/y.html']
+  ok(await page.evaluate(() => ['java\tscript:alert(1)', 'javascript:alert(1)', '../../x.html', 'https://x/y.html',
+      // Audit 5, CSEC-02: protokollrelativ, absolut, UNC, „//“ mittendrin
+      '//x/y.html', '//x/y.html?stand=202604', '/x.html', '\\\\x\\y.html', 'a//b.html']
       .every(s => sichereSeite(s) === '#') && sichereSeite('Rechnungsstellung/REMADV/index.html?stand=202604') !== '#'),
     'validator.html: sichereSeite() lässt nur relative .html-Pfade zu');
+  // Importprüfung und Folgenachrichten prüfen Seitenpfade ebenso (Audit 5, CSEC-02):
+  // ohne führenden Schrägstrich und ohne „//“
+  for (const datei of ['_engine/import-pruefung.js', '_engine/folgenachrichten.js']) {
+    const q = fs.readFileSync(path.join(ROOT, datei), 'utf8');
+    ok(/\^\[A-Za-z0-9_\]\[A-Za-z0-9_\\\/\.\\-\]\*\\\.html/.test(q) && /!\/\\\/\\\/\/\.test\(/.test(q),
+      `${datei}: Seitenpfad ohne führenden Schrägstrich und ohne „//“`);
+  }
   {
     const quelle = fs.readFileSync(path.join(ROOT, 'validator.html'), 'utf8');
     const ohne = quelle.split('\n').filter(z => /href/.test(z) && /\.seite\b/.test(z) && !/sichereSeite\(/.test(z));
