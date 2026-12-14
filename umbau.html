@@ -478,7 +478,7 @@ function felderInDieAusgabe(){
       umfang += ' Hinweis: Summen-/Kontrollsegmente (MOA/CNT) werden nicht neu berechnet — bei Teilauswahl prüfen.';
   }
   $('ausgabeUmfang').textContent = umfang;
-  $('umbauOut').value = EdiUmbau.serialisiere(ausgabe);
+  $('umbauOut').value = EdiUmbau.serialisiere(ausgabe, segmente.dezimal);
   $('panelAusgabe').style.display = '';
 }
 </script>

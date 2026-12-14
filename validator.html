@@ -296,11 +296,11 @@ function baueEinheiten(text){
       ? `Nachricht ${idx + 1}/${nachr.length}` + (n.bgm ? ` · ${n.bgm}` : '') : 'Nachricht';
     if (pruefis.length >= 2){
       vg.forEach(v => liste.push({
-        text: EdiUmbau.serialisiere(EdiUmbau.filterVorgaenge(mini, [v], null)),
+        text: EdiUmbau.serialisiere(EdiUmbau.filterVorgaenge(mini, [v], null), segmente.dezimal),
         label: `${basis} · Vorgang ${v.nr}${v.pruefi ? ' (Prüf-ID ' + v.pruefi + ')' : ''}`,
       }));
     } else {
-      liste.push({ text: EdiUmbau.serialisiere(mini), label: basis });
+      liste.push({ text: EdiUmbau.serialisiere(mini, segmente.dezimal), label: basis });
     }
   });
   return liste;

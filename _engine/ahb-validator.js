@@ -155,7 +155,10 @@
     AJT: { "4465": [0, 0], "1082": [1, 0] },
     CUX: { "6347": [0, 0], "6345": [0, 1], "6343": [0, 2] },
     GIN: { "7405": [0, 0], "7402": [1, 0] },
-    PRI: { "5125": [0, 0], "5118": [0, 1], "5387": [0, 3], "5284": [1, 0], "6411": [2, 0] },
+    // C509 ist EINE Gruppe: 5125:5118:5375:5387:5284:6411 (MIG QUOTES 1.3c, INVOIC 2.8e;
+    // Marktnachrichten „PRI+CAL::::1:H87“, „PRI+CAL:12.5::::DAY“). Bis 14.12.2026 standen
+    // 5284/6411 auf eigenen Elementen — „DE6411 fehlt“ war ein Fehlalarm.
+    PRI: { "5125": [0, 0], "5118": [0, 1], "5375": [0, 2], "5387": [0, 3], "5284": [0, 4], "6411": [0, 5] },
     RNG: { "6167": [0, 0], "6411": [1, 0], "6162": [1, 1], "6152": [1, 2] },
     ALC: { "5463": [0, 0], "1230": [1, 0], "5189": [1, 1] },
     CNI: { "1490": [0, 0] },
@@ -212,16 +215,22 @@
     return hatMuss ? (hartesMuss ? "hart" : "bedingt") : null;
   }
 
-  function formatOk(fmt, v) {
+  // dez: Dezimalzeichen der Nachricht — laut Allgemeinen Festlegungen (6.1d, Kap. 2.18)
+  // „immer das dafür im UNA-Segment definierte Zeichen“, ohne UNA der Standard „.“
+  // (Kap. 5). Abgleich mit Marktnachrichten 14.12.2026: MSCONS mit „UNA:+,? '“ und
+  // Mengen wie „1100,574“ sind korrekt.
+  function formatOk(fmt, v, dez) {
     // "an..35", "an3", "n..17", "n1", "a3"
+    dez = dez || ".";
     const m = /^(an|a|n)(\.\.)?(\d+)$/.exec(fmt || "");
     if (!m) return { ok: true };
     const [, art, offen, lenS] = m;
     const max = Number(lenS);
     if (offen ? v.length > max : v.length !== max)
       return { ok: false, grund: `Länge ${v.length}, erlaubt ${offen ? "max. " : "genau "}${max} (${fmt})` };
-    if (art === "n" && !/^-?\d+(\.\d+)?$/.test(v))
-      return { ok: false, grund: `kein numerischer Wert im Format ${fmt} (Dezimaltrennzeichen ist der Punkt)` };
+    const zahl = new RegExp("^-?\\d+(" + dez.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\d+)?$");
+    if (art === "n" && !zahl.test(v))
+      return { ok: false, grund: `kein numerischer Wert im Format ${fmt} (Dezimalzeichen „${dez}“)` };
     if (art === "a" && /\d/.test(v))
       return { ok: false, grund: `nur Buchstaben erlaubt (${fmt})` };
     return { ok: true };
@@ -391,7 +400,7 @@
   //   C = Codelisten                             Z = Zeitangaben (DTM)
   const BEFUND_KATALOG = [
     ["R01", /^Unvollständiges Segment am Ende/,                "Segment ohne Endezeichen"],
-    ["R02", /^UNA weicht vom Standard/,                        "UNA abweichend"],
+    ["R02", /^UNA weicht vom Standard/,                        "UNA abweichend"],   // seit 14.12.2026 nicht mehr gemeldet (AF Kap. 2.18/5)
     ["R03", /^UNB DE0001\/0002/,                               "Syntaxkennung/-version"],
     ["R04", /^MP-ID .*13-stellig/,                             "MP-ID nicht 13-stellig"],
     ["R05", /^MP-ID .*Prüfziffer/,                             "MP-ID Prüfziffer falsch"],
@@ -504,8 +513,9 @@
     // Codevergabestelle im UNB (500 BDEW → Strom, 502 DVGW → Gas); ersatzweise
     // NAD+MR DE3055 (293 → Strom, 332 → Gas). Sonst unbekannt.
     let sparteEmpfaenger = null;
-    if (parsed.una && af && parsed.una !== af.zeichensatz.una)
-      global_.hinweise.push(`UNA weicht vom Standard "${af.zeichensatz.una}" ab: "${parsed.una}"`);
+    // Eine UNA mit anderen Trennzeichen ist zulässig (AF 6.1d, Kap. 5: „um den Empfänger
+    // … darüber zu unterrichten, dass andere Trennzeichen als die Standardtrennzeichen
+    // benutzt werden“; Kap. 2.18) — kein Befund mehr (bis 14.12.2026 Hinweis EG-R02).
     if (iUNB >= 0) {
       const unb = segs[iUNB];
       const syntax = wert(unb, 0, 0), sver = wert(unb, 0, 1);
@@ -672,12 +682,14 @@
         // gilt je Segment, nicht je Kategorie — deshalb greift die Formatprüfung nur,
         // wo das Feld überhaupt vorgesehen ist.
         if (seg.tag === "STS" && de === "9012" && ["E01", "Z35"].indexOf(deWert(seg, "9015")) < 0) continue;
-        const chk = formatOk(eintrag.fmt, v);
+        const chk = formatOk(eintrag.fmt, v, (parsed.servicezeichen || {}).dez);
         if (!chk.ok) F(i, `DE${de} "${v}": ${chk.grund}.`);
       }
     }
 
-    function pruefeCodelisten(i, seg) {
+    // inst: die zugeordnete AHB-Instanz (falls bekannt) — Regeln, die nur gelten, wo das
+    // AHB das Datenelement überhaupt führt, fragen sie ab.
+    function pruefeCodelisten(i, seg, inst) {
       const land = seg.tag === "NAD" ? deWert(seg, "3207") : "";
       if (land && cl.laendercodes && !(land in cl.laendercodes.codes))
         F(i, `NAD DE3207 "${land}": kein Code der Codeliste europäischer Ländercodes.`);
@@ -690,7 +702,11 @@
         // Ein Segment wie "PIA+5+:SRW" (Komponente 1 leer, Komponente 2 belegt)
         // ist deshalb unvollständig, auch wenn keine der übrigen, wertabhängigen
         // Prüfungen unten greift (die laufen nur, wenn v belegt ist).
-        if (!v && liste)
+        // Nur, wenn das AHB der Prüf-ID DE7140 an dieser Stelle führt (Abgleich mit
+        // Marktnachrichten 14.12.2026: UTILMD 55073 „PIA+Z01+:Z04“ — dort sieht das AHB
+        // nur DE4347 und DE7143 vor; die Meldung war ein Fehlalarm).
+        const ahbOhne7140 = inst && Array.isArray(inst.des) && !inst.des.some(d => d.de === "7140");
+        if (!v && liste && !ahbOhne7140)
           F(i, `DE7140 fehlt, obwohl DE7143 "${liste}"${liste === "SRW" ? " (OBIS-Kennzahl)" : ""} `
             + `eine Kennzahlart angibt — die Kennzahl/Artikelnummer selbst (C212) ist Bestandteil `
             + `derselben Gruppe und muss mit angegeben werden.`);
@@ -1142,7 +1158,7 @@
           if (q === "MR" && mpEmp && id && id !== mpEmp) F(i, `NAD+MR "${id}" ≠ UNB-Empfänger "${mpEmp}" (Allg. Festlegungen Kap. 2.13).`);
         }
         pruefeMig(i, seg);
-        pruefeCodelisten(i, seg);
+        pruefeCodelisten(i, seg, inst);
         if (seg.tag === "STS") pruefeSts(i, seg);
         pruefeEbd(i, seg, inst);
       }

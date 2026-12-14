@@ -92,11 +92,15 @@ def sammle(json_dir):
                     if not eintrag["expr"]:
                         eintrag["expr"] = expr
         if cur: instanzen.append(cur)
-        # LOC ohne DE3225: synthetisches ID-Feld ergänzen (eine Lokationsangabe ohne
-        # Objekt-ID ist nicht generierbar; einzelne AHB-Spalten lassen die Zeile weg)
+        # LOC ohne DE3225: ID-Feld als Eingabemöglichkeit ergänzen, aber OHNE Pflicht
+        # und als ergänzt markiert. Manche AHB sehen die Lokationsangabe wirklich ohne
+        # Objekt-ID vor (MSCONS 13006 „Messwert Storno“: nur LOC+172, AHB 3.2 vom 01.10.
+        # und 19.11.2026; Abgleich mit Marktnachrichten 14.12.2026). Als Pflicht („X“)
+        # verlangte der Generator eine ID und der Validator meldete sie als fehlend.
         for i in instanzen:
             if i["seg"] == "LOC" and not any(e["de"] == "3225" for e in i["des"]):
-                i["des"].append({"de": "3225", "name": "Objekt-ID (Bezeichnung)", "expr": "X", "codes": []})
+                i["des"].append({"de": "3225", "name": "Objekt-ID (Bezeichnung)", "expr": "",
+                                 "codes": [], "ergaenzt": True})
         for i in instanzen:
             if i["seg"] == "PRI" and not any(e["de"] == "5118" for e in i["des"]):
                 i["des"].append({"de": "5118", "name": "Preis, Betrag", "expr": "X", "codes": []})
