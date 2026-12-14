@@ -12,7 +12,7 @@ Maschinell erzeugt aus `BEFUND_KATALOG` in `_engine/ahb-validator.js`
 | Kennung | Befundart |
 |---|---|
 | `EG-R01` | Segment ohne Endezeichen |
-| `EG-R02` | UNA abweichend |
+| `EG-R02` | UNA abweichend — seit 14.12.2026 nicht mehr gemeldet: andere Trennzeichen per UNA sind zulässig (AF Kap. 2.18 und 5) |
 | `EG-R03` | Syntaxkennung/-version |
 | `EG-R04` | MP-ID nicht 13-stellig |
 | `EG-R05` | MP-ID Prüfziffer falsch |

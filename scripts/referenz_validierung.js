@@ -130,11 +130,11 @@ function einheiten(text) {
         if (pruefis.length >= 2) {
             // UTILMD mit mehreren Vorgängen unterschiedlicher Prüf-ID: je Vorgang isolieren.
             vg.forEach(v => liste.push({
-                text: EdiUmbau.serialisiere(EdiUmbau.filterVorgaenge(mini, [v], null)),
+                text: EdiUmbau.serialisiere(EdiUmbau.filterVorgaenge(mini, [v], null), segmente.dezimal),
                 herkunft: `${mehrfach ? mehrfach.slice(0, -1) + ', ' : ' ['}Vorgang ${v.nr}${v.pruefi ? ' PID ' + v.pruefi : ''}]`,
             }));
         } else {
-            liste.push({ text: EdiUmbau.serialisiere(mini), herkunft: mehrfach });
+            liste.push({ text: EdiUmbau.serialisiere(mini, segmente.dezimal), herkunft: mehrfach });
         }
     });
     return liste;

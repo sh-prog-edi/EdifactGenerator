@@ -10,8 +10,9 @@ const afRegeln = {
   zeichensatz: {
     // Kap. 4 (DE0001): Zeichensatz C (UNOC), UNB DE0001 = "UNOC:3"
     syntaxKennung: "UNOC", syntaxVersion: "3",
-    // UNA-Servicezeichen der EDI@Energy-Nachrichten; Dezimaltrennzeichen ist
-    // immer der Punkt (Kap. "Trennzeichen/Dezimalzeichen")
+    // Standard-Servicezeichen (Kap. 5, gelten ohne UNA-Segment). Eine UNA darf andere
+    // Trennzeichen festlegen; dann gelten deren Zeichen, auch das Dezimalzeichen
+    // („immer das dafür im UNA-Segment definierte Zeichen“, Kap. 2.18).
     una: "UNA:+.? '",
     trennzeichen: { komponente: ":", element: "+", dezimal: ".", release: "?", segment: "'" }
   },

@@ -321,7 +321,7 @@ function zerlegeNachrichten(text){
     const mini = [unb].concat(segmente.slice(n.von, n.bis),
       [{ tag: 'UNZ', elemente: [['1'], [interchangeRef]] }]);
     return {
-      text: EdiUmbau.serialisiere(mini),
+      text: EdiUmbau.serialisiere(mini, segmente.dezimal),
       label: nachr.length > 1 ? `Nachricht ${idx + 1}/${nachr.length}` + (n.bgm ? ` · Dokument ${n.bgm}` : '') : 'Nachricht',
       ref: n.ref || '',
       bgm: n.bgm || '',

@@ -1230,7 +1230,15 @@
       case "LOC": {
         const q = g("3227"), id = g("3225");
         if (!q) return;
-        if (!id) { if (pflicht) errors.push(`LOC+${q}: Objekt-ID (DE3225) angeben.`); return; }
+        if (!id) {
+          // Ohne Objekt-ID nur, wo das AHB keine verlangt: DE3225 fehlt in der Instanz
+          // oder ist nur ergänzt (Formular-Meta „ergaenzt“, z. B. MSCONS 13006 „LOC+172“).
+          const de3225 = ((inst && inst.des) || []).find(d => d.de === "3225");
+          const idPflicht = de3225 && !de3225.ergaenzt && /^[XxM]\b/.test(String(de3225.expr || "").trim());
+          if (idPflicht) { if (pflicht) errors.push(`LOC+${q}: Objekt-ID (DE3225) angeben.`); return; }
+          if (pflicht) { out.push(`LOC+${edi(q)}'`); }
+          return;
+        }
         out.push(`LOC+${q}+${edi(id)}'`); return;
       }
       // Ansprechpartner (CTA/COM): In Testnachrichten ist er meist überflüssig, und der
@@ -1412,15 +1420,22 @@
         out.push(`GIN+${q || "BN"}+${edi(nr)}'`); return;
       }
       case "PRI": {
-        // Preisangabe: C509 = 5125:5118:5375?:5387 + 5284(Basis) + 6411
+        // Preisangabe: C509 ist EINE Datenelementgruppe 5125:5118:5375:5387:5284:6411
+        // (MIG QUOTES 1.3c/INVOIC 2.8e; Marktnachrichten „PRI+CAL::::1:H87“,
+        // „PRI+CAL:12.5::::DAY“). Bis 14.12.2026 standen Basis und Einheit als eigene
+        // Elemente („PRI+CAL:12::art+1+H87“) — falsch.
         const q = g("5125") || "CAL", betrag = g("5118"), art = g("5387"), basis = g("5284"), einheit = g("6411");
-        if (!betrag) { if (pflicht) errors.push("PRI: Preis (DE5118) angeben."); return; }
-        const zahl = String(betrag).replace(",", ".");
-        if (isNaN(Number(zahl))) { errors.push("PRI: Preis (DE5118) muss eine Zahl sein."); return; }
+        // Der Preis ist nicht überall Pflicht (QUOTES 15002: „M [21] ∧ [912]“, nur mit
+        // IMD++Z34) — ohne Preis genügt Basis bzw. Einheit; die Bedingung prüft der Validator.
+        if (!betrag && !basis && !einheit) { if (pflicht) errors.push("PRI: Preis (DE5118) angeben."); return; }
+        const zahl = betrag ? String(betrag).replace(",", ".") : "";
+        if (zahl && isNaN(Number(zahl))) { errors.push("PRI: Preis (DE5118) muss eine Zahl sein."); return; }
         // 5284/6411 sind i.d.R. codelistengeführt (Auswahlfeld); ohne Codeliste
         // rendert die Engine trotzdem ein freies Eingabefeld — deshalb wie jeder
         // andere freie Wert über edi() escapen (siehe RNG unten, selbe Ursache).
-        out.push(`PRI+${edi(q)}:${zahl}${art ? "::" + edi(art) : ""}${basis || einheit ? "+" + edi(basis || "") : ""}${einheit ? "+" + edi(einheit) : ""}'`); return;
+        const c509 = [edi(q), zahl, "", edi(art || ""), edi(basis || ""), edi(einheit || "")];
+        while (c509.length > 1 && c509[c509.length - 1] === "") c509.pop();
+        out.push(`PRI+${c509.join(":")}'`); return;
       }
       case "RNG": {
         // Bereichsangabe: 6167 + C280 = 6411:6162:6152

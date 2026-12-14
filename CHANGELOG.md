@@ -4,6 +4,20 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **14.12.2026** – **Abgleich mit pseudonymisierten Marktnachrichten (V1, V2/G1, V3, E1).**
+  Die Nachrichten bleiben lokal; Tests nur mit nachgebauten Segmenten.
+  V1: Das Dezimalzeichen aus dem UNA gilt für die ganze Nachricht (AF 6.1d Kap. 2.18/5),
+  ohne UNA der Punkt. Numerische Formate prüfen gegen das geltende Zeichen, der Hinweis
+  „UNA weicht vom Standard ab“ (R02) entfällt. Das Zerlegen in Einheiten
+  (`EdiUmbau.zerlege`/`serialisiere`: Validator, Ablehnungs-Abgleich, Umbau, Referenzlauf)
+  behält das Dezimalzeichen. V2/G1: PRI-Gruppe C509 vollständig dekodiert
+  (5125:5118:5375:5387:5284:6411); der Generator schreibt Basis und Einheit in dieselbe
+  Gruppe (`PRI+CAL::::1:H87`), der Preis ist nur noch Pflicht, wo das AHB ihn verlangt.
+  V3: „DE7140 fehlt“ nur, wo das AHB DE7140 führt. E1: Ergänztes LOC-DE3225 ist keine
+  Pflicht mehr (`ergaenzt`), MSCONS 13006 erzeugt `LOC+172`. Neue Tests
+  `test_marktabgleich.js` und `test_marktabgleich_seiten.js`, je mit Gegenprobe.
+  Ergebnis im lokalen Abgleich: Fehler bei korrekten Nachrichten von 9461 auf 308.
+
 - **10.12.2026** – **Sechstes Sicherheitsaudit: DSEC-01 bis -04.** Strukturwächter:
   Zahlen in Datendateien nur als Ganzzahl ohne führende Null, Komma oder Exponent,
   doppelte Schlüssel abgelehnt (auch in JSON), `hoechsteMakoFileId` über die Token und

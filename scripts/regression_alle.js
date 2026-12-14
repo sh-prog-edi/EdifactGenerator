@@ -101,6 +101,7 @@ const GOLDEN_ZIELE = [
 
 // Globale Node-Tests ohne Browser.
 const NODE_TESTS = [
+    'scripts/test_marktabgleich.js',
     'scripts/pruefe_paket.js',
     'scripts/pruefe_pid_konsistenz.js',
     'scripts/test_bedingung_hart.js',
@@ -129,6 +130,7 @@ const NODE_TESTS = [
 const BROWSER_TESTS = [
     'scripts/test_utilmd_seiten.js',
     'scripts/test_engine_pages.js',
+    'scripts/test_marktabgleich_seiten.js',
     'scripts/test_html_escaping.js',
     'scripts/test_edi_escaping.js',
     'scripts/test_edifact_injektion.js',

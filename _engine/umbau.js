@@ -38,9 +38,11 @@
   function zerlege(text) {
     var roh = String(text || "").replace(/\r?\n/g, "");
     var una = /^UNA(.{6})/.exec(roh);
-    var komponente = ":", element = "+", frei = "?", ende = "'";
+    var komponente = ":", element = "+", frei = "?", ende = "'", dezimal = ".";
     if (una) {
       komponente = una[1][0]; element = una[1][1]; frei = una[1][3]; ende = una[1][5];
+      // Dezimalzeichen laut UNA (AF Kap. 2.18/5) — nur Punkt oder Komma sind zulässig
+      if (una[1][2] === ",") dezimal = ",";
       roh = roh.slice(9);
     }
     // Trennen mit Release-Logik: Ein Freistellungszeichen stellt IMMER das
@@ -61,7 +63,7 @@
       teile.push(akt);
       return teile;
     };
-    return trenne(roh, ende, false).map(function (s) {
+    var segmente = trenne(roh, ende, false).map(function (s) {
       s = s.trim();
       if (!s) return null;
       var el = trenne(s, element, false).map(function (e) {
@@ -69,6 +71,11 @@
       });
       return { tag: (el.shift() || [""])[0], elemente: el };
     }).filter(Boolean);
+    // Das Dezimalzeichen der Quelle bleibt erhalten: serialisiere(…, segmente.dezimal)
+    // schreibt es wieder ins UNA — sonst würden Werte wie „1100,574“ nach dem Zerlegen
+    // gegen den Punkt geprüft (Abgleich Marktnachrichten, 14.12.2026).
+    segmente.dezimal = dezimal;
+    return segmente;
   }
 
   // Freistellung nach UNA-Standardvorgabe (UNA:+.? ') — die Engine erzeugt
@@ -81,8 +88,10 @@
   // bei langen Folgen ohne Treffer am Ende quadratisch (Sicherheitsaudit 3, ASEC-06).
   function ohneEnde(s, z) { var e = s.length; while (e && s[e - 1] === z) e--; return s.slice(0, e); }
 
-  function serialisiere(segmente) {
-    var zeilen = ["UNA:+.? '"];
+  // dezimal: Dezimalzeichen der Quelle ("." Standard oder ","), siehe zerlege().
+  // Die Trennzeichen werden weiterhin auf den Standard normiert.
+  function serialisiere(segmente, dezimal) {
+    var zeilen = ["UNA:+" + (dezimal === "," ? "," : ".") + "? '"];
     segmente.forEach(function (seg) {
       var elemente = seg.elemente.map(function (el) {
         return ohneEnde(el.map(stelleFrei).join(":"), ":");
