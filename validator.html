@@ -180,6 +180,7 @@
 <script src="_engine/ahb-validator.js"></script>
 <script src="_engine/pruefbericht.js"></script>
 <script src="_engine/umbau.js"></script>
+<script src="_engine/aperak-referenz.js"></script>
 <script src="_engine/daten/bedingung-eval.js"></script>
 <script src="_engine/bedingung-hilfe.js"></script>
 <script>
@@ -880,8 +881,6 @@ function baueServiceAntworten(det, eintrag, parsed, res){
   const unhRef = ((unh.elemente[0]||[])[0]||'').trim();
   const bgm = parsed.segmente.find(s => s.tag === 'BGM');
   const doknr = bgm ? ((bgm.elemente[1]||[])[0]||'').trim() : '';
-  const dtm137 = quellWert(parsed, {seg:'DTM', qual:'137', de:'2380'});
-  const vorgang = quellWert(parsed, {seg:'IDE', de:'7402'});
   const contrlSeite = validatorRegistry.find(r => r.format === 'CONTRL' && r.stand === stand);
   const aperakSeite = validatorRegistry.find(r => r.format === 'APERAK' && r.stand === stand);
   let html = `<div style="border-top:1px solid var(--border);margin-top:12px;padding-top:8px;
@@ -897,12 +896,29 @@ function baueServiceAntworten(det, eintrag, parsed, res){
       `CONTRL – Syntaxfehlermeldung (UCI 0083=4) erzeugen`);
   }
   if (aperakSeite){
+    // RFF+TN laut AHB APERAK nur, wenn die referenzierte Nachricht eine IFTSTA, INSRPT,
+    // UTILMD oder UTILTS ist: Anerkennungsmeldung SG2 RFF+TN (Soll [16]), Fehlermeldung
+    // SG5 RFF+TN (Soll [6]). Vorbelegt wird die Vorgangsnummer aus IDE DE7402 (UTILMD,
+    // UTILTS); bei anderen Typen bleibt das Feld leer — die APERAK-Seite verlangt bzw.
+    // verweigert es dann nach [16]/[6].
+    const refTyp = ((unh.elemente[1] || [])[0] || '').trim();
+    // RFF+TN nur bei IFTSTA/INSRPT/UTILMD/UTILTS ([16]/[6]); bei mehreren Vorgängen der
+    // erste (_engine/aperak-referenz.js), auf der APERAK-Seite änderbar.
+    const tn = AperakReferenz.vorgangsnummern(parsed.segmente, refTyp)[0] || '';
+    // SG2 RFF+ACE = Datenaustauschreferenz (UNB DE0020) der Übertragungsdatei, DTM+171 =
+    // Zeitpunkt aus UNB S004 (MIG APERAK 2.1i/2.2, Bemerkungen zu SG2). Bis 15.12.2026
+    // wurden hier UNH DE0062 und DTM+137 übergeben.
+    const s004 = unb.elemente[3] || [];
+    const datum = String(s004[0] || '').trim(), zeit = String(s004[1] || '').trim();
+    const s004Utc = /^\d{6}$/.test(datum) && /^\d{4}$/.test(zeit) ? `20${datum}${zeit}+00`
+      : (/^\d{8}$/.test(datum) && /^\d{4}$/.test(zeit) ? `${datum}${zeit}+00` : '');
     const felder = { absender: qEmp, empfaenger: qAbs, docnum: 'AP' + (dar || unhRef || '1'),
-      refAce: unhRef, refAgo: doknr, refDatum: konvertiere(dtm137, 'datum303'),
-      // RFF+TN: Vorgangsnummer, bei vorgangslosen Nachrichten die UNH-Referenz
-      refTn: vorgang || unhRef, refTn5: vorgang || unhRef };
+      refAce: dar, refAgo: doknr, refDatum: konvertiere(s004Utc, 'datum303'),
+      refTyp, refTn: tn, refTn5: tn, refAcw: unhRef };
+    html += link(aperakSeite.seite, { usecase: 'anerkennung', felder },
+      `APERAK – Anerkennungsmeldung (BGM 312) erzeugen`);
     html += link(aperakSeite.seite, { usecase: 'fehler', felder },
-      `APERAK – Ablehnung/Verarbeitbarkeitsfehler erzeugen`);
+      `APERAK – Ablehnung/Verarbeitbarkeitsfehler (BGM 313) erzeugen`);
   }
   return html;
 }

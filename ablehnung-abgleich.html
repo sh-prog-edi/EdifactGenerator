@@ -202,6 +202,7 @@
 <script src="_engine/daten/uci-fehlercodes.js"></script>
 <script src="_engine/daten/contrl-ahb.js"></script>
 <script src="_engine/daten/aperak-ahb.js"></script>
+<script src="_engine/aperak-referenz.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 
@@ -1066,6 +1067,35 @@ function generischeWertPruefung(einheit, idx, el0, comp0){
   };
 }
 
+// ---- Vorgangsbezug RFF+TN (AHB APERAK [16]/[6], 15.12.2026) ---------------
+// Anerkennungsmeldung: SG2 RFF+TN Soll [16], Fehlermeldung: SG5 RFF+TN Soll [6] — jeweils
+// nur, wenn die referenzierte Nachricht eine IFTSTA, INSRPT, UTILMD oder UTILTS ist.
+// tns: die RFF+TN-Werte der APERAK (SG2 bzw. eines SG4-Blocks); art: '312' / '313'.
+function aperakTnHinweise(tns, art){
+  if (!linkeEinheiten || !linkeEinheiten.length || typeof AperakReferenz === 'undefined') return '';
+  const segs = linkeEinheiten.flatMap(e => (e.parsed && e.parsed.segmente) || []);
+  const unh = segs.find(s => s.tag === 'UNH');
+  const typ = unh ? String(((unh.elemente[1] || [])[0]) || '').trim() : '';
+  if (!typ) return '';
+  const bed = art === '312' ? '[16]' : '[6]';
+  const ort = art === '312' ? 'SG2 RFF+TN' : 'SG5 RFF+TN';
+  const box = (klasse, text) => `<div class="globalbox ${klasse}" style="margin:6px 0">AHB APERAK ${bed}: ${text}</div>`;
+  const vorgaenge = AperakReferenz.vorgangsnummern(segs, typ);
+  if (!AperakReferenz.mitVorgang(typ)) {
+    return tns.length ? box('warn', `${esc(ort)} ist nur bei IFTSTA, INSRPT, UTILMD oder UTILTS ` +
+      `vorgesehen — die referenzierte Nachricht ist eine ${esc(typ)}. Der Absender weicht hier vom AHB ab.`) : '';
+  }
+  if (!tns.length) {
+    return art === '312'
+      ? box('info', `${esc(ort)} mit der Vorgangsnummer fehlt (Soll) — die referenzierte Nachricht ` +
+        `ist eine ${esc(typ)}` + (vorgaenge.length ? ` (Vorgang ${esc(vorgaenge.join(', '))})` : '') + `.`)
+      : '';   // Fehler oberhalb der Vorgangsebene: laut MIG ohne RFF+TN zulässig
+  }
+  const fremd = vorgaenge.length ? tns.filter(v => !vorgaenge.includes(v)) : [];
+  return fremd.length ? box('warn', `${esc(ort)} „${esc(fremd.join(', '))}“ passt zu keiner Vorgangsnummer ` +
+    `der links eingefügten ${esc(typ)} (${esc(vorgaenge.join(', '))}).`) : '';
+}
+
 // ---- Abgleich gegen eine negative APERAK (Protokoll Abschnitt 78) ---------
 // Aufbau wie beim CONTRL-Weg: ZUERST die Zuordnung (RFF+ACE gegen UNB DE0020 der
 // links eingefügten Datei) — passt sie nicht, nur diese Aussage und Ende.
@@ -1081,7 +1111,8 @@ function aperakAbgleichHtml(){
     return `<div class="ergebniskarte info"><h3>Keine Ablehnung ` +
       `<span class="badge ok">Anerkennungsmeldung</span></h3>` +
       `<div class="zeile">Die APERAK bestätigt die Verarbeitbarkeit (BGM+312) — ` +
-      `kein Ablehnungsgrund zum Abgleich vorhanden.</div></div>`;
+      `kein Ablehnungsgrund zum Abgleich vorhanden.</div>` +
+      aperakTnHinweise(a.kopfRff['TN'] ? [a.kopfRff['TN']] : [], '312') + `</div>`;
 
   if (!a.bloecke.length)
     return `<div class="ergebniskarte frag"><h3>Kein Fehlercode ` +
@@ -1169,6 +1200,7 @@ function aperakAbgleichHtml(){
       freitexte.map(f => `<div class="hinweistext">FTX+${esc(f.art)}: ` +
         `${esc(f.teile.filter(Boolean).join(' | '))}</div>`).join('') +
       bedingungsHinweisHtml(b, einheit) +
+      aperakTnHinweise(b.rff['TN'] || [], '313') +
       `</div>`;
   });
   return html;
