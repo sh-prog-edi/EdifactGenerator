@@ -131,6 +131,7 @@ const BROWSER_TESTS = [
     'scripts/test_utilmd_seiten.js',
     'scripts/test_engine_pages.js',
     'scripts/test_marktabgleich_seiten.js',
+    'scripts/test_aperak_referenz.js',
     'scripts/test_html_escaping.js',
     'scripts/test_edi_escaping.js',
     'scripts/test_edifact_injektion.js',

@@ -4,6 +4,24 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **15.12.2026** – **APERAK: Vorgangsbezug RFF+TN nach AHB-Bedingung [16]/[6], Referenzen laut
+  MIG.** Der AHB APERAK (1.0 und 1.1) führt Fehlermeldung und Anerkennungsmeldung in zwei
+  Statusspalten; die Prüfgrundlagen stammten noch aus dem Erststand und vermischten sie
+  (202604 beide gleich, 202610 ohne Status). Neues Werkzeug `werkzeuge/baue_aperak_regeln.py`
+  (Pipeline-Schritt `aperak_regeln`) baut sie spaltengetreu: Anerkennung SG2 RFF+AGO (Muss)
+  und SG2 RFF+TN (Soll [16] — nur bei IFTSTA, INSRPT, UTILMD, UTILTS), Fehlermeldung SG5
+  RFF+ACW/RFF+AGO (Muss), SG5 RFF+TN (Soll [6]), SG5 RFF+Z08 (Muss [8], ERC+Z16).
+  APERAK-Seite: neues Pflichtfeld „Nachrichtentyp der referenzierten Nachricht“; SG2 RFF+TN
+  in der Anerkennung nach [16], SG5 RFF+TN nach [6]; Fehlermeldung ohne SG2 RFF+AGO, dafür
+  SG5 RFF+AGO; FTX+AAO/Z02 hinter RFF+TN bzw. RFF+AGO ([4]); FTX+Z02 bei ERC
+  Z21/Z29/Z35/Z38/Z39/Z40/Z41; RFF+Z08 nur bei ERC Z16. Validator-Übergabe: beide
+  Meldungsarten; RFF+ACE = UNB DE0020 und DTM+171 = UNB S004 (statt UNH-Referenz und
+  DTM+137), RFF+ACW = UNH DE0062, Vorgangsnummer je Typ laut MIG (gemeinsames Modul
+  `_engine/aperak-referenz.js`). Validator: Lage der APERAK-Referenzen (EG-A12 bis EG-A14).
+  Ablehnungs-Abgleich: Hinweise zu [16]/[6] und zu fremden Vorgangsnummern. Prüf-ID
+  `APERAK_Anerkennungs_meldung` (202610) heißt wie in 202604 `APERAK_Anerkennungsmeldung`.
+  Test `test_aperak_referenz.js` (63 Prüfungen, Gegenproben je Teil).
+
 - **14.12.2026** – **Abgleich mit pseudonymisierten Marktnachrichten (V1, V2/G1, V3, E1).**
   Die Nachrichten bleiben lokal; Tests nur mit nachgebauten Segmenten.
   V1: Das Dezimalzeichen aus dem UNA gilt für die ganze Nachricht (AF 6.1d Kap. 2.18/5),

@@ -250,8 +250,9 @@ async function befuelle(page) {
     /CONTRL – Empfangsbestätigung/, () => generateContrl(), 'CONTRL-Empfangsbestätigung');
   await serviceKette('Bestellvorgang/QUOTES/index.html?stand=202604', '15001', '202604',
     /APERAK – Ablehnung/, () => {
-      const s = document.getElementById('ercCode');
-      if (!s.value) { const o = Array.from(s.options).find(x => x.value); if (o) s.value = o.value; }
+      // ERC Z16 „Objekt nicht mehr im Netzgebiet“: einziger Code, zu dem das AHB
+      // SG5 RFF+Z08 verlangt (Muss [8]); bei jedem anderen Code ist Z08 nicht vorgesehen.
+      document.getElementById('ercCode').value = 'Z16';
       document.getElementById('refZ08').value = '9900000000001';
       generateAperak();
     }, 'APERAK-Ablehnung');

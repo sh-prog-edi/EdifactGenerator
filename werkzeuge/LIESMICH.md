@@ -60,6 +60,7 @@ python3 werkzeuge/ergaenze_bedingungstexte.py
 python3 werkzeuge/korrigiere_prozess_meta.py    # Prozess-Meta gegen AHB und EBD
 python3 werkzeuge/baue_prozessketten.py         # Folgenachrichten
 python3 scripts/codelisten_extractor.py         # Codelisten-PDF -> codelisten.js
+python3 werkzeuge/baue_aperak_regeln.py         # APERAK-Prüfgrundlagen (Spalten Fehler/Anerkennung) -> pruef-ids/
 python3 werkzeuge/lies_aperak_ahb.py            # APERAK je Formatstand -> aperak-ahb.js
 python3 werkzeuge/lies_contrl_ahb.py            # -> contrl-ahb.js
 python3 werkzeuge/baue_contrl_regeln.py         # -> pruef-ids/CONTRL_*.js (beide Formatstände)
@@ -134,6 +135,7 @@ für Sonderfälle.
 | `lies_sts_struktur.py` | Liest den Aufbau des STS-Segments aus den MIG-DOCX → `sts-struktur.js`. |
 | `lies_nad_aufbau.py` | Liest den qualifierabhängigen NAD-Aufbau (benutzte Gruppen, Wiederholungen je DE3035-Qualifier) aus den MIG-Segmentlayouts → `nad-aufbau.js`. |
 | `lies_contrl_fehlercodes.py` | Liest die CONTRL-Codelisten DE0083/DE0085 **je Segment** (UCI/UCM/UCS/UCD) aus dem MIG CONTRL → `uci-fehlercodes.js`. Ersetzt die frühere handgepflegte Teilliste (Protokoll Abschnitt 74). |
+| `baue_aperak_regeln.py` | Baut die Prüfgrundlagen der APERAK (`_form-meta.js`, `APERAK_Anerkennungsmeldung.js`, `APERAK_Fehlermeldung.js`) je Formatstand aus dem AHB APERAK — die Statusspalten Fehlermeldung/Anerkennungsmeldung getrennt, mit Gruppenstatus (z. B. SG2 RFF+TN „Soll [16]“). Läuft vor `lies_aperak_ahb.py`. |
 | `lies_aperak_ahb.py` | Liest die APERAK-Fehlercodes (SG4 ERC DE9321) samt Pflicht-Ortsangaben und Bedingungen aus dem AHB APERAK → `aperak-ahb.js` (Protokoll Abschnitt 78). |
 | `entferne_prozessschritt.py` | Nimmt eine Folgenachricht aus `prozessketten.js`, wenn die Anwendungsübersicht den Prozessschritt streicht. Entfernt nur genau benannte Einträge (Prüf-ID, Sequenz, Richtung) und bricht ab, wenn nicht **genau einer** passt. Anders als bei Codes wird hier entfernt: Ein angebotener Schritt, den der Prozess nicht kennt, führt zu einer zurückgewiesenen Nachricht — Stehenlassen ist hier das Risiko (Protokoll Abschnitt 86.5). Zwischenschritt; ein voller Pipeline-Lauf erzeugt dasselbe Ergebnis aus der neuen Anwendungsübersicht. |
 | `ergaenze_codes.py` | Ergänzt fehlende Code-Werte aus der AHB-DOCX in `_form-meta.js` und die dazugehörigen Bedingungstexte in `_bedingungen.js`. **Nur hinzufügen, nie entfernen** (Begründung im Kopfkommentar: das Risiko ist einseitig) und **anhängen statt einsortieren**, damit die Vorbelegung und die Golden-Stände unverändert bleiben. Der Abschnitt gehört in den Vergleichsschlüssel — SG10 CAV 7111 trägt je Abschnitt verschiedene Wertemengen. `--extrakt` speichert die Extraktion zwischen (das Lesen der DOCX dauert Minuten), `--bericht`, `--trocken`, `--selbsttest` (Protokoll Abschnitt 85). |

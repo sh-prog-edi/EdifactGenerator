@@ -64,6 +64,9 @@ SCHRITTE: list[tuple[str, list[str]]] = [
     ("codelisten",               ["scripts/codelisten_extractor.py"]),
     # Servicenachrichten und abgeleitete Daten (jüngste Fassung je Formatstand);
     # die Validator-Registry wird am Ende des Laufs neu gebaut (siehe main).
+    # APERAK-Prüfgrundlagen spaltengetreu (Fehlermeldung/Anerkennungsmeldung) aus dem AHB;
+    # vor aperak_ahb, das die ERC-Codes aus der Formular-Meta liest
+    ("aperak_regeln",            ["werkzeuge/baue_aperak_regeln.py"]),
     ("aperak_ahb",               ["werkzeuge/lies_aperak_ahb.py"]),
     ("contrl_ahb",               ["werkzeuge/lies_contrl_ahb.py"]),
     # Segmentregeln der drei CONTRL-Anwendungsfälle aus contrl-ahb.js (der allgemeine

@@ -48,15 +48,26 @@
       <div class="field"><label for="docnum">Dokumentennummer (BGM DE1004)</label><input id="docnum" value="APERAK-DOC-1"></div>
     </div>
     <div class="grid3">
-      <div class="field"><label for="refAce">Nachrichten-Referenznr. der geprüften Nachricht (SG2 RFF+ACE)</label>
-        <input id="refAce" placeholder="UNH DE0062 der Original-Nachricht"></div>
-      <div class="field"><label for="refDatum">Erstellungsdatum der geprüften Nachricht (SG2 DTM+171)</label>
+      <div class="field"><label for="refAce">Datenaustauschreferenz der geprüften Übertragungsdatei (SG2 RFF+ACE)</label>
+        <input id="refAce" placeholder="UNB DE0020 der Original-Datei"></div>
+      <div class="field"><label for="refDatum">Zeitpunkt der geprüften Übertragungsdatei (SG2 DTM+171, aus UNB S004)</label>
         <div class="dtm-feld"><input id="refDatum" placeholder="TT.MM.JJJJ HH:MM"><button type="button" class="dtm-kalender-btn" title="Kalender öffnen" onclick="EdiKalender('refDatum','datetime-local')">&#128197;</button><input type="datetime-local" class="dtm-kalender-input" id="refDatum_kal" tabindex="-1"></div></div>
-      <div class="field"><label for="refAgo">Dokumentennr. der referenzierten Nachricht (SG2 RFF+AGO)</label>
+      <div class="field"><label for="refAgo">Dokumentennr. der referenzierten Nachricht (RFF+AGO: Anerkennung SG2, Fehlermeldung SG5)</label>
         <input id="refAgo" placeholder="BGM DE1004 der Original-Nachricht"></div>
     </div>
-    <div class="field"><label for="refTn"><span class="nur-202610">Vorgangsnummer des referenzierten Vorgangs (SG5 RFF+TN; AHB 2.2 führt kein SG2 RFF+TN)</span><span class="nur-202604">Vorgangsnummer des referenzierten Vorgangs (SG2 RFF+TN)</span></label>
-      <input id="refTn" placeholder="IDE DE7402 des Original-Vorgangs, sonst UNH-Referenz"></div>
+    <div class="grid2">
+      <div class="field"><label for="refTyp">Nachrichtentyp der referenzierten Nachricht (AHB-Bedingungen [16] und [6])</label>
+        <select id="refTyp" onchange="zeigeTnHinweis()">
+          <option value="">– Nachrichtentyp wählen –</option>
+          <option>UTILMD</option><option>IFTSTA</option><option>INSRPT</option><option>UTILTS</option>
+          <option>COMDIS</option><option>INVOIC</option><option>MSCONS</option><option>ORDCHG</option>
+          <option>ORDERS</option><option>ORDRSP</option><option>PARTIN</option><option>PRICAT</option>
+          <option>QUOTES</option><option>REMADV</option><option>REQOTE</option>
+        </select></div>
+      <div class="field"><label for="refTn">Vorgangsnummer des referenzierten Vorgangs (Anerkennung: SG2 RFF+TN, Soll [16])</label>
+        <input id="refTn" placeholder="IDE DE7402 bzw. Vorgangsnummer des Original-Vorgangs"></div>
+    </div>
+    <div class="hintbox" id="tnHinweis"></div>
   </div>
 
   <div class="panel" id="panelFehler" style="display:none">
@@ -67,18 +78,18 @@
         <input id="ftxAbo" placeholder="Kurzbeschreibung der Abweichung"></div>
     </div>
     <div class="grid3">
-      <div class="field"><label for="refAcw">Referenznr. der Nachricht (SG5 RFF+ACW)</label>
-        <input id="refAcw" placeholder="i. d. R. wie RFF+ACE"></div>
+      <div class="field"><label for="refAcw">Nachrichten-Referenznr. der fehlerhaften Nachricht (SG5 RFF+ACW)</label>
+        <input id="refAcw" placeholder="UNH DE0062 der Original-Nachricht"></div>
       <div class="field"><label for="ftxAao">Fehlerbeschreibung (SG5 FTX+AAO)</label>
         <input id="ftxAao" placeholder="Freitext zur Fehlerbeschreibung"></div>
       <div class="field"><label for="ftxZ02">Ortsangabe des AHB-Fehlers (SG5 FTX+Z02)</label>
         <input id="ftxZ02" placeholder="z. B. SG4 STS+7 DE9013"></div>
     </div>
     <div class="grid2">
-      <div class="field"><label for="refTn5">Vorgangsnummer des fehlerhaften Vorgangs (SG5 RFF+TN)</label>
-        <input id="refTn5" placeholder="leer = wie Vorgangsnummer oben"></div>
-      <div class="field"><label for="refZ08">Netzbetreiber (SG5 RFF+Z08, MP-ID)</label>
-        <input id="refZ08" placeholder="MP-ID des Netzbetreibers"></div>
+      <div class="field"><label for="refTn5">Vorgangsnummer des fehlerhaften Vorgangs (SG5 RFF+TN, Soll [6] — nur bei Fehler auf Vorgangsebene)</label>
+        <input id="refTn5" placeholder="leer = Fehler auf Nachrichtenebene"></div>
+      <div class="field"><label for="refZ08">Nachfolgender Netzbetreiber (SG5 RFF+Z08, Muss [8] — nur bei ERC Z16)</label>
+        <input id="refZ08" placeholder="MP-ID des nachfolgenden Netzbetreibers"></div>
     </div>
   </div>
 
@@ -122,6 +133,7 @@
 <script>EdiStand.lade('pruef-ids/_bedingungen.js');</script>
 <script src="../../_engine/bedingung-hilfe.js"></script>
     <script src="../../_engine/daten/validator-registry.js"></script>
+    <script src="../../_engine/aperak-referenz.js"></script>
     <script src="../../_engine/daten/prozessketten.js"></script>
     <script src="../../_engine/folgenachrichten.js"></script>
     <script src="../../_engine/layout.js"></script>
@@ -132,13 +144,22 @@
 <script>
 // ------------------------------------------------------------------
 // APERAK-Generator (AHB 1.0 bzw. 1.1 je Formatstand). Zwei Meldungsarten gemäß AHB-Spalten
-// Formatstand-Weiche: AHB 1.0 (202604) führt SG2 RFF+TN als Pflicht; AHB 1.1 (202610) nur SG5 RFF+TN.
-const AHB_ALT = EdiStand.aktiv() < "202610";
+// Referenzen laut AHB APERAK 1.0 (202604) und 1.1 (202610), beide gleich — Spalten des AHB:
+//   Anerkennungsmeldung: SG2 RFF+ACE/DTM+171, SG2 RFF+AGO (Muss), SG2 RFF+TN (Soll [16])
+//   Fehlermeldung:       SG2 RFF+ACE/DTM+171; SG5 RFF+ACW, SG5 RFF+AGO (Muss),
+//                        SG5 RFF+TN (Soll [6]), SG5 RFF+Z08 (Muss [8])
+//   [16] Wenn der referenzierte Nachrichtentyp IFTSTA, INSRPT, UTILMD oder UTILTS ist.
+//   [6]  Wenn Fehler innerhalb der Vorgangsebene von IFTSTA, INSRPT, UTILMD oder UTILTS vorhanden.
+//   [8]  Wenn SG4 ERC+Z16 vorhanden.
+const mitVorgang = typ => AperakReferenz.mitVorgang(typ);   // _engine/aperak-referenz.js
 // (siehe pruef-ids/APERAK_*.js, maschinell extrahiert):
 //   Anerkennungsmeldung   BGM 312 - Original verstanden und verarbeitbar
 //   Anwendungsfehlermeldung BGM 313 - SG4 ERC Fehlercode + SG5 Detailangaben
-// Aufbau: UNB / UNH / BGM / DTM+137 / SG2 RFF+ACE(+DTM+171)/AGO/TN /
-//         SG3 NAD+MS/MR [/ SG4 ERC/FTX+ABO / SG5 RFF+ACW/FTX+AAO/FTX+Z02/RFF+TN] / UNT / UNZ.
+// Aufbau Anerkennung: UNB / UNH / BGM+312 / DTM+137 / SG2 RFF+ACE(+DTM+171) / SG2 RFF+AGO /
+//                    [SG2 RFF+TN] / SG3 NAD+MS / SG3 NAD+MR / UNT / UNZ
+// Aufbau Fehler:      … BGM+313 … SG2 RFF+ACE(+DTM+171) / SG3 NAD+MS/MR / SG4 ERC [FTX+ABO] /
+//                    SG5 RFF+ACW / SG5 RFF+AGO [FTX+AAO FTX+Z02] / [SG5 RFF+TN [FTX+AAO FTX+Z02]] /
+//                    [SG5 RFF+Z08] / UNT / UNZ
 // ------------------------------------------------------------------
 const $ = id => document.getElementById(id);
 // EDIFACT-Freistellung: ? + : ' werden mit ? escaped (UNA-Standardzeichen).
@@ -169,6 +190,17 @@ function onUsecase(){
   $('usecaseHint').textContent = USECASE_INFO[uc];
   $('panelFehler').style.display = (uc==='fehler') ? '' : 'none';
   renderAhb(uc);
+  zeigeTnHinweis();
+}
+function zeigeTnHinweis(){
+  const typ = $('refTyp').value, uc = $('usecase').value;
+  let t = '';
+  if (!typ) t = 'Nachrichtentyp der referenzierten Nachricht wählen — davon hängt RFF+TN ab (AHB [16]/[6]).';
+  else if (mitVorgang(typ)) t = uc === 'anerkennung'
+    ? `${typ}: SG2 RFF+TN mit der Vorgangsnummer wird geschrieben (AHB [16]).`
+    : `${typ}: SG5 RFF+TN, wenn der Fehler auf Vorgangsebene liegt (AHB [6]); leer = Fehler auf Nachrichtenebene.`;
+  else t = `${typ}: kein RFF+TN — laut AHB [16]/[6] nur bei IFTSTA, INSRPT, UTILMD oder UTILTS.`;
+  $('tnHinweis').textContent = t;
 }
 function escHtml(s){
   return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -210,14 +242,14 @@ function generateAperak(){
     if (id && !/^\d{13}$/.test(id)) errors.push(`MP-ID ${wer} muss aus 13 Ziffern bestehen.`);
   });
   if(!doc) errors.push("Dokumentennummer (BGM DE1004) ist Pflicht.");
-  if(!refAce) errors.push("Referenz auf die geprüfte Nachricht (SG2 RFF+ACE) ist Pflicht.");
+  if(!refAce) errors.push("Datenaustauschreferenz der geprüften Übertragungsdatei (SG2 RFF+ACE, UNB DE0020) ist Pflicht.");
   if(!refAgo) errors.push("Dokumentennummer der referenzierten Nachricht (SG2 RFF+AGO) ist Pflicht.");
   let ref171 = null;
   if(refDatum){
     ref171 = zu303(refDatum);
     if(!ref171) errors.push("Referenzdatum bitte als TT.MM.JJJJ HH:MM angeben.");
   } else {
-    errors.push("Erstellungsdatum der geprüften Nachricht (SG2 DTM+171) ist Pflicht.");
+    errors.push("Zeitpunkt der geprüften Übertragungsdatei (SG2 DTM+171, UNB S004) ist Pflicht.");
   }
 
   const now = new Date();
@@ -237,10 +269,18 @@ function generateAperak(){
   // SG2: Referenzen auf die geprüfte Nachricht.
   seg.push(`RFF+ACE:${edi(refAce)}'`);
   if (ref171) seg.push(`DTM+171:${ref171}:303'`);
-  seg.push(`RFF+AGO:${edi(refAgo)}'`);
-  // AHB 2.2 (ab 202610): RFF+TN nur in SG5 (siehe Fehlerangaben); AHB 2.1i führt SG2 RFF+TN.
-  if (AHB_ALT && !refTn) errors.push("Vorgangsnummer (SG2 RFF+TN) ist Pflicht (AHB 2.1i); ohne Vorgang die UNH-Referenz angeben.");
-  if (AHB_ALT && refTn) seg.push(`RFF+TN:${edi(refTn)}'`);
+  const refTyp = $('refTyp').value;
+  if (!refTyp) errors.push("Nachrichtentyp der referenzierten Nachricht angeben (AHB-Bedingungen [16] und [6]).");
+  if (uc === 'anerkennung') {
+    // SG2 RFF+AGO (Muss) und SG2 RFF+TN (Soll [16]) gibt es nur in der Anerkennungsmeldung.
+    seg.push(`RFF+AGO:${edi(refAgo)}'`);
+    if (refTyp && mitVorgang(refTyp)) {
+      if (!refTn) errors.push(`Vorgangsnummer (SG2 RFF+TN) angeben: Die referenzierte Nachricht ist eine ${refTyp} (AHB [16]).`);
+      else seg.push(`RFF+TN:${edi(refTn)}'`);
+    } else if (refTyp && refTn) {
+      errors.push(`SG2 RFF+TN ist laut AHB [16] nur bei IFTSTA, INSRPT, UTILMD oder UTILTS vorgesehen, nicht bei ${refTyp} — Vorgangsnummer leeren.`);
+    }
+  }
   // SG3: Marktpartner.
   seg.push(`NAD+MS+${abs}::${absQ.nad}'`, `NAD+MR+${emp}::${empQ.nad}'`);
 
@@ -248,20 +288,37 @@ function generateAperak(){
     const erc = $('ercCode').value;
     if(!erc) errors.push("Fehlercode (SG4 ERC) ist Pflicht.");
     const abo = $('ftxAbo').value.trim();
-    const acw = $('refAcw').value.trim() || refAce;
+    // SG5 RFF+ACW = UNH DE0062 der fehlerhaften Nachricht (MIG) — nicht die
+    // Datenaustauschreferenz aus RFF+ACE; deshalb kein Rückfall darauf.
+    const acw = $('refAcw').value.trim();
+    if (!acw) errors.push("Nachrichten-Referenznr. der fehlerhaften Nachricht (SG5 RFF+ACW, UNH DE0062) ist Pflicht.");
     const aao = $('ftxAao').value.trim();
     const z02 = $('ftxZ02').value.trim();
-    const tn5 = $('refTn5').value.trim() || refTn;
+    const tn5 = $('refTn5').value.trim();
     const z08 = $('refZ08').value.trim();
-    if(!z08) errors.push(`Netzbetreiber (SG5 RFF+Z08) ist Pflicht (AHB ${AHB_ALT ? "2.1i" : "2.2"}).`);
+    // [6]: SG5 RFF+TN nur bei Fehler auf Vorgangsebene einer IFTSTA/INSRPT/UTILMD/UTILTS.
+    if (tn5 && refTyp && !mitVorgang(refTyp))
+      errors.push(`SG5 RFF+TN ist laut AHB [6] nur bei IFTSTA, INSRPT, UTILMD oder UTILTS vorgesehen, nicht bei ${refTyp} — Vorgangsnummer des fehlerhaften Vorgangs leeren.`);
+    const mitTn = !!tn5 && mitVorgang(refTyp);
+    // FTX+Z02 (Ortsangabe): ohne RFF+TN [4] ∧ ([5] ∨ [9]…[13]), mit RFF+TN [5] ∨ [7] ∨ [9]…[13]
+    const ortsPflicht = ["Z29", "Z35", "Z38", "Z39", "Z40", "Z41"].concat(mitTn ? ["Z21"] : []);
+    if (erc && ortsPflicht.includes(erc) && !z02)
+      errors.push(`Ortsangabe des AHB-Fehlers (SG5 FTX+Z02) ist bei ERC ${erc} Pflicht.`);
+    // [8]: SG5 RFF+Z08 nur bei ERC Z16 (Objekt nicht mehr im Netzgebiet).
+    if (erc === "Z16" && !z08) errors.push("Nachfolgender Netzbetreiber (SG5 RFF+Z08) ist bei ERC Z16 Pflicht (AHB [8]).");
+    if (erc && erc !== "Z16" && z08) errors.push("SG5 RFF+Z08 ist laut AHB [8] nur bei ERC Z16 vorgesehen — Feld leeren.");
+    if (z08 && !/^\d{13}$/.test(z08)) errors.push("MP-ID des nachfolgenden Netzbetreibers muss aus 13 Ziffern bestehen.");
     if (erc) seg.push(`ERC+${erc}'`);
     if (abo) seg.push(`FTX+ABO+++${edi(abo)}'`);
-    // SG5: Zuordnung des Fehlers zur Nachricht bzw. zum Vorgang.
+    // SG5: Referenz auf die Nachricht (ACW), Dokumentennummer (AGO), ggf. Vorgang (TN).
+    // Die Fehlerbeschreibung/Ortsangabe steht hinter dem RFF+TN, wenn ein Vorgang
+    // genannt ist ([4] „Wenn in dieser SG4, RFF+TN nicht vorhanden“), sonst hinter RFF+AGO.
     seg.push(`RFF+ACW:${edi(acw)}'`);
+    seg.push(`RFF+AGO:${edi(refAgo)}'`);
+    if (mitTn) seg.push(`RFF+TN:${edi(tn5)}'`);
     if (aao) seg.push(`FTX+AAO+++${edi(aao)}'`);
     if (z02) seg.push(`FTX+Z02+++${edi(z02)}'`);
-    if (tn5) seg.push(`RFF+TN:${edi(tn5)}'`);
-    if (z08) seg.push(`RFF+Z08:${edi(z08)}'`);
+    if (erc === "Z16" && z08) seg.push(`RFF+Z08:${edi(z08)}'`);
   }
 
   const errBox = $('errorBox');
@@ -299,7 +356,7 @@ onUsecase();
     // Nur die Felder, die der Validator übergibt (baueServiceAntworten), und nur als
     // kurzer Text ohne Steuerzeichen. Ein Link konnte vorher JEDES Feld setzen, auch
     // die erzeugte Nachricht im Ausgabefeld (Sicherheitsaudit SEC-06, 08.12.2026).
-    const ERLAUBT = ['absender', 'empfaenger', 'docnum', 'refAce', 'refAgo', 'refDatum', 'refTn', 'refTn5'];
+    const ERLAUBT = ['absender', 'empfaenger', 'docnum', 'refAce', 'refAgo', 'refDatum', 'refTyp', 'refTn', 'refTn5', 'refAcw'];
     const sauber = w => String(w == null ? '' : w).replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 70);
     const uc = document.getElementById('usecase');
     if (v.usecase && uc && Array.from(uc.options).some(o => o.value === String(v.usecase))) {
@@ -315,6 +372,7 @@ onUsecase();
       if (['absender', 'empfaenger'].includes(id) && !/^\d{13}$/.test(w)) return;
       if (el && (el.tagName === 'INPUT' || el.tagName === 'SELECT')) el.value = w;
     });
+    if (typeof zeigeTnHinweis === 'function') zeigeTnHinweis();
   } catch (e) { /* Vorbelegung optional */ }
 })();
 </script>

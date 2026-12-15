@@ -341,8 +341,11 @@ const ok = (b, t) => { console.log((b ? '  OK  ' : ' FAIL ') + t); if (!b) fails
     'Fall H: RFF+TN wird nicht mehr als fehlendes Pflichtsegment gemeldet');
   ok(/fehlerfrei/.test(aperak.links),
     'Fall H: gültige positive APERAK gilt als fehlerfrei');
-  ok(/Pflicht nicht entscheidbar/.test(aperak.links),
-    'Fall H: stattdessen sprechender Hinweis auf die Extraktionslücke im AHB-Gruppenstatus');
+  // Seit 15.12.2026 trägt die APERAK-Prüfgrundlage den Gruppenstatus (werkzeuge/
+  // baue_aperak_regeln.py, Spalten getrennt): SG2 RFF+TN ist „Soll [16]“ — die fehlende
+  // Gruppe ist zulässig, ein Hinweis auf eine Extraktionslücke entfällt.
+  ok(!/Pflicht nicht entscheidbar/.test(aperak.links),
+    'Fall H: kein Hinweis mehr auf eine Extraktionslücke (Gruppenstatus der APERAK bekannt)');
 
   // Fehlercode 26 muss jetzt Klartext haben (kam aus der MIG, fehlte vorher ganz)
   ok(/Duplikat gefunden/.test(aperak.rechts),

@@ -84,6 +84,9 @@ Maschinell erzeugt aus `BEFUND_KATALOG` in `_engine/ahb-validator.js`
 | `EG-A09` | Bedingtes Muss-Segment |
 | `EG-A10` | Muss-Segment fehlt (Liste „Fehlende Muss-Segmente") |
 | `EG-A11` | Muss-Segmentgruppe fehlt |
+| `EG-A12` | APERAK-Referenz in falscher Segmentgruppe (SG2 vor dem ersten ERC, SG5 danach) |
+| `EG-A13` | APERAK RFF+Z08 ohne ERC Z16 (AHB [8]) |
+| `EG-A14` | APERAK-Pflichtreferenz im Fehlerblock fehlt (SG5 RFF+ACW/RFF+AGO) |
 
 ## Z — Zeitangaben (DTM)
 

@@ -448,6 +448,9 @@
     ["A06", /: laut AHB zulässig sind/,                        "Code laut AHB unzulässig"],
     ["A07", /Pflichtangabe DE\d+.* fehlt/,                     "Pflicht-Datenelement fehlt"],
     ["A11", /die Segmentgruppe SG\d+ fehlt vollständig/,      "Muss-Segmentgruppe fehlt"],
+    ["A12", /^RFF\+\w+ steht (vor dem ersten|nach) ERC .* nur in SG\d vorgesehen/, "APERAK-Referenz in falscher Segmentgruppe"],
+    ["A13", /: laut AHB nur bei ERC\+Z16 vorgesehen/,          "APERAK RFF+Z08 ohne ERC Z16"],
+    ["A14", /^ERC \w+: Pflichtreferenz SG5 RFF\+\w+ fehlt/,    "APERAK-Pflichtreferenz im Fehlerblock fehlt"],
     ["A08", /— Bedingung erfüllt \(/,                          "Muss-Segment fehlt (Bedingung erfüllt)"],
     ["A09", /— bedingtes Muss|Pflicht nicht entscheidbar/,     "Bedingtes Muss-Segment"],
     ["Z01", /^DTM: Wert .* passt nicht zum Formatcode/,        "DTM-Wert passt nicht zum Format"],
@@ -1163,6 +1166,42 @@
         pruefeEbd(i, seg, inst);
       }
 
+      // APERAK: Lage der Referenzen (15.12.2026). RFF+AGO und RFF+TN gibt es in SG2
+      // (Anerkennungsmeldung) und in SG5 (Fehlermeldung); die Zuordnung über Tag und
+      // Qualifier allein unterscheidet das nicht. In der Nachricht trennt das erste ERC
+      // die Kopfreferenzen (SG2) von den Fehlerblöcken (SG4/SG5). Laut AHB APERAK:
+      //   SG2 nur ACE (+ AGO, TN in der Anerkennung); SG5 ACW, AGO, TN, Z08;
+      //   SG5 RFF+Z08 Muss [8] „Wenn SG4 ERC+Z16 vorhanden“.
+      if (/^APERAK_/.test(String(ctx.pruefi || ""))) {
+        const qualVon = x => { const d = x.des.find(e => e.de === "1153"); return d ? echteCodes(d)[0] : ""; };
+        const rffIn = sg => new Set(instanzen.filter(x => x.sg === sg && x.seg === "RFF").map(qualVon).filter(Boolean));
+        const sg2 = rffIn("SG2"), sg5 = rffIn("SG5");
+        const bloecke = [];
+        let block = null;
+        for (let i = a; i <= b; i++) {
+          const s = segs[i];
+          if (s.tag === "ERC") { block = { i, code: deWert(s, "9321"), rff: new Set() }; bloecke.push(block); continue; }
+          if (s.tag !== "RFF") continue;
+          const q = qualWert(s);
+          if (!block) {
+            if (!sg2.has(q) && sg5.has(q))
+              F(i, `RFF+${q} steht vor dem ersten ERC (SG2) — im AHB der Prüf-ID ${ctx.pruefi} nur in SG5 vorgesehen.`);
+            continue;
+          }
+          block.rff.add(q);
+          if (!sg5.has(q) && sg2.has(q))
+            F(i, `RFF+${q} steht nach ERC (SG5) — im AHB der Prüf-ID ${ctx.pruefi} nur in SG2 vorgesehen.`);
+          if (q === "Z08" && sg5.has("Z08") && block.code !== "Z16")
+            F(i, `RFF+Z08 zu ERC ${block.code}: laut AHB nur bei ERC+Z16 vorgesehen ([8]).`);
+        }
+        const mussSg5 = instanzen.filter(x => x.sg === "SG5" && x.seg === "RFF" && x.expr === "Muss"
+          && x.sgExpr === "Muss").map(qualVon).filter(Boolean);
+        bloecke.forEach(bl => mussSg5.forEach(q => {
+          if (!bl.rff.has(q))
+            F(bl.i, `ERC ${bl.code}: Pflichtreferenz SG5 RFF+${q} fehlt (AHB der Prüf-ID ${ctx.pruefi}).`);
+        }));
+      }
+
       // Wiederholungsprüfung auf Nachrichtenebene: eine Instanz OHNE Segmentgruppe
       // (BGM, DTM+137, RFF+Z13 …) darf laut MIG-Segmentlage (maxWdh = 1) nur einmal
       // vorkommen. Ein Duplikat (z. B. zweites BGM) blieb bisher unbeanstandet, weil
@@ -1485,8 +1524,9 @@
       //     ist er schlicht UNBEKANNT und darf nicht als „Muss" gelesen werden.
       // Unterschieden wird datengetrieben: Trägt keine EINZIGE Instanz mit
       // Segmentgruppe eine sgExpr, ist die Gruppeninformation für diese Variante
-      // nicht vorhanden (Fall b). Das trifft aktuell genau die Servicenachrichten
-      // APERAK und CONTRL in beiden Formatständen zu (10 Varianten) — deren AHB
+      // nicht vorhanden (Fall b). Das traf auf die Servicenachrichten APERAK und
+      // CONTRL in beiden Formatständen zu; die APERAK-Prüfgrundlagen tragen den
+      // Gruppenstatus seit 15.12.2026 (werkzeuge/baue_aperak_regeln.py) — deren AHB
       // führt die Anwendungsfälle in nebeneinanderliegenden Spalten, die der
       // Extraktor nicht getrennt hat. Dort meldete der Validator z. B. an einer
       // gültigen positiven APERAK „Fehlende Muss-Segmente laut AHB: RFF+TN", obwohl
