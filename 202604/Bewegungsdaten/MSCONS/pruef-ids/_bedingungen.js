@@ -173,7 +173,6 @@ var msconsBedingungen = {
 };
 if (typeof window!=='undefined') window.EdiBedingungen = Object.assign(window.EdiBedingungen||{}, msconsBedingungen);
 if (typeof module!=='undefined') module.exports = msconsBedingungen;
-
 // --- Aktualisierung aus der AHB-Extraktion (maschinell, nicht von Hand pflegen) ---
 // Wortlaut dieser Bedingungen weicht in der aktuellen AHB-Fassung ab (Fehlerkorrektur
 // oder Lesefehler der früheren Extraktion); die Texte stammen aus der AHB-Extraktion
@@ -193,3 +192,44 @@ if (typeof window !== 'undefined') {
     });
 }
 // --- Ende Aktualisierung ---
+
+// --- Paketdefinitionen aus der AHB-Pakettabelle (maschinell, nicht von Hand pflegen) ---
+// Quelle: Pakettabelle im AHB MSCONS 3.1g. Je Paket die Voraussetzung (Ausdruck)
+// und die Texte der darin verwendeten Bedingungen.
+if (typeof window !== 'undefined') {
+    window.EdiPakete = Object.assign(window.EdiPakete || {}, {
+        "1": {
+            "voraussetzung": "",
+            "text": "Hinweis: Das ist das Standardpaket, wenn keine Bedingung zum Tragen kommt, z. B. im COM-Segment"
+        },
+        "2": {
+            "voraussetzung": "[492]",
+            "text": "[492] Wenn MP-ID in NAD+MR (Nachrichtenempfänger) aus Sparte Strom"
+        },
+        "3": {
+            "voraussetzung": "[493]",
+            "text": "[493] Wenn MP-ID in NAD+MR (Nachrichtenempfänger) aus Sparte Gas"
+        },
+        "4": {
+            "voraussetzung": "[92]",
+            "text": "[92] Wenn SG10 QTY DE6063 mit Wert 67 vorhanden"
+        },
+        "5": {
+            "voraussetzung": "[93]",
+            "text": "[93] Wenn SG10 QTY DE6063 mit Wert 220 vorhanden"
+        },
+        "6": {
+            "voraussetzung": "[94]",
+            "text": "[94] Wenn SG10 QTY DE6063 mit Wert 201 vorhanden"
+        },
+        "7": {
+            "voraussetzung": "[95]",
+            "text": "[95] Wenn SG10 QTY DE6063 mit Wert 20 vorhanden"
+        },
+        "8": {
+            "voraussetzung": "[96]",
+            "text": "[96] Wenn SG10 QTY DE6063 mit Wert Z18 vorhanden"
+        }
+    });
+}
+// --- Ende Paketdefinitionen ---

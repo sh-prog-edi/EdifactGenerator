@@ -65,7 +65,8 @@ const ahbRulesByPrufId = {
       "v": "ZAP",
       "t": "ZAP - ruhende Marktlokation"
      }
-    ]
+    ],
+    "ahbExpr": "Codes: E01 [9P0..1], E03 [9P0..1]"
    },
    {
     "id": "LOC_Z16",
@@ -104,7 +105,8 @@ const ahbRulesByPrufId = {
       "t": "E01 - Ein-/Auszug (Umzug)"
      }
     ],
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Codes: E01 [9P0..1], E03 [9P0..1]"
    },
    {
     "id": "LOC_Z22",
@@ -118,6 +120,24 @@ const ahbRulesByPrufId = {
      "bedingung": "96"
     },
     "rule": "AHB: Muss [2061] ∧ [96]"
+   },
+   {
+    "id": "STS_7_befristet",
+    "name": "SG4 STS+7: Ergänzung für Lieferende bei befristeter Anmeldung",
+    "status": "Muss",
+    "ahbExpr": "Codes: E01 [9P0..1], E03 [9P0..1]",
+    "isSelect": true,
+    "options": [
+     {
+      "v": "E01",
+      "t": "E01 - Ein-/Auszug (Umzug)"
+     },
+     {
+      "v": "E03",
+      "t": "E03 - Wechsel"
+     }
+    ],
+    "rule": "AHB: Muss"
    }
   ]
  },
@@ -188,7 +208,7 @@ const ahbRulesByPrufId = {
       "t": "ZAP - ruhende Marktlokation"
      }
     ],
-    "ahbExpr": "Codes: ZAP [519], ZAP [520]"
+    "ahbExpr": "Codes: ZAP [519], ZAP [520], E01 [9P0..1], E03 [9P0..1]"
    },
    {
     "id": "STS_E01",
@@ -232,7 +252,7 @@ const ahbRulesByPrufId = {
       "t": "E01 - Ein-/Auszug (Umzug)"
      }
     ],
-    "ahbExpr": "Codes: ZAP [519], ZAP [520]",
+    "ahbExpr": "Codes: ZAP [519], ZAP [520], E01 [9P0..1], E03 [9P0..1]",
     "rule": "AHB: Muss"
    },
    {
@@ -304,6 +324,24 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z19",
     "name": "SG6 RFF+Z19: Referenz auf die ID der Messlokation",
     "status": "Muss",
+    "rule": "AHB: Muss"
+   },
+   {
+    "id": "STS_7_befristet",
+    "name": "SG4 STS+7: Ergänzung für Lieferende bei befristeter Anmeldung",
+    "status": "Muss",
+    "ahbExpr": "Codes: ZAP [519], ZAP [520], E01 [9P0..1], E03 [9P0..1]",
+    "isSelect": true,
+    "options": [
+     {
+      "v": "E01",
+      "t": "E01 - Ein-/Auszug (Umzug)"
+     },
+     {
+      "v": "E03",
+      "t": "E03 - Wechsel"
+     }
+    ],
     "rule": "AHB: Muss"
    }
   ]
@@ -12494,7 +12532,8 @@ const ahbRulesByPrufId = {
       "v": "ZX1",
       "t": "ZX1 - Fall 4"
      }
-    ]
+    ],
+    "ahbExpr": "Codes: E03 [9P0..1]"
    },
    {
     "id": "LOC_Z16",
@@ -12541,7 +12580,8 @@ const ahbRulesByPrufId = {
       "t": "E03 - Wechsel"
      }
     ],
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Codes: E03 [9P0..1]"
    },
    {
     "id": "LOC_Z18",
@@ -12587,6 +12627,20 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z19",
     "name": "SG6 RFF+Z19: Referenz auf die ID der Messlokation",
     "status": "Muss",
+    "rule": "AHB: Muss"
+   },
+   {
+    "id": "STS_7_befristet",
+    "name": "SG4 STS+7: Ergänzung für Lieferende bei befristeter Anmeldung",
+    "status": "Muss",
+    "ahbExpr": "Codes: E03 [9P0..1]",
+    "isSelect": true,
+    "options": [
+     {
+      "v": "E03",
+      "t": "E03 - Wechsel"
+     }
+    ],
     "rule": "AHB: Muss"
    }
   ]
@@ -12653,7 +12707,8 @@ const ahbRulesByPrufId = {
       "v": "ZX1",
       "t": "ZX1 - Fall 4"
      }
-    ]
+    ],
+    "ahbExpr": "Codes: E03 [9P0..1]"
    },
    {
     "id": "STS_E01",
@@ -12682,6 +12737,21 @@ const ahbRulesByPrufId = {
     "id": "STS_7_grund",
     "name": "SG4 STS+7: Transaktionsgrund",
     "status": "Muss",
+    "isSelect": true,
+    "options": [
+     {
+      "v": "E03",
+      "t": "E03 - Wechsel"
+     }
+    ],
+    "rule": "AHB: Muss",
+    "ahbExpr": "Codes: E03 [9P0..1]"
+   },
+   {
+    "id": "STS_7_befristet",
+    "name": "SG4 STS+7: Ergänzung für Lieferende bei befristeter Anmeldung",
+    "status": "Muss",
+    "ahbExpr": "Codes: E03 [9P0..1]",
     "isSelect": true,
     "options": [
      {

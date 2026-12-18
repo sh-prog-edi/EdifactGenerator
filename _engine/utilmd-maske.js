@@ -633,6 +633,12 @@
                     if (frei1131 && codes7110.length) {
                         still(cavE, k1131, v.wert);
                         still(cavE, k7110, codes7110[0]);
+                        // Zweites DE7110 im C889 (CAV+Z91 „Grundlage der Zuordnung" Z19/Z20,
+                        // MIG S2.2): als Muss mit eigener Codeliste ebenfalls vorbelegt.
+                        cavE.inst.des.forEach((d, k) => {
+                            if (k > k7110 && d.de === '7110' && /^[XM]\b/.test(d.expr || '') && (d.codes || []).length)
+                                still(cavE, k, d.codes[0][0]);
+                        });
                     } else if (k7110 >= 0) {
                         still(cavE, k7110, v.wert);
                     } else if (frei1131) {
@@ -820,6 +826,8 @@
             (inst.des || []).forEach((d, k) => {
                 const codes = d.codes || [];
                 if (codes.length === 1) return;              // setzt die Engine selbst
+                // zweites DE7110 der CAV „Vor- und Nachkommastellen": ein Feld „8:3"
+                if (global.AhbFormEngine.zweitesCavFeld && global.AhbFormEngine.zweitesCavFeld(inst, d)) return;
                 // Bedient schon ein kuratiertes Feld genau dieses Datenelement (z. B.
                 // RFF+Z31 in 55043, das kuratiert unter dem Vorgang steht, im AHB aber
                 // zur SG8-Gruppe gehört), kein zweites Feld: Im Alias gewönne sonst das

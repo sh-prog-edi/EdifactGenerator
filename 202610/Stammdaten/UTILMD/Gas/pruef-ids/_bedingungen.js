@@ -427,7 +427,6 @@ if (typeof window !== 'undefined') {
         if (!window.EdiBedingungen[nr]) window.EdiBedingungen[nr] = _nachtrag[nr];
     });
 }
-
 // --- Aktualisierung aus der AHB-Extraktion (maschinell, nicht von Hand pflegen) ---
 // Wortlaut dieser Bedingungen weicht in der aktuellen AHB-Fassung ab (Fehlerkorrektur
 // oder Lesefehler der früheren Extraktion); die Texte stammen aus der AHB-Extraktion
@@ -447,3 +446,16 @@ if (typeof window !== 'undefined') {
     });
 }
 // --- Ende Aktualisierung ---
+
+// --- Paketdefinitionen aus der AHB-Pakettabelle (maschinell, nicht von Hand pflegen) ---
+// Quelle: Pakettabelle im AHB UTILMD G1.2. Je Paket die Voraussetzung (Ausdruck)
+// und die Texte der darin verwendeten Bedingungen.
+if (typeof window !== 'undefined') {
+    window.EdiPakete = Object.assign(window.EdiPakete || {}, {
+        "1": {
+            "voraussetzung": "",
+            "text": "Hinweis: Das ist das Standardpaket, wenn keine Bedingung zum Tragen kommt."
+        }
+    });
+}
+// --- Ende Paketdefinitionen ---

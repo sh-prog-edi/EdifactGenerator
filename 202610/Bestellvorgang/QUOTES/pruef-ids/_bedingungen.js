@@ -133,3 +133,40 @@ var quotesBedingungen = {
 };
 if (typeof window!=='undefined') window.EdiBedingungen = Object.assign(window.EdiBedingungen||{}, quotesBedingungen);
 if (typeof module!=='undefined') module.exports = quotesBedingungen;
+
+// --- Paketdefinitionen aus der AHB-Pakettabelle (maschinell, nicht von Hand pflegen) ---
+// Quelle: Pakettabelle im AHB QUOTES 1.1a. Je Paket die Voraussetzung (Ausdruck)
+// und die Texte der darin verwendeten Bedingungen.
+if (typeof window !== 'undefined') {
+    window.EdiPakete = Object.assign(window.EdiPakete || {}, {
+        "1": {
+            "voraussetzung": "",
+            "text": "Hinweis: Das ist das Standardpaket, wenn keine Bedingung zum Tragen kommt, z. B. im COM-Segment."
+        },
+        "2": {
+            "voraussetzung": "[8]",
+            "text": "[8] Wenn SG28 CCI+++E13 CAV+EHZ vorhanden"
+        },
+        "3": {
+            "voraussetzung": "[25]",
+            "text": "[25] Wenn SG28 CCI+++E13 CAV+MME vorhanden"
+        },
+        "4": {
+            "voraussetzung": "[492]",
+            "text": "[492] wenn MP-ID in NAD+MR aus Sparte Strom"
+        },
+        "5": {
+            "voraussetzung": "[493]",
+            "text": "[493] wenn MP-ID in NAD+MR aus Sparte Gas"
+        },
+        "6": {
+            "voraussetzung": "[492] ∧ [522]",
+            "text": "[492] wenn MP-ID in NAD+MR aus Sparte Strom\n[522] Hinweis: Gemäß Nachrichtenbeschreibung ist dieser Code erst anzuwenden, wenn DTM+137 (Nachrichtendatum) im DE2380 ≥202703312200?+00."
+        },
+        "7": {
+            "voraussetzung": "[98]",
+            "text": "[98] Wenn SG28 CCI+++E13 (Zählertyp) CAV+ MRL (Messeinrichtung zur registrierenden Leistungsmessung nach MsbG) in dieser SG27 vorhanden."
+        }
+    });
+}
+// --- Ende Paketdefinitionen ---

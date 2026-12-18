@@ -252,6 +252,25 @@ var ordersBedingungen = {
 if (typeof window!=='undefined') window.EdiBedingungen = Object.assign(window.EdiBedingungen||{}, ordersBedingungen);
 if (typeof module!=='undefined') module.exports = ordersBedingungen;
 
+// --- Nachtrag 18.12.2026 -------------------------------------------------
+// Diese Bedingungen werden in den Formularen referenziert, fehlten aber in der
+// Bedingungsdatei; die Texte stammen aus der AHB-Extraktion desselben Stands.
+if (typeof window !== 'undefined') {
+    window.EdiBedingungen = window.EdiBedingungen || {};
+    var _nachtrag = {
+        "196": { text: "Zulässig sind ausschließlich Codes aus der Spalte „Code“ der Codeliste der Verwendungszwecke (Kapitel 2), sofern in derselben Zeile sowohl in der Spalte „Lokation/NeLo“ als auch in der Spalte „Verwendbar für Marktrolle/NB“ jeweils ein „X“ gesetzt ist und die Aussagen der Spalte „Erläuterung“ zu dem im DE7140 genannten Produkt-Code desselben PIA passen", art: "voraussetzung" },
+        "197": { text: "Zulässig sind ausschließlich Codes aus der Spalte „Code“ der Codeliste der Verwendungszwecke (Kapitel 2), sofern in derselben Zeile sowohl in der Spalte „Lokation/NeLo“ als auch in der Spalte „Verwendbar für Marktrolle/LF“ jeweils ein „X“ gesetzt ist und die Aussagen der Spalte „Erläuterung“ zu dem im DE7140 genannten Produkt-Code desselben PIA passen", art: "voraussetzung" },
+        "198": { text: "Zulässig sind ausschließlich Codes aus der Spalte „Code“ der Codeliste der Verwendungszwecke (Kapitel 2), sofern in derselben Zeile sowohl in der Spalte „Lokation/MaLo“ als auch in der Spalte „Verwendbar für Marktrolle/NB“ jeweils ein „X“ gesetzt ist und die Aussagen der Spalte „Erläuterung“ zu dem im DE7140 genannten Produkt-Code desselben PIA passen", art: "voraussetzung" },
+        "199": { text: "Zulässig sind ausschließlich Codes aus der Spalte „Code“ der Codeliste der Verwendungszwecke (Kapitel 2), sofern in derselben Zeile sowohl in der Spalte „Lokation/MaLo“ als auch in der Spalte „Verwendbar für Marktrolle/LF“ jeweils ein „X“ gesetzt ist und die Aussagen der Spalte „Erläuterung“ zu dem im DE7140 genannten Produkt-Code desselben PIA passen", art: "voraussetzung" },
+        "200": { text: "Zulässig sind ausschließlich Codes aus der Spalte „Code“ der Codeliste der Verwendungszwecke (Kapitel 2), sofern in derselben Zeile sowohl in der Spalte „Lokation/MaLo“ als auch in der Spalte „Verwendbar für Marktrolle/ÜNB“ jeweils ein „X“ gesetzt ist und die Aussagen der Spalte „Erläuterung“ zu dem im DE7140 genannten Produkt-Code desselben PIA passen", art: "voraussetzung" },
+        "201": { text: "Zulässig sind ausschließlich Codes aus der Spalte „Code“ der Codeliste der Verwendungszwecke (Kapitel 2), sofern in derselben Zeile sowohl in der Spalte „Lokation/Tranche“ als auch in der Spalte „Verwendbar für Marktrolle/NB“ jeweils ein „X“ gesetzt ist und die Aussagen der Spalte „Erläuterung“ zu dem im DE7140 genannten Produkt-Code desselben PIA passen", art: "voraussetzung" },
+        "202": { text: "Zulässig sind ausschließlich Codes aus der Spalte „Code“ der Codeliste der Verwendungszwecke (Kapitel 2), sofern in derselben Zeile sowohl in der Spalte „Lokation/Tranche“ als auch in der Spalte „Verwendbar für Marktrolle/LF“ jeweils ein „X“ gesetzt ist und die Aussagen der Spalte „Erläuterung“ zu dem im DE7140 genannten Produkt-Code desselben PIA passen", art: "voraussetzung" },
+        "203": { text: "Zulässig sind ausschließlich Codes aus der Spalte „Code“ der Codeliste der Verwendungszwecke (Kapitel 2), sofern in derselben Zeile sowohl in der Spalte „Lokation/Tranche“ als auch in der Spalte „Verwendbar für Marktrolle/ÜNB“ jeweils ein „X“ gesetzt ist und die Aussagen der Spalte „Erläuterung“ zu dem im DE7140 genannten Produkt-Code desselben PIA passen", art: "voraussetzung" },
+    };
+    Object.keys(_nachtrag).forEach(function (nr) {
+        if (!window.EdiBedingungen[nr]) window.EdiBedingungen[nr] = _nachtrag[nr];
+    });
+}
 // --- Aktualisierung aus der AHB-Extraktion (maschinell, nicht von Hand pflegen) ---
 // Wortlaut dieser Bedingungen weicht in der aktuellen AHB-Fassung ab (Fehlerkorrektur
 // oder Lesefehler der früheren Extraktion); die Texte stammen aus der AHB-Extraktion
@@ -275,3 +294,24 @@ if (typeof window !== 'undefined') {
     });
 }
 // --- Ende Aktualisierung ---
+
+// --- Paketdefinitionen aus der AHB-Pakettabelle (maschinell, nicht von Hand pflegen) ---
+// Quelle: Pakettabelle im AHB ORDERS 1.1b. Je Paket die Voraussetzung (Ausdruck)
+// und die Texte der darin verwendeten Bedingungen.
+if (typeof window !== 'undefined') {
+    window.EdiPakete = Object.assign(window.EdiPakete || {}, {
+        "1": {
+            "voraussetzung": "",
+            "text": "Hinweis: Das ist das Standardpaket, wenn keine Bedingung zum Tragen kommt, z. B. im COM-Segment."
+        },
+        "2": {
+            "voraussetzung": "[28]",
+            "text": "[28] Wenn MP-ID in SG2 NAD+MR aus Sparte Strom"
+        },
+        "3": {
+            "voraussetzung": "[29]",
+            "text": "[29] Wenn MP-ID in SG2 NAD+MR aus Sparte Gas"
+        }
+    });
+}
+// --- Ende Paketdefinitionen ---

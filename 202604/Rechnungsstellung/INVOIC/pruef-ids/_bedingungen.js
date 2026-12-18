@@ -132,7 +132,6 @@ var invoicBedingungen = {
 };
 if (typeof window!=='undefined') window.EdiBedingungen = Object.assign(window.EdiBedingungen||{}, invoicBedingungen);
 if (typeof module!=='undefined') module.exports = invoicBedingungen;
-
 // --- Aktualisierung aus der AHB-Extraktion (maschinell, nicht von Hand pflegen) ---
 // Wortlaut dieser Bedingungen weicht in der aktuellen AHB-Fassung ab (Fehlerkorrektur
 // oder Lesefehler der früheren Extraktion); die Texte stammen aus der AHB-Extraktion
@@ -140,11 +139,6 @@ if (typeof module!=='undefined') module.exports = invoicBedingungen;
 if (typeof window !== 'undefined') {
     window.EdiBedingungen = window.EdiBedingungen || {};
     var _aktualisierung = {
-        "14": "Wenn in selben SG26 LIN DE7140 =",
-        "67": "Es sind nur die Artikelnummern erlaubt, die im Kapitel 2 „Codeliste der Artikelnummer“ in der",
-        "77": "Wenn SG26 DTM+156 (Positionsbezogener Abrechnungszeitraum Ende) ≤ 1.1.2024 0:00",
-        "516": "Hinweis: Ein Lieferschein zu einer",
-        "520": "Hinweis: Es sind nur die",
         "940": "Format: Die Zeichenkette muss mit dem Zeichen + beginnen und danach dürfen nur noch",
     };
     Object.keys(_aktualisierung).forEach(function (nr) {
@@ -155,3 +149,24 @@ if (typeof window !== 'undefined') {
     });
 }
 // --- Ende Aktualisierung ---
+
+// --- Paketdefinitionen aus der AHB-Pakettabelle (maschinell, nicht von Hand pflegen) ---
+// Quelle: Pakettabelle im AHB INVOIC 1.0a. Je Paket die Voraussetzung (Ausdruck)
+// und die Texte der darin verwendeten Bedingungen.
+if (typeof window !== 'undefined') {
+    window.EdiPakete = Object.assign(window.EdiPakete || {}, {
+        "1": {
+            "voraussetzung": "",
+            "text": "Hinweis: Das ist das Standardpaket, wenn keine Bedingung zum Tragen kommt, z. B. im COM-Segment."
+        },
+        "2": {
+            "voraussetzung": "[492]",
+            "text": "[492] Wenn MP-ID in NAD+MR (Nachrichtenempfänger) aus Sparte Strom"
+        },
+        "3": {
+            "voraussetzung": "[493]",
+            "text": "[493] Wenn MP-ID in NAD+MR (Nachrichtenempfänger) aus Sparte Gas"
+        }
+    });
+}
+// --- Ende Paketdefinitionen ---

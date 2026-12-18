@@ -332,6 +332,7 @@ def read_document(path: str | Path) -> dict[str, dict]:
         if aktueller_kopf is None:
             continue
 
+        vorige_bedingung = ""
         for tr in trs[start:]:
             zellen = [_Cell(tc, table) for tc in tr.findall(W + "tc")]
             if len(zellen) < 2:
@@ -342,6 +343,24 @@ def read_document(path: str | Path) -> dict[str, dict]:
 
             struct_text = struct_zelle.text.strip()
             if not struct_text and not body_zelle.text.strip():
+                # Seitenumbruch mitten in einer Bedingungszelle: Die Folgezeile trägt
+                # nur noch den Rest des Bedingungstextes (REMADV [537] „… so oft mit
+                # AJT DE4465 = AC5 zu wiederholen …"). Er gehört an die Bedingungen
+                # der zuletzt geschriebenen Zeile.
+                # Nur ein angefangener Satz wird fortgesetzt: Der Rest beginnt klein, die
+                # Zelle davor endet ohne Satzende. Andere Restzeilen (wiederholte
+                # Spaltenenden) gehören zu keiner sicher bestimmbaren Zeile.
+                rest = cond_zelle.text.strip() if cond_zelle is not None else ""
+                # Fortgesetzt wird nur die Zeile, die aus der unmittelbar vorangehenden
+                # Tabellenzeile stammt (gleicher Zellentext) — bei mehreren Prüf-IDs je
+                # Tabelle kann die letzte Zeile einer Prüf-ID von weiter oben stammen.
+                if rest and rest[0].islower() and vorige_bedingung \
+                        and not vorige_bedingung.rstrip().endswith((".", "!", "?")):
+                    for pruefi in aktueller_kopf.pruefis:
+                        zeilen = aktiv.get(pruefi)
+                        if zeilen and zeilen[-1]["conditions"] == vorige_bedingung:
+                            zeilen[-1]["conditions"] = (vorige_bedingung + "\n" + rest).strip()
+                    vorige_bedingung = (vorige_bedingung + "\n" + rest).strip()
                 continue
 
             # Bei Seitenumbrüchen wiederholt sich der Tabellenkopf mitten in der Tabelle.
@@ -370,6 +389,7 @@ def read_document(path: str | Path) -> dict[str, dict]:
 
             eintraege = parse_body(body_zelle, aktueller_kopf)
             bedingung = cond_zelle.text.strip() if cond_zelle is not None else ""
+            vorige_bedingung = bedingung
 
             # Reine Textfortsetzung nach einem Seitenumbruch: die Bezeichnung der
             # zuvor geschriebenen Zeile wird fortgesetzt, es entsteht keine neue Zeile.

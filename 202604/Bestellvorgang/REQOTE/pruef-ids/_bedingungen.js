@@ -94,7 +94,6 @@ var reqoteBedingungen = {
 };
 if (typeof window!=='undefined') window.EdiBedingungen = Object.assign(window.EdiBedingungen||{}, reqoteBedingungen);
 if (typeof module!=='undefined') module.exports = reqoteBedingungen;
-
 // --- Aktualisierung aus der AHB-Extraktion (maschinell, nicht von Hand pflegen) ---
 // Wortlaut dieser Bedingungen weicht in der aktuellen AHB-Fassung ab (Fehlerkorrektur
 // oder Lesefehler der früheren Extraktion); die Texte stammen aus der AHB-Extraktion
@@ -102,11 +101,7 @@ if (typeof module!=='undefined') module.exports = reqoteBedingungen;
 if (typeof window !== 'undefined') {
     window.EdiBedingungen = window.EdiBedingungen || {};
     var _aktualisierung = {
-        "29": "Es sind nur die",
-        "50": "Es sind nur die Produkt-Codes erlaubt, die in der Codeliste der Konfigurationen im Kapitel 7 \"Produkte zur Bestellung einer",
         "53": "wenn der LF der Marktlokation der genannten Lokation im gewünschten",
-        "2066": "Diese SG28 ist so oft zu wiederholen, wie zu den unterschiedlichen Messprodukt-",
-        "2067": "Die SG12 RFF+Z37 Referenz auf ID der Technischen Ressource ist so oft zu wiederholen, bis alle IDs der Technischen Ressourcen",
     };
     Object.keys(_aktualisierung).forEach(function (nr) {
         var alt = window.EdiBedingungen[nr] || {};
@@ -116,3 +111,16 @@ if (typeof window !== 'undefined') {
     });
 }
 // --- Ende Aktualisierung ---
+
+// --- Paketdefinitionen aus der AHB-Pakettabelle (maschinell, nicht von Hand pflegen) ---
+// Quelle: Pakettabelle im AHB REQOTE 1.1. Je Paket die Voraussetzung (Ausdruck)
+// und die Texte der darin verwendeten Bedingungen.
+if (typeof window !== 'undefined') {
+    window.EdiPakete = Object.assign(window.EdiPakete || {}, {
+        "1": {
+            "voraussetzung": "",
+            "text": "Hinweis: Das ist das Standardpaket, wenn keine Bedingung zum Tragen kommt, z. B. im COM-Segment."
+        }
+    });
+}
+// --- Ende Paketdefinitionen ---

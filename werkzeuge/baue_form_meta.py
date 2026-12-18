@@ -80,11 +80,34 @@ def neue_pruefids(ordner: Path, formatstand: str) -> list[str]:
     return neu
 
 
-def als_zeilenformat(daten: dict) -> dict:
+UNH_NAMEN = {"0052": "Entwurfs-Version", "0051": "UN/CEFACT",
+             "0057": "Versionsnummer der zugrundeliegenden BDEW-Nachrichtenbeschreibung"}
+
+
+def repariere_unh(z: dict, fmt: str | None) -> dict:
+    """UNH-Codezeilen, die beim Lesen der AHB-Tabelle zerfallen sind (18.12.2026):
+    - Code in die Namensspalte umgebrochen: „COMDI“ / „Handelsunstimmigkeit S“ (COMDIS),
+      „REMAD“ / „… V“ (REMADV) — die Codespalte ist für sechs Zeichen zu schmal;
+    - Code nur in der Namensspalte: DE0057 „2.8e“ (INVOIC) ohne Codeeintrag."""
+    if z.get("segment_code") != "UNH" or not z.get("data_element"):
+        return z
+    de, v, name = z["data_element"], z.get("value_pool_entry"), (z.get("name") or "").strip()
+    if de == "0065" and fmt and v and v != fmt and fmt.startswith(v):
+        rest = fmt[len(v):]
+        if name.endswith(" " + rest) or name.endswith(rest):
+            z = dict(z, value_pool_entry=fmt, name=name[: -len(rest)].strip())
+    elif de in UNH_NAMEN and not v and re.fullmatch(r"[A-Z0-9][A-Za-z0-9.]{0,5}", name or "") \
+            and name != UNH_NAMEN[de]:
+        z = dict(z, value_pool_entry=name, name=UNH_NAMEN[de])
+    return z
+
+
+def als_zeilenformat(daten: dict, fmt: str | None = None) -> dict:
     """Wandelt die eigene AHB-Struktur in das vom Projektskript erwartete Format."""
     zeilen: list[dict] = []
     letzter_abschnitt = None
     for z in daten["lines"]:
+        z = repariere_unh(z, fmt)
         abschnitt = (z.get("section_name") or "").strip()
         if abschnitt and abschnitt != letzter_abschnitt:
             zeilen.append({"zeilentyp": "segmentname", "section_name": abschnitt})
@@ -178,7 +201,8 @@ def baue(ordner: Path, formatstand: str) -> tuple[int, int]:
                 continue
             daten = json.loads(datei.read_text(encoding="utf-8"))
             (tmp_pfad / f"{pruefi}.json").write_text(
-                json.dumps(als_zeilenformat(daten), ensure_ascii=False), encoding="utf-8"
+                json.dumps(als_zeilenformat(daten, ordnerkennung(ordner)[0]), ensure_ascii=False),
+                encoding="utf-8"
             )
             gefunden += 1
         if not gefunden:

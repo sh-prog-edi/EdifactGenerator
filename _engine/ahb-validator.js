@@ -420,6 +420,8 @@
     ["R19", /^Übertragungsdatei: UN[GE]/,                      "UNG/UNE verwendet"],
     ["R20", /^Übertragungsdatei mit verschiedenen Nachrichtentypen/, "Nachrichtentypen gemischt"],
     ["R21", /^Übertragungsdatei mit \d+ UTILMD-Nachrichten/,    "mehrere UTILMD-Nachrichten"],
+    ["R22", /^UNB DE0026 \(Anwendungsreferenz\)/,                "UNB-Anwendungsreferenz laut AHB"],
+    ["R23", /^UNB DE0007 \(Codevergabestelle/,                    "UNB-Codevergabestelle laut AHB"],
     ["M01", /: Wert ".*" steht in Wiederholung \d+/,           "Wert in falscher Wiederholung"],
     ["M02", /: Wert ".*" steht an Komponente \d+/,             "Wert an falscher Komponente"],
     ["M03", /^NAD\+\w+: Element \d+ ist laut MIG/,             "NAD-Element nicht vorgesehen"],
@@ -537,6 +539,25 @@
       if (!/^\d{6}$/.test(dat) || !/^\d{4}$/.test(zeit)) F(iUNB, `UNB S004: Datum/Zeit erwartet als JJMMTT:HHMM, gefunden "${dat}:${zeit}"`);
       unbRef = wert(unb, 4, 0);
       if (!unbRef) F(iUNB, "UNB DE0020: Datenaustauschreferenz fehlt.");
+      // UNB-Angaben der Prüf-ID (AHB MSCONS führt den UNB je Anwendungsfall: Anwendungs-
+      // referenz DE0026 TL/EM/VL, Codevergabestelle DE0007 je Sparte), 18.12.2026.
+      const unbInst = ctx.meta && (ctx.meta.instanzen || []).find(x => x.seg === "UNB");
+      if (unbInst) {
+        const d26 = unbInst.des.find(d => d.de === "0026");
+        const c26 = d26 ? echteCodes(d26) : [];
+        const v26 = wert(unb, 6, 0);
+        if (c26.length && !v26)
+          F(iUNB, `UNB DE0026 (Anwendungsreferenz) fehlt — laut AHB der Prüf-ID ${ctx.pruefi}: ${c26.join(", ")}.`);
+        else if (c26.length && c26.indexOf(v26) < 0)
+          F(iUNB, `UNB DE0026 (Anwendungsreferenz) "${v26}": laut AHB der Prüf-ID ${ctx.pruefi} zulässig sind ${c26.join(", ")}.`);
+        const d07 = unbInst.des.filter(d => d.de === "0007");
+        [["Absender", 1], ["Empfänger", 2]].forEach(([wer, el], k) => {
+          const c07 = d07[k] ? echteCodes(d07[k]) : [];
+          const q = wert(unb, el, 1);
+          if (q && c07.length && c07.indexOf(q) < 0)
+            F(iUNB, `UNB DE0007 (Codevergabestelle ${wer}) "${q}": laut AHB der Prüf-ID ${ctx.pruefi} zulässig sind ${c07.join(", ")}.`);
+        });
+      }
     } else {
       global_.meldungen.push("Kein UNB-Segment (Nutzdaten-Kopf) gefunden.");
     }
@@ -574,6 +595,12 @@
       const pos = (DECODER[seg.tag] || {})[de];
       if (!pos) return null;   // Position unbekannt -> nicht prüfbar
       return wert(seg, pos[0], pos[1]);
+    }
+    // Wert eines Datenelements der Formular-Meta: mit Stellenangabe (pos/sub, gesetzt bei
+    // wiederholten DE wie PIA DE7143 ×4, FTX DE4440 ×n, CAV DE7110 ×2) genau an dieser
+    // Stelle, sonst über den Decoder (erstes Vorkommen).
+    function deWertE(seg, deE) {
+      return deE.pos != null ? wert(seg, deE.pos, deE.sub || 0) : deWert(seg, deE.de);
     }
 
     // Leere Erstwiederholung vor belegten Folgekomponenten. Mehrere
@@ -669,6 +696,15 @@
       return true;
     }
 
+    // Feldformat laut MIG: zuerst je Qualifier des Segments (felderQ, z. B. LOC+Z16
+    // DE3225 n11, LOC+Z18 an11), sonst das je Segment zusammengefasste Format.
+    function migFeld(seg, de) {
+      const qde = QUAL_DE[seg.tag];
+      const q = qde ? deWert(seg, qde) : "";
+      const jeQ = q && mig.felderQ && mig.felderQ[`${seg.tag} ${q} ${de}`];
+      return jeQ || mig.felder[`${seg.tag} ${de}`];
+    }
+
     function pruefeMig(i, seg) {
       const nadGeprueft = seg.tag === "NAD" && pruefeNadAufbau(i, seg);
       if (!nadGeprueft) pruefeKomponenten(i, seg);
@@ -677,7 +713,7 @@
       for (const de of Object.keys(dec)) {
         const v = deWert(seg, de);
         if (!v) continue;
-        const eintrag = mig.felder[`${seg.tag} ${de}`];
+        const eintrag = migFeld(seg, de);
         if (!eintrag) continue;
         if (eintrag.st === "N") { F(i, `DE${de} "${v}": laut MIG "Nicht benutzt".`); continue; }
         // STS DE9012 trägt je Statuskategorie Unterschiedliches: in STS+E01 die
@@ -881,7 +917,7 @@
           if (!codes.length) continue;
           if (seg.tag === "RFF" && deE.de === "1154") continue;
           if (seg.tag === "STS" && deE.de === "9013") continue;
-          const v = deWert(seg, deE.de);
+          const v = deWertE(seg, deE);
           if (v && !codes.includes(v)) n++;
         }
         return n;
@@ -1020,7 +1056,7 @@
 
         // Codeprüfung je Datenelement der Instanz
         for (const deE of inst.des) {
-          const v = deWert(seg, deE.de);
+          const v = deWertE(seg, deE);
           if (v === null || v === "") continue;
           const codes = echteCodes(deE);
           if (!codes.length) continue;
@@ -1107,7 +1143,7 @@
             erwartet = "zulässige Angabe: " + teile.join("; ")
                      + (codeListe.length > 12 ? ", …" : "");
           } else {
-            const feld = mig.felder[`${seg.tag} ${deE.de}`];
+            const feld = migFeld(seg, deE.de);
             const fmt = feld && feld.fmt ? ` (Format ${feld.fmt})` : "";
             erwartet = "erwartet: " + (deE.name || ("DE" + deE.de)) + fmt;
           }

@@ -155,6 +155,8 @@ var contrlAhb = {
     "UNT 0062": ["X", "X", "X"],
     "UNT 0074": ["X", "X", "X"]
   },
+  // Codelisten je Vorkommen, wo ein DE im Segment mehrfach steht (Reihenfolge wie im AHB).
+  "codesJeVorkommen": {"UCI": {"0007": [[["14", "GS1", [true, true, true]], ["500", "DE, BDEW (Bundesverband der Energie- und Wasserwirtschaft e.V.)", [true, true, true]], ["502", "DE, DVGW (Deutsche Vereinigung des Gas- und Wasserfaches e.V.)", [true, true, true]]], [["14", "GS1", [true, true, true]], ["500", "DE, BDEW (Bundesverband der Energie- und Wasserwirtschaft e.V.)", [false, true, true]], ["502", "DE, DVGW (Deutsche Vereinigung des Gas- und Wasserfaches e.V.)", [true, true, true]]]]}},
   // Aussagen des AHB-Fließtexts zu einzelnen Fehlercodes.
   "hinweise": {
     "26": ["Muss der Empfänger aufgrund eines von ihm verursachten Fehlers eine Übertragungsdatei erneut in sein System einspielen oder erhält er aus diesem Grund eine an ihn bereits gesandte Übertragungsdatei erneut, so hat er sicher zu stellen, dass in solch einem Fall seine Systeme keine Syntaxfehlermeldung mit dem Fehlercode 26 (= Duplikat gefunden) versenden."]

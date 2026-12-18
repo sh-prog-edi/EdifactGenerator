@@ -125,7 +125,6 @@ if (typeof window !== 'undefined') {
         if (!window.EdiBedingungen[nr]) window.EdiBedingungen[nr] = _nachtrag[nr];
     });
 }
-
 // --- Aktualisierung aus der AHB-Extraktion (maschinell, nicht von Hand pflegen) ---
 // Wortlaut dieser Bedingungen weicht in der aktuellen AHB-Fassung ab (Fehlerkorrektur
 // oder Lesefehler der früheren Extraktion); die Texte stammen aus der AHB-Extraktion
@@ -150,3 +149,24 @@ if (typeof window !== 'undefined') {
     });
 }
 // --- Ende Aktualisierung ---
+
+// --- Paketdefinitionen aus der AHB-Pakettabelle (maschinell, nicht von Hand pflegen) ---
+// Quelle: Pakettabelle im AHB UTILTS 1.0. Je Paket die Voraussetzung (Ausdruck)
+// und die Texte der darin verwendeten Bedingungen.
+if (typeof window !== 'undefined') {
+    window.EdiPakete = Object.assign(window.EdiPakete || {}, {
+        "1": {
+            "voraussetzung": "",
+            "text": "Hinweis: Das ist das Standardpaket, wenn keine Bedingung zum Tragen kommt, z. B. im COM-Segment."
+        },
+        "2": {
+            "voraussetzung": "[25] ⊻ [62] ⊻ [63]",
+            "text": "[25] Wenn MP-ID in SG2 NAD+MR (Nachrichtenempfänger) in der Rolle LF\n[62] Wenn MP-ID in SG2 NAD+MR (Nachrichtenempfänger) in der Rolle MSB\n[63] Wenn MP-ID in SG2 NAD+MR (Nachrichtenempfänger) in der Rolle NB"
+        },
+        "3": {
+            "voraussetzung": "[25] ⊻ [63]",
+            "text": "[25] Wenn MP-ID in SG2 NAD+MR (Nachrichtenempfänger) in der Rolle LF\n[63] Wenn MP-ID in SG2 NAD+MR (Nachrichtenempfänger) in der Rolle NB"
+        }
+    });
+}
+// --- Ende Paketdefinitionen ---
