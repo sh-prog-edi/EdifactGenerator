@@ -108,6 +108,73 @@ def inhalt(stand: str, label: str, datei: str, variable: str, segs: list[dict], 
     return "\n".join(zeilen)
 
 
+# Formular-Meta (Prüfgrundlage des Validators) je Anwendungsfall, 18.12.2026.
+# Bis dahin stammte sie aus dem Erststand: ohne Segmentstatus, UCM/UCS/UCD auch in der
+# Empfangsbestätigung und der Syntaxfehlermeldung zur Übertragungsdatei, UCI DE0007 nur
+# einmal. Aufbau der Segmente laut MIG CONTRL 2.0b: Datenelement -> [Element, Komponente].
+AUFBAU = {
+    "UNH": [("0062", 0, 0), ("0065", 1, 0), ("0052", 1, 1), ("0054", 1, 2), ("0051", 1, 3), ("0057", 1, 4)],
+    "UCI": [("0020", 0, 0), ("0004", 1, 0), ("0007", 1, 1), ("0010", 2, 0), ("0007", 2, 1),
+            ("0083", 3, 0), ("0085", 4, 0), ("0013", 5, 0), ("0098", 6, 0), ("0104", 6, 1)],
+    "UCM": [("0062", 0, 0), ("0065", 1, 0), ("0052", 1, 1), ("0054", 1, 2), ("0051", 1, 3), ("0057", 1, 4),
+            ("0083", 2, 0), ("0085", 3, 0), ("0013", 4, 0), ("0098", 5, 0), ("0104", 5, 1)],
+    "UCS": [("0096", 0, 0), ("0085", 1, 0)],
+    "UCD": [("0085", 0, 0), ("0098", 1, 0), ("0104", 1, 1)],
+}
+#: Feste Codes laut MIG CONTRL 2.0b, die die AHB-Tabelle nur mit „X“ führt
+MIG_CODES = {("UNH", "0052"): [["D", "Entwurfs-Version"]], ("UNH", "0051"): [["UN", "UN/CEFACT"]],
+             ("UNH", "0057"): [["2.0b", "Versionsnummer der zugrundeliegenden BDEW-Nachrichtenbeschreibung"]],
+             ("UCM", "0052"): [["D", "Entwurfs-Version"]], ("UCM", "0051"): [["UN", "UN/CEFACT"]]}
+#: Segmentpfad in contrl-ahb.js -> (Segmentgruppe, Segment)
+PFADE = [("UNH", None, "UNH"), ("UCI", None, "UCI"), ("SG1 UCM", "SG1", "UCM"),
+         ("SG2 UCS", "SG2", "UCS"), ("SG2 UCD", "SG2", "UCD")]
+SEKTION = {"UNH": "Nachrichten-Kopfsegment", "UCI": "Antwort auf eine Übertragungsdatei",
+           "UCM": "Antwort auf eine Nachricht", "UCS": "Fehlermeldung auf Segmentebene",
+           "UCD": "Fehlermeldung auf Datenelementebene"}
+
+
+def form_meta(ahb: dict) -> dict:
+    status, codes = ahb.get("status", {}), ahb.get("codes", {})
+    af = ahb.get("anwendungsfaelle", [])
+    meta: dict = {}
+    for label, (datei, _) in ANWENDUNGSFAELLE.items():
+        sp = af.index(label)
+        st = lambda k: " ".join(str((status.get(k) or [""] * 3)[sp] or "").split())
+        instanzen, gruppe_offen = [], set()
+        for pfad, sg, seg in PFADE:
+            expr = st(pfad)
+            if not expr:
+                continue
+            inst = {"sg": sg, "seg": seg, "expr": expr, "section": SEKTION[seg], "des": []}
+            if sg and sg not in gruppe_offen:
+                inst["sgExpr"] = st(sg)
+                gruppe_offen.add(sg)
+            zaehler: dict = {}
+            for de, pos, sub in AUFBAU[seg]:
+                n = zaehler[de] = zaehler.get(de, -1) + 1
+                je = ((ahb.get("codesJeVorkommen") or {}).get(pfad) or {}).get(de)
+                quelle = je[n] if je and n < len(je) else (codes.get(pfad, {}).get(de) or [])
+                liste = [[c[0], c[1], "X"] for c in quelle if c[2][sp]]
+                liste = liste or [[c[0], c[1], "X"] for c in MIG_CODES.get((seg, de), [])]
+                de_expr = st(f"{pfad} {de}")
+                if not de_expr and not liste:
+                    continue
+                inst["des"].append({"de": de, "name": "", "expr": de_expr or "X", "codes": liste,
+                                    "pos": pos, "sub": sub})
+            instanzen.append(inst)
+        meta[datei] = {"beschreibung": label, "instanzen": instanzen}
+    return meta
+
+
+def meta_inhalt(meta: dict, quelle: str) -> str:
+    return ("// _form-meta.js - Formular-Meta (für den universellen Validator; die\n"
+            "// CONTRL-Generatorseite nutzt die Regeldateien CONTRL_*.js).\n"
+            "// MASCHINELL ERZEUGT durch werkzeuge/baue_contrl_regeln.py aus _engine/daten/contrl-ahb.js\n"
+            f"// (werkzeuge/lies_contrl_ahb.py; Quelle: {quelle}) — Spalten je Anwendungsfall getrennt.\n"
+            "var formMeta = " + json.dumps(meta, ensure_ascii=False) + ";\n"
+            "if (typeof module !== 'undefined') module.exports = formMeta;\n")
+
+
 def quelle_von(pfad: Path = QUELLE) -> str:
     m = re.search(r"^// Quelle: (.+)$", pfad.read_text(encoding="utf-8"), re.M)
     return m.group(1).strip() if m else "?"
@@ -128,6 +195,7 @@ def ziele() -> dict[Path, str]:
             if not segs:
                 sys.exit(f"FEHLER: keine Segmente für „{label}“ in contrl-ahb.js")
             aus[ordner / f"{datei}.js"] = inhalt(stand, label, datei, variable, segs, quelle)
+        aus[ordner / "_form-meta.js"] = meta_inhalt(form_meta(ahb), quelle)
     return aus
 
 

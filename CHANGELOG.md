@@ -4,6 +4,38 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **18.12.2026** – **AHB/MIG-Korrekturen: wiederholte Datenelemente, Bedingungstexte,
+  Pakete, Formate je Qualifier.** Grundlage: die AHB/MIG-Fassungen der edi@energy-Pakete
+  vom 01.12.2026 und die Fehlerkorrekturen vom 19.11.2026.
+  Wiederholte Datenelemente: `scripts/ahb_form_meta.py` legt ein zweites Vorkommen
+  desselben DE als eigenen Eintrag an (PIA DE7143 ×5, FTX DE4440 ×5, FII DE3192 ×2,
+  CAV DE7110 ×2, CCI DE7036 ×2, IMD DE7008 ×2; auch ein wiederholter Code beginnt ein
+  neues Vorkommen) und vergibt die Stellen `pos`/`sub` laut MIG. Validator und Generator
+  (`baueNachStellen`) lesen und schreiben positionsgenau. STS: dritte C556-Wiederholung
+  (UTILMD STS+7 „für Lieferende bei befristeter Anmeldung", IFTSTA STS+Z41 fünf DE9013)
+  wird über alle Vorkommen fortlaufend verteilt (`teile_sts_positionen.py`). CAV+Z91:
+  zweites DE7110 (Z19/Z20) in der Testnachricht. Einzelkorrekturen: UNH DE0065 COMDIS,
+  DE0057 2.8e, über zwei Zeilen umbrochene Gruppenausdrücke (REMADV 33003 SG7), PRI
+  DE5118 ergänzt statt Muss. MSCONS UNB in der Formular-Meta; Validator prüft UNB DE0026
+  (EG-R22) und DE0007 (EG-R23). CONTRL: Formular-Meta je Anwendungsfall mit Codes je
+  Vorkommen. Die Empfangsbestätigung (positive CONTRL) gibt es nur noch am Gasmarkt (am
+  Strommarkt: APERAK-Verarbeitbarkeitsmeldung); laut AHB trägt der Empfänger der
+  geprüften Datei (UCI, 2. DE0007) dort nur 14 oder 502. CONTRL-Seite: DVGW-Codenummern
+  (98…) mit 502, Empfangsbestätigung mit BDEW-Codenummer beim Empfänger abgewiesen;
+  Validator je Sparte: Gas (14/502) Empfangsbestätigung und Syntaxfehlermeldung; Strom
+  (500) nur die Syntaxfehlermeldung und nur bei fehlerhafter Datei; auf eine CONTRL keine
+  CONTRL. Beispiel-IDs der CONTRL-Seite: Gasmarkt (98…).
+  Bedingungstexte: Tabellenleser setzt nach Seitenumbruch fortgesetzte Bedingungszellen
+  zusammen (REMADV [517]/[529]/[537]/[538]); abgeschnittene Texte ersetzen keinen
+  vollständigen mehr (`ergaenze_bedingungstexte.py`). APERAK [8]/[500]/[501] und CONTRL
+  [1]/[3] aus dem AHB (`werkzeuge/korrigiere_service_bedingungen.py`). Pakete: neues
+  Werkzeug `werkzeuge/lies_pakete.py` übernimmt die Pakettabelle [nP] des AHB nach
+  `window.EdiPakete`; die Bedingungs-Hilfe zeigt Paketvoraussetzung und Texte.
+  MIG-Formate: `scripts/mig_formate_extractor.py` führt Formate je Qualifier (`felderQ`,
+  z. B. LOC+Z16 DE3225 n11, LOC+Z18 an11, STS+Z35 DE9012 n11) und keine Zählerzeilen
+  mehr als Datenelement; der Validator prüft zuerst das Format des Qualifiers.
+  Golden UTILMD Strom: 5 Prüf-IDs mit CAV+Z91 (zweites DE7110).
+
 - **15.12.2026** – **APERAK: Vorgangsbezug RFF+TN nach AHB-Bedingung [16]/[6], Referenzen laut
   MIG.** Der AHB APERAK (1.0 und 1.1) führt Fehlermeldung und Anerkennungsmeldung in zwei
   Statusspalten; die Prüfgrundlagen stammten noch aus dem Erststand und vermischten sie

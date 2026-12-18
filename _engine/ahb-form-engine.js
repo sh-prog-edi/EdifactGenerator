@@ -176,6 +176,11 @@
   function zweiWerteCav(inst) {
     return !!inst && inst.seg === "CAV" && /Vor- und Nachkommastellen/.test(inst.section || "");
   }
+  // Die Formular-Meta führt beide DE7110 dieser CAV getrennt (Stellen laut MIG); das
+  // Formular bietet dafür EIN Feld „8:3" an — das zweite DE7110 ist kein eigenes Feld.
+  function zweitesCavFeld(inst, deE) {
+    return zweiWerteCav(inst) && deE.de === "7110" && inst.des.find(d => d.de === "7110") !== deE;
+  }
 
   function teile(meta) {
     // kopf | pos (wiederholbar) | schluss (Summenteil nach UNS, z.B. INVOIC/REMADV)
@@ -387,6 +392,7 @@
       // Eingabe abgeleitet. Seine Bedingungen gelten trotzdem und dürfen nicht
       // verlorengehen — sie werden unten am Segment ausgewiesen.
       if (deE.de === "2379") { uebersprungen.push(deE); return; }
+      if (zweitesCavFeld(inst, deE)) return;
       inner += feldHtml(`${pfad}_${k}`, inst, deE);
     });
     const restBedingungen = uebersprungen
@@ -1059,6 +1065,36 @@
         + `das eröffnende Segment der Gruppe „${ctx.oeffnerFehlt[inst.sg]}“ fehlt.`);
     }
   }
+  const STELLEN_SEGMENTE = { PIA: 1, FTX: 1, CAV: 1, CCI: 1, IMD: 1 };
+  // Segment aus den Stellenangaben der Datenelemente. Ein Element (Datenelementgruppe)
+  // entsteht nur, wenn darin ein Wert eingegeben ist oder es nur feste Werte (genau ein
+  // Code, z. B. der Qualifier) trägt — sonst entstünde aus der festen Codeliste Z16
+  // allein eine leere Verwendungszweck-Gruppe „::Z16".
+  function baueNachStellen(inst, pfad, pflicht, errors) {
+    const el = [];
+    const fest = deE => (deE.codes || []).length === 1 && !$(feldId(pfad, inst.des.indexOf(deE)));
+    inst.des.forEach((deE, k) => {
+      if (deE.pos == null) return;
+      let v = deWertIdx(inst, pfad, k);
+      if (Array.isArray(v)) v = v.filter(Boolean)[0] || "";
+      const e = el[deE.pos] = el[deE.pos] || { werte: [], eingabe: false, nurFest: true };
+      while (e.werte.length <= (deE.sub || 0)) e.werte.push("");
+      e.werte[deE.sub || 0] = v ? edi(String(v)) : "";
+      if (!fest(deE)) { e.nurFest = false; if (v) e.eingabe = true; }
+    });
+    const genutzt = el.map(e => !!e && (e.eingabe || e.nurFest));
+    // Pflichtsegment: erste frei einzugebende Angabe nach dem Qualifier muss belegt sein
+    const ersteEingabe = inst.des.find((deE, k) => deE.pos > 0 && !fest(deE) && /^[XM]\b/.test(deE.expr || ""));
+    if (ersteEingabe && !deWertIdx(inst, pfad, inst.des.indexOf(ersteEingabe))) {
+      if (pflicht) errors.push(`${inst.seg}${inst.section ? " (" + inst.section + ")" : ""}: `
+        + `Pflichtangabe ${ersteEingabe.name || "DE" + ersteEingabe.de} (DE${ersteEingabe.de}) fehlt.`);
+      return null;
+    }
+    const teile = el.map((e, p) => genutzt[p] ? e.werte.join(":").replace(/:+$/, "") : "");
+    while (teile.length && teile[teile.length - 1] === "") teile.pop();
+    if (!teile.length || !teile[0]) return null;
+    return `${inst.seg}+${teile.join("+")}'`;
+  }
   function emittiereInstanz(inst, pfad, ctx) {
     const { seg } = inst;
     const g = de => deWert(inst, pfad, de);
@@ -1091,6 +1127,15 @@
       return;
     }
     const pflicht = istMuss(inst.expr);
+    // Segmente mit wiederholtem Datenelement (PIA DE7143 Verwendungszweck NB/LF/ÜNB,
+    // FTX DE4440 ×n, CAV DE7110 ×2, CCI DE7036 ×2, IMD DE7008 ×2): die Formular-Meta
+    // trägt dann je Datenelement seine Stelle im Segment (pos/sub laut MIG,
+    // scripts/ahb_form_meta.py). Aufbau allgemein nach diesen Stellen.
+    if (STELLEN_SEGMENTE[seg] && inst.des.some(d => d.pos != null) && !zweiWerteCav(inst)) {
+      const s = baueNachStellen(inst, pfad, pflicht, errors);
+      if (s) out.push(s);
+      return;
+    }
     switch (seg) {
       case "UNH": return;
       case "UNB": {
@@ -1732,7 +1777,7 @@
       addZeitraum, removeZeitraum,
       edi, codevergabe,
       // Schnittstelle der kuratierten Sicht (Feldauswahl-Umbau, Phase 2):
-      setzeSicht, teile, ebdKontext, bevorzugteErgaenzung, zweiWerteCav,
+      setzeSicht, teile, ebdKontext, bevorzugteErgaenzung, zweiWerteCav, zweitesCavFeld,
       aktualisiereZeitanzeige, zeitraumGruppe,
       neueReferenz: () => { aktuelleRef = nachrichtRef(); return aktuelleRef; },
       setzeKontext: (pruefi, meta) => { aktuellePruefi = pruefi; aktuelleMeta = meta; },

@@ -135,7 +135,7 @@ def waehle_segment(segmente: list[dict], q9015: str, meta_des: set[str]) -> dict
     return kandidaten[0][2]
 
 
-def teile_codes(codes: list, ziele: list[dict]) -> list[tuple[dict, list]]:
+def teile_codes(codes: list, ziele: list[dict], start: int = 0) -> list[tuple[dict, list]]:
     """Codes der AHB-Reihenfolge nach auf die C556-Wiederholungen verteilen.
 
     Vorrang hat die Wiederholung, die den Code in ihrer MIG-Codeliste ausdrücklich
@@ -143,7 +143,7 @@ def teile_codes(codes: list, ziele: list[dict]) -> list[tuple[dict, list]]:
     nehmen nur auf, was sonst nirgends passt.
     """
     zuordnung: list[list] = [[] for _ in ziele]
-    aktuell = 0
+    aktuell = start
     for code in codes:
         gefunden = next((i for i in range(aktuell, len(ziele)) if code[0] in ziele[i]["codes"]), None)
         if gefunden is None:
@@ -159,6 +159,9 @@ def bearbeite(instanz: dict, segment: dict, bericht: list[str], kennung: str) ->
         return False                       # bereits zugeordnet
     geaendert = False
     neu: list[dict] = []
+    # Mehrere AHB-Vorkommen von DE 9013 (z. B. E01/E03, dann ZW4/ZAP, dann erneut
+    # E01/E03): jedes setzt hinter der zuletzt belegten C556-Wiederholung fort.
+    naechste_9013 = 0
     for de in instanz["des"]:
         nr = de["de"]
         stellen = [p for p in pos if p["de"] == nr and p["st"] != "N"] or [p for p in pos if p["de"] == nr]
@@ -166,16 +169,28 @@ def bearbeite(instanz: dict, segment: dict, bericht: list[str], kennung: str) ->
             neu.append(de)
             continue
         if nr != "9013" or len(stellen) < 2 or not de.get("codes"):
-            de["pos"], de["sub"] = stellen[0]["pos"], stellen[0]["sub"]
-            de["migSt"] = stellen[0]["st"]
+            stelle = stellen[0]
+            if nr == "9013" and len(stellen) > 1:
+                # 9013 ohne Codeliste (freier EBD-Code „Code des Prüfschritts"): die
+                # nächste freie C556-Wiederholung, danach geht es dahinter weiter
+                stelle = stellen[min(naechste_9013, len(stellen) - 1)]
+                naechste_9013 = stellen.index(stelle) + 1
+            de["pos"], de["sub"] = stelle["pos"], stelle["sub"]
+            de["migSt"] = stelle["st"]
             neu.append(de)
             geaendert = True
             continue
         # mehrere C556-Wiederholungen mit DE 9013: Codes verteilen. Eine Wiederholung
         # ohne MIG-Codeliste bleibt auch leer erhalten — dort trägt der Anwender den
         # Antwortcode des EBD ein.
-        verteilt = teile_codes(de["codes"], stellen)
-        belegt = [(stelle, codes) for stelle, codes in verteilt if codes or not stelle["codes"]]
+        start = min(naechste_9013, len(stellen) - 1)
+        verteilt = teile_codes(de["codes"], stellen, start)
+        letzte = max((k for k, (_, c) in enumerate(verteilt) if c), default=start)
+        # leere Wiederholung ohne MIG-Codeliste nur zwischen Start und letzter belegter
+        belegt = [(stelle, codes) for k, (stelle, codes) in enumerate(verteilt)
+                  if codes or (not stelle["codes"] and start <= k <= letzte)]
+        if belegt:
+            naechste_9013 = stellen.index(belegt[-1][0]) + 1
         for stelle, codes in belegt:
             neu.append({
                 "de": "9013",

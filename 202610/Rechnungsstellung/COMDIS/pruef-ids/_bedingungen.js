@@ -55,3 +55,16 @@ var comdisBedingungen = {
 };
 if (typeof window!=='undefined') window.EdiBedingungen = Object.assign(window.EdiBedingungen||{}, comdisBedingungen);
 if (typeof module!=='undefined') module.exports = comdisBedingungen;
+
+// --- Paketdefinitionen aus der AHB-Pakettabelle (maschinell, nicht von Hand pflegen) ---
+// Quelle: Pakettabelle im AHB COMDIS 1.0h. Je Paket die Voraussetzung (Ausdruck)
+// und die Texte der darin verwendeten Bedingungen.
+if (typeof window !== 'undefined') {
+    window.EdiPakete = Object.assign(window.EdiPakete || {}, {
+        "1": {
+            "voraussetzung": "",
+            "text": "Hinweis: Das ist das Standardpaket, wenn keine Bedingung zum Tragen kommt, z. B. im COM-Segment."
+        }
+    });
+}
+// --- Ende Paketdefinitionen ---

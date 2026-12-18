@@ -32,6 +32,8 @@ Maschinell erzeugt aus `BEFUND_KATALOG` in `_engine/ahb-validator.js`
 | `EG-R19` | UNG/UNE verwendet |
 | `EG-R20` | Nachrichtentypen gemischt |
 | `EG-R21` | mehrere UTILMD-Nachrichten |
+| `EG-R22` | UNB-Anwendungsreferenz (DE0026) laut AHB der Prüf-ID |
+| `EG-R23` | UNB-Codevergabestelle (DE0007) laut AHB der Prüf-ID |
 
 ## M — MIG-Aufbau und Datenelementformate
 

@@ -26,20 +26,15 @@ var ordchgBedingungen = {
 if (typeof window!=='undefined') window.EdiBedingungen = Object.assign(window.EdiBedingungen||{}, ordchgBedingungen);
 if (typeof module!=='undefined') module.exports = ordchgBedingungen;
 
-// --- Aktualisierung aus der AHB-Extraktion (maschinell, nicht von Hand pflegen) ---
-// Wortlaut dieser Bedingungen weicht in der aktuellen AHB-Fassung ab (Fehlerkorrektur
-// oder Lesefehler der früheren Extraktion); die Texte stammen aus der AHB-Extraktion
-// desselben Formatstands und ersetzen den Text oben. Art und Prüflogik bleiben.
+// --- Paketdefinitionen aus der AHB-Pakettabelle (maschinell, nicht von Hand pflegen) ---
+// Quelle: Pakettabelle im AHB ORDCHG 1.0a. Je Paket die Voraussetzung (Ausdruck)
+// und die Texte der darin verwendeten Bedingungen.
 if (typeof window !== 'undefined') {
-    window.EdiBedingungen = window.EdiBedingungen || {};
-    var _aktualisierung = {
-        "940": "Format: Die Zeichenkette muss mit dem",
-    };
-    Object.keys(_aktualisierung).forEach(function (nr) {
-        var alt = window.EdiBedingungen[nr] || {};
-        var neu = {}; Object.keys(alt).forEach(function (k) { neu[k] = alt[k]; });
-        neu.text = _aktualisierung[nr];
-        window.EdiBedingungen[nr] = neu;
+    window.EdiPakete = Object.assign(window.EdiPakete || {}, {
+        "1": {
+            "voraussetzung": "",
+            "text": "Hinweis: Das ist das Standardpaket, wenn keine Bedingung zum Tragen kommt, z. B. im COM-Segment."
+        }
     });
 }
-// --- Ende Aktualisierung ---
+// --- Ende Paketdefinitionen ---

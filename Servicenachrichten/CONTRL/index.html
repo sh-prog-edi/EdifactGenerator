@@ -47,19 +47,19 @@
     <h2>2. Beteiligte &amp; Referenz auf die geprüfte Übertragungsdatei</h2>
     <div class="grid2">
       <div class="field"><label for="absender">MP-ID Absender der CONTRL</label>
-        <input id="absender" value="9900000000002"></div>
+        <input id="absender" value="9800000000002"></div>
       <div class="field"><label for="empfaenger">MP-ID Empfänger der CONTRL</label>
-        <input id="empfaenger" value="9900000000001"></div>
+        <input id="empfaenger" value="9800000000001"></div>
     </div>
     <div class="grid3">
       <div class="field"><label for="refDar">Datenaustauschreferenz der geprüften Datei (UNB DE0020)</label>
         <input id="refDar" placeholder="z. B. DAR12345"></div>
       <div class="field"><label for="origAbs">Absender der geprüften Datei (UCI DE0004)</label>
-        <input id="origAbs" value="9900000000001"></div>
+        <input id="origAbs" value="9800000000001"></div>
       <div class="field"><label for="origEmp">Empfänger der geprüften Datei (UCI DE0010)</label>
-        <input id="origEmp" value="9900000000002"></div>
+        <input id="origEmp" value="9800000000002"></div>
     </div>
-    <div class="hintbox">Die MP-ID-Qualifier (UNB DE0007: 500=BDEW&nbsp;/ 14=GS1) werden aus dem ID-Präfix abgeleitet (99… → BDEW, 4… → GS1).</div>
+    <div class="hintbox">Die MP-ID-Qualifier (UNB/UCI DE0007: 500=BDEW&nbsp;/ 502=DVGW&nbsp;/ 14=GS1) werden aus dem ID-Präfix abgeleitet (99… → BDEW, 98… → DVGW, 4… → GS1). Beispiel-IDs: Gasmarkt (DVGW).</div>
   </div>
 
   <div class="panel" id="panelDatei" style="display:none">
@@ -153,8 +153,12 @@ const NACHRICHTENTYPEN = ["UTILMD","MSCONS","APERAK","ORDERS","ORDRSP","ORDCHG",
   "IFTSTA","INSRPT","INVOIC","REMADV","COMDIS","PRICAT","PARTIN","UTILTS"];
 
 const USECASE_INFO = {
-  empfang:        "Positive Empfangsbestätigung: Die gesamte Übertragungsdatei wurde angenommen (UCI DE0083 = 7).",
-  fehlerdatei:    "Die Übertragungsdatei wird wegen eines Syntaxfehlers auf Datei-Ebene zurückgewiesen (UCI DE0083 = 4 + Fehlercode DE0085).",
+  empfang:        "Positive Empfangsbestätigung: Die gesamte Übertragungsdatei wurde angenommen (UCI DE0083 = 7). "
+                + "Nur Sparte Gas: Dort antwortet der Empfänger auf jede Übertragungsdatei mit einer CONTRL "
+                + "(Empfangsbestätigung oder Syntaxfehlermeldung), außer auf eine CONTRL. Am Strommarkt bestätigt "
+                + "die APERAK-Verarbeitbarkeitsmeldung.",
+  fehlerdatei:    "Die Übertragungsdatei wird wegen eines Syntaxfehlers auf Datei-Ebene zurückgewiesen (UCI DE0083 = 4 + Fehlercode DE0085). "
+                + "Sparte Strom: CONTRL nur in dieser Ausprägung und nur bei syntaktisch fehlerhafter Datei.",
   fehlernachricht:"Einzelne Nachrichten der Datei sind fehlerhaft: je Nachricht ein SG1 UCM mit DE0083 = 4; optional Segment- (UCS) und Datenelement-Fehleranzeige (UCD)."
 };
 const USECASE_RULES = {
@@ -261,6 +265,12 @@ function generateContrl(){
   seg.push(`UNH+1+${formatConfig.unhKennung}'`);
 
   if (uc === 'empfang') {
+    // Positive CONTRL nur am Gasmarkt (am Strommarkt: APERAK-Verarbeitbarkeitsmeldung).
+    // AHB CONTRL 1.0, Empfangsbestätigung: UCI 2. DE0007 nur 14 (GS1) oder 502 (DVGW).
+    if (origEmpQ.unb === '500')
+      errors.push("Die Empfangsbestätigung (positive CONTRL) gibt es nur am Gasmarkt: Der Empfänger der "
+        + "geprüften Datei braucht eine Codenummer von GS1 (4…) oder DVGW (98…), keine BDEW-Codenummer. "
+        + "Am Strommarkt bestätigt die APERAK-Verarbeitbarkeitsmeldung.");
     // UCI DE0083 = 7: Diese Ebene und alle tieferen Ebenen bestätigt.
     seg.push(`UCI+${edi(refDar)}+${origAbs}:${origAbsQ.unb}+${origEmp}:${origEmpQ.unb}+7'`);
   } else if (uc === 'fehlerdatei') {

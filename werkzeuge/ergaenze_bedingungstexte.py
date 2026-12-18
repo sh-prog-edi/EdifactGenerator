@@ -104,8 +104,17 @@ def texte_aus_ahbdaten(pruefids: list[str], formatstand: str) -> dict[str, str]:
             continue
         daten = json.loads(datei.read_text(encoding="utf-8"))
         gesehen: set[tuple[str, str]] = set()
+        vorige = ""
         for zeile in daten["lines"]:
-            for nr, text in zerlege_bedingungen(zeile.get("conditions") or ""):
+            zelle = (zeile.get("conditions") or "").strip()
+            # Beginnt die Zelle nicht mit „[nn]", setzt sie nach einem Seitenumbruch die
+            # letzte Bedingung der vorigen Zeile fort (REMADV [517] „Hinweis: Wenn in
+            # dieser" | „SG5 in AJT DE4465 ein Code …"). Beide Teile gehören zusammen.
+            if zelle and vorige and not RE_ZEILENKOPF.match(zelle.splitlines()[0].strip()):
+                zelle = vorige + "\n" + zelle
+            if zelle:
+                vorige = zelle
+            for nr, text in zerlege_bedingungen(zelle):
                 if (nr, text) in gesehen:
                     continue
                 gesehen.add((nr, text))
@@ -162,6 +171,36 @@ def wesentlich_anders(alt: str, neu: str) -> bool:
     und einen Schlusspunkt hinaus?"""
     norm = lambda s: re.sub(r"[\s\-‐.]+", "", s or "").lower()
     return norm(alt) != norm(neu)
+
+
+def abgeschnitten(alt: str, neu: str) -> bool:
+    """Ist der neue Text nur der Anfang des vorhandenen (Seitenumbruch mitten in der
+    AHB-Zelle, z. B. „Es sind nur die" statt des ganzen Satzes)? Dann bleibt der
+    vorhandene, vollständige Text stehen."""
+    eng = lambda s: " ".join((s or "").split())
+    if eng(alt).startswith(eng(neu)):
+        rest = eng(alt)[len(eng(neu)):].strip()
+        # Hängt am vorhandenen Text nur Tabellenrest (Statusspalte „X", ein Verweis,
+        # eine Codezeile „DE3055: …"), ist der neue Text die Korrektur, nicht der Schnitt.
+        if re.match(r"^(X|Muss|Soll|Kann)\b|^\[\d+\]|^DE\d{4}\b", rest):
+            return False
+    norm = lambda s: re.sub(r"[\s\-‐.„“\"]+", "", s or "").lower()
+    a, n = norm(alt), norm(neu)
+    if not (len(n) < len(a) and a.startswith(n)):
+        return False
+    # Ein Schnitt endet mitten im Satz: auf ein Füllwort, ein Gleichheitszeichen, einen
+    # Trennstrich. Endet der neue Text vollständig, ist der Überhang des vorhandenen
+    # Textes Fremdinhalt aus Nachbarzellen und der neue Text die Korrektur.
+    letztes = eng(neu).rsplit(" ", 1)[-1].lower()
+    return letztes in FUELLWOERTER or eng(neu).endswith(("=", "-", "/", ",", "("))
+
+
+FUELLWOERTER = {
+    "der", "die", "das", "des", "dem", "den", "ein", "eine", "einer", "eines", "einem",
+    "in", "im", "am", "bei", "nach", "von", "vom", "zum",
+    "zur", "für", "über", "und", "oder", "wenn", "dass", "ist", "so", "nicht", "nur",
+    "dieser", "diese", "dieses", "derselben", "demselben", "selben",
+}
 
 
 def plausibel(neu: str) -> bool:
@@ -257,7 +296,8 @@ def schreibe_aktualisierung(bed_datei: Path, inhalt: str, texte: dict[str, str])
     basis = (inhalt[:i].rstrip() + "\n" + inhalt[j + len(AKT_ENDE):].lstrip()) if i >= 0 and j > i else inhalt
     basis_texte = vorhandene_texte(basis)
     neu = {nr: text for nr, text in texte.items()
-           if nr in basis_texte and wesentlich_anders(basis_texte[nr], text) and plausibel(text)}
+           if nr in basis_texte and wesentlich_anders(basis_texte[nr], text) and plausibel(text)
+           and not abgeschnitten(basis_texte[nr], text)}
     if not neu:
         ergebnis = basis.rstrip() + "\n"
     else:

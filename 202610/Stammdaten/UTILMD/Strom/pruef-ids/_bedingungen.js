@@ -757,7 +757,6 @@ if (typeof window !== 'undefined') {
         if (!window.EdiBedingungen[nr]) window.EdiBedingungen[nr] = _nachtrag[nr];
     });
 }
-
 // --- Aktualisierung aus der AHB-Extraktion (maschinell, nicht von Hand pflegen) ---
 // Wortlaut dieser Bedingungen weicht in der aktuellen AHB-Fassung ab (Fehlerkorrektur
 // oder Lesefehler der früheren Extraktion); die Texte stammen aus der AHB-Extraktion
@@ -806,3 +805,84 @@ if (typeof window !== 'undefined') {
     });
 }
 // --- Ende Aktualisierung ---
+
+// --- Paketdefinitionen aus der AHB-Pakettabelle (maschinell, nicht von Hand pflegen) ---
+// Quelle: Pakettabelle im AHB UTILMD S2.2. Je Paket die Voraussetzung (Ausdruck)
+// und die Texte der darin verwendeten Bedingungen.
+if (typeof window !== 'undefined') {
+    window.EdiPakete = Object.assign(window.EdiPakete || {}, {
+        "1": {
+            "voraussetzung": "",
+            "text": "Hinweis: Das ist das Standardpaket, wenn keine Bedingung zum Tragen kommt, z. B. im COM-Segment."
+        },
+        "2": {
+            "voraussetzung": "[301] ⊻ [315]",
+            "text": "[301] Wenn BGM+E03 (Änderungsmeldung) vorhanden\n[315] Wenn BGM+Z88 (Datenclearing) vorhanden"
+        },
+        "3": {
+            "voraussetzung": "[315]",
+            "text": "[315] Wenn BGM+Z88 (Datenclearing) vorhanden"
+        },
+        "4": {
+            "voraussetzung": "[315] ∧ [2014]",
+            "text": "[315] Wenn BGM+Z88 (Datenclearing) vorhanden\n[2014] Mindesten einmal anzugeben, wenn kein SG6 RFF+Z47 (Verwendungszeitraum der Daten: Im System vorhandene Daten) vorhanden"
+        },
+        "5": {
+            "voraussetzung": "[315] ∧ [2013]",
+            "text": "[315] Wenn BGM+Z88 (Datenclearing) vorhanden\n[2013] Mindesten einmal anzugeben, wenn kein SG6 RFF+Z54 (Verwendungszeitraum der Daten: Im System keine Daten vorhanden) vorhanden"
+        },
+        "6": {
+            "voraussetzung": "[243]",
+            "text": "[243] Wenn SG10 CCI+6++ZA8 (Aggreg.verantw. NB) in dieser SG8 vorhanden"
+        },
+        "7": {
+            "voraussetzung": "[244]",
+            "text": "[244] Wenn SG10 CCI+6++ZA9 (Aggreg.verantw. ÜNB) in dieser SG8 vorhanden"
+        },
+        "8": {
+            "voraussetzung": "[517]",
+            "text": "[517] Hinweis: Anzuwenden, wenn einer Marktlokation eine Paket-ID zugeordnet wurde und diese wieder gelöscht werden soll, da sie nicht unter den genannten NB-Wechsel fällt"
+        },
+        "9": {
+            "voraussetzung": "[37]",
+            "text": "[37] Wenn Anmeldung/ Änderung befristet"
+        },
+        "10": {
+            "voraussetzung": "[66]",
+            "text": "[66] Wenn SG8 SEQ+ZH0 (Priorisierung erforderliches Produktpaket) mehr als einmal vorhanden"
+        },
+        "11": {
+            "voraussetzung": "[68]",
+            "text": "[68] Wenn SG8 SEQ+ ZH0 (Priorisierung erforderliches Produktpaket) mehr als zweimal vorhanden"
+        },
+        "12": {
+            "voraussetzung": "[69]",
+            "text": "[69] Wenn SG8 SEQ+ ZH0 (Priorisierung erforderliches Produktpaket) mehr als dreimal vorhanden"
+        },
+        "13": {
+            "voraussetzung": "[70]",
+            "text": "[70] Wenn SG8 SEQ+ ZH0 (Priorisierung erforderliches Produktpaket) fünfmal vorhanden"
+        },
+        "14": {
+            "voraussetzung": "([243] ⊻ [244]) ∧ [479]",
+            "text": "[243] Wenn SG10 CCI+6++ZA8 (Aggreg.verantw. NB) in dieser SG8 vorhanden\n[244] Wenn SG10 CCI+6++ZA9 (Aggreg.verantw. ÜNB) in dieser SG8 vorhanden\n[479] Wenn SG4 STS+7++xxx+ZW3 (Transaktionsgrundergänzung Erzeugende Marktlokation) vorhanden"
+        },
+        "15": {
+            "voraussetzung": "[481]",
+            "text": "[481] Wenn SG4 STS+7++xxx+ZW5 (Transaktionsgrundergänzung Tranche) vorhanden"
+        },
+        "16": {
+            "voraussetzung": "[243] ∧ [479]",
+            "text": "[243] Wenn SG10 CCI+6++ZA8 (Aggreg.verantw. NB) in dieser SG8 vorhanden\n[479] Wenn SG4 STS+7++xxx+ZW3 (Transaktionsgrundergänzung Erzeugende Marktlokation) vorhanden"
+        },
+        "17": {
+            "voraussetzung": "[79]",
+            "text": "[79] Wenn SG4 STS+7++Z33 (Auszug wegen Stilllegung) vorhanden"
+        },
+        "18": {
+            "voraussetzung": "[480]",
+            "text": "[480] Wenn SG4 STS+7++xxx+ZW4 (Transaktionsgrundergänzung Verbrauchende Marktlokation) vorhanden"
+        }
+    });
+}
+// --- Ende Paketdefinitionen ---

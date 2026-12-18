@@ -56,6 +56,8 @@ SCHRITTE: list[tuple[str, list[str]]] = [
     ("ergaenze_zeitscheiben",    ["werkzeuge/ergaenze_zeitscheiben.py"]),
     ("repariere_bedingungen",    ["werkzeuge/repariere_bedingungen.py"]),
     ("ergaenze_bedingungstexte", ["werkzeuge/ergaenze_bedingungstexte.py"]),
+    # Paketdefinitionen [nP] aus der Pakettabelle des AHB (Bedingungs-Hilfe)
+    ("pakete",                   ["werkzeuge/lies_pakete.py"]),
     # EBD: Antwortcodes und Prüfschritt-Wege (vor dem Abgleich der Prozess-Meta)
     ("ebd_kette",                ["werkzeuge/ebd_kette.py"]),
     ("korrigiere_prozess_meta",  ["werkzeuge/korrigiere_prozess_meta.py"]),
@@ -73,6 +75,8 @@ SCHRITTE: list[tuple[str, list[str]]] = [
     # Tabellenleser erkennt die CONTRL-Tabelle nicht)
     ("contrl_regeln",            ["werkzeuge/baue_contrl_regeln.py"]),
     ("contrl_fehlercodes",       ["werkzeuge/lies_contrl_fehlercodes.py"]),
+    # Bedingungstexte APERAK/CONTRL gegen die Bedingungszellen des AHB
+    ("service_bedingungen",      ["werkzeuge/korrigiere_service_bedingungen.py"]),
     ("antwort_mappings",         ["scripts/baue_antwort_mappings.py"]),
 ]
 

@@ -47,10 +47,19 @@
     // Paketangabe "<Paket>P<min>..<max>": Wiederholbarkeit innerhalb eines Pakets.
     var p = /^(\d+)P(\d+)\.\.(\d+|n)$/.exec(s);
     if (p) {
-      return { art: "paket", text: "Paket " + p[1] + ": Diese Angabe ist innerhalb des Pakets "
-        + (p[2] === p[3] ? "genau " + p[2] + "-mal" : p[2] + "- bis " + p[3] + "-mal")
-        + " anzugeben. Welche Voraussetzungen für Paket " + p[1] + " gelten, führt der AHB in der "
-        + "Pakettabelle zu Beginn des Dokuments." };
+      var menge = "Paket " + p[1] + ": Diese Angabe ist innerhalb des Pakets "
+        + (p[2] === p[3] ? "genau " + p[2] + "-mal" : p[2] + "- bis " + (p[3] === "n" ? "beliebig oft" : p[3] + "-mal"))
+        + " anzugeben.";
+      // Paketdefinition aus der Pakettabelle des AHB (window.EdiPakete, je Ordner in
+      // _bedingungen.js); ohne sie bleibt der Verweis auf das Dokument.
+      var def = (global.EdiPakete || {})[p[1]];
+      if (def && (def.voraussetzung || def.text)) {
+        return { art: "paket", text: menge
+          + (def.voraussetzung ? " Paketvoraussetzung: " + def.voraussetzung + "." : "")
+          + (def.text ? " " + String(def.text).split("\n").join("; ") : "") };
+      }
+      return { art: "paket", text: menge + " Welche Voraussetzungen für Paket " + p[1]
+        + " gelten, führt der AHB in der Pakettabelle zu Beginn des Dokuments." };
     }
     return null;
   }
@@ -183,5 +192,5 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
 
-  global.EdiBedingungHilfe = { enhance: enhance, SYMBOLE: SYMBOLE };
+  global.EdiBedingungHilfe = { enhance: enhance, SYMBOLE: SYMBOLE, bedingung: bedingung };
 })(typeof window !== "undefined" ? window : this);

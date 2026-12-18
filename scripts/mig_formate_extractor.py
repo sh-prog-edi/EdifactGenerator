@@ -46,6 +46,18 @@ def extrahiere(pfad):
     maxwdh = {}       # "SEG" -> max. Wiederholung (BDEW)
     gruppen = {}      # "SGn" -> {"ebene", "st", "wdh"} (Segmentgruppen-Hierarchie)
     cur_seg = None
+    block: dict[str, dict] = {}   # DE-Formate des laufenden Segment-Detailblocks
+    je_qual: dict[str, dict] = {} # "SEG QUAL" -> {DE: eintrag}
+    beispiel_folgt = False
+
+    def block_abschliessen(qual):
+        # Ein Detailblock gilt einem Segment mit festem Qualifier (MIG-Beispiel
+        # „LOC+Z16+…"). Seine Formate werden zusätzlich je Qualifier abgelegt.
+        if cur_seg and qual and block:
+            ziel = je_qual.setdefault(f"{cur_seg} {qual}", {})
+            for de, e in block.items():
+                ziel[de] = vereinige(ziel.get(de), e)
+
     for t in doc.tables:
         for r in t.rows:
             cells = dedup(c.text.replace("\n", " ").replace("\t", " ") for c in r.cells)
@@ -60,9 +72,19 @@ def extrahiere(pfad):
                     if sg not in gruppen or gruppen[sg]["st"] == "N":
                         gruppen[sg] = eintrag
                     break
+            if beispiel_folgt:
+                beispiel_folgt = False
+                m_bsp = re.match(r"^([A-Z]{3})\+([A-Z0-9]{1,3})[+:']", c0)
+                if m_bsp and m_bsp.group(1) == cur_seg:
+                    block_abschliessen(m_bsp.group(2))
+                continue
+            if c0 == "Beispiel:":
+                beispiel_folgt = True
+                continue
             # Segment-Detailblock beginnt: Zelle nur mit Segmentcode
             if SEG_RE.match(c0) and len(cells) <= 2:
                 cur_seg = c0
+                block = {}
                 continue
             # Strukturzeile: Zähler | SEG | 'M 1 M 1 1'
             if ZAEHLER_RE.match(c0) and len(cells) >= 3 and SEG_RE.match(cells[1]):
@@ -79,6 +101,8 @@ def extrahiere(pfad):
                     continue  # Komposit-Kopfzeile: nur Komponenten prüfen
                 sts = [c for c in cells[1:] if ST_RE.match(c)]
                 fms = [c for c in cells[1:] if FMT_RE.match(c)]
+                if not sts and not fms:
+                    continue  # Zählerzeile der Strukturtabelle („0090 SG2 …"), kein DE
                 st_bdew = sts[-1] if sts else None
                 if st_bdew == "N":
                     eintrag = {"st": "N"}
@@ -86,25 +110,38 @@ def extrahiere(pfad):
                     fmt = fms[-1] if fms else None
                     eintrag = {"st": st_bdew, "fmt": fmt}
                 key = f"{cur_seg} {c0}"
-                vorh = formate.get(key)
-                if vorh:
-                    # mehrere Vorkommen: großzügigste Variante bilden
-                    if vorh.get("st") == "N" and eintrag.get("st") != "N":
-                        formate[key] = eintrag
-                    elif eintrag.get("fmt") and vorh.get("fmt") and eintrag["fmt"] != vorh["fmt"]:
-                        def zerlege(f):
-                            m2 = re.match(r"^(an|a|n)(\.\.)?(\d+)$", f)
-                            return (m2.group(1), bool(m2.group(2)), int(m2.group(3)))
-                        t1, o1, b1 = zerlege(vorh["fmt"])
-                        t2, o2, b2 = zerlege(eintrag["fmt"])
-                        typ = "an" if "an" in (t1, t2) or t1 != t2 else t1
-                        # unterschiedliche Festlängen bzw. gemischt -> offenes Format
-                        offen = o1 or o2 or (b1 != b2)
-                        formate[key] = {"st": eintrag.get("st") or vorh.get("st"),
-                                        "fmt": f"{typ}{'..' if offen else ''}{max(b1, b2)}"}
-                else:
-                    formate[key] = eintrag
-    return formate, maxwdh, gruppen
+                formate[key] = vereinige(formate.get(key), eintrag)
+                # zweites Vorkommen desselben DE im Block (CAV DE7110, FII DE3192): das
+                # Segmentformat oben fasst beide zusammen; je Qualifier gilt dasselbe
+                block[c0] = vereinige(block.get(c0), eintrag)
+    # Formate je Qualifier nur dort führen, wo sie vom zusammengefassten Format abweichen
+    felder_q = {}
+    for seg_q, des in sorted(je_qual.items()):
+        seg = seg_q.split()[0]
+        for de, e in sorted(des.items()):
+            if e != formate.get(f"{seg} {de}"):
+                felder_q[f"{seg_q} {de}"] = e
+    return formate, maxwdh, gruppen, felder_q
+
+
+def vereinige(vorh, eintrag):
+    """Mehrere Vorkommen eines DE: großzügigste Variante (gemeinsames Format)."""
+    if not vorh:
+        return eintrag
+    if vorh.get("st") == "N" and eintrag.get("st") != "N":
+        return eintrag
+    if eintrag.get("fmt") and vorh.get("fmt") and eintrag["fmt"] != vorh["fmt"]:
+        def zerlege(f):
+            m2 = re.match(r"^(an|a|n)(\.\.)?(\d+)$", f)
+            return (m2.group(1), bool(m2.group(2)), int(m2.group(3)))
+        t1, o1, b1 = zerlege(vorh["fmt"])
+        t2, o2, b2 = zerlege(eintrag["fmt"])
+        typ = "an" if "an" in (t1, t2) or t1 != t2 else t1
+        # unterschiedliche Festlängen bzw. gemischt -> offenes Format
+        offen = o1 or o2 or (b1 != b2)
+        return {"st": eintrag.get("st") or vorh.get("st"),
+                "fmt": f"{typ}{'..' if offen else ''}{max(b1, b2)}"}
+    return vorh
 
 
 if __name__ == "__main__":
@@ -115,11 +152,13 @@ if __name__ == "__main__":
             if pfad is None or not pfad.exists():
                 print(f"!! fehlt: {stand} {fmt}")
                 continue
-            formate, maxwdh, gruppen = extrahiere(pfad)
-            ergebnis[stand][fmt] = {"quelle": pfad.name, "felder": formate, "maxWdh": maxwdh,
-                                    "gruppen": gruppen}
-            print(f"{stand} {fmt}: {len(formate)} Feldformate, {len(maxwdh)} Segmente, "
-                  f"{len(gruppen)} Gruppen ({pfad.name})")
+            formate, maxwdh, gruppen, felder_q = extrahiere(pfad)
+            # felderQ: „SEG QUAL DE" -> Format, wo das MIG je Qualifier abweicht
+            # (LOC+Z16 DE3225 an11, LOC+Z18 n11 …); felder: zusammengefasst je SEG DE
+            ergebnis[stand][fmt] = {"quelle": pfad.name, "felder": formate, "felderQ": felder_q,
+                                    "maxWdh": maxwdh, "gruppen": gruppen}
+            print(f"{stand} {fmt}: {len(formate)} Feldformate, {len(felder_q)} je Qualifier, "
+                  f"{len(maxwdh)} Segmente, {len(gruppen)} Gruppen ({pfad.name})")
     ziel = BASIS / "edigen/EdifactGenerator/_engine/daten"
     ziel.mkdir(parents=True, exist_ok=True)
     js = ("// mig-formate.js - BDEW-Feldformate/-Status je Segment+DE aus den MIGs.\n"

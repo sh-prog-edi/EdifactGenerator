@@ -157,7 +157,6 @@ var iftstaBedingungen = {
 };
 if (typeof window!=='undefined') window.EdiBedingungen = Object.assign(window.EdiBedingungen||{}, iftstaBedingungen);
 if (typeof module!=='undefined') module.exports = iftstaBedingungen;
-
 // --- Aktualisierung aus der AHB-Extraktion (maschinell, nicht von Hand pflegen) ---
 // Wortlaut dieser Bedingungen weicht in der aktuellen AHB-Fassung ab (Fehlerkorrektur
 // oder Lesefehler der früheren Extraktion); die Texte stammen aus der AHB-Extraktion
@@ -165,10 +164,6 @@ if (typeof module!=='undefined') module.exports = iftstaBedingungen;
 if (typeof window !== 'undefined') {
     window.EdiBedingungen = window.EdiBedingungen || {};
     var _aktualisierung = {
-        "6": "Wenn für das 3-Tupel (MaBiS-ZP, Betrachtungszeitraum, Version der Summenzeitreihe) dem",
-        "23": "Wenn SG15 STS+Z25+Z31+A06 / A09 / A10 / A11 / A13 / A14 / A15 / A16",
-        "107": "Wenn STS+Z37+Z32",
-        "144": "Wenn RFF+Z45 in dieser SG15 nicht",
         "155": "Wenn dieser Anwendungsfall im Rahmen des Use- Cases \"Messlokationsänderu ng vom NB an MSB\" oder",
         "538": "Hinweis: An dieser Stelle wird der Code aus dem EBD übermittelt",
     };
@@ -180,3 +175,16 @@ if (typeof window !== 'undefined') {
     });
 }
 // --- Ende Aktualisierung ---
+
+// --- Paketdefinitionen aus der AHB-Pakettabelle (maschinell, nicht von Hand pflegen) ---
+// Quelle: Pakettabelle im AHB IFTSTA 2.0h. Je Paket die Voraussetzung (Ausdruck)
+// und die Texte der darin verwendeten Bedingungen.
+if (typeof window !== 'undefined') {
+    window.EdiPakete = Object.assign(window.EdiPakete || {}, {
+        "1": {
+            "voraussetzung": "",
+            "text": "Hinweis: Das ist das Standardpaket, wenn keine Bedingung zum Tragen kommt, z. B. im COM-Segment."
+        }
+    });
+}
+// --- Ende Paketdefinitionen ---

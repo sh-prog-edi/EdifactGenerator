@@ -270,6 +270,10 @@ def schreibe(daten: dict) -> None:
     # Nur die Einträge mit Codes sind für das Programm interessant; die reinen
     # Struktur-/Statuszeilen werden separat als Statusliste geführt.
     codelisten: dict[str, dict[str, list]] = {}
+    # Codelisten je Vorkommen eines mehrfach geführten DE (UCI DE0007 Absender /
+    # Empfänger): die vereinte Liste oben kennt nicht, dass Code 500 beim Empfänger
+    # der Empfangsbestätigung nicht vorgesehen ist (AHB CONTRL 1.0, 18.12.2026).
+    vorkommen: dict[str, dict[str, list]] = {}
     status: dict[str, dict] = {}
     for eintrag in daten["struktur"]:
         pfad = " ".join(x for x in (eintrag["sg"], eintrag["segment"]) if x)
@@ -278,6 +282,9 @@ def schreibe(daten: dict) -> None:
         schluessel = pfad + (" " + eintrag["de"] if eintrag["de"] else "")
         if any(eintrag["af"]):
             status[schluessel] = eintrag["af"]
+        if eintrag["de"] and eintrag["codes"]:
+            vorkommen.setdefault(pfad, {}).setdefault(eintrag["de"], []).append(
+                [[c["code"], c["text"], [bool(x) for x in c["af"]]] for c in eintrag["codes"]])
         for c in eintrag["codes"]:
             if not eintrag["de"]:
                 continue
@@ -334,6 +341,10 @@ def schreibe(daten: dict) -> None:
         komma = "," if si + 1 < len(schluessel) else ""
         zeilen.append(f'    "{s}": ' + json.dumps(status[s], ensure_ascii=False) + komma)
     zeilen.append("  },")
+    mehrfach = {p: {d: l for d, l in des.items() if len(l) > 1} for p, des in vorkommen.items()}
+    mehrfach = {p: des for p, des in mehrfach.items() if des}
+    zeilen.append('  // Codelisten je Vorkommen, wo ein DE im Segment mehrfach steht (Reihenfolge wie im AHB).')
+    zeilen.append('  "codesJeVorkommen": ' + json.dumps(mehrfach, ensure_ascii=False) + ",")
     zeilen.append('  // Aussagen des AHB-Fließtexts zu einzelnen Fehlercodes.')
     zeilen.append('  "hinweise": {')
     hin = daten.get("hinweise", {})

@@ -133,3 +133,44 @@ if (typeof window !== 'undefined') {
         if (!window.EdiBedingungen[nr]) window.EdiBedingungen[nr] = _nachtrag[nr];
     });
 }
+
+// --- Paketdefinitionen aus der AHB-Pakettabelle (maschinell, nicht von Hand pflegen) ---
+// Quelle: Pakettabelle im AHB ORDRSP 1.1b. Je Paket die Voraussetzung (Ausdruck)
+// und die Texte der darin verwendeten Bedingungen.
+if (typeof window !== 'undefined') {
+    window.EdiPakete = Object.assign(window.EdiPakete || {}, {
+        "1": {
+            "voraussetzung": "",
+            "text": "Hinweis: Das ist das Standardpaket, wenn keine Bedingung zum Tragen kommt, z. B. im COM-Segment."
+        },
+        "2": {
+            "voraussetzung": "[49]",
+            "text": "[49] nur, wenn in ursprünglicher Nachricht IMD++Z60 (Abbestellung Messprodukt mit Zählzeitdefinition des LF) vorhanden war"
+        },
+        "3": {
+            "voraussetzung": "[3] ∧ [4]",
+            "text": "[3] Wenn MP-ID in SG3 NAD+MS mit Rolle NB vorhanden\n[4] Wenn MP-ID in SG3 NAD+MR mit Rolle LF vorhanden"
+        },
+        "4": {
+            "voraussetzung": "[3] ∧ [14]",
+            "text": "[3] Wenn MP-ID in SG3 NAD+MS mit Rolle NB vorhanden\n[14] Wenn MP-ID in SG3 NAD+MR mit Rolle MSB vorhanden"
+        },
+        "5": {
+            "voraussetzung": "[5] ∧ [15]",
+            "text": "[5] Wenn MP-ID in SG3 NAD+MS mit Rolle LF vorhanden\n[15] Wenn MP-ID in SG3 NAD+MR mit Rolle NB vorhanden"
+        },
+        "6": {
+            "voraussetzung": "[5] ∧ [14]",
+            "text": "[5] Wenn MP-ID in SG3 NAD+MS mit Rolle LF vorhanden\n[14] Wenn MP-ID in SG3 NAD+MR mit Rolle MSB vorhanden"
+        },
+        "7": {
+            "voraussetzung": "[492]",
+            "text": "[492] wenn MP-ID in NAD+MR aus Sparte Strom"
+        },
+        "8": {
+            "voraussetzung": "[493]",
+            "text": "[493] wenn MP-ID in NAD+MR aus Sparte Gas"
+        }
+    });
+}
+// --- Ende Paketdefinitionen ---

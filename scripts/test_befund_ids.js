@@ -33,6 +33,8 @@ const BEISPIELE = {
   R19: 'Übertragungsdatei: UNG/UNE gefunden — die Segmente UNG..UNE finden im deutschen Energiemarkt keine Verwendung (Allg. Festlegungen Kap. 2.9 und 5).',
   R20: 'Übertragungsdatei mit verschiedenen Nachrichtentypen (UTILMD, MSCONS) — eine Übertragungsdatei enthält nur Nachrichten des gleichen Typs (Allg. Festlegungen Kap. 2.9).',
   R21: 'Übertragungsdatei mit 2 UTILMD-Nachrichten — eine UTILMD-Übertragungsdatei enthält genau eine UTILMD-Nachricht.',
+  R22: 'UNB DE0026 (Anwendungsreferenz) "XX": laut AHB der Prüf-ID 13006 zulässig sind EM, VL.',
+  R23: 'UNB DE0007 (Codevergabestelle Empfänger) "500": laut AHB der Prüf-ID 13007 zulässig sind 14, 502.',
   M01: 'CCI DE7059 (Klassentyp): Wert "Z05" steht in Wiederholung 2, laut MIG gehört er in Wiederholung 1.',
   M02: 'RFF: Wert "Z13" steht an Komponente 2 von Element 1, laut MIG gehört er an Komponente 1.',
   M03: 'NAD+MS: Element 4 ist laut MIG bei diesem Qualifier nicht vorgesehen.',
