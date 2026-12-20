@@ -24,9 +24,10 @@
   const skriptCache = {};
   const metaCache = {};
 
+  // HTML-Escaping: gemeinsame Grundfunktion (_engine/grundlagen.js)
   function esc(s) {
-    return String(s == null ? "" : s)
-      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    var Grund = global.EdiGrund || (typeof require === "function" ? require("./grundlagen.js") : null);
+    return Grund.esc(s);
   }
 
   // Pfad zur Projektwurzel aus der Seitenlage ableiten (die Masken liegen je nach

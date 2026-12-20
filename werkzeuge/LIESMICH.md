@@ -11,7 +11,7 @@ Quelle nachvollziehbar bleibt und eine neue Dokumentfassung ohne Handarbeit einf
 ## Voraussetzungen
 
 * Python 3.11
-* `python-docx`, `openpyxl`, `pdfplumber`, `ebdamame`, `kohlrahbi` (nur für den Abgleich)
+* Python-Pakete laut `werkzeuge/requirements.txt` (`pip install -r werkzeuge/requirements.txt`)
 * `pdftotext` (Paket `poppler-utils`) für die Codelisten-PDF
 * Die BDEW-Dokumente im Spiegel `eem/edi_energy_de/<FV>/` bzw. in der Wissensdatenbank.
   **Die Dokumente selbst gehören nicht in dieses Repository** (siehe `.gitignore`) — sie
@@ -29,6 +29,28 @@ sprechen von dort aus mehrere Geschwisterordner an:
 └── edigen/EdifactGenerator/    dieses Repository
     └── werkzeuge/              diese Skripte
 ```
+
+### Zwischendaten `ahbdaten/`
+
+Je Formatstand eine Datei pro Prüfidentifikator (`ahbdaten/<FV>/<Prüfi>.json`):
+`meta` (Quelle, Layout) und `lines` (eine Zeile je Gruppe, Segment, Datenelement
+oder Code mit `ahb_expression`, `conditions`, `data_element`, `index`, `name`,
+`section_name`, `segment_code`, `segment_group_key`, `segment_id`,
+`value_pool_entry`). Ergänzend gilt:
+
+- `stelle: [element, komponente]` (optional) — die Position des Datenelements im
+  Segment, 0-basiert hinter dem Segmentkennzeichen. Ist sie gesetzt, übernimmt
+  `ahb_form_meta` sie als `pos`/`sub`; sonst ermittelt der Aufbau die Stelle wie
+  bisher. So bleiben gleichnamige Datenelemente (C556, C240, C889 …) getrennt.
+- `meta.vorrang: true` — die Datei stammt aus einer strukturierten Vorlage und hat
+  Vorrang vor der Tabellenextraktion: `extrahiere_alle` überschreibt sie nicht.
+  Die DOCX-Leser bleiben der Weg für alle anderen Stände.
+- `bedingungen` / `pakete` (optional) — Bedingungs- und Pakettexte des Dokuments.
+- `ahbdaten/mig/<FV>/<FORMAT>.json` (optional) — der Segmentaufbau des Formats: je
+  Segment Kennzeichen, Status, Wiederholbarkeit, Beispiel, Gruppenpfad und die Elemente
+  mit Komponenten (Status, Format, Codes). Liegt er vor, lesen `baue_mig_aufbau`,
+  `lies_sts_struktur`, `lies_nad_aufbau` und `mig_formate_extractor` daraus; sonst
+  lesen die drei letzten die MIG-DOCX, und `mig-aufbau.js` bleibt unverändert.
 
 Aufruf also z. B. `python3 edigen/EdifactGenerator/werkzeuge/extrahiere_alle.py`
 bzw. — wie in der Chronik notiert — `python3 werkzeuge/…` aus einem Ordner, in dem
@@ -50,6 +72,7 @@ Die Einzelschritte in Pipeline-Reihenfolge (weiterhin auch einzeln lauffähig):
 
 ```bash
 python3 werkzeuge/extrahiere_alle.py            # AHB beider Formatstände -> ahbdaten/
+python3 werkzeuge/baue_mig_aufbau.py            # Segmentaufbau aller Formate -> _engine/daten/mig-aufbau.js
 python3 werkzeuge/baue_form_meta.py             # _form-meta.js je Generator-Ordner   (!)
 python3 werkzeuge/teile_sts_positionen.py       # STS-Datenelemente auf ihre Position
 python3 werkzeuge/saeubere_beschreibungen.py    # Bezeichnungen aus der Anwendungsübersicht
@@ -123,7 +146,6 @@ für Sonderfälle.
 | `extrahiere_alle.py` | Klammer: bestimmt je AHB-DOCX das Tabellenlayout und ruft den passenden Leser. |
 | `tabs_ahb_reader.py` | Klassisches Layout mit tabulatorgetrennten Spalten. |
 | `nested_ahb_reader.py` | Verschachtelte Tabellen (ab FV2604/FV2610), liest über das Roh-XML. **Die Fassungen EINES Dokuments können verschiedene Layouts haben** — UTILMD AHB Strom 2.2 liegt als Korrekturfassung 19.11.2026 verschachtelt vor (189 Prüf-IDs), als Ursprungsfassung 01.04.2026 nicht (0 Prüf-IDs, braucht `tabs_ahb_reader`). Zwei Fassungen mit zwei verschiedenen Lesern zu vergleichen heißt, Leserunterschiede für Dokumentänderungen zu halten (Protokoll 84.1). |
-| `verifikation.py`, `vergleich.py`, `pruef_tabs.py` | Abgleich der eigenen Leser gegen die kohlrahbi-Referenz, mit Klassifikation jeder Abweichung. |
 
 ### Generator-Daten erzeugen
 
@@ -133,6 +155,8 @@ für Sonderfälle.
 | `saeubere_beschreibungen.py` | Bezeichnungen je Prüf-ID aus der Anwendungsübersicht, ohne Trennartefakte. |
 | `teile_sts_positionen.py` | Ordnet die Datenelemente der STS-Segmente ihrer Position zu (C556 mehrfach). |
 | `lies_sts_struktur.py` | Liest den Aufbau des STS-Segments aus den MIG-DOCX → `sts-struktur.js`. |
+| `baue_seiten.py` | Erzeugt die Generatorseiten (IFTSTA … UTILTS) und die UTILMD-Vollformulare aus `_vorlagen/generator.vorlage` bzw. `_vorlagen/vollformular.vorlage` mit den Angaben aus `_vorlagen/generatorseiten.json`; `--pruefen` meldet Abweichungen (Regression: `test_seiten_vorlage.js`). |
+| `baue_mig_aufbau.py` | Segmentaufbau aller Formate (Element → Datenelementfolge, ungenutzte Stellen, Codes späterer Vorkommen) aus `ahbdaten/mig` → `_engine/daten/mig-aufbau.js`; Grundlage für den Decoder des Validators, `ahb_form_meta` und `baue_contrl_regeln`. |
 | `lies_nad_aufbau.py` | Liest den qualifierabhängigen NAD-Aufbau (benutzte Gruppen, Wiederholungen je DE3035-Qualifier) aus den MIG-Segmentlayouts → `nad-aufbau.js`. |
 | `lies_contrl_fehlercodes.py` | Liest die CONTRL-Codelisten DE0083/DE0085 **je Segment** (UCI/UCM/UCS/UCD) aus dem MIG CONTRL → `uci-fehlercodes.js`. Ersetzt die frühere handgepflegte Teilliste (Protokoll Abschnitt 74). |
 | `baue_aperak_regeln.py` | Baut die Prüfgrundlagen der APERAK (`_form-meta.js`, `APERAK_Anerkennungsmeldung.js`, `APERAK_Fehlermeldung.js`) je Formatstand aus dem AHB APERAK — die Statusspalten Fehlermeldung/Anerkennungsmeldung getrennt, mit Gruppenstatus (z. B. SG2 RFF+TN „Soll [16]“). Läuft vor `lies_aperak_ahb.py`. |
@@ -155,7 +179,9 @@ für Sonderfälle.
 |---|---|
 | `bedingungen.py` | Wertet AHB-Bedingungen so weit aus, dass Formularblöcke geschaltet werden können. |
 | `repariere_bedingungen.py` | Behebt unmaskierte Zeilenumbrüche in `_bedingungen.js` (Sommer-/Winterzeit-Tabellen). |
-| `ergaenze_bedingungstexte.py` | Sorgt dafür, dass zu jedem angezeigten Verweis `[nn]` auch der Klartext vorliegt. |
+| `ergaenze_bedingungstexte.py` | Sorgt dafür, dass zu jedem angezeigten Verweis `[nn]` auch der Klartext vorliegt; abgeschnittene Texte ersetzen keine vollständigen. |
+| `lies_pakete.py` | Paketdefinitionen `[nP]` aus der Pakettabelle des AHB → `window.EdiPakete` in `_bedingungen.js` (Bedingungs-Hilfe). |
+| `korrigiere_service_bedingungen.py` | Bedingungstexte APERAK/CONTRL gegen die Bedingungszellen des AHB. |
 
 ### Entscheidungsbäume
 
@@ -220,6 +246,17 @@ python3 werkzeuge/mako_wache.py --selbsttest       # ohne Netz
 python3 werkzeuge/mako_wache.py lock-aus-spiegel   # einmalig, im Arbeitsordner
 python3 werkzeuge/mako_wache.py pruefen            # Exit 0 / 10 Korrektur / 20 Formatwechsel
 ```
+
+## Hilfsdateien
+
+| Datei | Aufgabe |
+|---|---|
+| `requirements.txt` | Python-Pakete der ganzen Pipeline. |
+| `formatstaende.json` | **Die** Liste der Formatstände (Stand, Spiegelordner, Gültigkeit, Version der Anwendungsübersicht) und der kuratierten UTILMD-Ziele; gelesen über `spiegel.py` bzw. `scripts/formatstaende.js`. |
+| `jsdaten.py` | Lesen und Schreiben der erzeugten Daten-Dateien (`var x = {…};`): ein Eintrag je Zeile, js-sicher, ohne Zeitstempel. |
+| `requirements-formatwache.txt` | Gehashte Teilmenge für die Format-Wache im CI (`pip install --require-hashes`). |
+| `mako_plattform.py` | Lokale Anbindung der BDEW-MaKo-Plattform: Abgleich des Quellen-Manifests mit den dort geführten Dokumenten (`--dokumente`). |
+| `github_status.ps1` | Stand der überwachten GitHub-Workflows (Aufruf über `github_status.bat`). |
 
 ## Quellen-Manifest
 

@@ -133,6 +133,19 @@ var quotesBedingungen = {
 };
 if (typeof window!=='undefined') window.EdiBedingungen = Object.assign(window.EdiBedingungen||{}, quotesBedingungen);
 if (typeof module!=='undefined') module.exports = quotesBedingungen;
+// --- Nachtrag 20.12.2026 -------------------------------------------------
+// Diese Bedingungen werden in den Formularen referenziert, fehlten aber in der
+// Bedingungsdatei; die Texte stammen aus der AHB-Extraktion desselben Stands.
+if (typeof window !== 'undefined') {
+    window.EdiBedingungen = window.EdiBedingungen || {};
+    var _nachtrag = {
+        "UB1": { text: "([931] ∧ [932] [490]) ⊻ ([931] ∧ [933] [491])", art: "zeitpunkt" },
+        "UB3": { text: "([931] ∧ [932] [492] ∧ [490]) ⊻ ([931] ∧ [933] [492] ∧ [491]) ⊻ ([931] ∧ [934] [493] ∧ [490]) ⊻ ([931] ∧ [935] [493] ∧ [491])", art: "zeitpunkt" },
+    };
+    Object.keys(_nachtrag).forEach(function (nr) {
+        if (!window.EdiBedingungen[nr]) window.EdiBedingungen[nr] = _nachtrag[nr];
+    });
+}
 
 // --- Paketdefinitionen aus der AHB-Pakettabelle (maschinell, nicht von Hand pflegen) ---
 // Quelle: Pakettabelle im AHB QUOTES 1.1a. Je Paket die Voraussetzung (Ausdruck)

@@ -104,6 +104,10 @@ ok(V.befundId('etwas ganz anderes').id === 'EG-X00', 'unbekannter Text -> EG-X00
 const doku = fs.readFileSync(path.join(__dirname, '..', 'docs', 'BEFUNDKENNUNGEN.md'), 'utf8');
 const fehlt = ids.map(i => 'EG-' + i).concat(['EG-A10', 'EG-X00', 'EG-R00']).filter(i => !doku.includes('`' + i + '`'));
 ok(!fehlt.length, 'docs/BEFUNDKENNUNGEN.md führt alle Kennungen' + (fehlt.length ? ': fehlt ' + fehlt.join(', ') : ''));
+// … und ist genau die aus dem Katalog erzeugte Fassung (keine Handpflege, die abdriftet)
+ok(require('child_process').spawnSync(process.execPath,
+   [path.join(__dirname, 'baue_befundkennungen.js'), '--pruefen']).status === 0,
+   'docs/BEFUNDKENNUNGEN.md entspricht baue_befundkennungen.js');
 
 // Prüfbericht: CSV und JSON aus einem Ergebnis
 const res = { global: { meldungen: ['UNH ohne abschließendes UNT.'], hinweise: [] },

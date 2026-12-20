@@ -80,6 +80,7 @@ const KERN = new Set([
     'scripts/test_bedingung_hart.js',
     'scripts/test_muss_validierung.js',
     'scripts/test_html_escaping.js',
+    'scripts/test_grundlagen.js',
 ]);
 
 // Eine Testdatei gilt als für den Typ zuständig, wenn ihr Quelltext ihn nennt.
@@ -92,12 +93,7 @@ function betrifftTyp(skript) {
 }
 
 // Die vier Ziele mit Golden-Snapshot (kuratierte UTILMD-Masken).
-const GOLDEN_ZIELE = [
-    '202604/Stammdaten/UTILMD/Strom',
-    '202604/Stammdaten/UTILMD/Gas',
-    '202610/Stammdaten/UTILMD/Strom',
-    '202610/Stammdaten/UTILMD/Gas',
-];
+const GOLDEN_ZIELE = require('./formatstaende.js').UTILMD_ZIELE;
 
 // Globale Node-Tests ohne Browser.
 const NODE_TESTS = [
@@ -124,6 +120,13 @@ const NODE_TESTS = [
     'scripts/test_zeichensatz.js',
     'scripts/test_befund_ids.js',
     'scripts/test_ebd_codelisten.js',
+    'scripts/test_werkzeug_inventar.js',
+    'scripts/test_grundlagen.js',
+    'scripts/test_formatstaende.js',
+    'scripts/test_datenformat.js',
+    'scripts/test_leser.js',
+    'scripts/test_mig_aufbau.js',
+    'scripts/test_seiten_vorlage.js',
 ];
 
 // Browser-Tests (Playwright; Reihenfolge wie in der Übergabe dokumentiert).

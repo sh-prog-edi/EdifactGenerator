@@ -94,7 +94,7 @@ def main() -> int:
         Path(sys.argv[3]).write_text(json.dumps(
             {"dokument": neu, "live": live, "geaendert": geaendert,
              "nurLive": nur_live, "nurDokument": nur_neu},
-            ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+            ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
         print(f"\n-> {sys.argv[3]}")
     return 0
 

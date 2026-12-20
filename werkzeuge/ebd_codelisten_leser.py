@@ -155,7 +155,7 @@ def main() -> None:
     daten = lies(a.docx)
     text = json.dumps(daten, ensure_ascii=False, indent=1)
     if a.ziel:
-        a.ziel.write_text(text, encoding="utf-8")
+        a.ziel.write_text(text, encoding="utf-8", newline="\n")
     else:
         sys.stdout.write(text)
     print(f"\n{len(daten)} Codelisten-Kapitel, {sum(len(e['codes']) for e in daten.values())} Codes",

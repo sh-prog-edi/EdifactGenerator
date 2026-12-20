@@ -84,6 +84,32 @@
     // ---- Zuordnung Regel-Feld -> Meta-Instanzfeld --------------------------
     // Liefert je Regel einen Eintrag { regel, e (Instanz+Pfad), k (DE-Index), typ, … }
     // oder null (rein informative Felder wie UNH).
+    // STS+7: Stellen der wiederholten Gruppe C556 (DE9013) — Grund / Ergänzung /
+    // befristetes Lieferende (aus ordneRegelZu herausgelöst, Audit CQ-04).
+    function sts7Zuordnung(regel, L, art) {
+        const e = sucheInstanz(L, i => i.seg === 'STS' && hatCode(i, '9015', '7'));
+        if (!e) return null;
+        // Stellen der wiederholten Gruppe C556 (DE9013): Grund / Ergänzung / befristet.
+        const treffer = [];
+        (e.inst.des || []).forEach((d, k) => { if (d.de === '9013') treffer.push(k); });
+        if (!treffer.length) return null;
+        let k;
+        if (art === '_grund') k = treffer[0];
+        else if (art === '_befristet') k = treffer[2] !== undefined ? treffer[2] : treffer[treffer.length - 1];
+        else {
+            // "STS_7" ist die Ergänzung (2. C556); führt der AHB nur eine C556,
+            // trägt das Feld den Grund. Maßgeblich ist, wo die kuratierten
+            // Optionscodes in der Meta stehen.
+            const optCodes = (regel.options || []).map(o => o.v).filter(Boolean);
+            k = treffer.find(kk => {
+                const codes = (e.inst.des[kk].codes || []).map(c => c[0]);
+                return optCodes.some(c => codes.indexOf(c) >= 0);
+            });
+            if (k === undefined) k = treffer[1] !== undefined ? treffer[1] : treffer[0];
+        }
+        return { regel, e, k, typ: 'select', sts7Art: art };
+    }
+
     function ordneRegelZu(regel, ip, prufId) {
         const id = regel.id;
         const L = ip.liste;
@@ -134,29 +160,7 @@
             const k = (e.inst.des || []).findIndex(d => d.de === '9013');
             return { regel, e, k, typ: 'antwort' };
         }
-        if ((m = id.match(/^STS_7(_grund|_befristet)?$/))) {
-            const e = sucheInstanz(L, i => i.seg === 'STS' && hatCode(i, '9015', '7'));
-            if (!e) return null;
-            // Stellen der wiederholten Gruppe C556 (DE9013): Grund / Ergänzung / befristet.
-            const treffer = [];
-            (e.inst.des || []).forEach((d, k) => { if (d.de === '9013') treffer.push(k); });
-            if (!treffer.length) return null;
-            let k;
-            if (m[1] === '_grund') k = treffer[0];
-            else if (m[1] === '_befristet') k = treffer[2] !== undefined ? treffer[2] : treffer[treffer.length - 1];
-            else {
-                // "STS_7" ist die Ergänzung (2. C556); führt der AHB nur eine C556,
-                // trägt das Feld den Grund. Maßgeblich ist, wo die kuratierten
-                // Optionscodes in der Meta stehen.
-                const optCodes = (regel.options || []).map(o => o.v).filter(Boolean);
-                k = treffer.find(kk => {
-                    const codes = (e.inst.des[kk].codes || []).map(c => c[0]);
-                    return optCodes.some(c => codes.indexOf(c) >= 0);
-                });
-                if (k === undefined) k = treffer[1] !== undefined ? treffer[1] : treffer[0];
-            }
-            return { regel, e, k, typ: 'select', sts7Art: m[1] || '' };
-        }
+        if ((m = id.match(/^STS_7(_grund|_befristet)?$/))) return sts7Zuordnung(regel, L, m[1] || '');
         if ((m = id.match(/^RFF_(.+?)(_2)?$/))) {
             const e = sucheInstanz(L, i => i.seg === 'RFF' && hatCode(i, '1153', m[1]));
             if (!e) return null;
@@ -185,7 +189,7 @@
     }
 
     // ---- Formular-Aufbau ---------------------------------------------------
-    const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const esc = s => global.EdiGrund.esc(s);
 
     // AHB-Ausdruck eines Feldes aus der Meta (Gruppe · Segment · Datenelement) -
     // daran hängt die Bedingungs-Hilfe ihr Fragezeichen-Symbol (.expr-Span).
@@ -917,25 +921,10 @@
     }
 
     // ---- Erzeugung ---------------------------------------------------------
-    function generateEdifact() {
-        if (!Z) return;
-        const E = global.AhbFormEngine;
-        const prufId = Z.prufId;
-        aktualisiereAbhaengigkeiten();
-
-        const antwortFeld = Z.felder.find(f => f.typ === 'antwort');
-
-        // Alias-Zuordnung aufbauen: sichtbare Felder (nur aktive) + stille Werte.
-        const alias = {};
-        Z.felder.forEach(f => {
-            // Antwort-Auswahl liefert ihre Werte über die stillen Einzelfelder.
-            if (!f.e || f.k < 0 || f.typ === 'info' || f.typ === 'unh' || f.typ === 'mpid' || f.typ === 'antwort') return;
-            if (!feldAktiv(f)) return;   // AHB-Bedingung nicht erfüllt: Wert gehört nicht in die Nachricht
-            const basisPfad = f.wdh2 ? `p1w2_${f.e.j}` : f.e.pfad;
-            alias[`${basisPfad}_${f.k}`] = f.domId;
-        });
-        Z.stille.forEach(s => { alias[s.pfadKey] = s.domId; });
-
+    // Pfade, die die Engine nicht emittieren soll: Objektgruppen ohne Feld/Vorbelegung,
+    // leere bedingte Pflichtgruppen-Segmente, Produktpaket 55001 (aus generateEdifact
+    // herausgelöst, Audit CQ-04).
+    function unterdrueckteSegmente(prufId, alias) {
         // Instanzen der Objektgruppen (SG8-SG12) ohne Feld und ohne Vorbelegung
         // werden nicht emittiert (bisheriges Maskenverhalten).
         const unterdrueckt = new Set();
@@ -962,6 +951,57 @@
             if (/^SG(8|9|1[0-2])$/.test(e.inst.sg || '') && !Z.pflichtPfade.has(e.pfad))
                 unterdrueckt.add(e.pfad);
         });
+        return unterdrueckt;
+    }
+
+    // Harte Fachregeln der Maske (aus generateEdifact herausgelöst, Audit CQ-04).
+    function maskenRegelBefunde(prufId) {
+        // Zusätzliche harte Fachregeln der Maske (unverändert aus der bisherigen
+        // Prüf-Logik; sie warnen, die Testnachricht bleibt erzeugt):
+        const fehler = [];
+        const feldDa = id => Z.felder.some(f => f.domId === id);
+        const wert = id => { const el = $(id); return el ? el.value.trim() : ''; };
+        if ((prufId === '55016' || prufId === '55017') && feldDa('DTM_93') && feldDa('DTM_471')
+            && !wert('DTM_93') && !wert('DTM_471'))
+            fehler.push("<b>Regel verletzt:</b> Entweder DTM+93 oder DTM+471 muss befüllt sein.");
+        const pm = (typeof prozessMeta !== 'undefined' && prozessMeta[prufId]) ? prozessMeta[prufId] : {};
+        if (pm.kapitel && ['8.2', '8.9', '8.6'].includes(pm.kapitel) && pm.art === 'anfrage'
+            && feldDa('DTM_92') && !wert('DTM_92'))
+            fehler.push("<b>Regel verletzt:</b> In diesem Anwendungsfall ist DTM+92 (Beginn zum) anzugeben.");
+        const sts7 = wert('STS_7');
+        if ((sts7 === 'ZW4' || sts7 === 'ZW3') && (feldDa('LOC_Z16') || feldDa('LOC_Z21'))
+            && !wert('LOC_Z16') && !wert('LOC_Z21'))
+            fehler.push("<b>Regel verletzt [348]:</b> Es muss die Marktlokation (LOC+Z16) oder die Tranche (LOC+Z21) angegeben werden.");
+        Z.felder.forEach(f => {
+            if (!/^(LOC|RFF|DTM)_/.test(f.regel.id)) return;
+            if (!f.regel.abhaengig || !feldAktiv(f)) return;
+            if (!/^Muss/.test(f.regel.status || '')) return;
+            if (!wert(f.domId))
+                fehler.push(`<b>Pflichtangabe fehlt:</b> ${esc(f.regel.name)} (Bedingung [${esc(f.regel.abhaengig.bedingung || '')}] ist erfüllt).`);
+        });
+        return fehler;
+    }
+
+    function generateEdifact() {
+        if (!Z) return;
+        const E = global.AhbFormEngine;
+        const prufId = Z.prufId;
+        aktualisiereAbhaengigkeiten();
+
+        const antwortFeld = Z.felder.find(f => f.typ === 'antwort');
+
+        // Alias-Zuordnung aufbauen: sichtbare Felder (nur aktive) + stille Werte.
+        const alias = {};
+        Z.felder.forEach(f => {
+            // Antwort-Auswahl liefert ihre Werte über die stillen Einzelfelder.
+            if (!f.e || f.k < 0 || f.typ === 'info' || f.typ === 'unh' || f.typ === 'mpid' || f.typ === 'antwort') return;
+            if (!feldAktiv(f)) return;   // AHB-Bedingung nicht erfüllt: Wert gehört nicht in die Nachricht
+            const basisPfad = f.wdh2 ? `p1w2_${f.e.j}` : f.e.pfad;
+            alias[`${basisPfad}_${f.k}`] = f.domId;
+        });
+        Z.stille.forEach(s => { alias[s.pfadKey] = s.domId; });
+
+        const unterdrueckt = unterdrueckteSegmente(prufId, alias);
 
         E.setzeKontext(prufId, Z.meta);
         E.setzeSicht({
@@ -1006,29 +1046,7 @@
 
         const ok = E.generate(prufId, Z.meta);
 
-        // Zusätzliche harte Fachregeln der Maske (unverändert aus der bisherigen
-        // Prüf-Logik; sie warnen, die Testnachricht bleibt erzeugt):
-        const fehler = [];
-        const feldDa = id => Z.felder.some(f => f.domId === id);
-        const wert = id => { const el = $(id); return el ? el.value.trim() : ''; };
-        if ((prufId === '55016' || prufId === '55017') && feldDa('DTM_93') && feldDa('DTM_471')
-            && !wert('DTM_93') && !wert('DTM_471'))
-            fehler.push("<b>Regel verletzt:</b> Entweder DTM+93 oder DTM+471 muss befüllt sein.");
-        const pm = (typeof prozessMeta !== 'undefined' && prozessMeta[prufId]) ? prozessMeta[prufId] : {};
-        if (pm.kapitel && ['8.2', '8.9', '8.6'].includes(pm.kapitel) && pm.art === 'anfrage'
-            && feldDa('DTM_92') && !wert('DTM_92'))
-            fehler.push("<b>Regel verletzt:</b> In diesem Anwendungsfall ist DTM+92 (Beginn zum) anzugeben.");
-        const sts7 = wert('STS_7');
-        if ((sts7 === 'ZW4' || sts7 === 'ZW3') && (feldDa('LOC_Z16') || feldDa('LOC_Z21'))
-            && !wert('LOC_Z16') && !wert('LOC_Z21'))
-            fehler.push("<b>Regel verletzt [348]:</b> Es muss die Marktlokation (LOC+Z16) oder die Tranche (LOC+Z21) angegeben werden.");
-        Z.felder.forEach(f => {
-            if (!/^(LOC|RFF|DTM)_/.test(f.regel.id)) return;
-            if (!f.regel.abhaengig || !feldAktiv(f)) return;
-            if (!/^Muss/.test(f.regel.status || '')) return;
-            if (!wert(f.domId))
-                fehler.push(`<b>Pflichtangabe fehlt:</b> ${esc(f.regel.name)} (Bedingung [${esc(f.regel.abhaengig.bedingung || '')}] ist erfüllt).`);
-        });
+        const fehler = maskenRegelBefunde(prufId);
         // Validator-Abgleich: Fehlt der erzeugten Nachricht eine ganze Pflicht-
         // Segmentgruppe (Kennung EG-A11), wird das gemeldet und das Speichern gesperrt
         // — auch wenn die Maske für diese Gruppe (noch) keine Felder anbietet.

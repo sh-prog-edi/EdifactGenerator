@@ -16,6 +16,7 @@ Scraper mit dem Gültigkeitsbeginn füllt.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 from pathlib import Path
@@ -24,8 +25,21 @@ REPO = Path(__file__).resolve().parents[1]
 ARBEITSORDNER = Path(os.environ.get("EDIGEN_ARBEITSORDNER", REPO.parent.parent))
 SPIEGEL = ARBEITSORDNER / "eem" / "edi_energy_de"
 
-#: Formatstand des Generators -> Ordner im Spiegel
-STAENDE = {"202604": "FV2604", "202610": "FV2610"}
+#: Formatstände: EINE Quelle für alle Werkzeuge (werkzeuge/formatstaende.json)
+_FORMATSTAENDE = json.loads((Path(__file__).resolve().parent / "formatstaende.json").read_text(encoding="utf-8"))
+#: Formatstand des Generators -> Ordner im Spiegel (und in ahbdaten/)
+STAENDE = {e["stand"]: e["fv"] for e in _FORMATSTAENDE["staende"]}
+#: Formatstand -> Version der Anwendungsübersicht der Prüfidentifikatoren
+UEBERSICHT_VERSION = {e["stand"]: e["uebersicht"] for e in _FORMATSTAENDE["staende"]}
+#: Kuratierte UTILMD-Ziele (Golden, Regeldateien) je Formatstand: [(stand, "stand/Pfad"), …]
+UTILMD_ZIELE = [(st, f"{st}/{z}") for st in STAENDE for z in _FORMATSTAENDE["utilmdZiele"]]
+#: Der jüngste Formatstand (Vorgabe für Werkzeuge mit einem Stand)
+JUENGSTER = max(STAENDE)
+
+
+def ahbdaten(stand: str) -> Path:
+    """Ordner der AHB-Zwischendaten eines Formatstands (ahbdaten/FV…)."""
+    return ARBEITSORDNER / "ahbdaten" / STAENDE[stand]
 
 _FILEID_RE = re.compile(r"_(\d+)\.(?:docx|xlsx|pdf)$", re.I)
 
@@ -33,14 +47,6 @@ _FILEID_RE = re.compile(r"_(\d+)\.(?:docx|xlsx|pdf)$", re.I)
 def file_id(pfad: Path) -> int:
     m = _FILEID_RE.search(pfad.name)
     return int(m.group(1)) if m else -1
-
-
-def dokumentenstand(name: str) -> str:
-    """Stand-Datum (JJJJMMTT) aus dem Scraper-Namen; nur noch zur Anzeige."""
-    teile = name.rsplit(".", 1)[0].split("_")
-    if len(teile) >= 3 and re.fullmatch(r"\d{8}", teile[-3]):
-        return teile[-3]
-    return "00000000"
 
 
 def juengste_fassung(stand: str, muster: str) -> Path | None:

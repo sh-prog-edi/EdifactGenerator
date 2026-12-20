@@ -27,9 +27,11 @@ import signal
 from contextlib import contextmanager
 from pathlib import Path
 
-import docx
 from ebdamame import EbdNoTableSection, get_all_ebd_keys, get_ebd_docx_tables
 from ebdamame.docxtableconverter import DocxTableConverter
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from spiegel import STAENDE  # noqa: E402
 
 SPIEGEL = Path("eem/edi_energy_de")
 GRENZE_JE_KAPITEL = 30       # Sekunden je Entscheidungsbaum
@@ -42,7 +44,7 @@ class Zeitueberschreitung(Exception):
 @contextmanager
 def zeitgrenze(sekunden: int):
     """Bricht einen Abschnitt nach `sekunden` ab (nur im Hauptthread verfügbar)."""
-    def ausloesen(signum, rahmen):                            # noqa: ARG001
+    def ausloesen(_signum, _rahmen):
         raise Zeitueberschreitung()
     alt = signal.signal(signal.SIGALRM, ausloesen)
     signal.alarm(sekunden)
@@ -52,16 +54,7 @@ def zeitgrenze(sekunden: int):
         signal.alarm(0)
         signal.signal(signal.SIGALRM, alt)
 
-STAENDE = {"202604": "FV2604", "202610": "FV2610"}
 CLUSTER_RE = re.compile(r"^\s*Cluster:\s*(Zustimmung|Ablehnung|Hinweis)\b\s*[:\-]?\s*", re.I)
-
-
-def dokumentenstand(name: str) -> str:
-    """Dokumentstand aus dem Dateinamen (…_<gültig ab>_<gültig bis>_<Stand>_<Art>_<ID>)."""
-    teile = name.rsplit(".", 1)[0].split("_")
-    if len(teile) >= 3 and re.fullmatch(r"\d{8}", teile[-3]):
-        return teile[-3]
-    return "00000000"
 
 
 def waehle_docx(ordner: Path) -> Path | None:
@@ -264,7 +257,7 @@ def main() -> None:
 
     ziel = Path(args.ziel)
     ziel.parent.mkdir(parents=True, exist_ok=True)
-    ziel.write_text(json.dumps(ergebnis, ensure_ascii=False, indent=1), encoding="utf-8")
+    ziel.write_text(json.dumps(ergebnis, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
     print(f"-> {ziel}")
 
 

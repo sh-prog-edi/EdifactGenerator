@@ -38,6 +38,8 @@ import docx
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from spiegel import STAENDE, juengste_fassung  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import jsdaten  # noqa: E402  (gemeinsames Lesen/Schreiben der Daten-Dateien)
 
 SPIEGEL = Path("eem/edi_energy_de")
 ZIEL = Path("edigen/EdifactGenerator/_engine/daten/sts-struktur.js")
@@ -164,8 +166,31 @@ def lies(pfad: Path) -> list[dict]:
     return segmente
 
 
-def js_sicher(rumpf: str) -> str:
-    return rumpf.replace("\u2028", "\\u2028").replace("\u2029", "\\u2029").replace("</", "<\\/")
+def aus_zwischendaten(fv: str, nachricht: str) -> dict | None:
+    """STS-Aufbau aus den MIG-Zwischendaten (ahbdaten/mig/<FV>/<FORMAT>.json), wenn
+    vorhanden — dieselbe Ausgabe wie der DOCX-Leser."""
+    datei = Path("ahbdaten/mig") / fv / f"{nachricht}.json"
+    if not datei.exists():
+        return None
+    mig = json.loads(datei.read_text(encoding="utf-8"))
+    segmente = []
+    for seg in mig.get("segmente", []):
+        if seg.get("tag") != "STS":
+            continue
+        komposita = []
+        for e in seg.get("elemente", []):
+            ks = e.get("komponenten") if e.get("art") == "C" else [e]
+            komposita.append({
+                "komposit": e["id"] if e.get("art") == "C" else "",
+                "st": e.get("status", "") if e.get("art") == "C" else "",
+                "des": [{"de": k["id"], "st": k.get("status", ""),
+                         "fmt": k.get("format", "") if k.get("status") != "N" else "",
+                         "name": "Nicht benutzt" if k.get("status") == "N" else k.get("name", ""),
+                         "codes": {c[0]: c[1] for c in k.get("codes") or []}} for k in ks or []],
+            })
+        segmente.append({"id": seg.get("nummer", ""), "section": seg.get("name", ""),
+                         "komposita": komposita, "beispiel": (seg.get("beispiel") or "")[:200]})
+    return {"quelle": mig.get("quelle", datei.name), "segmente": segmente} if segmente else None
 
 
 def main() -> None:
@@ -178,6 +203,11 @@ def main() -> None:
         ordner = SPIEGEL / fv
         ergebnis[stand] = {}
         for nachricht, muster in NACHRICHTEN.items():
+            zwischen = aus_zwischendaten(fv, nachricht)
+            if zwischen:
+                ergebnis[stand][nachricht] = zwischen
+                print(f"{stand} {nachricht}: {len(zwischen['segmente'])} STS-Segmente (Zwischendaten)")
+                continue
             datei = waehle_docx(ordner, muster)
             if not datei:
                 datei = waehle_docx(SPIEGEL / "FV2604", muster)      # gilt formatstandübergreifend
@@ -200,8 +230,7 @@ def main() -> None:
     # Zwischenstand als JSON: davon lebt werkzeuge/teile_sts_positionen.py
     roh = Path("ahbdaten/sts_struktur.json")
     roh.parent.mkdir(parents=True, exist_ok=True)
-    roh.write_text(json.dumps(ergebnis, ensure_ascii=False, indent=1), encoding="utf-8")
-    rumpf = js_sicher(json.dumps(ergebnis, ensure_ascii=False, separators=(",", ":")))
+    roh.write_text(json.dumps(ergebnis, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
     ziel.write_text(
         "// sts-struktur.js - Aufbau des STS-Segments je Nachricht und Formatstand.\n"
         "// Maschinell gelesen mit werkzeuge/lies_sts_struktur.py aus den BDEW-MIG.\n"
@@ -209,9 +238,9 @@ def main() -> None:
         "// Datenelementen und zulaessigen Codes. Entscheidend fuer UTILMD Strom:\n"
         "// C556 wiederholt sich (Transaktionsgrund / Ergaenzung / befristetes Lieferende),\n"
         "// alle drei mit DE 9013 - Beispiel des MIG: STS+7++E01+ZW4+E03'\n"
-        "var stsStruktur = " + rumpf + ";\n"
+        + jsdaten.block("stsStruktur", ergebnis, tiefe=2) + "\n"
         "if (typeof module !== 'undefined') module.exports = stsStruktur;\n",
-        encoding="utf-8",
+        encoding="utf-8", newline="\n",
     )
     print(f"-> {ziel} ({ziel.stat().st_size // 1024} KB)")
 

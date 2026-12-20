@@ -304,7 +304,7 @@ def lies_lock() -> dict:
 
 def schreibe_lock(lock: dict) -> None:
     lock["dateien"].sort(key=lambda e: (e["ordner"], e["datei"]))
-    LOCK.write_text(json.dumps(lock, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    LOCK.write_text(json.dumps(lock, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
 
 
 def behandelte_staende(lock: dict) -> set[str]:
@@ -431,7 +431,7 @@ def bericht_md(b: dict) -> str:
 def github_output(**werte: str) -> None:
     ziel = os.environ.get("GITHUB_OUTPUT")
     if ziel:
-        with open(ziel, "a", encoding="utf-8") as f:
+        with open(ziel, "a", encoding="utf-8", newline="\n") as f:
             for k, v in werte.items():
                 f.write(f"{k}={v}\n")
 
@@ -454,8 +454,8 @@ def cmd_pruefen(_: argparse.Namespace) -> int:
                  f"({max(docs)}): {zu_hoch[:5]} — Lock prüfen.")
     befund = einordnen(lock, docs)
     AUSGABE.mkdir(parents=True, exist_ok=True)
-    (AUSGABE / "befund.json").write_text(json.dumps(befund, ensure_ascii=False, indent=1), encoding="utf-8")
-    (AUSGABE / "befund.md").write_text(bericht_md(befund), encoding="utf-8")
+    (AUSGABE / "befund.json").write_text(json.dumps(befund, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
+    (AUSGABE / "befund.md").write_text(bericht_md(befund), encoding="utf-8", newline="\n")
     print(bericht_md(befund))
     ids = [e["fileId"] for e in befund["korrekturen"] + befund["formatwechsel"]]
     # korrekturen: gemeldete fileIds für den Strukturwächter im Job „vorschlagen“. Als
@@ -568,9 +568,9 @@ def zielorte(d: Dokument, lock: dict, docs: dict[int, Dokument]) -> list[tuple[s
 def lies_aenderungen(pfad: Path, stand: date) -> list[dict]:
     """Änd-IDs der neuen Fassung über lies_aenderungshistorie.py (nur Einträge dieses Stands)."""
     ziel = AUSGABE / f"aend_{pfad.stem}.json"
-    lauf = subprocess.run([sys.executable, str(REPO / "werkzeuge" / "lies_aenderungshistorie.py"),
+    lauf = subprocess.run([sys.executable, "-X", "utf8", str(REPO / "werkzeuge" / "lies_aenderungshistorie.py"),
                            str(pfad), "--stand", f"{stand:%d.%m.%Y}", "--json", str(ziel)],
-                          capture_output=True, text=True)
+                          capture_output=True, text=True, encoding="utf-8")
     if lauf.returncode != 0 or not ziel.exists():
         return [{"fehler": (lauf.stderr or lauf.stdout).strip()[-400:]}]
     daten = json.loads(ziel.read_text(encoding="utf-8"))
@@ -583,7 +583,7 @@ def fuehre_dokumentenstand_nach(hoechste: int) -> None:
     text = DOKUMENTENSTAND.read_text(encoding="utf-8")
     text = re.sub(r"hoechsteMakoFileId:\s*\d+", f"hoechsteMakoFileId: {hoechste}", text, count=1)
     text = re.sub(r'aktualisiert:\s*"[\d-]+"', f'aktualisiert: "{date.today().isoformat()}"', text, count=1)
-    DOKUMENTENSTAND.write_text(text, encoding="utf-8")
+    DOKUMENTENSTAND.write_text(text, encoding="utf-8", newline="\n")
 
 
 def cmd_uebernehmen(_: argparse.Namespace) -> int:
@@ -615,8 +615,8 @@ def cmd_uebernehmen(_: argparse.Namespace) -> int:
     schreibe_lock(lock)
     if befund["korrekturen"]:
         fuehre_dokumentenstand_nach(max(e["fileId"] for e in lock["dateien"]))
-    (AUSGABE / "uebernahme.json").write_text(json.dumps(protokoll, ensure_ascii=False, indent=1), encoding="utf-8")
-    (AUSGABE / "uebernahme.md").write_text(uebernahme_md(protokoll), encoding="utf-8")
+    (AUSGABE / "uebernahme.json").write_text(json.dumps(protokoll, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
+    (AUSGABE / "uebernahme.md").write_text(uebernahme_md(protokoll), encoding="utf-8", newline="\n")
     return 0
 
 
@@ -664,13 +664,13 @@ def cmd_golden_bericht(_: argparse.Namespace) -> int:
     lassen, sonst ist es ein Leser- oder Pipeline-Effekt (vgl. Protokoll 84.1).
     """
     lauf = subprocess.run(["git", "diff", "--name-only", "--", "*golden/messages.json"],
-                          cwd=REPO, capture_output=True, text=True, check=True)
+                          cwd=REPO, capture_output=True, text=True, check=True, encoding="utf-8")
     dateien = [z for z in lauf.stdout.splitlines() if z.strip()]
     z = ["## Golden-Abweichungen (erzeugte Nachrichten vorher → nachher)", ""]
     gesamt = 0
     for rel in dateien:
         alt_text = subprocess.run(["git", "show", f"HEAD:{rel}"], cwd=REPO,
-                                  capture_output=True, text=True).stdout or "{}"
+                                  capture_output=True, text=True, encoding="utf-8").stdout or "{}"
         alt, neu = json.loads(alt_text), json.loads((REPO / rel).read_text(encoding="utf-8"))
         geaendert = sorted(p for p in set(alt) | set(neu) if alt.get(p) != neu.get(p))
         gesamt += len(geaendert)
@@ -690,7 +690,7 @@ def cmd_golden_bericht(_: argparse.Namespace) -> int:
     if not dateien:
         z.append("Keine — die erzeugten Nachrichten sind unverändert (nur Texte/Metadaten betroffen).")
     AUSGABE.mkdir(parents=True, exist_ok=True)
-    (AUSGABE / "golden.md").write_text("\n".join(z) + "\n", encoding="utf-8")
+    (AUSGABE / "golden.md").write_text("\n".join(z) + "\n", encoding="utf-8", newline="\n")
     github_output(golden_geaendert=str(gesamt))
     print("\n".join(z))
     return 0
@@ -770,10 +770,10 @@ def selbsttest() -> int:
         fehler += 1
     kaputt = Dokument.aus_api({"fileId": 10442, "isFree": True, "fileType": docx, "title": "UTILMD AHB 4.0",
                                "validFrom": "2024-10-23T00:00:00", "validTo": "2024-10-23T00:00:00"})
-    if kaputt.formatstaende({"FV2604", "FV2610"}) != []:
+    if kaputt.formatstaende({"FV2604", "FV2610"}) != []:  # Testdaten
         print("FEHLER: gültig-bis <= gültig-ab darf nicht als unbefristet gelten")
         fehler += 1
-    if neu[12370].formatstaende({"FV2604", "FV2610"}) != ["FV2610"]:
+    if neu[12370].formatstaende({"FV2604", "FV2610"}) != ["FV2610"]:  # Testdaten
         print("FEHLER Formatstand der Korrektur")
         fehler += 1
     # Lock-Prüfung (NSEC-08, ASEC-04)

@@ -342,7 +342,7 @@ def main() -> int:
 
     if args.json:
         args.json.write_text(json.dumps(befunde, ensure_ascii=False, indent=1) + "\n",
-                             encoding="utf-8")
+                             encoding="utf-8", newline="\n")
         print(f"{len(befunde)} Eintrag/Einträge -> {args.json}")
     if args.js:
         print(als_js(befunde, args.formatstand, args.stand or ""))

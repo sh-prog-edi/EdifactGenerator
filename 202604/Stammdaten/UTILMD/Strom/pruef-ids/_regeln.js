@@ -5858,19 +5858,6 @@ const ahbRulesByPrufId = {
     "ahbExpr": "Muss [2061]"
    },
    {
-    "id": "STS_7",
-    "name": "SG4 STS+7: Transaktionsgrundergänzung",
-    "status": "Muss",
-    "isSelect": true,
-    "options": [
-     {
-      "v": "ZW4",
-      "t": "ZW4 - Verbrauchende Marktlokation"
-     }
-    ],
-    "rule": "AHB: Muss"
-   },
-   {
     "id": "STS_7_grund",
     "name": "SG4 STS+7: Transaktionsgrund",
     "status": "Muss",
@@ -5964,6 +5951,19 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z46",
     "name": "SG6 RFF+Z46: Referenz auf Zeitraum.ID",
     "status": "Muss",
+    "rule": "AHB: Muss"
+   },
+   {
+    "id": "STS_7",
+    "name": "SG4 STS+7: Transaktionsgrundergänzung",
+    "status": "Muss",
+    "isSelect": true,
+    "options": [
+     {
+      "v": "ZW4",
+      "t": "ZW4 - Verbrauchende Marktlokation"
+     }
+    ],
     "rule": "AHB: Muss"
    }
   ]

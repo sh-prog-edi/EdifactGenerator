@@ -35,7 +35,9 @@ from pathlib import Path
 import docx
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from spiegel import STAENDE, mig  # noqa: E402
+from spiegel import ARBEITSORDNER, STAENDE, mig  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import jsdaten  # noqa: E402  (gemeinsames Lesen/Schreiben der Daten-Dateien)
 
 GENERATOR = Path("edigen/EdifactGenerator")
 #: Quelle je Formatstand und Sparte: jüngste MIG-Fassung im Dokumentspiegel
@@ -50,10 +52,7 @@ QUELLEN = {
 def lade_qualifier_universum() -> set[str]:
     codes: set[str] = set()
     for datei in GENERATOR.rglob("pruef-ids/_form-meta.js"):
-        treffer = re.search(r"^var\s+\w+\s*=\s*(\{.*\});\s*$", datei.read_text(encoding="utf-8"), re.M | re.S)
-        if not treffer:
-            continue
-        for eintrag in json.loads(treffer.group(1)).values():
+        for eintrag in jsdaten.lies_daten(datei).values():
             for inst in eintrag.get("instanzen", []):
                 if inst.get("seg") != "NAD":
                     continue
@@ -151,6 +150,29 @@ def lies_block(block: list[list[str]], universum: set[str]):
     return quals, elemente
 
 
+def aus_zwischendaten(stand: str, schluessel: str) -> dict | None:
+    """NAD-Aufbau aus den MIG-Zwischendaten (ahbdaten/mig/<FV>/<FORMAT>.json), wenn
+    vorhanden — dieselbe Ausgabe wie der DOCX-Leser, ohne Gruppen-Mitgliedertabelle."""
+    datei = ARBEITSORDNER / "ahbdaten" / "mig" / STAENDE[stand] / f"{schluessel}.json"
+    if not datei.exists():
+        return None
+    ergebnis: dict[str, dict] = {}
+    for seg in json.loads(datei.read_text(encoding="utf-8")).get("segmente", []):
+        if seg.get("tag") != "NAD" or not seg.get("elemente"):
+            continue
+        erstes = seg["elemente"][0]
+        quals = [c[0] for k in ([erstes] if erstes.get("art") != "C" else erstes.get("komponenten", []))
+                 for c in k.get("codes") or []]
+        elemente: dict[str, dict] = {}
+        for ei, e in enumerate(seg["elemente"][1:], start=1):
+            ks = e.get("komponenten") if e.get("art") == "C" else [e]
+            elemente[str(ei)] = {"gruppe": e["id"], "name": e.get("name", ""), "st": e.get("status", ""),
+                                 "wdh": [{"de": k["id"], "st": k.get("status", "")} for k in ks or []]}
+        for q in quals:
+            ergebnis.setdefault(q, elemente)
+    return ergebnis
+
+
 if __name__ == "__main__":
     universum = lade_qualifier_universum()
     print(f"Qualifier-Universum aus den AHB-Metas: {len(universum)} Codes")
@@ -160,6 +182,11 @@ if __name__ == "__main__":
         for format_, sparten in formate.items():
             for sparte, pfad in sparten.items():
                 schluessel = f"{format_}_{ 'STROM' if sparte == 'S' else 'GAS' }"
+                bloecke = aus_zwischendaten(stand, schluessel)
+                if bloecke:
+                    alles[stand][schluessel] = bloecke
+                    print(f"{stand} {schluessel}: {len(bloecke)} NAD-Qualifier (Zwischendaten)")
+                    continue
                 if pfad is None:
                     print(f"!! fehlt: {stand} {format_} {sparte}")
                     continue
@@ -168,16 +195,12 @@ if __name__ == "__main__":
                 print(f"{stand} {schluessel}: {len(bloecke)} NAD-Qualifier "
                       f"({', '.join(sorted(bloecke)[:8])}{' …' if len(bloecke) > 8 else ''})")
 
-    rumpf = json.dumps(alles, ensure_ascii=False, separators=(",", ":"))
     ziel = GENERATOR / "_engine" / "daten" / "nad-aufbau.js"
-    ziel.write_text(
+    jsdaten.schreibe(ziel, "nadAufbau", alles, tiefe=2, kopf=
         "// nad-aufbau.js - qualifierabhängiger Aufbau der NAD-Segmente laut BDEW-MIG.\n"
         "// Maschinell erzeugt (werkzeuge/lies_nad_aufbau.py) aus den Segmentlayouts der\n"
         "// MIG-DOCX (UTILMD Strom/Gas, beide Formatstände) - nicht von Hand pflegen.\n"
         "// Je Qualifier (DE3035): Elemente hinter dem Qualifier mit Datenelementgruppe,\n"
-        "// BDEW-Status und Status je Wiederholung (M/R/D/N/O/C).\n"
-        "var nadAufbau = " + rumpf + ";\n"
-        "if (typeof module !== 'undefined') module.exports = nadAufbau;\n",
-        encoding="utf-8",
-    )
+        "// BDEW-Status und Status je Wiederholung (M/R/D/N/O/C).",
+        nachsatz="if (typeof module !== 'undefined') module.exports = nadAufbau;\n")
     print(f"geschrieben: {ziel}")

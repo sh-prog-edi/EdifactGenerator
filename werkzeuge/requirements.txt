@@ -1,0 +1,8 @@
+# Python-Abhängigkeiten der Extraktions-Pipeline (werkzeuge/, scripts/*.py).
+# Installation: pip install -r werkzeuge/requirements.txt
+# Die Format-Wache im CI nutzt die gehashte Teilmenge requirements-formatwache.txt.
+python-docx==1.2.0      # AHB/MIG/EBD-DOCX
+openpyxl==3.1.5         # Anwendungsübersicht, Änderungshistorie (XLSX)
+pdfplumber==0.11.10     # EBD-Codelisten der Servicenachrichten (PDF)
+ebdamame==1.0.2         # Entscheidungsbäume aus der EBD-DOCX
+lxml==6.2.1

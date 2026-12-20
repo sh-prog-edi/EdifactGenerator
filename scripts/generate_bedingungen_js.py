@@ -128,7 +128,7 @@ def main():
         lines.append(f'    "{nr}": {json.dumps(text, ensure_ascii=False)},\n')
     lines.append(FOOTER)
 
-    with open(out, 'w', encoding='utf-8') as f:
+    with open(out, 'w', encoding='utf-8', newline="\n") as f:
         f.write(''.join(lines))
     print(f"{len(nums)} Bedingungen -> {out}")
 

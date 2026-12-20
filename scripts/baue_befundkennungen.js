@@ -1,5 +1,6 @@
 // Erzeugt docs/BEFUNDKENNUNGEN.md aus dem Katalog in _engine/ahb-validator.js.
-// Aufruf: node scripts/baue_befundkennungen.js
+// Aufruf: node scripts/baue_befundkennungen.js            (schreibt)
+//        node scripts/baue_befundkennungen.js --pruefen  (Regression: Datei aktuell?)
 const fs = require('fs'), path = require('path');
 const V = require('../_engine/ahb-validator.js');
 const GRUPPEN = { R: 'Rahmen (UNA, UNB, UNH, UNT, UNZ, Marktpartner-ID)', M: 'MIG-Aufbau und Datenelementformate',
@@ -24,5 +25,15 @@ for (const [g, titel] of Object.entries(GRUPPEN)) {
   md += '\n';
 }
 md += `## Sonstige\n\n| Kennung | Befundart |\n|---|---|\n| \`EG-R00\` | Nachricht nicht erkannt (nur im Prüfbericht) |\n| \`EG-X00\` | Befund ohne eigene Kennung (Katalog ergänzen) |\n`;
-fs.writeFileSync(path.join(__dirname, '..', 'docs', 'BEFUNDKENNUNGEN.md'), md);
-console.log('docs/BEFUNDKENNUNGEN.md geschrieben');
+const ziel = path.join(__dirname, '..', 'docs', 'BEFUNDKENNUNGEN.md');
+if (process.argv.includes('--pruefen')) {
+  const ist = (fs.existsSync(ziel) ? fs.readFileSync(ziel, 'utf8') : '').replace(/\r\n/g, '\n');  // Windows-Arbeitskopie
+  if (ist !== md) {
+    console.error('docs/BEFUNDKENNUNGEN.md ist nicht aktuell — node scripts/baue_befundkennungen.js');
+    process.exit(1);
+  }
+  console.log('BEFUNDKENNUNGEN: aktuell');
+} else {
+  fs.writeFileSync(ziel, md);
+  console.log('docs/BEFUNDKENNUNGEN.md geschrieben');
+}

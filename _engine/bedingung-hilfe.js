@@ -37,7 +37,11 @@
          + "(gesetzliche deutsche Zeit), umgerechnet in UTC." }
   };
 
-  function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  // HTML-Escaping: gemeinsame Grundfunktion (_engine/grundlagen.js)
+  function esc(s) {
+    var Grund = global.EdiGrund || (typeof require === "function" ? require("./grundlagen.js") : null);
+    return Grund.esc(s);
+  }
 
   function bedingung(nr) {
     var s = String(nr);

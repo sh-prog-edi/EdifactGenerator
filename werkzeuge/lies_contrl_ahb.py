@@ -382,7 +382,7 @@ def schreibe(daten: dict) -> None:
     zeilen.append('if (typeof module !== "undefined")')
     zeilen.append("  module.exports = { contrlAhb: contrlAhb, contrlAhbZulaessig: contrlAhbZulaessig };")
     zeilen.append("")
-    ZIEL.write_text("\n".join(zeilen), encoding="utf-8")
+    ZIEL.write_text("\n".join(zeilen), encoding="utf-8", newline="\n")
 
 
 def main() -> None:

@@ -23,19 +23,16 @@ from __future__ import annotations
 
 import json
 import re
-import subprocess
-import sys
 from pathlib import Path
 
 import regeln_io
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import jsdaten  # noqa: E402  (gemeinsames Lesen/Schreiben der Daten-Dateien)
+from spiegel import UTILMD_ZIELE  # noqa: E402
 
 GENERATOR = Path("edigen/EdifactGenerator")
-ORDNER = [
-    ("202604", "202604/Stammdaten/UTILMD/Strom"),
-    ("202604", "202604/Stammdaten/UTILMD/Gas"),
-    ("202610", "202610/Stammdaten/UTILMD/Strom"),
-    ("202610", "202610/Stammdaten/UTILMD/Gas"),
-]
+ORDNER = UTILMD_ZIELE
 
 # Codes, die im STS+7 als *Ergänzung* (2. C556) stehen, nicht als Transaktionsgrund.
 RE_ERGAENZUNG = re.compile(r"^(ZW\d|ZX\d|ZAP|ZZB|ZZC)$")
@@ -46,20 +43,15 @@ def lade_prozessmeta(ordner: Path) -> dict:
     datei = ordner / "pruef-ids" / "_prozess-meta.js"
     if not datei.exists():
         return {}
-    ergebnis = subprocess.run(
-        ["node", "-e", f"const m=require({json.dumps(str(datei.resolve()))}); process.stdout.write(JSON.stringify(m));"],
-        capture_output=True, text=True,
-    )
-    if ergebnis.returncode != 0 or not ergebnis.stdout.strip():
+    try:
+        return jsdaten.lies_modul(datei, fenster=False) or {}
+    except SystemExit:
         return {}
-    return json.loads(ergebnis.stdout)
 
 
 def lade_formmeta(ordner: Path) -> dict:
     datei = ordner / "pruef-ids" / "_form-meta.js"
-    text = datei.read_text(encoding="utf-8")
-    treffer = re.search(r"^var\s+\w+\s*=\s*(\{.*\});\s*$", text, re.M | re.S)
-    return json.loads(treffer.group(1))
+    return jsdaten.lies(datei)[1]
 
 
 # Die Regeln je Ziel liegen seit dem Feldauswahl-Umbau (Phase 2) als EINE
@@ -351,7 +343,7 @@ if __name__ == "__main__":
                 protokoll.append(bericht)
         if geaendert:
             regeln_io.schreibe(pfad, kopf, regeln_alle)
-    Path("protokoll_utilmd.json").write_text(json.dumps(protokoll, ensure_ascii=False, indent=1), encoding="utf-8")
+    Path("protokoll_utilmd.json").write_text(json.dumps(protokoll, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
     print(json.dumps({k: v for k, v in gesamt.items() if k != "fehler"}, ensure_ascii=False))
     for f in gesamt["fehler"][:10]:
         print("FEHLER:", f)

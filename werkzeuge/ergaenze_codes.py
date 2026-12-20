@@ -52,6 +52,8 @@ import json
 import re
 import sys
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import jsdaten  # noqa: E402  (gemeinsames Lesen/Schreiben der Daten-Dateien)
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -59,20 +61,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 # ------------------------------------------------------------------ Dateien
 
 def lade_meta(pfad: Path) -> tuple[str, dict, str]:
-    text = pfad.read_text(encoding="utf-8")
-    m = re.search(r"^var (\w+) = (\{.*\});$", text, re.M | re.S)
-    if not m:
-        raise SystemExit(f"{pfad}: unerwarteter Aufbau")
-    return m.group(1), json.loads(m.group(2)), text
+    return jsdaten.lies(pfad)
 
 
 def schreibe_meta(pfad: Path, text: str, name: str, daten: dict) -> None:
-    rumpf = json.dumps(daten, ensure_ascii=False, separators=(",", ":"))
-    # Ersatz als Funktion: sonst deutete re.sub die Maskierungen im JSON
-    # (\n, \\) als Rückverweise und schriebe echte Steuerzeichen in die Datei.
-    neu = re.sub(r"^var \w+ = \{.*\};$", lambda _: f"var {name} = {rumpf};",
-                 text, count=1, flags=re.M | re.S)
-    pfad.write_text(neu, encoding="utf-8")
+    jsdaten.schreibe_zurueck(pfad, text, name, daten)
 
 
 def extrakt_laden(docx: Path | None, zwischen: Path | None) -> dict:
@@ -83,7 +76,7 @@ def extrakt_laden(docx: Path | None, zwischen: Path | None) -> dict:
     from nested_ahb_reader import read_document
     daten = read_document(docx)
     if zwischen:
-        zwischen.write_text(json.dumps(daten, ensure_ascii=False), encoding="utf-8")
+        zwischen.write_text(json.dumps(daten, ensure_ascii=False), encoding="utf-8", newline="\n")
     return daten
 
 
@@ -252,7 +245,7 @@ def bericht_schreiben(pfad: Path, ergaenzen: list[dict], ueberzaehlig: list[dict
     for code, liste in sorted(nach2.items()):
         z.append(f"* `{code}` ({liste[0]['name']}) — {len(liste)} Nennung(en), "
                  f"Prüf-IDs {', '.join(sorted({x['pid'] for x in liste}))}")
-    pfad.write_text("\n".join(z) + "\n", encoding="utf-8")
+    pfad.write_text("\n".join(z) + "\n", encoding="utf-8", newline="\n")
 
 
 # --------------------------------------------------------------- Selbsttest
@@ -284,7 +277,7 @@ def selbsttest() -> int:
          "name": "Neuer Verbrauchscode", "ahb_expression": "X", "conditions": ""},
     ]}}
 
-    erg, ueb = ermittle(extrakt, meta)
+    erg, _ueb = ermittle(extrakt, meta)
     pruefe({e["code"] for e in erg} == {"MRL", "ZZZ"},
            f"beide neuen Codes erkannt (sind {sorted({e['code'] for e in erg})})")
     mrl = [e for e in erg if e["code"] == "MRL"][0]
@@ -368,7 +361,7 @@ def main() -> int:
         print("\n(Trockenlauf — nichts geschrieben)")
         return 0
     schreibe_meta(a.formmeta, roh, name, meta)
-    a.bedingungen.write_text(neu_btext, encoding="utf-8")
+    a.bedingungen.write_text(neu_btext, encoding="utf-8", newline="\n")
     print(f"\n-> {a.formmeta}\n-> {a.bedingungen}")
     return 0
 

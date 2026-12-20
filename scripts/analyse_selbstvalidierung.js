@@ -13,12 +13,7 @@
 const path = require('path');
 process.env.EDIGEN_TARGET = process.env.EDIGEN_TARGET || '';
 
-const ZIELE = [
-    '202604/Stammdaten/UTILMD/Strom',
-    '202604/Stammdaten/UTILMD/Gas',
-    '202610/Stammdaten/UTILMD/Strom',
-    '202610/Stammdaten/UTILMD/Gas',
-];
+const ZIELE = require('./formatstaende.js').UTILMD_ZIELE;
 
 const { ladeGenerator } = require('../_engine/tests/harness');
 const wurzel = path.join(__dirname, '..');

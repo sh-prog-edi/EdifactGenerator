@@ -23,12 +23,7 @@ const path = require('path');
 const assert = require('assert');
 const wurzel = path.join(__dirname, '..');
 
-const ZIELE = [
-    '202604/Stammdaten/UTILMD/Strom',
-    '202604/Stammdaten/UTILMD/Gas',
-    '202610/Stammdaten/UTILMD/Strom',
-    '202610/Stammdaten/UTILMD/Gas',
-];
+const ZIELE = require('./formatstaende.js').UTILMD_ZIELE;
 const loeschen = process.argv.includes('--loeschen');
 
 function ladeVar(datei, varName) {

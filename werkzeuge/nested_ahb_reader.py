@@ -36,7 +36,6 @@ import re
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Iterable
 
 import docx
 from docx.oxml.ns import qn
@@ -308,13 +307,6 @@ def parse_body(tc, n_pruefis: int) -> list[BodyEntry]:
 # Tabellenlauf
 # --------------------------------------------------------------------------------------
 
-def is_nested_ahb_table(table) -> bool:
-    tr = table._tbl.findall(W + "tr")
-    if not tr:
-        return False
-    return read_head(tr[0]) is not None
-
-
 def read_document(path: str | Path) -> dict[str, dict]:
     """Liest alle verschachtelten AHB-Tabellen eines Dokuments.
 
@@ -414,17 +406,7 @@ def read_document(path: str | Path) -> dict[str, dict]:
     return {p: v for p, v in ergebnis.items() if v["lines"]}
 
 
-def read_many(paths: Iterable[str | Path]) -> dict[str, dict]:
-    gesamt: dict[str, dict] = {}
-    for p in paths:
-        for pruefi, daten in read_document(p).items():
-            if pruefi not in gesamt or len(daten["lines"]) > len(gesamt[pruefi]["lines"]):
-                gesamt[pruefi] = daten
-    return gesamt
-
-
 if __name__ == "__main__":
-    import json
     import sys
 
     for pfad in sys.argv[1:]:

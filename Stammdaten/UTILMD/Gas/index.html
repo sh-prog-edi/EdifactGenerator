@@ -2,6 +2,9 @@
 <html lang="de" data-theme="light">
 <head>
     <meta charset="UTF-8">
+    <!-- Erzeugt von werkzeuge/baue_seiten.py aus _vorlagen/utilmd.vorlage, dem Inhalt
+         _vorlagen/utilmd-<sparte>-inhalt.vorlage und _vorlagen/generatorseiten.json —
+         Änderungen dort vornehmen, nicht in dieser Datei. -->
 <!-- Content-Security-Policy (Sicherheitsaudit SEC-08): nur eigene Skripte/Styles, keine
      fremden Verbindungen, kein <base>, keine Formularziele. 'unsafe-inline' bleibt nötig,
      solange die Seiten Inline-Skripte und onclick-Handler nutzen. -->
@@ -338,13 +341,13 @@
         </div>
     </div>
 
+    <script src="../../../_engine/grundlagen.js"></script>
     <script src="../../../_engine/stand.js"></script>
 <script>EdiStand.seite('Stammdaten/UTILMD/Gas');</script>
 <script>EdiStand.lade('pruef-ids/_format.js');</script>
     <script>EdiStand.lade('pruef-ids/_prozess-meta.js');</script>
     <!-- AHB-Struktur je Prüf-ID: liefert u. a. die EBD-Nummern der Antwortsegmente -->
     <script>EdiStand.lade('pruef-ids/_form-meta.js');</script>
-    <script src="../../../_engine/_segment-struktur.js"></script>
     <script src="../../../_engine/kapitel-sort.js"></script>
     <script>EdiStand.lade('pruef-ids/_bedingungen.js');</script>
     <script>EdiStand.lade('pruef-ids/_regeln.js');</script>
@@ -362,6 +365,7 @@
     <script src="../../../_engine/daten/af-regeln.js"></script>
     <script src="../../../_engine/daten/bedingung-eval.js"></script>
     <script src="../../../_engine/daten/ahb-ergaenzungen.js"></script>
+    <script src="../../../_engine/daten/mig-aufbau.js"></script>
     <script src="../../../_engine/ahb-validator.js"></script>
     <script src="../../../_engine/import-pruefung.js"></script>
     <script src="../../../_engine/kalender.js"></script>
@@ -454,9 +458,8 @@
             return EdiImportPruefung.pruefeUndZeige(document.getElementById('importInput').value);
         }
 
-        function escapeHtml(s) {
-            return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-        }
+        // HTML-Escaping: gemeinsame Grundfunktion (_engine/grundlagen.js)
+        const escapeHtml = EdiGrund.esc;
 
         // Drag & Drop initialisieren (robust, auch wenn DOM bereits geladen ist)
         if (document.readyState === 'loading') {

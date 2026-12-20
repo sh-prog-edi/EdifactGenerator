@@ -17,6 +17,9 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import jsdaten  # noqa: E402  (gemeinsames Lesen/Schreiben der Daten-Dateien)
 
 ZIEL = Path("edigen/EdifactGenerator/_engine/daten/ebd-antwortcodes.js")
 ZIEL_PFADE = Path("edigen/EdifactGenerator/_engine/daten/ebd-pfade.js")
@@ -31,11 +34,7 @@ def referenzierte_ebd() -> set[str]:
     treffer: set[str] = set()
     muster = re.compile(r"^(?:E|S|G|GS)_\d{3,4}$")
     for datei in Path("edigen/EdifactGenerator").rglob("_form-meta.js"):
-        text = datei.read_text(encoding="utf-8")
-        m = re.search(r"^var\s+\w+\s*=\s*(\{.*\});\s*$", text, re.M | re.S)
-        if not m:
-            continue
-        for eintrag in json.loads(m.group(1)).values():
+        for eintrag in jsdaten.lies_daten(datei).values():
             for inst in eintrag.get("instanzen", []):
                 if inst.get("seg") not in ("STS", "AJT"):
                     continue
@@ -46,10 +45,6 @@ def referenzierte_ebd() -> set[str]:
                         if muster.match(code[0]):
                             treffer.add(code[0])
     return treffer
-
-
-def js_sicher(rumpf: str) -> str:
-    return rumpf.replace("\u2028", "\\u2028").replace("\u2029", "\\u2029").replace("</", "<\\/")
 
 
 def baue(primaer: Path, ergaenzung: list[Path]) -> dict:
@@ -120,8 +115,7 @@ if __name__ == "__main__":
                          "bedingungen": bedingungen}
         print(f"{stand}: {len(ziel)} Entscheidungsbäume mit Prüfschritt-Wegen")
 
-    rumpf_pfade = js_sicher(json.dumps(pfade, ensure_ascii=False, separators=(",", ":")))
-    ZIEL_PFADE.write_text(
+    jsdaten.schreibe(ZIEL_PFADE, "ebdPfade", pfade, tiefe=2, kopf=
         "// ebd-pfade.js - Prüfschritte der Entscheidungsbaum-Diagramme (EBD) und die\n"
         "// Wege, auf denen ein Antwortcode erreicht wird.\n"
         "// Maschinell gelesen mit werkzeuge/ebd_docx_leser.py (Hochfrequenz-Werkzeug\n"
@@ -130,21 +124,15 @@ if __name__ == "__main__":
         "// Code], ...]} und bedingungen {Code: [[Nr, Antwort], ...]} - letztere sind die\n"
         "// Antworten, die auf JEDEM Weg zu diesem Code gegeben werden.\n"
         "// Damit laesst sich vor der Auswahl bestimmen, welche Codes ein Geschaeftsvorfall\n"
-        "// ueberhaupt erreichen kann - etwa E_0614 Schritt 10 (verbrauchende Marktlokation).\n"
-        "var ebdPfade = " + rumpf_pfade + ";\n"
-        "if (typeof module !== 'undefined') module.exports = ebdPfade;\n",
-        encoding="utf-8",
-    )
+        "// ueberhaupt erreichen kann - etwa E_0614 Schritt 10 (verbrauchende Marktlokation).",
+        nachsatz="if (typeof module !== 'undefined') module.exports = ebdPfade;\n")
     print(f"-> {ZIEL_PFADE} ({ZIEL_PFADE.stat().st_size // 1024} KB)")
 
-    rumpf = js_sicher(json.dumps(daten, ensure_ascii=False, separators=(",", ":")))
-    ZIEL.write_text(
-        "// ebd-antwortcodes.js - Antwortcodes der Entscheidungsbaum-Diagramme (EBD).\n"
-        "// Maschinell gelesen mit werkzeuge/ebd_pdf_leser.py aus dem BDEW-Dokument\n"
-        "// „Entscheidungsbaum-Diagramme und Codelisten für die Antwortnachrichten\".\n"
-        "// Je Code: Hinweistext und Cluster (Zustimmung/Ablehnung) laut EBD.\n"
-        "var ebdAntwortcodes = " + rumpf + ";\n"
-        "if (typeof module !== 'undefined') module.exports = ebdAntwortcodes;\n",
-        encoding="utf-8",
-    )
+    jsdaten.schreibe(
+        ZIEL, "ebdAntwortcodes", daten, tiefe=3,
+        kopf="// ebd-antwortcodes.js - Antwortcodes der Entscheidungsbaum-Diagramme (EBD).\n"
+             "// Maschinell gelesen mit werkzeuge/ebd_pdf_leser.py aus dem BDEW-Dokument\n"
+             "// „Entscheidungsbaum-Diagramme und Codelisten für die Antwortnachrichten\".\n"
+             "// Je Code: Hinweistext und Cluster (Zustimmung/Ablehnung) laut EBD.",
+        nachsatz="if (typeof module !== 'undefined') module.exports = ebdAntwortcodes;\n")
     print(f"-> {ZIEL} ({ZIEL.stat().st_size // 1024} KB)")

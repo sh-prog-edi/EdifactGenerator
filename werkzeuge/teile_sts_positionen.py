@@ -44,6 +44,9 @@ import argparse
 import json
 import re
 from pathlib import Path
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import jsdaten  # noqa: E402  (gemeinsames Lesen/Schreiben der Daten-Dateien)
 
 GENERATOR = Path("edigen/EdifactGenerator")
 STRUKTUR = Path("ahbdaten/sts_struktur.json")
@@ -64,20 +67,11 @@ SUB = {"9015": 0, "1131": 1, "3055": 2, "9012": 3, "9013": 0, "4405": 0}
 
 
 def lade_meta(pfad: Path) -> tuple[str, dict, str]:
-    text = pfad.read_text(encoding="utf-8")
-    m = re.search(r"^var (\w+) = (\{.*\});$", text, re.M | re.S)
-    if not m:
-        raise SystemExit(f"{pfad}: unerwarteter Aufbau")
-    return m.group(1), json.loads(m.group(2)), text
+    return jsdaten.lies(pfad)
 
 
 def schreibe_meta(pfad: Path, text: str, name: str, daten: dict) -> None:
-    rumpf = json.dumps(daten, ensure_ascii=False, separators=(",", ":"))
-    # Ersatz als Funktion: sonst deutete re.sub die Maskierungen im JSON (\n, \\) als
-    # Rückverweise und schriebe echte Steuerzeichen in die Datei.
-    neu = re.sub(r"^var \w+ = \{.*\};$", lambda _: f"var {name} = {rumpf};",
-                 text, count=1, flags=re.M | re.S)
-    pfad.write_text(neu, encoding="utf-8")
+    jsdaten.schreibe_zurueck(pfad, text, name, daten)
 
 
 def nachricht_von(pfad: Path) -> str | None:
@@ -156,7 +150,15 @@ def teile_codes(codes: list, ziele: list[dict], start: int = 0) -> list[tuple[di
 def bearbeite(instanz: dict, segment: dict, bericht: list[str], kennung: str) -> bool:
     pos = positionen(segment)
     if all("pos" in d for d in instanz["des"]):
-        return False                       # bereits zugeordnet
+        # Stellen kommen aus den Zwischendaten: nur den MIG-Status je Stelle nachtragen
+        geaendert = False
+        for de in instanz["des"]:
+            stelle = next((p for p in pos if p["de"] == de["de"] and p["pos"] == de["pos"]
+                           and p["sub"] == de.get("sub", 0)), None)
+            if stelle and de.get("migSt") != stelle["st"]:
+                de["migSt"] = stelle["st"]
+                geaendert = True
+        return geaendert
     geaendert = False
     neu: list[dict] = []
     # Mehrere AHB-Vorkommen von DE 9013 (z. B. E01/E03, dann ZW4/ZAP, dann erneut

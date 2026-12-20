@@ -183,6 +183,7 @@
   <footer>Kein Nachladen fremder Inhalte — reines Client-Side-JavaScript, funktioniert auch offline (file://).</footer>
 </div>
 
+<script src="_engine/grundlagen.js"></script>
 <script src="_engine/theme.js"></script>
 <script src="_engine/version.js"></script>
 <script src="_engine/daten/validator-registry.js"></script>
@@ -195,6 +196,7 @@
 <script src="_engine/antwortcode-auswahl.js"></script>
 <script src="_engine/daten/af-regeln.js"></script>
 <script src="_engine/daten/ahb-ergaenzungen.js"></script>
+<script src="_engine/daten/mig-aufbau.js"></script>
 <script src="_engine/ahb-validator.js"></script>
 <script src="_engine/umbau.js"></script>
 <script src="_engine/daten/bedingung-eval.js"></script>
@@ -210,10 +212,8 @@ const $ = id => document.getElementById(id);
 // stammt — siehe validator.html/umbau.html (Sicherheitsaudit, Protokoll
 // Abschnitt 70): auch hier werden bewusst nicht vertrauenswürdige Dateien
 // gelesen (Original wie CONTRL können von einem Marktpartner stammen).
-function esc(s){
-  return String(s == null ? '' : s)
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
+// HTML-Escaping: gemeinsame Grundfunktion (_engine/grundlagen.js)
+const esc = EdiGrund.esc;
 
 // ---- Import: Drag & Drop + Dateiauswahl, je Spalte -------------------------
 function verdrahteImport(dropId, dateiId, eingabeId){

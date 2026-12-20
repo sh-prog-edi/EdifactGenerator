@@ -1,0 +1,271 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+test_leser.py — Tests der Leser, aus denen die Zwischendaten entstehen (Audit CQ-05).
+
+Ohne BDEW-Dokumente: Die Tests bauen kleine DOCX-Tabellen in den Layouts der AHB
+(klassisch mit Tabstops, verschachtelt, Pakettabelle) und prüfen genau die Fälle,
+an denen die Leser in der Vergangenheit Fehler hatten:
+
+  T1  klassisches Layout: Codes und Ausdrücke in den richtigen Prüf-ID-Spalten
+  T2  Seitenumbruch mitten in einer Bedingungszelle (REMADV [537])
+  T3  über den Zeilenumbruch getrennter Codewert („GABi-" + „RLMmT")
+  T4  verschachteltes Layout: Code- und Namensspalte, Gruppenstatus
+  T5  Pakettabelle: Voraussetzung und aneinandergereihte Bedingungstexte
+  T6  ahb_form_meta mit Stellenangabe: wiederholtes DE (zweites C556) bleibt getrennt
+  T7  ahb_form_meta ohne Stellenangabe: derselbe Code erneut = neues Vorkommen
+  T8  ahb_form_meta: über zwei Zeilen umbrochener Gruppenausdruck
+  T9  extrahiere_alle: Zwischendaten mit Vorrang werden nicht überschrieben
+
+Aufruf:  python3 scripts/test_leser.py   (Exit 0 = alles grün)
+"""
+from __future__ import annotations
+
+import json
+import sys
+import tempfile
+from pathlib import Path
+
+WURZEL = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(WURZEL / "werkzeuge"))
+sys.path.insert(0, str(WURZEL / "scripts"))
+
+try:
+    import docx
+    from docx.enum.text import WD_TAB_ALIGNMENT
+    from docx.shared import Emu
+except ImportError:  # pragma: no cover
+    print("Hinweis: python-docx fehlt (pip install -r werkzeuge/requirements.txt) — Lesertests übersprungen")
+    sys.exit(0)
+
+import ahb_form_meta  # noqa: E402
+import extrahiere_alle  # noqa: E402
+import lies_pakete  # noqa: E402
+import nested_ahb_reader  # noqa: E402
+import tabs_ahb_reader  # noqa: E402
+from baue_form_meta import als_zeilenformat  # noqa: E402
+
+gesamt = fehler = 0
+
+
+def ok(bedingung: bool, text: str) -> None:
+    global gesamt, fehler
+    gesamt += 1
+    if not bedingung:
+        fehler += 1
+    print(("  OK  " if bedingung else " FAIL ") + text)
+
+
+# ---------------------------------------------------------------- Hilfen DOCX
+NAME_TAB = 400_000          # Bezeichnungsspalte (EMU)
+SPALTEN = [2_000_000, 2_600_000]   # zwei Prüf-ID-Spalten
+
+
+def absatz(zelle, text: str, tabs: list[int], erster: bool = False):
+    p = zelle.paragraphs[0] if erster else zelle.add_paragraph()
+    for t in tabs:
+        p.paragraph_format.tab_stops.add_tab_stop(Emu(t), WD_TAB_ALIGNMENT.LEFT)
+    p.add_run(text)
+    return p
+
+
+def tabs_dokument(pfad: Path) -> None:
+    d = docx.Document()
+    t = d.add_table(rows=0, cols=3)
+    kopf = t.add_row().cells
+    kopf[0].text = "EDIFACT Struktur"
+    absatz(kopf[1], "Beschreibung\tAnmeldung\tAbmeldung", SPALTEN, erster=True)
+    absatz(kopf[1], "Prüfidentifikator\t11001\t11002", SPALTEN)
+    kopf[2].text = "Bedingung"
+
+    def zeile(struktur: str, inhalt: list[tuple[str, list[int]]], bedingung: str = ""):
+        z = t.add_row().cells
+        z[0].text = struktur
+        for k, (text, tabs) in enumerate(inhalt):
+            absatz(z[1], text, tabs, erster=(k == 0))
+        z[2].text = bedingung
+
+    zeile("Nachrichten-Kopfsegment", [])
+    zeile("UNH\t00001", [("\tMuss\tMuss", [NAME_TAB] + SPALTEN)])
+    zeile("BGM\t00002", [("\tMuss\tMuss", [NAME_TAB] + SPALTEN)])
+    zeile("BGM\t1001", [("E01\tAnmeldung\tX\t", [NAME_TAB] + SPALTEN),
+                        ("E02\tAbmeldung\t\tX [1]", [NAME_TAB] + SPALTEN)],
+          "[1] Wenn die Abmeldung zum Monats-")
+    # Seitenumbruch: Folgezeile trägt nur den Rest der Bedingung
+    zeile("", [], "ende erfolgt")
+    zeile("Referenzen", [])
+    zeile("SG1\tRFF\t00003", [("\tMuss\tMuss", [NAME_TAB] + SPALTEN)])
+    zeile("SG1\tRFF\t1153", [("GABi-\tBilanzkreis\tX\tX", [NAME_TAB] + SPALTEN),
+                             ("RLMmT", [NAME_TAB] + SPALTEN)])
+    d.save(str(pfad))
+
+
+def nested_dokument(pfad: Path) -> None:
+    d = docx.Document()
+    t = d.add_table(rows=0, cols=3)
+
+    def innen(zelle, zeilen: list[list[str]]):
+        zelle.text = ""
+        it = zelle.add_table(rows=0, cols=len(zeilen[0]))
+        for werte in zeilen:
+            r = it.add_row().cells
+            for c, w in zip(r, werte):
+                c.text = w
+
+    kopf = t.add_row().cells
+    innen(kopf[0], [["EDIFACT Struktur"]])
+    innen(kopf[1], [["Beschreibung", "Lieferbeginn", "Lieferende"],
+                    ["Kommunikation von", "NB an LF", "LF an NB"],
+                    ["Prüfidentifikator", "22001", "22002"]])
+    kopf[2].text = "Bedingung"
+
+    z = t.add_row().cells
+    z[0].text = "Vorgang"
+    z = t.add_row().cells
+    z[0].text = "SG4"
+    innen(z[1], [["", "Muss", "Kann"]])
+    z = t.add_row().cells
+    innen(z[0], [["SG4", "IDE", "00010"]])
+    innen(z[1], [["", "Muss", "Muss"]])
+    z = t.add_row().cells
+    innen(z[0], [["SG4", "IDE", "7495"]])
+    innen(z[1], [["24", "Vorgang", "X", "X [5]"]])
+    z[2].text = "[5] Wenn vorhanden"
+    d.save(str(pfad))
+
+
+def pakete_dokument(pfad: Path) -> None:
+    d = docx.Document()
+    t = d.add_table(rows=0, cols=3)
+    for werte in (["Paket", "Voraussetzung", "Bedingung"],
+                  ["[1P]", "--", "[301] Wenn A vorhanden[315] Wenn B vorhanden"],
+                  ["[2P]", "[7]", "[302] Wenn C"]):
+        r = t.add_row().cells
+        for c, w in zip(r, werte):
+            c.text = w
+    d.save(str(pfad))
+
+
+# ---------------------------------------------------------------- Tests
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = Path(tmp)
+
+    print("T1–T3 klassisches Layout (tabs_ahb_reader)")
+    tabs_dokument(tmp / "tabs.docx")
+    erg = tabs_ahb_reader.read_document(tmp / "tabs.docx")
+    ok(set(erg) == {"11001", "11002"}, f"beide Prüf-IDs gelesen ({sorted(erg)})")
+    a = erg.get("11001", {"lines": [], "meta": {}})
+    b = erg.get("11002", {"lines": [], "meta": {}})
+    ok(a["meta"].get("description") == "Anmeldung" and b["meta"].get("description") == "Abmeldung",
+       "Beschreibung je Prüf-ID")
+    codes_a = [z["value_pool_entry"] for z in a["lines"] if z["data_element"] == "1001"]
+    codes_b = [z["value_pool_entry"] for z in b["lines"] if z["data_element"] == "1001"]
+    ok(codes_a == ["E01"] and codes_b == ["E02"], f"Codes in der richtigen Spalte ({codes_a} / {codes_b})")
+    e02 = next((z for z in b["lines"] if z["value_pool_entry"] == "E02"), {})
+    ok(e02.get("ahb_expression") == "X [1]" and e02.get("name") == "Abmeldung", "Ausdruck und Name zu E02")
+    ok("Monats-\nende erfolgt" in e02.get("conditions", ""),
+       f"T2 Seitenumbruch: Bedingungsrest angehängt ({e02.get('conditions')!r})")
+    ok(all(z["section_name"] == "Nachrichten-Kopfsegment" for z in a["lines"] if z["segment_code"] == "BGM"),
+       "Abschnittsname übernommen")
+    ok(next((z["segment_id"] for z in a["lines"] if z["data_element"] == "1001"), None) == "00002",
+       "Datenelement erbt die Segment-ID")
+    rff = next((z for z in a["lines"] if z["data_element"] == "1153"), {})
+    ok(rff.get("value_pool_entry") == "GABi-RLMmT",
+       f"T3 umbrochener Code zusammengesetzt ({rff.get('value_pool_entry')!r})")
+    ok(rff.get("segment_group_key") == "SG1", "Segmentgruppe zum Datenelement")
+
+    print("T4 verschachteltes Layout (nested_ahb_reader)")
+    nested_dokument(tmp / "nested.docx")
+    erg = nested_ahb_reader.read_document(tmp / "nested.docx")
+    ok(set(erg) == {"22001", "22002"}, f"beide Prüf-IDs gelesen ({sorted(erg)})")
+    c = erg.get("22001", {"lines": [], "meta": {}})
+    e = erg.get("22002", {"lines": [], "meta": {}})
+    ok(c["meta"].get("direction") == "NB an LF" and e["meta"].get("direction") == "LF an NB",
+       "Kommunikationsrichtung je Prüf-ID")
+    sg = [z for z in e["lines"] if z["segment_code"] is None and z["segment_group_key"] == "SG4"]
+    ok(len(sg) == 1 and sg[0]["ahb_expression"] == "Kann", "Gruppenstatus SG4 je Prüf-ID")
+    code = next((z for z in e["lines"] if z["data_element"] == "7495"), {})
+    ok(code.get("value_pool_entry") == "24" and code.get("name") == "Vorgang"
+       and code.get("ahb_expression") == "X [5]", f"Code-, Namens- und Ausdrucksspalte ({code})")
+    ok(code.get("section_name") == "Vorgang" and code.get("segment_id") == "00010",
+       "Abschnitt und geerbte Segment-ID")
+
+    print("T5 Pakettabelle (lies_pakete)")
+    pakete_dokument(tmp / "pakete.docx")
+    pk = lies_pakete.pakete_aus_docx(tmp / "pakete.docx")
+    ok(set(pk) == {"1", "2"}, f"zwei Pakete ({sorted(pk)})")
+    ok(pk.get("1", {}).get("voraussetzung") == "" and pk.get("2", {}).get("voraussetzung") == "[7]",
+       "Voraussetzung („--“ = keine)")
+    ok(pk.get("1", {}).get("text", "").split("\n") == ["[301] Wenn A vorhanden", "[315] Wenn B vorhanden"],
+       f"aneinandergereihte Bedingungen getrennt ({pk.get('1')})")
+
+    # ------------------------------------------------------------ ahb_form_meta
+    def meta_aus(zeilen: list[dict]) -> list[dict]:
+        ordner = tmp / "meta"
+        ordner.mkdir(exist_ok=True)
+        for f in ordner.glob("*.json"):
+            f.unlink()
+        daten = {"meta": {"pruefidentifikator": "99001", "description": "Test"}, "lines": zeilen}
+        (ordner / "99001.json").write_text(json.dumps(als_zeilenformat(daten)), encoding="utf-8", newline="\n")
+        return ahb_form_meta.sammle(str(ordner))["99001"]["instanzen"]
+
+    def z(seg, de, code, expr, stelle=None, sg="SG4", name=""):
+        zeile = {"segment_code": seg, "segment_group_key": sg, "data_element": de,
+                 "value_pool_entry": code, "ahb_expression": expr, "name": name,
+                 "section_name": "Vorgang", "conditions": "", "segment_id": "00035"}
+        if stelle is not None:
+            zeile["stelle"] = stelle
+        return zeile
+
+    print("T6 ahb_form_meta mit Stellenangabe")
+    sts = [z("STS", None, None, "Muss"),
+           z("STS", "9015", "7", "X", [0, 0]),
+           z("STS", "9013", "E01", "X", [2, 0]), z("STS", "9013", "E03", "X", [2, 0]),
+           z("STS", "9013", "ZW6", "X", [3, 0]), z("STS", "9013", "ZAP", "X [519]", [3, 0]),
+           z("STS", "9013", "E01", "S [9P0..1]", [4, 0])]
+    inst = [i for i in meta_aus(sts) if i["seg"] == "STS"]
+    des = inst[0]["des"] if inst else []
+    stellen = [(d["de"], d.get("pos"), [c[0] for c in d["codes"]]) for d in des]
+    ok(stellen == [("9015", 0, ["7"]), ("9013", 2, ["E01", "E03"]), ("9013", 3, ["ZW6", "ZAP"]),
+                   ("9013", 4, ["E01"])], f"drei C556-Vorkommen getrennt nach Stelle ({stellen})")
+    cav = [z("CAV", None, None, "Muss", sg="SG10"),
+           z("CAV", "7111", "Z91", "X", [0, 0], sg="SG10"),
+           z("CAV", "1131", None, "X", [0, 1], sg="SG10", name="MP-ID"),
+           z("CAV", "7110", "Z39", "X", [0, 3], sg="SG10"),
+           z("CAV", "7110", "Z19", "X", [0, 4], sg="SG10")]
+    des = next((i["des"] for i in meta_aus(cav) if i["seg"] == "CAV"), [])
+    ok([(d["de"], d.get("pos"), d.get("sub")) for d in des]
+       == [("7111", 0, 0), ("1131", 0, 1), ("7110", 0, 3), ("7110", 0, 4)],
+       "CAV: Komponenten-Stellen aus den Zwischendaten übernommen")
+
+    print("T7 ahb_form_meta ohne Stellenangabe")
+    ohne = [dict(x) for x in sts]
+    for x in ohne:
+        x.pop("stelle", None)
+    des = next((i["des"] for i in meta_aus(ohne) if i["seg"] == "STS"), [])
+    ok([[c[0] for c in d["codes"]] for d in des if d["de"] == "9013"][-1:] == [["E01"]],
+       "erneuter Code E01 eröffnet ein neues Vorkommen")
+    ok(not any("pos" in d for d in des),
+       "STS ohne Stellenangabe bleibt ohne pos (teile_sts_positionen ordnet zu)")
+
+    print("T8 umbrochener Gruppenausdruck")
+    gruppe = [{"segment_code": None, "segment_group_key": "SG7", "data_element": None,
+               "value_pool_entry": None, "ahb_expression": "Muss [517] ⊻", "name": "",
+               "section_name": "Zahlung", "conditions": ""},
+              {"segment_code": None, "segment_group_key": "SG7", "data_element": None,
+               "value_pool_entry": None, "ahb_expression": "[518]", "name": "",
+               "section_name": "Zahlung", "conditions": ""},
+              z("DOC", None, None, "Muss", sg="SG7")]
+    inst = next((i for i in meta_aus(gruppe) if i["seg"] == "DOC"), {})
+    ok(inst.get("sgExpr") == "Muss [517] ⊻ [518]", f"Gruppenausdruck zusammengesetzt ({inst.get('sgExpr')!r})")
+
+    print("T9 Vorrang der Zwischendaten")
+    datei = tmp / "vorrang.json"
+    datei.write_text(json.dumps({"meta": {"vorrang": True}, "lines": []}), encoding="utf-8", newline="\n")
+    ok(extrahiere_alle.hat_vorrang(datei), "meta.vorrang erkannt")
+    datei.write_text(json.dumps({"meta": {}, "lines": []}), encoding="utf-8", newline="\n")
+    ok(not extrahiere_alle.hat_vorrang(datei), "ohne Vorrang überschreibbar")
+    ok(not extrahiere_alle.hat_vorrang(tmp / "fehlt.json"), "fehlende Datei: kein Vorrang")
+
+print(f"LESER: {gesamt - fehler}/{gesamt} OK" if not fehler else f"LESER: {fehler}/{gesamt} FEHLER")
+sys.exit(1 if fehler else 0)

@@ -1,0 +1,44 @@
+# Skripte
+
+Jede Datei in `scripts/` steht in genau einer der Tabellen. `scripts/test_werkzeug_inventar.js`
+prüft das in der Regression: Eine Datei, die hier fehlt, oder ein Test, den
+`regression_alle.js` nicht startet, macht die Regression rot. So bleiben keine verwaisten
+Skripte liegen.
+
+## Regression und Tests
+
+| Datei | Aufgabe |
+|---|---|
+| `regression_alle.js` | Startet alle Prüfungen (Node-Tests, Golden-Ziele, Browser-Tests); `--schnell` ohne Browser, `--golden-update`. |
+| `test_*.js` | Einzeltests; jeder wird von `regression_alle.js` gestartet. |
+| `test_leser.py` | Lesertests der DOCX-Leser und von `ahb_form_meta` mit selbst erzeugten Tabellen (über `test_leser.js`). |
+| `pruefe_paket.js` | Paketinhalt und Versionsangaben (auch im Release-Workflow). |
+| `pruefe_pid_konsistenz.js` | Prüf-IDs in Meta, Registry und Seiten stimmen überein. |
+| `pruefe_daten_html.js` | Erzeugte Daten enthalten kein ausführbares HTML. |
+| `pruefe_datenstruktur.js` | Struktur der erzeugten Daten (Format-Wache). |
+| `pruefe_aenderungspfade.js` | Format-Wache: nur erlaubte Pfade geändert. |
+| `aenderungsliste.js` | Format-Wache: Änderungsliste einer neuen Fassung. |
+| `referenz_validierung.js` | Validiert die Referenznachrichten (`npm run referenz`). |
+| `analyse_seiten_pflichtgruppen.js` | Hilfsmodul für `test_seiten_pflichtgruppen.js`. |
+| `formatstaende.js` | Formatstände und UTILMD-Ziele für die Node-Skripte (aus `werkzeuge/formatstaende.json`). |
+
+## Datenerzeugung (Pipeline)
+
+| Datei | Aufgabe |
+|---|---|
+| `ahb_form_meta.py` | Formular-Meta aus den AHB-Zwischendaten (über `werkzeuge/baue_form_meta.py`). |
+| `mig_formate_extractor.py` | Feldformate je Segment und Qualifier aus dem MIG → `_engine/daten/mig-formate.js`. |
+| `codelisten_extractor.py` | Codelisten aus den BDEW-Codelisten-PDF (Format-Wache). |
+| `baue_antwort_mappings.py` | Antwortzuordnungen aus der Anwendungsübersicht. |
+| `baue_validator_registry.py` | Registry der Validator-Ziele aus der Formular-Meta. |
+| `baue_pid_regeln.js` | Kuratierte UTILMD-Regeldateien `_regeln.js`; Eingaben `logik_strom.json`, `logik_gas.json`, `overrides_strom.json`, `overrides_gas.json`. |
+| `logik_strom.json`, `logik_gas.json`, `overrides_strom.json`, `overrides_gas.json` | Eingaben von `baue_pid_regeln.js`. |
+| `extract_bedingungen.py`, `generate_bedingungen_js.py` | Grundtabelle der UTILMD-`_bedingungen.js` aus dem AHB-Text (Erststand); laufende Pflege über `werkzeuge/ergaenze_bedingungstexte.py`. |
+
+## Manuell (Doku und Auswertung)
+
+| Datei | Aufgabe |
+|---|---|
+| `baue_befundkennungen.js` | Erzeugt `docs/BEFUNDKENNUNGEN.md` aus dem Befundkatalog; `--pruefen` läuft in `test_befund_ids.js`. |
+| `analyse_selbstvalidierung.js` | Befundliste der Selbstvalidierung über die Golden-Ziele, klassifiziert (JSON-Zeilen). |
+| `baue_gpke_uebersicht.py` | GPKE-Übersicht Initial-/Antwortnachrichten als XLSX aus der Anwendungsübersicht. |

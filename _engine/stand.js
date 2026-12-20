@@ -21,8 +21,9 @@
 (function (global) {
     "use strict";
 
-    // Bekannte Formatstände mit Geltungsbeginn (ein künftiger Stand ist ein
-    // neuer Eintrag hier plus ein Datenordner — keine Baumkopie mehr).
+    // Bekannte Formatstände mit Geltungsbeginn. Muss mit werkzeuge/formatstaende.json
+    // übereinstimmen (scripts/test_formatstaende.js prüft das): ein künftiger Stand ist
+    // ein neuer Eintrag dort und hier plus ein Datenordner.
     var STAENDE = [
         { stand: "202604", ab: "2026-04-01" },
         { stand: "202610", ab: "2026-10-01" },

@@ -8,9 +8,10 @@ const formatConfig = {
     defaultAbsender: '9800000000001',
     defaultEmpfanger: '9800000000002',
     // Codevergabestelle je MP-ID-Präfix: UNB DE0007 + NAD DE3055.
-    //   98.. -> DVGW (NAD 332), 4.. -> GS1 (NAD 9). UNB DE0007: 500 (dt. MP-ID) bzw. 14 (GS1).
+    //   98.. -> DVGW (UNB 502, NAD 332), 4.. -> GS1 (UNB 14, NAD 9) — Allg. Festlegungen,
+    //   UNB DE0007: 14 GS1, 500 BDEW, 502 DVGW Service & Consult GmbH.
     codevergabe: [
-        { prefix: '98', unb: '500', nad: '332', name: 'DVGW' },
+        { prefix: '98', unb: '502', nad: '332', name: 'DVGW' },
         { prefix: '4',  unb: '14',  nad: '9',   name: 'GS1' }
     ]
 };

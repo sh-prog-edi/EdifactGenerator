@@ -227,7 +227,7 @@ def main() -> None:
         alt = json.loads(ziel.read_text(encoding="utf-8"))
         alt.update(ergebnis)
         ergebnis = alt
-    ziel.write_text(json.dumps(ergebnis, ensure_ascii=False, indent=1), encoding="utf-8")
+    ziel.write_text(json.dumps(ergebnis, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
     print(f"-> {ziel}")
 
 

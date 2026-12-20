@@ -47,7 +47,7 @@ def schreibe(pfad: Path, kopf: str, daten: dict) -> None:
         " + 'const ahbRulesByPrufId = ' + JSON.stringify(uebergabe.daten, null, 1)"
         f" + ';\\n' + {json.dumps(FUSS)});"
     )
-    ergebnis = subprocess.run(["node", "-e", skript], capture_output=True, text=True)
+    ergebnis = subprocess.run(["node", "-e", skript], capture_output=True, text=True, encoding="utf-8")
     Path(tmp_pfad).unlink(missing_ok=True)
     if ergebnis.returncode != 0:
         raise RuntimeError(f"Schreiben über Node fehlgeschlagen: {ergebnis.stderr}")
@@ -57,8 +57,9 @@ if __name__ == "__main__":
     # Selbsttest: Roundtrip über alle vier Ziele muss die Dateien unverändert lassen.
     import sys
     generator = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("edigen/EdifactGenerator")
-    for rel in ["202604/Stammdaten/UTILMD/Strom", "202604/Stammdaten/UTILMD/Gas",
-                "202610/Stammdaten/UTILMD/Strom", "202610/Stammdaten/UTILMD/Gas"]:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from spiegel import UTILMD_ZIELE
+    for rel in [r for _, r in UTILMD_ZIELE]:
         pfad = generator / rel / "pruef-ids" / "_regeln.js"
         vorher = pfad.read_text(encoding="utf-8")
         kopf, daten = lade(pfad)

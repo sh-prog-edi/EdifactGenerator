@@ -1,0 +1,93 @@
+// grundlagen.js — gemeinsame Grundfunktionen aller Seiten und Engine-Module.
+//
+// EINE Stelle für das Zerlegen von EDIFACT-Text und für das HTML-Escaping. Validator,
+// Umbau, Speichern, Folgenachrichten und Generator benutzen dieselbe Zerlegung, damit
+// sie an denselben Stellen trennen (Audit 4 BSEC-05, Audit 5 CSEC-03: „??'" ist ein
+// freigestelltes „?" und danach ein echtes Segmentende; ein freigestellter
+// Zeilenumbruch „?⏎" gehört zum Wert, nicht freigestellte Umbrüche sind Lesehilfe).
+//
+// Servicezeichen laut UNA, sonst die Standardwerte (Allgemeine Festlegungen Kap. 2.18):
+// Komponente „:", Element „+", Dezimalzeichen „.", Freigabe „?", Segmentende „'".
+(function (global) {
+  "use strict";
+
+  var STANDARD = { komponente: ":", element: "+", dezimal: ".", frei: "?", ende: "'" };
+
+  // Servicezeichen der Übertragungsdatei. `start` ist die Länge des UNA-Vorspanns
+  // (samt BOM/Leerraum davor), `una` der UNA-Text selbst oder null.
+  function servicezeichen(text) {
+    var s = String(text || "");
+    var m = /^(\ufeff?\s*)UNA([^\r\n]{6})/.exec(s);
+    if (!m) {
+      var bom = /^\ufeff?\s*/.exec(s)[0].length;
+      return { komponente: STANDARD.komponente, element: STANDARD.element, dezimal: STANDARD.dezimal,
+        frei: STANDARD.frei, ende: STANDARD.ende, una: null, start: bom };
+    }
+    var z = m[2];
+    return { komponente: z[0], element: z[1], dezimal: z[2], frei: z[3], ende: z[5],
+      una: "UNA" + z, start: m[0].length };
+  }
+
+  // Trennt `s` an `trenner`. Das Freigabezeichen stellt IMMER das Folgezeichen frei —
+  // auch ein weiteres Freigabezeichen; deshalb zeichenweise statt per Lookbehind.
+  //   aufloesen:   Freigabezeichen entfernen (reiner Wert) statt stehen lassen
+  //   ohneUmbruch: nicht freigestellte Zeilenumbrüche überspringen
+  function teile(s, trenner, frei, aufloesen, ohneUmbruch) {
+    var aus = [""];
+    for (var i = 0; i < s.length; i++) {
+      var z = s[i];
+      if (z === frei && i + 1 < s.length) {
+        aus[aus.length - 1] += (aufloesen ? "" : z) + s[i + 1];
+        i++;
+        continue;
+      }
+      if (ohneUmbruch && (z === "\n" || z === "\r")) continue;
+      if (z === trenner) { aus.push(""); continue; }
+      aus[aus.length - 1] += z;
+    }
+    return aus;
+  }
+
+  // Zerlegt eine Übertragungsdatei.
+  //   segmente: [{ tag, elemente: [[Komponente, …], …] (Werte entschärft),
+  //                roh: Segmenttext ohne Endezeichen (Freigaben erhalten) }]
+  //   rest:     Text nach dem letzten Segmentende (unvollständiges Segment) oder ""
+  //   sz:       Servicezeichen (siehe servicezeichen)
+  function zerlege(text) {
+    var sz = servicezeichen(text);
+    var roh = String(text || "").slice(sz.start);
+    var stuecke = teile(roh, sz.ende, sz.frei, false, true);
+    var rest = stuecke.pop().trim();
+    var segmente = [];
+    stuecke.forEach(function (s) {
+      s = s.trim();
+      if (!s) return;
+      var elemente = teile(s, sz.element, sz.frei, false, false).map(function (e) {
+        return teile(e, sz.komponente, sz.frei, true, false);
+      });
+      var tag = (elemente.shift() || [""])[0];
+      segmente.push({ tag: tag, elemente: elemente, roh: s });
+    });
+    return { sz: sz, segmente: segmente, rest: rest };
+  }
+
+  // Zahl der nicht freigestellten Segmentenden in einem einzelnen Segmenttext und ob das
+  // einzige am Schluss steht (Generator-Abschlussprüfung, Audit 4 BSEC-01).
+  function genauEinEnde(segment, frei, ende) {
+    var teileListe = teile(String(segment), ende || "'", frei || "?", false, false);
+    return teileListe.length === 2 && teileListe[1] === "";
+  }
+
+  // HTML-Escaping für Text und Attributwerte (doppelte und einfache Anführungszeichen;
+  // Sicherheitsaudit SEC-01, 07.12.2026).
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+
+  var api = { STANDARD: STANDARD, servicezeichen: servicezeichen, teile: teile, zerlege: zerlege,
+    genauEinEnde: genauEinEnde, esc: esc };
+  global.EdiGrund = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+})(typeof window !== "undefined" ? window : globalThis);

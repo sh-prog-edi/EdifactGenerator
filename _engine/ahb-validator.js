@@ -17,49 +17,19 @@
   "use strict";
 
   // ---- EDIFACT-Parser ------------------------------------------------------
-  // Standard-Servicezeichen (UNA:+.? ') gemäß Allgemeinen Festlegungen.
+  // Zerlegung über die gemeinsame Grundfunktion (_engine/grundlagen.js), damit Validator,
+  // Umbau, Speichern und Folgenachrichten an denselben Stellen trennen.
+  const Grund = global.EdiGrund || (typeof require === "function" ? require("./grundlagen.js") : null);
+
   function parse(text) {
     const fehler = [];
-    let comp = ":", elem = "+", dez = ".", rel = "?", segTrenn = "'";
-    let una = null;
-    let t = String(text || "").replace(/^﻿/, "").trim();
-    if (t.startsWith("UNA")) {
-      una = t.slice(0, 9);
-      comp = t[3]; elem = t[4]; dez = t[5]; rel = t[6]; segTrenn = t[8];
-      t = t.slice(9);
-    }
-    // Segmente trennen (Release-Zeichen beachten), Zeilenumbrüche zwischen
-    // Segmenten sind zulässig und werden entfernt.
-    const rohSegmente = [];
-    let cur = "";
-    for (let i = 0; i < t.length; i++) {
-      const c = t[i];
-      if (c === rel && i + 1 < t.length) { cur += c + t[i + 1]; i++; continue; }
-      if (c === segTrenn) { rohSegmente.push(cur); cur = ""; continue; }
-      if (c === "\n" || c === "\r") { if (cur.trim() === "") cur = ""; else cur += ""; continue; }
-      cur += c;
-    }
-    if (cur.trim() !== "") fehler.push(`Unvollständiges Segment am Ende (fehlendes "${segTrenn}"): "${cur.slice(0, 40)}"`);
-
-    const segmente = [];
-    for (const roh of rohSegmente) {
-      const s = roh.trim();
-      if (!s) continue;
-      // Elemente/Komponenten mit Release-Logik trennen
-      const elemente = [];
-      let e = [], c = "";
-      for (let i = 0; i < s.length; i++) {
-        const ch = s[i];
-        if (ch === rel && i + 1 < s.length) { c += s[i + 1]; i++; continue; }
-        if (ch === elem) { e.push(c); elemente.push(e); e = []; c = ""; continue; }
-        if (ch === comp) { e.push(c); c = ""; continue; }
-        c += ch;
-      }
-      e.push(c); elemente.push(e);
-      const tag = (elemente.shift() || [""])[0];
-      segmente.push({ raw: s + segTrenn, tag, elemente });
-    }
-    return { una, servicezeichen: { comp, elem, dez, rel, segTrenn }, segmente, fehler };
+    const z = Grund.zerlege(text);
+    const sz = z.sz;
+    if (z.rest)
+      fehler.push(`Unvollständiges Segment am Ende (fehlendes "${sz.ende}"): "${z.rest.slice(0, 40)}"`);
+    const segmente = z.segmente.map(s => ({ raw: s.roh + sz.ende, tag: s.tag, elemente: s.elemente }));
+    return { una: sz.una, servicezeichen: { comp: sz.komponente, elem: sz.element, dez: sz.dezimal,
+             rel: sz.frei, segTrenn: sz.ende }, segmente, fehler };
   }
 
   function wert(seg, el, co) {
@@ -110,75 +80,104 @@
     "FTX:3": { de: "4440", gruppe: "C108", was: "Freitext" },
   });
 
-  // Zusätzliche belegbare Composite-Komponenten, die der Decoder (ein DE je
-  // Position) nicht abbilden kann, weil sich ein DE im selben Composite
-  // wiederholt: CAV C889 trägt am Ende ZWEI Merkmalswerte DE7110 (Komponenten 4
-  // und 5). Der Decoder kennt nur die erste (7110 → [0,3]); ein Wert an der
-  // zweiten (z. B. „CAV+:::6:1") ist laut MIG regelkonform und kein Aufbaufehler.
-  const KOMP_ZUSATZ = ohneProto({ "CAV:0": [4] });   // Element 0, Komponente 4 (0-basiert) = 2. DE7110
-
-  // ---- Decoder: Segment+DE -> Element/Komponente (BDEW-MIG-Layouts) --------
-  const DECODER = ohneProto({
-    UNH: { "0062": [0, 0], "0065": [1, 0], "0052": [1, 1], "0054": [1, 2], "0051": [1, 3], "0057": [1, 4] },
-    BGM: { "1001": [0, 0], "1004": [1, 0], "1225": [2, 0] },
-    DTM: { "2005": [0, 0], "2380": [0, 1], "2379": [0, 2] },
-    // C506: 1153 Qualifier, 1154 Referenz, 1156 Zeitraum-ID (Verwendungszeitraum
-    // der Daten, RFF+Z49::1) — ohne den Eintrag bliebe die ID unauswertbar.
-    RFF: { "1153": [0, 0], "1154": [0, 1], "1156": [0, 2] },
-    NAD: { "3035": [0, 0], "3039": [1, 0], "3055": [1, 2], "3124": [2, 0], "3036": [3, 0],
-           "3042": [4, 0], "3164": [5, 0], "3251": [7, 0], "3207": [8, 0] },
-    LOC: { "3227": [0, 0], "3225": [1, 0] },
-    CTA: { "3139": [0, 0], "3412": [1, 1] },
-    COM: { "3148": [0, 0], "3155": [0, 1] },
-    // C273: 7009:1131:3055:7008 — DE7008 (Freitext-Beschreibung) ist die 4. Komponente
-    // („IMD+F++:::Einbau kME / rLM", PRICAT 27002, Referenzlauf conuti 05.12.2026).
-    IMD: { "7077": [0, 0], "7081": [1, 0], "7009": [2, 0], "7008": [2, 3] },
-    FTX: { "4451": [0, 0], "4453": [1, 0], "1131": [2, 0], "4440": [3, 0] },  // 4441 teilt C107 mit 1131
-    LIN: { "1082": [0, 0], "1229": [1, 0], "7140": [2, 0], "7143": [2, 1] },
-    PIA: { "4347": [0, 0], "7140": [1, 0], "7143": [1, 1] },
-    QTY: { "6063": [0, 0], "6060": [0, 1], "6411": [0, 2] },
-    // STS: C601 (9015) + C555 (4405) + C556 (9013:1131:3055:9012). Die Gruppe C556
-    // wiederholt sich — die Wiederholungen ab Element 4 tragen erneut ein DE 9013
-    // (UTILMD Strom: Transaktionsgrundergänzung, Ergänzung für befristetes
-    // Lieferende). Der Decoder liefert die erste Wiederholung; die weiteren prüft
-    // pruefeSts() gegen den MIG-Aufbau (_engine/daten/sts-struktur.js).
-    STS: { "9015": [0, 0], "4405": [1, 0], "9013": [2, 0], "1131": [2, 1], "3055": [2, 2], "9012": [2, 3] },
-    IDE: { "7495": [0, 0], "7402": [1, 0] },
-    SEQ: { "1229": [0, 0], "1050": [1, 0] },
-    CCI: { "7059": [0, 0], "7037": [2, 0] },  // 7036 teilt sich C240 mit 7037
-    CAV: { "7111": [0, 0], "7110": [0, 3] },
-    MOA: { "5025": [0, 0], "5004": [0, 1] },
-    // C543: 7431 Vereinbarungsart (Qualifier, „9" Vertrag) : 7433 Vereinbarungsart, Code
-    // (z. B. Z04/Z06) — zweite Komponente, nicht dieselbe Position wie 7431.
-    AGR: { "7431": [0, 0], "7433": [0, 1] },
-    MEA: { "6311": [0, 0], "6313": [1, 0], "6411": [2, 0], "6314": [2, 1] },
-    AJT: { "4465": [0, 0], "1082": [1, 0] },
-    CUX: { "6347": [0, 0], "6345": [0, 1], "6343": [0, 2] },
-    GIN: { "7405": [0, 0], "7402": [1, 0] },
-    // C509 ist EINE Gruppe: 5125:5118:5375:5387:5284:6411 (MIG QUOTES 1.3c, INVOIC 2.8e;
-    // Marktnachrichten „PRI+CAL::::1:H87“, „PRI+CAL:12.5::::DAY“). Bis 14.12.2026 standen
-    // 5284/6411 auf eigenen Elementen — „DE6411 fehlt“ war ein Fehlalarm.
-    PRI: { "5125": [0, 0], "5118": [0, 1], "5375": [0, 2], "5387": [0, 3], "5284": [0, 4], "6411": [0, 5] },
-    RNG: { "6167": [0, 0], "6411": [1, 0], "6162": [1, 1], "6152": [1, 2] },
-    ALC: { "5463": [0, 0], "1230": [1, 0], "5189": [1, 1] },
-    CNI: { "1490": [0, 0] },
-    DLI: { "1073": [0, 0], "1082": [1, 0] },
-    DOC: { "1001": [0, 0], "1004": [1, 0] },
-    EFI: { "1508": [0, 0], "7008": [0, 1] },
-    EQD: { "8053": [0, 0], "8260": [1, 0] },
-    FII: { "3035": [0, 0], "3194": [1, 0], "3192": [1, 1], "3433": [2, 0], "3432": [2, 6] },
-    GEI: { "9649": [0, 0], "7365": [1, 0] },
-    GID: { "1496": [0, 0] },
-    PCD: { "5245": [0, 0], "5482": [0, 1] },
-    PGI: { "5379": [0, 0] },
-    PYT: { "4279": [0, 0] },
-    TAX: { "5283": [0, 0], "5153": [1, 0], "5278": [4, 3], "5305": [5, 0] },
-    UNS: { "0081": [0, 0] },
-    UNT: { "0074": [0, 0], "0062": [1, 0] },
-    ERC: { "9321": [0, 0] },
-    UCI: { "0020": [0, 0], "0083": [3, 0] },
-    UCM: { "0062": [0, 0], "0083": [2, 0] },
+  // ---- Decoder: Segment+DE -> [Element, Komponente] --------------------------
+  // Die Stellen kommen aus dem MIG aller Formate (_engine/daten/mig-aufbau.js, erzeugt
+  // von werkzeuge/baue_mig_aufbau.py) — hier steht nur, WELCHE Datenelemente je Segment
+  // der Validator über den Decoder auswertet (Formatprüfung, Komponentenprüfung,
+  // Muss-Präsenz ohne Instanzangabe). Bis 20.12.2026 standen die Stellen von Hand hier;
+  // dabei lag FTX DE1131 auf der Stelle von DE4441 (C107: 4441:1131:3055).
+  /* global migAufbau */
+  const MIG_AUFBAU = global.migAufbau || (typeof migAufbau !== "undefined" ? migAufbau : null)
+    || (typeof require === "function" ? require("./daten/mig-aufbau.js") : null) || {};
+  const AUSGEWERTET = ohneProto({
+    UNH: "0062 0065 0052 0054 0051 0057",
+    BGM: "1001 1004 1225",
+    DTM: "2005 2380 2379",
+    RFF: "1153 1154 1156",
+    NAD: "3035 3039 3055 3124 3036 3042 3164 3251 3207",
+    LOC: "3227 3225",
+    CTA: "3139 3412",
+    COM: "3148 3155",
+    IMD: "7077 7081 7009 7008",
+    FTX: "4451 4453 1131 4440",
+    LIN: "1082 1229 7140 7143",
+    PIA: "4347 7140 7143",
+    QTY: "6063 6060 6411",
+    STS: "9015 4405 9013 1131 3055 9012",
+    IDE: "7495 7402",
+    SEQ: "1229 1050",
+    CCI: "7059 7037",
+    CAV: "7111 7110",
+    MOA: "5025 5004",
+    AGR: "7431 7433",
+    AJT: "4465 1082",
+    CUX: "6347 6345 6343",
+    GIN: "7405 7402",
+    PRI: "5125 5118 5375 5387 5284 6411",
+    RNG: "6167 6411 6162 6152",
+    ALC: "5463 1230 5189",
+    CNI: "1490",
+    DLI: "1073 1082",
+    DOC: "1001 1004",
+    EFI: "1508 7008",
+    EQD: "8053 8260",
+    FII: "3035 3194 3192 3433 3432",
+    GEI: "9649 7365",
+    GID: "1496",
+    PCD: "5245 5482",
+    PGI: "5379",
+    PYT: "4279",
+    TAX: "5283 5153 5278 5305",
+    UNS: "0081",
+    UNT: "0074 0062",
+    ERC: "9321",
+    UCI: "0020 0083",
+    UCM: "0062 0083",
   });
+  // Mehrfach im Segment stehende DE: maßgeblich ist das erste im MIG genutzte Vorkommen,
+  // abweichend davon (Vorkommen 0-basiert):
+  //   STS DE1131 — C556 (Codeliste des Entscheidungsbaums, „STS+E01++A01:E_0004"),
+  //   nicht C555 (dort nur in IFTSTA genutzt).
+  const VORKOMMEN = ohneProto({ "STS 1131": 1 });
+  function baueDecoder() {
+    const segmente = MIG_AUFBAU.segmente || {};
+    const frei = new Set();
+    for (const tag in (MIG_AUFBAU.ungenutzt || {}))
+      for (const [e, k] of MIG_AUFBAU.ungenutzt[tag]) frei.add(tag + ":" + e + ":" + k);
+    const dec = {};
+    for (const tag in AUSGEWERTET) {
+      const stellen = {};
+      (segmente[tag] || []).forEach((ks, e) => ks.forEach((de, k) => (stellen[de] = stellen[de] || []).push([e, k])));
+      const je = Object.create(null);
+      for (const de of AUSGEWERTET[tag].split(" ")) {
+        const liste = stellen[de] || [];
+        const n = VORKOMMEN[tag + " " + de];
+        const st = n != null ? liste[n] : (liste.find(([e, k]) => !frei.has(tag + ":" + e + ":" + k)) || liste[0]);
+        if (st) je[de] = st;
+      }
+      dec[tag] = Object.freeze(je);
+    }
+    return dec;
+  }
+  const DECODER = ohneProto(baueDecoder());
+  if (!Object.keys(MIG_AUFBAU.segmente || {}).length && typeof console !== "undefined")
+    console.warn("ahb-validator: _engine/daten/mig-aufbau.js nicht geladen — Decoder leer");
+
+  // Zusätzliche belegbare Composite-Komponenten, die der Decoder (ein DE je Position)
+  // nicht abbilden kann, weil sich ein DE innerhalb eines Composite hinter anderen DE
+  // wiederholt — CAV C889 trägt am Ende ZWEI Merkmalswerte DE7110 (Komponenten 4 und 5).
+  // Ein Wert an der zweiten (z. B. „CAV+:::6:1") ist laut MIG regelkonform und kein
+  // Aufbaufehler. Gruppen, die mit dem wiederholten DE beginnen (NAD C058/C080/C059,
+  // FTX C108), prüft WIEDERHOLUNGS_DE. Abgeleitet aus dem MIG-Aufbau.
+  const KOMP_ZUSATZ = ohneProto((function () {
+    const z = {};
+    for (const tag in (MIG_AUFBAU.segmente || {}))
+      MIG_AUFBAU.segmente[tag].forEach((ks, e) => {
+        const wdh = ks.map((de, k) => k > 0 && ks[0] !== de && ks.indexOf(de) < k ? k : -1).filter(k => k >= 0);
+        if (wdh.length) z[tag + ":" + e] = wdh;
+      });
+    return z;
+  })());
 
   // Qualifier-DE je Segment (zur Zuordnung Segment -> AHB-Instanz)
   const QUAL_DE = ohneProto({ DTM: "2005", NAD: "3035", LOC: "3227", RFF: "1153", STS: "9015",
@@ -198,7 +197,6 @@
   const ARTNR_RE = /^99[79]\d{10}$/;
   const ARTID_RE = /^\d-\d{2}-\d(?:-\d{3})?$/;
 
-  function istMussExpr(expr) { return /^Muss\s*$/.test(expr || ""); }
   // Klassifikation eines AHB-Status-Ausdrucks bzgl. Muss-Pflicht:
   //   'hart'    = mindestens eine UNBEDINGTE "Muss"-Angabe  -> Segment ist Pflicht
   //   'bedingt' = nur konditionales Muss ("Muss [nn]")      -> Pflicht nur unter Bedingung
@@ -400,7 +398,7 @@
   //   C = Codelisten                             Z = Zeitangaben (DTM)
   const BEFUND_KATALOG = [
     ["R01", /^Unvollständiges Segment am Ende/,                "Segment ohne Endezeichen"],
-    ["R02", /^UNA weicht vom Standard/,                        "UNA abweichend"],   // seit 14.12.2026 nicht mehr gemeldet (AF Kap. 2.18/5)
+    ["R02", /^UNA weicht vom Standard/,                        "UNA abweichend — seit 14.12.2026 nicht mehr gemeldet: andere Trennzeichen per UNA sind zulässig (AF Kap. 2.18 und 5)"],
     ["R03", /^UNB DE0001\/0002/,                               "Syntaxkennung/-version"],
     ["R04", /^MP-ID .*13-stellig/,                             "MP-ID nicht 13-stellig"],
     ["R05", /^MP-ID .*Prüfziffer/,                             "MP-ID Prüfziffer falsch"],
@@ -420,8 +418,8 @@
     ["R19", /^Übertragungsdatei: UN[GE]/,                      "UNG/UNE verwendet"],
     ["R20", /^Übertragungsdatei mit verschiedenen Nachrichtentypen/, "Nachrichtentypen gemischt"],
     ["R21", /^Übertragungsdatei mit \d+ UTILMD-Nachrichten/,    "mehrere UTILMD-Nachrichten"],
-    ["R22", /^UNB DE0026 \(Anwendungsreferenz\)/,                "UNB-Anwendungsreferenz laut AHB"],
-    ["R23", /^UNB DE0007 \(Codevergabestelle/,                    "UNB-Codevergabestelle laut AHB"],
+    ["R22", /^UNB DE0026 \(Anwendungsreferenz\)/,                "UNB-Anwendungsreferenz (DE0026) laut AHB der Prüf-ID"],
+    ["R23", /^UNB DE0007 \(Codevergabestelle/,                    "UNB-Codevergabestelle (DE0007) laut AHB der Prüf-ID"],
     ["M01", /: Wert ".*" steht in Wiederholung \d+/,           "Wert in falscher Wiederholung"],
     ["M02", /: Wert ".*" steht an Komponente \d+/,             "Wert an falscher Komponente"],
     ["M03", /^NAD\+\w+: Element \d+ ist laut MIG/,             "NAD-Element nicht vorgesehen"],
@@ -450,9 +448,9 @@
     ["A06", /: laut AHB zulässig sind/,                        "Code laut AHB unzulässig"],
     ["A07", /Pflichtangabe DE\d+.* fehlt/,                     "Pflicht-Datenelement fehlt"],
     ["A11", /die Segmentgruppe SG\d+ fehlt vollständig/,      "Muss-Segmentgruppe fehlt"],
-    ["A12", /^RFF\+\w+ steht (vor dem ersten|nach) ERC .* nur in SG\d vorgesehen/, "APERAK-Referenz in falscher Segmentgruppe"],
-    ["A13", /: laut AHB nur bei ERC\+Z16 vorgesehen/,          "APERAK RFF+Z08 ohne ERC Z16"],
-    ["A14", /^ERC \w+: Pflichtreferenz SG5 RFF\+\w+ fehlt/,    "APERAK-Pflichtreferenz im Fehlerblock fehlt"],
+    ["A12", /^RFF\+\w+ steht (vor dem ersten|nach) ERC .* nur in SG\d vorgesehen/, "APERAK-Referenz in falscher Segmentgruppe (SG2 vor dem ersten ERC, SG5 danach)"],
+    ["A13", /: laut AHB nur bei ERC\+Z16 vorgesehen/,          "APERAK RFF+Z08 ohne ERC Z16 (AHB [8])"],
+    ["A14", /^ERC \w+: Pflichtreferenz SG5 RFF\+\w+ fehlt/,    "APERAK-Pflichtreferenz im Fehlerblock fehlt (SG5 RFF+ACW/RFF+AGO)"],
     ["A08", /— Bedingung erfüllt \(/,                          "Muss-Segment fehlt (Bedingung erfüllt)"],
     ["A09", /— bedingtes Muss|Pflicht nicht entscheidbar/,     "Bedingtes Muss-Segment"],
     ["Z01", /^DTM: Wert .* passt nicht zum Formatcode/,        "DTM-Wert passt nicht zum Format"],
@@ -1012,48 +1010,8 @@
         return null;
       }
 
-      for (let i = a; i <= b; i++) {
-        const seg = segs[i];
-        if (seg.tag === "UNH" || seg.tag === "UNT") { pruefeMig(i, seg); continue; }
-        const kand = instKandidaten(seg);
-        // Eine SEQ, die der AHB nicht führt, beginnt trotzdem eine neue Gruppe —
-        // ihre Untersegmente gehören nicht mehr zur vorigen SEQ.
-        if (!kand.length && seg.tag === "SEQ") seqBlock = null;
-        if (!kand.length) {
-          // Manche Datengruppen beschreibt der AHB in eigenen Kapiteln statt in der
-          // Prüf-ID-Tabelle (Produktpaket-Block, Kapitel 8.2). Sie stehen in
-          // _engine/daten/ahb-ergaenzungen.js und gelten als belegt.
-          const erg = ergaenzung(seg);
-          if (erg) {
-            H(i, `${seg.tag}${qualWert(seg) ? "+" + qualWert(seg) : ""}: ${erg.was || "Zusatzangabe"} `
-               + `— nicht in der Prüf-ID-Tabelle, belegt durch ${erg.quelle}.`);
-            pruefeMig(i, seg);
-            continue;
-          }
-          const gleicherTyp = instanzen.some(x => x.seg === seg.tag);
-          if (ausserhalbBlock) {
-            const roh = (seg.elemente || []).map(e => (e || []).join(":")).join("+");
-            F(i, `${seg.tag}+${roh}: unter ${seqBlock.label} sieht der AHB der Prüf-ID ${ctx.pruefi} `
-               + `dieses Segment nicht vor.`);
-            pruefeMig(i, seg);
-            continue;
-          }
-          F(i, gleicherTyp
-            ? `${seg.tag}+${qualWert(seg) || ""}: Qualifier ist im AHB der Prüf-ID ${ctx.pruefi} nicht vorgesehen.`
-            : `Segment ${seg.tag} ist im AHB der Prüf-ID ${ctx.pruefi} nicht vorgesehen.`);
-          pruefeMig(i, seg);
-          continue;
-        }
-        let idx = kand.find(k => k >= cursor);
-        if (idx === undefined) idx = kand[0]; // Wiederholung (neuer Vorgang/Position)
-        cursor = idx;
-        matchZahl[idx]++;
-        const inst = instanzen[idx];
-        if (inst.seg === "IDE" && inst.sg === "SG4") vorgangNr++;
-        matchVorgang[idx].add(vorgangNr);
-        if (inst.seg === "SEQ" && inst.sg === "SG8") seqBlock = seqBlockAb(idx, seg);
-        else if (inst.sg !== "SG8" && !SEQ_KINDER[inst.sg]) seqBlock = null;
-
+      // Codes je Datenelement der zugeordneten Instanz
+      function pruefeDeCodes(i, seg, inst) {
         // Codeprüfung je Datenelement der Instanz
         for (const deE of inst.des) {
           const v = deWertE(seg, deE);
@@ -1068,6 +1026,10 @@
           if (!codes.includes(v))
             F(i, `DE${deE.de} "${v}": laut AHB zulässig sind ${codes.slice(0, 12).join(", ")}${codes.length > 12 ? ", …" : ""}.`);
         }
+      }
+
+      // Muss-Präsenz je Datenelement
+      function pruefeDeMuss(i, seg, inst) {
         // Muss-Präsenzprüfung je Datenelement: ein im AHB unbedingt als „X"/„M"
         // geführtes Datenelement der genutzten Segmentinstanz muss belegt sein.
         // Positionsgenau über pos/sub geprüft, damit wiederholte DE-Nummern
@@ -1102,9 +1064,14 @@
             F(i, `NAD+${qualWert(seg) || ""}: Pflichtangabe DE3251 (Postleitzahl) fehlt (Prüf-ID ${ctx.pruefi}) — `
                + `[268] Das Land ${land || "(ohne Angabe)"} führt laut Codeliste der europäischen Ländercodes eine PLZ.`);
         }
+        // Stelle für die Pflichtprüfung: positionsgenau, wo dieselbe DE-Nummer in der
+        // Instanz mehrfach steht (STS C556, PIA, FTX, CAV …), sonst der DECODER — die
+        // Prüfung bleibt damit auf die Datenelemente beschränkt, die der DECODER kennt
+        // (unverändert seit 12/2026; die Stellen aller DE führt die Meta inzwischen).
+        const mehrfach = new Set(inst.des.map(d => d.de).filter((de, k, a) => a.indexOf(de) !== k));
         for (const deE of inst.des) {
-          const posPaar = deE.pos != null ? [deE.pos, deE.sub || 0]
-                                          : (DECODER[seg.tag] || {})[deE.de];
+          const genau = deE.pos != null && (mehrfach.has(deE.de) || seg.tag === "STS");
+          const posPaar = genau ? [deE.pos, deE.sub || 0] : (DECODER[seg.tag] || {})[deE.de];
           if (!posPaar) continue;
           if (!deUnbedingt(deE.expr)) continue;
           const codeListe = deE.codes || [];
@@ -1121,7 +1088,7 @@
           // PID 55658), NICHT aber die dahinterliegenden Anschrift-Elemente.
           // Positionsgenaue Instanzangaben (pos, STS-Pfad) und codierte DE
           // bleiben unverändert scharf.
-          if (!codeListe.length && deE.pos == null && posPaar[0] > 3) continue;
+          if (!codeListe.length && !genau && posPaar[0] > 3) continue;
           const roh = wert(seg, posPaar[0], posPaar[1]).replace(/\?(.)/g, "$1").trim();
           if (roh) continue;
           if (fehlenErlaubtDurchCode(seg, inst, deE.de)) continue;
@@ -1151,6 +1118,10 @@
           F(i, `${seg.tag}${qualWert(seg) ? "+" + qualWert(seg) : ""}: Pflichtangabe DE${deE.de}${wo} fehlt `
              + `(Prüf-ID ${ctx.pruefi}) — ${erwartet}${bezug ? " → Bezug: " + bezug : ""}.`);
         }
+      }
+
+      // CAV: Vor- und Nachkommastellen des Zählwerks
+      function pruefeVorNachkomma(i, seg, inst) {
         // „Vor- und Nachkommastellen des Zählwerks": zwei DE7110 im C889 (MIG S2.2
         // 0520/00297, G1.2 0520/00115: „CAV+:::8:3"). Der Decoder kennt nur das erste
         // DE7110, daher hier eigens geprüft (Audit W5, 07.12.2026).
@@ -1163,6 +1134,10 @@
           else if (!/^\d+$/.test(vk) || !/^\d+$/.test(nk))
             F(i, `DE7110 "${vk}:${nk}": Vor- und Nachkommastellen müssen Zahlen sein (MIG n..35), z. B. CAV+:::8:3.`);
         }
+      }
+
+      // DTM: Wertformat, Tagesgrenze, Gleichheitsbedingungen
+      function pruefeDtm(i, seg, inst) {
         // DTM-Wertformat gegen Formatcode (2379)
         if (seg.tag === "DTM") {
           const fmt = deWert(seg, "2379"), v = deWert(seg, "2380");
@@ -1190,17 +1165,73 @@
             }
           }
         }
+      }
+
+      // NAD+MS/MR gegen den UNB
+      function pruefeNadIdentitaet(i, seg) {
         // NAD MS/MR: Identität mit UNB (Allg. Festlegungen)
         if (seg.tag === "NAD" && af && af.mpid.unbNadIdentisch) {
           const q = qualWert(seg), id = deWert(seg, "3039");
           if (q === "MS" && mpAbs && id && id !== mpAbs) F(i, `NAD+MS "${id}" ≠ UNB-Absender "${mpAbs}" (Allg. Festlegungen Kap. 2.13).`);
           if (q === "MR" && mpEmp && id && id !== mpEmp) F(i, `NAD+MR "${id}" ≠ UNB-Empfänger "${mpEmp}" (Allg. Festlegungen Kap. 2.13).`);
         }
+      }
+
+      // Ein Segment der Nachricht: Instanz zuordnen, dann die Prüfschritte.
+      function pruefeSegment(i) {
+        const seg = segs[i];
+        if (seg.tag === "UNH" || seg.tag === "UNT") { pruefeMig(i, seg); return; }
+        const kand = instKandidaten(seg);
+        // Eine SEQ, die der AHB nicht führt, beginnt trotzdem eine neue Gruppe —
+        // ihre Untersegmente gehören nicht mehr zur vorigen SEQ.
+        if (!kand.length && seg.tag === "SEQ") seqBlock = null;
+        if (!kand.length) {
+          // Manche Datengruppen beschreibt der AHB in eigenen Kapiteln statt in der
+          // Prüf-ID-Tabelle (Produktpaket-Block, Kapitel 8.2). Sie stehen in
+          // _engine/daten/ahb-ergaenzungen.js und gelten als belegt.
+          const erg = ergaenzung(seg);
+          if (erg) {
+            H(i, `${seg.tag}${qualWert(seg) ? "+" + qualWert(seg) : ""}: ${erg.was || "Zusatzangabe"} `
+               + `— nicht in der Prüf-ID-Tabelle, belegt durch ${erg.quelle}.`);
+            pruefeMig(i, seg);
+            return;
+          }
+          const gleicherTyp = instanzen.some(x => x.seg === seg.tag);
+          if (ausserhalbBlock) {
+            const roh = (seg.elemente || []).map(e => (e || []).join(":")).join("+");
+            F(i, `${seg.tag}+${roh}: unter ${seqBlock.label} sieht der AHB der Prüf-ID ${ctx.pruefi} `
+               + `dieses Segment nicht vor.`);
+            pruefeMig(i, seg);
+            return;
+          }
+          F(i, gleicherTyp
+            ? `${seg.tag}+${qualWert(seg) || ""}: Qualifier ist im AHB der Prüf-ID ${ctx.pruefi} nicht vorgesehen.`
+            : `Segment ${seg.tag} ist im AHB der Prüf-ID ${ctx.pruefi} nicht vorgesehen.`);
+          pruefeMig(i, seg);
+          return;
+        }
+        let idx = kand.find(k => k >= cursor);
+        if (idx === undefined) idx = kand[0]; // Wiederholung (neuer Vorgang/Position)
+        cursor = idx;
+        matchZahl[idx]++;
+        const inst = instanzen[idx];
+        if (inst.seg === "IDE" && inst.sg === "SG4") vorgangNr++;
+        matchVorgang[idx].add(vorgangNr);
+        if (inst.seg === "SEQ" && inst.sg === "SG8") seqBlock = seqBlockAb(idx, seg);
+        else if (inst.sg !== "SG8" && !SEQ_KINDER[inst.sg]) seqBlock = null;
+
+        pruefeDeCodes(i, seg, inst);
+        pruefeDeMuss(i, seg, inst);
+        pruefeVorNachkomma(i, seg, inst);
+        pruefeDtm(i, seg, inst);
+        pruefeNadIdentitaet(i, seg);
         pruefeMig(i, seg);
         pruefeCodelisten(i, seg, inst);
         if (seg.tag === "STS") pruefeSts(i, seg);
         pruefeEbd(i, seg, inst);
       }
+
+      for (let i = a; i <= b; i++) pruefeSegment(i);
 
       // APERAK: Lage der Referenzen (15.12.2026). RFF+AGO und RFF+TN gibt es in SG2
       // (Anerkennungsmeldung) und in SG5 (Fehlermeldung); die Zuordnung über Tag und

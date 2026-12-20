@@ -64,7 +64,7 @@ if __name__ == "__main__":
         original = pfad.read_text(encoding="utf-8")
         neu, ersetzt = repariere(original)
         if ersetzt:
-            pfad.write_text(neu, encoding="utf-8")
+            pfad.write_text(neu, encoding="utf-8", newline="\n")
             print(f"{pfad.relative_to(wurzel)}: {ersetzt} Umbrüche maskiert")
             gesamt += 1
     print(f"\n{gesamt} Dateien repariert")

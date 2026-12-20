@@ -48,10 +48,7 @@ pruefe(`Bedingungs-Hilfe in allen Seiten mit _bedingungen.js (${htmlSeiten.lengt
     ohneHilfe.length === 0, ohneHilfe.join(', '));
 
 // 3. Golden-Snapshots der vier UTILMD-Ziele.
-const GOLDEN_ZIELE = [
-    '202604/Stammdaten/UTILMD/Strom', '202604/Stammdaten/UTILMD/Gas',
-    '202610/Stammdaten/UTILMD/Strom', '202610/Stammdaten/UTILMD/Gas',
-];
+const GOLDEN_ZIELE = require('./formatstaende.js').UTILMD_ZIELE;
 for (const ziel of GOLDEN_ZIELE) {
     const p = path.join(wurzel, ziel, 'golden', 'messages.json');
     let anzahl = 0;

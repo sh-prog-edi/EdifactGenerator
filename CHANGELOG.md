@@ -4,6 +4,41 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **20.12.2026** – **Code-Qualität: Befunde CQ-01 bis CQ-11 des Code-Qualitäts-Audits
+  vom 20.12.2026 abgearbeitet.**
+  Aufräumen (CQ-10/11): nicht mehr verwendete Werkzeuge entfernt (`extract_pdf_tables`,
+  `neues_layout_extractor`, `style_transform`, `vergleich`, `pruef_tabs`, `verifikation`),
+  ungenutzte Imports, Variablen und Funktionen entfernt, breite `except` melden den
+  Dateinamen, `werkzeuge/requirements.txt` für die ganze Pipeline; `scripts/LIESMICH.md`
+  neu, `test_werkzeug_inventar.js` verlangt für jedes Werkzeug eine Beschreibung.
+  Gemeinsame Bausteine (CQ-02/06/07/09): `_engine/grundlagen.js` (EdiGrund: Zerlegen mit
+  UNA und Freigabezeichen, HTML-Escaping) ersetzt die eigenen Zerleger und Escaper aller
+  Seiten und Module; `werkzeuge/jsdaten.py` liest und schreibt alle Daten-Dateien, ein
+  Eintrag je Zeile (lesbare Diffs; Inhalt unverändert); `werkzeuge/formatstaende.json` ist
+  die eine Stelle für die Formatstände.
+  Zwischendaten (CQ-05): AHB-Zeilen dürfen ihre Stelle im Segment (`stelle`) und
+  `meta.vorrang` führen — dann übernimmt die Formular-Meta die Stellen direkt, und die
+  Tabellenextraktion überschreibt die Datei nicht. Pflichtprüfung positionsgenau nur bei
+  mehrfach vorkommenden Datenelementen. Neue Lesertests `scripts/test_leser.py` (DOCX-Leser
+  beider Layouts, Seitenumbruch in Bedingungszellen, umbrochene Codes, Pakettabelle,
+  `ahb_form_meta` mit und ohne Stellenangabe).
+  Segmentaufbau (CQ-01): `werkzeuge/baue_mig_aufbau.py` schreibt den Aufbau aller Segmente
+  aus den MIG nach `_engine/daten/mig-aufbau.js`; daraus leiten der Decoder des Validators,
+  `ahb_form_meta` (Stellen wiederholter DE, Codes späterer Vorkommen) und
+  `baue_contrl_regeln` ab — keine Stellenlisten mehr von Hand. Dabei korrigiert: FTX DE1131
+  lag im Decoder auf der Stelle von DE4441. `lies_sts_struktur`, `lies_nad_aufbau` und
+  `mig_formate_extractor` lesen die MIG-Zwischendaten, wenn vorhanden (Ergebnis gleich).
+  Das ungenutzte `_engine/_segment-struktur.js` entfällt.
+  Engine (CQ-04): Segmentbau der Formular-Engine als Tabelle je Segment statt `switch`
+  (Komplexität 313 → je Segment klein), Prüfschritte des Validators je Segment als
+  benannte Funktionen, `feldHtml`, `ordneRegelZu` und `generateEdifact` zerlegt.
+  Seiten und Pipeline (CQ-03/08): `werkzeuge/baue_seiten.py` erzeugt die vierzehn
+  Generatorseiten, die UTILMD-Vollformulare und die UTILMD-Masken aus `_vorlagen/`;
+  `test_seiten_vorlage.js` prüft den Gleichlauf. Die Pipeline überspringt Schritte, deren
+  Eingaben außerhalb des Repositorys fehlen, und listet sie am Ende auf.
+  Regression: 72 Läufe (neu: Grundlagen, Formatstände, Datenformat, Werkzeuginventar,
+  Leser, MIG-Aufbau, Seitenvorlage); Golden-Nachrichten unverändert.
+
 - **18.12.2026** – **AHB/MIG-Korrekturen: wiederholte Datenelemente, Bedingungstexte,
   Pakete, Formate je Qualifier.** Grundlage: die AHB/MIG-Fassungen der edi@energy-Pakete
   vom 01.12.2026 und die Fehlerkorrekturen vom 19.11.2026.

@@ -27,6 +27,7 @@ import docx  # noqa: E402
 
 import nested_ahb_reader as NESTED  # noqa: E402
 import tabs_ahb_reader as TABS  # noqa: E402
+from spiegel import STAENDE  # noqa: E402
 
 W = TABS.W
 
@@ -35,7 +36,8 @@ def layout_bestimmen(pfad: Path) -> str:
     """'nested', 'tabs' oder 'unbekannt' — anhand der Kopfzeilen der Tabellen."""
     try:
         d = docx.Document(str(pfad))
-    except Exception:
+    except Exception as fehler:  # beschädigte/unlesbare DOCX: Layout unbekannt, Lauf geht weiter
+        print(f"  {pfad.name}: nicht lesbar ({type(fehler).__name__}: {fehler})", file=sys.stderr)
         return "unbekannt"
     nested = tabs = 0
     for t in d.tables:
@@ -64,16 +66,6 @@ def typ_und_version(name: str) -> tuple[str, str]:
     if not m:
         return name, ""
     return m.group(1), m.group(2)
-
-
-def dokumentenstand(name: str) -> str:
-    """Der Dokumentstand aus dem Dateinamen (…_<gültig ab>_<gültig bis>_<Stand>_<Art>_<ID>.docx)."""
-    teile = name.rsplit(".", 1)[0].split("_")
-    if len(teile) >= 3:
-        kandidat = teile[-3]
-        if re.fullmatch(r"\d{8}", kandidat):
-            return kandidat
-    return "00000000"
 
 
 def waehle_dateien(ordner: Path) -> list[Path]:
@@ -151,7 +143,8 @@ def extrahiere(ordner: Path, ziel: Path) -> dict:
             continue
         try:
             layout, daten = leser.submit(_lies_dokument, str(pfad)).result()
-        except Exception:
+        except Exception as fehler:  # Leserprozess abgestürzt: neu starten, Datei überspringen
+            print(f"  {pfad.name}: übersprungen ({type(fehler).__name__}: {fehler})", file=sys.stderr)
             leser.shutdown(cancel_futures=True)
             leser = _leser()
             continue
@@ -169,18 +162,38 @@ def extrahiere(ordner: Path, ziel: Path) -> dict:
             print(f"   + {pfad.name[:52]:52s} {layout:8s} {ergaenzt:4d} ergänzt", flush=True)
 
     leser.shutdown()
+    behalten = 0
     for pruefi, inhalt in gesammelt.items():
-        (ziel / f"{pruefi}.json").write_text(json.dumps(inhalt, ensure_ascii=False, indent=1), encoding="utf-8")
+        datei = ziel / f"{pruefi}.json"
+        if hat_vorrang(datei):
+            behalten += 1
+            continue
+        datei.write_text(json.dumps(inhalt, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
+    if behalten:
+        print(f"    {behalten} Prüf-IDs aus vorrangigen Zwischendaten beibehalten")
 
     bericht["pruefids"] = len(gesammelt)
+    bericht["vorrang"] = behalten
     return bericht
+
+
+def hat_vorrang(datei: Path) -> bool:
+    """Zwischendaten mit meta.vorrang stammen aus einer strukturierten Fassung des
+    Dokuments (mit Segmentaufbau und Stellen); der DOCX-Leser überschreibt sie nicht,
+    er ergänzt nur, was dort fehlt."""
+    if not datei.exists():
+        return False
+    try:
+        return bool(json.loads(datei.read_text(encoding="utf-8")).get("meta", {}).get("vorrang"))
+    except (OSError, ValueError):
+        return False
 
 
 if __name__ == "__main__":
     basis = Path("eem/edi_energy_de")
     gesamt = {}
-    for fv in ("FV2604", "FV2610"):
+    for fv in STAENDE.values():
         print(f"### {fv}")
         gesamt[fv] = extrahiere(basis / fv, Path("ahbdaten") / fv)
         print(f"    -> {gesamt[fv]['pruefids']} Prüf-IDs\n")
-    Path("ahbdaten/extraktionsbericht.json").write_text(json.dumps(gesamt, ensure_ascii=False, indent=1), encoding="utf-8")
+    Path("ahbdaten/extraktionsbericht.json").write_text(json.dumps(gesamt, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")

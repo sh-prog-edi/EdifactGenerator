@@ -27,19 +27,21 @@ zur Referenz RFF+TN in der Antwort.
 
 from __future__ import annotations
 
-import json
 import re
 from collections import defaultdict
 from pathlib import Path
 
 import openpyxl
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import jsdaten  # noqa: E402  (gemeinsames Lesen/Schreiben der Daten-Dateien)
+from spiegel import STAENDE, UEBERSICHT_VERSION  # noqa: E402
 
 GENERATOR = Path("edigen/EdifactGenerator")
 REGELWERK = Path("wdb/Wissensdatenbank/Wissensdatenbank/regelwerk")
 #: Version der Anwendungsübersicht je Formatstand. Gelesen wird die jüngste Fassung
 #: (höchste fileId) — so greift eine Fehlerkorrektur, die mako_wache.py ablegt, ohne
 #: dass hier ein Dateiname nachgezogen werden muss.
-UEBERSICHT_VERSION = {"202604": "3.3", "202610": "4.0"}
 
 
 def _juengste_uebersicht(version: str) -> Path:
@@ -174,10 +176,10 @@ def lade_meta(formatstand: str) -> dict[str, dict]:
     """Alle Formular-Metas eines Formatstands, Prüf-ID -> Instanzen."""
     gesamt: dict[str, dict] = {}
     for datei in (GENERATOR / formatstand).rglob("pruef-ids/_form-meta.js"):
-        treffer = re.search(r"^var\s+\w+\s*=\s*(\{.*\});\s*$", datei.read_text(encoding="utf-8"), re.M | re.S)
-        if not treffer:
+        daten = jsdaten.lies_daten(datei)
+        if not daten:
             continue
-        for pruefi, eintrag in json.loads(treffer.group(1)).items():
+        for pruefi, eintrag in daten.items():
             gesamt[pruefi] = eintrag
     return gesamt
 
@@ -366,22 +368,17 @@ def baue(formatstand: str) -> dict:
 
 
 if __name__ == "__main__":
-    alles = {stand: baue(stand) for stand in ("202604", "202610")}
-    rumpf = json.dumps(alles, ensure_ascii=False, separators=(",", ":"))
-    rumpf = rumpf.replace("\u2028", "\\u2028").replace("\u2029", "\\u2029").replace("</", "<\\/")
+    alles = {stand: baue(stand) for stand in STAENDE}
     ziel = GENERATOR / "_engine" / "daten" / "prozessketten.js"
-    synonyme = json.dumps(ROLLEN_SYNONYME, ensure_ascii=False, separators=(",", ":"))
-    ziel.write_text(
-        "// prozessketten.js - Folgenachrichten je Quell-Prüf-ID mit übernehmbaren Feldern.\n"
-        "// Maschinell erzeugt (werkzeuge/baue_prozessketten.py) aus der Anwendungsübersicht\n"
-        "// der Prüfidentifikatoren, den GPKE-Auslösern und der AHB-Datenbasis.\n"
-        "// prozessRollen: Rollenbezeichnungen, die auf dieselbe Marktpartner-ID zeigen können.\n"
-        "var prozessRollen = " + synonyme + ";\n"
-        "var prozessketten = " + rumpf + ";\n"
-        "if (typeof module !== 'undefined') module.exports = prozessketten;\n"
-        "if (typeof module !== 'undefined') module.exports.rollen = prozessRollen;\n",
-        encoding="utf-8",
-    )
+    jsdaten.schreibe(
+        ziel, "prozessketten", alles, tiefe=2,
+        kopf="// prozessketten.js - Folgenachrichten je Quell-Prüf-ID mit übernehmbaren Feldern.\n"
+             "// Maschinell erzeugt (werkzeuge/baue_prozessketten.py) aus der Anwendungsübersicht\n"
+             "// der Prüfidentifikatoren, den GPKE-Auslösern und der AHB-Datenbasis.\n"
+             "// prozessRollen: Rollenbezeichnungen, die auf dieselbe Marktpartner-ID zeigen können.\n"
+             + jsdaten.block("prozessRollen", ROLLEN_SYNONYME),
+        nachsatz="if (typeof module !== 'undefined') module.exports = prozessketten;\n"
+                 "if (typeof module !== 'undefined') module.exports.rollen = prozessRollen;\n")
     for stand, ketten in alles.items():
         schritte = sum(len(k["schritte"]) for k in ketten.values())
         felder = sum(len(s["felder"]) for k in ketten.values() for s in k["schritte"])

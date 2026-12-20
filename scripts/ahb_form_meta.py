@@ -10,6 +10,7 @@ etwa SG5 "Marktlokation" (Muss [2061] wedge [67]) gegenüber SG5 "Ruhende Marktl
 """
 import glob
 import json
+import os
 import re
 import sys
 
@@ -20,28 +21,19 @@ RAHMEN = {"UNZ", "UNT"}
 
 CODE_RE = re.compile(r"^[A-Za-z0-9_.\-]{1,18}$")
 
-# Segmentaufbau laut MIG (Datenelement -> Stelle [Element, Komponente]) für die Segmente,
-# in denen ein Datenelement mehrfach vorkommt. Quelle: MIG UTILMD S2.2/G1.2, ORDERS 1.4c,
-# ORDRSP 1.4c, QUOTES 1.3c, REQOTE 1.3c, PARTIN 1.1, PRICAT 2.1, COMDIS 1.0g, UTILTS 1.1e,
-# IFTSTA 2.1 (Segmentlayouts). STS führt werkzeuge/teile_sts_positionen.py.
-def _c(el, *des):
-    return [(de, el, k) for k, de in enumerate(des)]
-AUFBAU = {
-    "PIA": _c(0, "4347") + sum((_c(e, "7140", "7143", "1131", "3055") for e in range(1, 6)), []),
-    "FTX": _c(0, "4451") + _c(1, "4453") + _c(2, "4441", "1131", "3055")
-           + _c(3, "4440", "4440", "4440", "4440", "4440") + _c(4, "3453") + _c(5, "4447"),
-    "CAV": _c(0, "7111", "1131", "3055", "7110", "7110"),
-    "CCI": _c(0, "7059") + _c(1, "6313", "6321", "6155", "6154") + _c(2, "7037", "1131", "3055", "7036", "7036")
-           + _c(3, "4051"),
-    "FII": _c(0, "3035") + _c(1, "3194", "3192", "3192", "6345")
-           + _c(2, "3433", "1131", "3055", "3434", "1131", "3055", "3432", "3436", "3207"),
-    "IMD": _c(0, "7077") + _c(1, "7081", "1131", "3055") + _c(2, "7009", "1131", "3055", "7008", "7008", "3453"),
-}
-# Codes, die laut MIG zum ZWEITEN Vorkommen eines Datenelements gehören, wenn die
-# AHB-Tabelle beide Codelisten ohne Trennung hintereinander führt.
-# MIG UTILMD S2.2: CAV+Z91 C889 — 1. DE7110 Art des MSB (Z39/Z40/Z41),
-# 2. DE7110 Art der Leistungserbringung (Z19/Z20).
-ZWEITES_VORKOMMEN = {("CAV", "7110"): {"Z19", "Z20"}}
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "werkzeuge"))
+import baue_mig_aufbau  # noqa: E402
+
+# Segmentaufbau laut MIG (Datenelement -> Stelle [Element, Komponente]) aus der erzeugten
+# Datei _engine/daten/mig-aufbau.js (werkzeuge/baue_mig_aufbau.py). Gebraucht für die
+# Segmente, in denen ein Datenelement mehrfach vorkommt, wenn die Zwischendaten keine
+# Stelle führen. STS ordnet werkzeuge/teile_sts_positionen.py zu.
+_MIG = baue_mig_aufbau.lade()
+AUFBAU = {tag: baue_mig_aufbau.stellen(tag, _MIG) for tag in (_MIG.get("segmente") or {}) if tag != "STS"}
+# Codes, die laut MIG zum späteren Vorkommen eines Datenelements gehören, wenn die
+# AHB-Tabelle beide Codelisten ohne Trennung hintereinander führt (CAV+Z91 C889 —
+# 1. DE7110 Art des MSB Z39/Z40/Z41, 2. DE7110 Art der Leistungserbringung Z19/Z20).
+ZWEITES_VORKOMMEN = {k: v for k, v in baue_mig_aufbau.zweites_vorkommen(_MIG).items() if k[0] != "STS"}
 
 
 def setze_stellen(inst):
@@ -51,8 +43,10 @@ def setze_stellen(inst):
     wird der nächsten passenden Stelle hinter der vorigen zugeordnet. Gelingt das
     nicht vollständig, bleibt die Instanz ohne Stellenangabe (bisheriges Verhalten).
     """
-    aufbau = AUFBAU.get(inst["seg"])
     des = [d for d in inst["des"] if not d.get("ergaenzt")]
+    if des and all(d.get("pos") is not None for d in des):
+        return  # Stellen kommen bereits aus den Zwischendaten
+    aufbau = AUFBAU.get(inst["seg"])
     nrn = [d["de"] for d in des]
     if not aufbau or len(set(nrn)) == len(nrn):
         return
@@ -71,7 +65,7 @@ def setze_stellen(inst):
 def sammle(json_dir):
     meta = {}
     for f in sorted(glob.glob(f"{json_dir}/*.json")):
-        d = json.load(open(f))
+        d = json.load(open(f, encoding="utf-8"))
         p = d["meta"]["pruefidentifikator"]
         instanzen = []
         cur = None
@@ -135,21 +129,32 @@ def sammle(json_dir):
                 # die Zeile nicht die Codeliste der unmittelbar vorangehenden Zeile fortsetzt.
                 # Bis 18.12.2026 wurden alle Vorkommen in den ersten Eintrag gelegt.
                 ist_code = bool(v and CODE_RE.match(v))
-                eintrag = next((e for e in reversed(cur["des"]) if e["de"] == de), None)
-                fortsetzung = (eintrag is not None and cur["des"][-1] is eintrag
-                               and cur.get("_letztes_de") == de and ist_code)
+                stelle = z.get("stelle")
+                if stelle is not None:
+                    # Stelle aus den Zwischendaten: dasselbe Vorkommen genau dann, wenn
+                    # DE und Stelle übereinstimmen — keine Ableitung aus der Zeilenfolge.
+                    eintrag = next((e for e in reversed(cur["des"])
+                                    if e["de"] == de and [e.get("pos"), e.get("sub")] == list(stelle)), None)
+                    fortsetzung = eintrag is not None
+                else:
+                    eintrag = next((e for e in reversed(cur["des"]) if e["de"] == de), None)
+                    fortsetzung = (eintrag is not None and cur["des"][-1] is eintrag
+                                   and cur.get("_letztes_de") == de and ist_code)
                 # Derselbe Code ein zweites Mal im selben DE: neues Vorkommen (UTILMD STS+7
                 # DE9013 E01/E03 als Transaktionsgrund und erneut „für Lieferende bei
                 # befristeter Anmeldung", MIG S2.2 dritte C556-Wiederholung).
-                if fortsetzung and ist_code and any(c[0] == v for c in eintrag["codes"]):
+                if stelle is None and fortsetzung and ist_code and any(c[0] == v for c in eintrag["codes"]):
                     fortsetzung = False
                 zweites = ZWEITES_VORKOMMEN.get((cur["seg"], de), set())
-                if fortsetzung and ist_code and v in zweites and not any(c[0] in zweites for c in eintrag["codes"]):
+                if (stelle is None and fortsetzung and ist_code and v in zweites
+                        and not any(c[0] in zweites for c in eintrag["codes"])):
                     fortsetzung = False
                 if eintrag is not None and not fortsetzung:
                     eintrag = None
                 if eintrag is None:
                     eintrag = {"de": de, "name": n, "expr": expr, "codes": []}
+                    if stelle is not None:
+                        eintrag["pos"], eintrag["sub"] = stelle[0], stelle[1]
                     cur["des"].append(eintrag)
                 cur["_letztes_de"] = de
                 if v and CODE_RE.match(v):
@@ -196,6 +201,6 @@ def sammle(json_dir):
 if __name__ == "__main__":
     src, out = sys.argv[1], sys.argv[2]
     meta = sammle(src)
-    json.dump(meta, open(out, "w"), ensure_ascii=False, separators=(",", ":"))
+    json.dump(meta, open(out, "w", encoding="utf-8", newline="\n"), ensure_ascii=False, separators=(",", ":"))
     n_inst = sum(len(m["instanzen"]) for m in meta.values())
     print(f"{out}: {len(meta)} Prüfis, {n_inst} Segmentinstanzen")

@@ -48,16 +48,6 @@ def _tabstops(paragraph) -> list[int]:
     return [ts.position for ts in paragraph.paragraph_format.tab_stops]
 
 
-def _ist_codewert(text: str) -> bool:
-    """Erkennt Codewerte (Value-Pool-Einträge) wie '137', 'ZW4', 'E01', 'GABi-RLMmT'."""
-    try:
-        from kohlrahbi.models.flat_ahb_reader import FlatAhbCsvReader
-
-        return bool(FlatAhbCsvReader._is_value_pool_entry(candidate=text))  # noqa: SLF001
-    except Exception:  # pragma: no cover — Rückfallregel ohne kohlrahbi
-        return bool(text) and " " not in text and len(text) <= 20
-
-
 @dataclass
 class TableHead:
     pruefis: list[str]

@@ -53,6 +53,8 @@ except ImportError:  # pragma: no cover
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "werkzeuge"))
 from spiegel import STAENDE, juengste_fassung  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import jsdaten  # noqa: E402  (gemeinsames Lesen/Schreiben der Daten-Dateien)
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 
@@ -327,7 +329,7 @@ def meta_inhalt(meta: dict, quelle: str) -> str:
             "// APERAK-Generatorseite nutzt die Regeldateien APERAK_*.js).\n"
             f"// MASCHINELL ERZEUGT durch werkzeuge/baue_aperak_regeln.py (Quelle: {quelle}),\n"
             "// Spalten Fehlermeldung/Anerkennungsmeldung getrennt — nicht von Hand pflegen.\n"
-            "var formMeta = " + json.dumps(meta, ensure_ascii=False) + ";\n")
+            + jsdaten.block("formMeta", meta) + "\n")
 
 
 def pruefe_kern(stand: str, meta: dict) -> None:

@@ -245,14 +245,6 @@ def extract(lines):
     return candidates
 
 
-def qualitaet(t):
-    """Qualitätsmerkmale eines Kandidatentexts (höher = besser)."""
-    kein_bleed = 0 if hat_bleed(t) else 1
-    klammern_ok = 1 if t.count('(') == t.count(')') else 0
-    beginnt_gross = 1 if (t[:1].isupper() or t[:1] == '(') else 0  # echter Satzanfang
-    return (kein_bleed, klammern_ok, beginnt_gross)
-
-
 def prefix(text, k=3):
     """Erste k Tokens (space-getrennt) als Konsens-Signatur. k=3, damit eine
     kurze Trunkierung ("Es ist die") und die Vollform ("Es ist die Zeitraum-ID
@@ -371,7 +363,7 @@ def main():
             **stats[nummer],
         }
 
-    with open(out, 'w', encoding='utf-8') as f:
+    with open(out, 'w', encoding='utf-8', newline="\n") as f:
         json.dump(ordered, f, ensure_ascii=False, indent=2)
 
     # Statistik nach Art

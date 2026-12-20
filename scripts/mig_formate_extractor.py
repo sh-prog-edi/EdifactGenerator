@@ -2,7 +2,6 @@
 das Feldformat (an..35, n..17, ...) sowie je Segment die maximale Wiederholung.
 Ergebnis: _engine/daten/mig-formate.js für den universellen Validator."""
 import json
-import os
 import re
 import sys
 from pathlib import Path
@@ -12,6 +11,8 @@ import docx
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "werkzeuge"))
 from spiegel import ARBEITSORDNER as BASIS, MIG_MUSTER, STAENDE, mig  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "werkzeuge"))
+import jsdaten  # noqa: E402  (gemeinsames Lesen/Schreiben der Daten-Dateien)
 
 # Format+Stand -> MIG-Quelldatei: jeweils die jüngste Fassung im Dokumentspiegel
 # (werkzeuge/spiegel.py). Fehlerkorrekturen, die die Formatwache ablegt, greifen so
@@ -144,11 +145,59 @@ def vereinige(vorh, eintrag):
     return vorh
 
 
+def aus_zwischendaten(stand, fmt):
+    """Dieselbe Auswertung aus den MIG-Zwischendaten (ahbdaten/mig/<FV>/<FORMAT>.json),
+    wenn vorhanden. Liefert (quelle, formate, maxwdh, gruppen, felder_q) oder None."""
+    datei = BASIS / "ahbdaten" / "mig" / STAENDE[stand] / f"{fmt}.json"
+    if not datei.exists():
+        return None
+    mig_ = json.loads(datei.read_text(encoding="utf-8"))
+    formate, maxwdh, gruppen, je_qual = {}, {}, {}, {}
+    for seg in mig_.get("segmente", []):
+        tag = seg["tag"]
+        if tag == "UNA":
+            continue            # Servicezeichen, keine Datenelemente
+        if seg.get("status") != "N" and str(seg.get("maxWdh", "")).isdigit():
+            maxwdh[tag] = max(maxwdh.get(tag, 0), int(seg["maxWdh"]))
+        for ebene, sg in enumerate(seg.get("gruppen") or [], start=1):
+            info = (mig_.get("gruppen") or {}).get(sg, {})
+            eintrag = {"ebene": ebene, "st": info.get("status", "")}
+            if sg not in gruppen or gruppen[sg]["st"] == "N":
+                gruppen[sg] = eintrag
+        block = {}
+        for e in seg.get("elemente", []):
+            for k in (e.get("komponenten") if e.get("art") == "C" else [e]) or []:
+                eintrag = {"st": "N"} if k.get("status") == "N" else {"st": k.get("status"), "fmt": k.get("format")}
+                schluessel = f"{tag} {k['id']}"
+                formate[schluessel] = vereinige(formate.get(schluessel), eintrag)
+                block[k["id"]] = vereinige(block.get(k["id"]), eintrag)
+        m_bsp = re.match(r"^([A-Z]{3})\+([A-Z0-9]{1,3})[+:']", seg.get("beispiel") or "")
+        if m_bsp and m_bsp.group(1) == tag:
+            ziel = je_qual.setdefault(f"{tag} {m_bsp.group(2)}", {})
+            for de, e in block.items():
+                ziel[de] = vereinige(ziel.get(de), e)
+    felder_q = {}
+    for seg_q, des in sorted(je_qual.items()):
+        tag = seg_q.split()[0]
+        for de, e in sorted(des.items()):
+            if e != formate.get(f"{tag} {de}"):
+                felder_q[f"{seg_q} {de}"] = e
+    return mig_.get("quelle", datei.name), formate, maxwdh, gruppen, felder_q
+
+
 if __name__ == "__main__":
     ergebnis = {}
     for stand, quellen in QUELLEN.items():
         ergebnis[stand] = {}
         for fmt, pfad in quellen.items():
+            zwischen = aus_zwischendaten(stand, fmt)
+            if zwischen:
+                quelle, formate, maxwdh, gruppen, felder_q = zwischen
+                ergebnis[stand][fmt] = {"quelle": quelle, "felder": formate, "felderQ": felder_q,
+                                        "maxWdh": maxwdh, "gruppen": gruppen}
+                print(f"{stand} {fmt}: {len(formate)} Feldformate, {len(felder_q)} je Qualifier, "
+                      f"{len(maxwdh)} Segmente, {len(gruppen)} Gruppen (Zwischendaten)")
+                continue
             if pfad is None or not pfad.exists():
                 print(f"!! fehlt: {stand} {fmt}")
                 continue
@@ -163,7 +212,7 @@ if __name__ == "__main__":
     ziel.mkdir(parents=True, exist_ok=True)
     js = ("// mig-formate.js - BDEW-Feldformate/-Status je Segment+DE aus den MIGs.\n"
           "// Maschinell erzeugt mit scripts/mig_formate_extractor.py - nicht von Hand pflegen.\n"
-          "var migFormate = " + json.dumps(ergebnis, ensure_ascii=False, separators=(",", ":")) +
-          ";\nif (typeof module !== 'undefined') module.exports = migFormate;\n")
-    (ziel / "mig-formate.js").write_text(js, encoding="utf-8")
+          + jsdaten.block("migFormate", ergebnis, tiefe=2) +
+          "\nif (typeof module !== 'undefined') module.exports = migFormate;\n")
+    (ziel / "mig-formate.js").write_text(js, encoding="utf-8", newline="\n")
     print("->", ziel / "mig-formate.js", f"({len(js)//1024} KB)")
