@@ -70,7 +70,7 @@ function ladeGenerator(engineDir, dataDir, opts = {}){
         path.join(pd, '_format.js'),
         path.join(pd, '_prozess-meta.js'),
         path.join(pd, '_mig-codelisten.js'),
-        path.join(engineDir, '_segment-struktur.js'),
+        path.join(engineDir, 'daten', 'mig-aufbau.js'),   // Segmentaufbau (Decoder des Validators)
         path.join(pd, '_bedingungen.js'),
         path.join(pd, '_produkte-55001.js'),
         path.join(pd, '_produktpaket.js'),

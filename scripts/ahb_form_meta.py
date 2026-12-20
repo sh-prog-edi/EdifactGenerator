@@ -10,6 +10,7 @@ etwa SG5 "Marktlokation" (Muss [2061] wedge [67]) gegenüber SG5 "Ruhende Marktl
 """
 import glob
 import json
+import os
 import re
 import sys
 
@@ -20,28 +21,19 @@ RAHMEN = {"UNZ", "UNT"}
 
 CODE_RE = re.compile(r"^[A-Za-z0-9_.\-]{1,18}$")
 
-# Segmentaufbau laut MIG (Datenelement -> Stelle [Element, Komponente]) für die Segmente,
-# in denen ein Datenelement mehrfach vorkommt. Quelle: MIG UTILMD S2.2/G1.2, ORDERS 1.4c,
-# ORDRSP 1.4c, QUOTES 1.3c, REQOTE 1.3c, PARTIN 1.1, PRICAT 2.1, COMDIS 1.0g, UTILTS 1.1e,
-# IFTSTA 2.1 (Segmentlayouts). STS führt werkzeuge/teile_sts_positionen.py.
-def _c(el, *des):
-    return [(de, el, k) for k, de in enumerate(des)]
-AUFBAU = {
-    "PIA": _c(0, "4347") + sum((_c(e, "7140", "7143", "1131", "3055") for e in range(1, 6)), []),
-    "FTX": _c(0, "4451") + _c(1, "4453") + _c(2, "4441", "1131", "3055")
-           + _c(3, "4440", "4440", "4440", "4440", "4440") + _c(4, "3453") + _c(5, "4447"),
-    "CAV": _c(0, "7111", "1131", "3055", "7110", "7110"),
-    "CCI": _c(0, "7059") + _c(1, "6313", "6321", "6155", "6154") + _c(2, "7037", "1131", "3055", "7036", "7036")
-           + _c(3, "4051"),
-    "FII": _c(0, "3035") + _c(1, "3194", "3192", "3192", "6345")
-           + _c(2, "3433", "1131", "3055", "3434", "1131", "3055", "3432", "3436", "3207"),
-    "IMD": _c(0, "7077") + _c(1, "7081", "1131", "3055") + _c(2, "7009", "1131", "3055", "7008", "7008", "3453"),
-}
-# Codes, die laut MIG zum ZWEITEN Vorkommen eines Datenelements gehören, wenn die
-# AHB-Tabelle beide Codelisten ohne Trennung hintereinander führt.
-# MIG UTILMD S2.2: CAV+Z91 C889 — 1. DE7110 Art des MSB (Z39/Z40/Z41),
-# 2. DE7110 Art der Leistungserbringung (Z19/Z20).
-ZWEITES_VORKOMMEN = {("CAV", "7110"): {"Z19", "Z20"}}
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "werkzeuge"))
+import baue_mig_aufbau  # noqa: E402
+
+# Segmentaufbau laut MIG (Datenelement -> Stelle [Element, Komponente]) aus der erzeugten
+# Datei _engine/daten/mig-aufbau.js (werkzeuge/baue_mig_aufbau.py). Gebraucht für die
+# Segmente, in denen ein Datenelement mehrfach vorkommt, wenn die Zwischendaten keine
+# Stelle führen. STS ordnet werkzeuge/teile_sts_positionen.py zu.
+_MIG = baue_mig_aufbau.lade()
+AUFBAU = {tag: baue_mig_aufbau.stellen(tag, _MIG) for tag in (_MIG.get("segmente") or {}) if tag != "STS"}
+# Codes, die laut MIG zum späteren Vorkommen eines Datenelements gehören, wenn die
+# AHB-Tabelle beide Codelisten ohne Trennung hintereinander führt (CAV+Z91 C889 —
+# 1. DE7110 Art des MSB Z39/Z40/Z41, 2. DE7110 Art der Leistungserbringung Z19/Z20).
+ZWEITES_VORKOMMEN = {k: v for k, v in baue_mig_aufbau.zweites_vorkommen(_MIG).items() if k[0] != "STS"}
 
 
 def setze_stellen(inst):

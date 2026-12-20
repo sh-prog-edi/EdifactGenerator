@@ -166,6 +166,33 @@ def lies(pfad: Path) -> list[dict]:
     return segmente
 
 
+def aus_zwischendaten(fv: str, nachricht: str) -> dict | None:
+    """STS-Aufbau aus den MIG-Zwischendaten (ahbdaten/mig/<FV>/<FORMAT>.json), wenn
+    vorhanden — dieselbe Ausgabe wie der DOCX-Leser."""
+    datei = Path("ahbdaten/mig") / fv / f"{nachricht}.json"
+    if not datei.exists():
+        return None
+    mig = json.loads(datei.read_text(encoding="utf-8"))
+    segmente = []
+    for seg in mig.get("segmente", []):
+        if seg.get("tag") != "STS":
+            continue
+        komposita = []
+        for e in seg.get("elemente", []):
+            ks = e.get("komponenten") if e.get("art") == "C" else [e]
+            komposita.append({
+                "komposit": e["id"] if e.get("art") == "C" else "",
+                "st": e.get("status", "") if e.get("art") == "C" else "",
+                "des": [{"de": k["id"], "st": k.get("status", ""),
+                         "fmt": k.get("format", "") if k.get("status") != "N" else "",
+                         "name": "Nicht benutzt" if k.get("status") == "N" else k.get("name", ""),
+                         "codes": {c[0]: c[1] for c in k.get("codes") or []}} for k in ks or []],
+            })
+        segmente.append({"id": seg.get("nummer", ""), "section": seg.get("name", ""),
+                         "komposita": komposita, "beispiel": (seg.get("beispiel") or "")[:200]})
+    return {"quelle": mig.get("quelle", datei.name), "segmente": segmente} if segmente else None
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--ziel", default=str(ZIEL))
@@ -176,6 +203,11 @@ def main() -> None:
         ordner = SPIEGEL / fv
         ergebnis[stand] = {}
         for nachricht, muster in NACHRICHTEN.items():
+            zwischen = aus_zwischendaten(fv, nachricht)
+            if zwischen:
+                ergebnis[stand][nachricht] = zwischen
+                print(f"{stand} {nachricht}: {len(zwischen['segmente'])} STS-Segmente (Zwischendaten)")
+                continue
             datei = waehle_docx(ordner, muster)
             if not datei:
                 datei = waehle_docx(SPIEGEL / "FV2604", muster)      # gilt formatstandübergreifend

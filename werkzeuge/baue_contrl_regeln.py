@@ -34,6 +34,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import jsdaten  # noqa: E402  (gemeinsames Lesen/Schreiben der Daten-Dateien)
 from spiegel import STAENDE  # noqa: E402
+import baue_mig_aufbau  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
 QUELLE = REPO / "_engine" / "daten" / "contrl-ahb.js"
@@ -113,16 +114,10 @@ def inhalt(stand: str, label: str, datei: str, variable: str, segs: list[dict], 
 # Formular-Meta (Prüfgrundlage des Validators) je Anwendungsfall, 18.12.2026.
 # Bis dahin stammte sie aus dem Erststand: ohne Segmentstatus, UCM/UCS/UCD auch in der
 # Empfangsbestätigung und der Syntaxfehlermeldung zur Übertragungsdatei, UCI DE0007 nur
-# einmal. Aufbau der Segmente laut MIG CONTRL 2.0b: Datenelement -> [Element, Komponente].
-AUFBAU = {
-    "UNH": [("0062", 0, 0), ("0065", 1, 0), ("0052", 1, 1), ("0054", 1, 2), ("0051", 1, 3), ("0057", 1, 4)],
-    "UCI": [("0020", 0, 0), ("0004", 1, 0), ("0007", 1, 1), ("0010", 2, 0), ("0007", 2, 1),
-            ("0083", 3, 0), ("0085", 4, 0), ("0013", 5, 0), ("0098", 6, 0), ("0104", 6, 1)],
-    "UCM": [("0062", 0, 0), ("0065", 1, 0), ("0052", 1, 1), ("0054", 1, 2), ("0051", 1, 3), ("0057", 1, 4),
-            ("0083", 2, 0), ("0085", 3, 0), ("0013", 4, 0), ("0098", 5, 0), ("0104", 5, 1)],
-    "UCS": [("0096", 0, 0), ("0085", 1, 0)],
-    "UCD": [("0085", 0, 0), ("0098", 1, 0), ("0104", 1, 1)],
-}
+# einmal. Aufbau der Segmente (Datenelement -> [Element, Komponente]) aus dem MIG über
+# _engine/daten/mig-aufbau.js (werkzeuge/baue_mig_aufbau.py).
+_AUFBAU = baue_mig_aufbau.lade()
+AUFBAU = {seg: baue_mig_aufbau.stellen(seg, _AUFBAU) for seg in ("UNH", "UCI", "UCM", "UCS", "UCD")}
 #: Feste Codes laut MIG CONTRL 2.0b, die die AHB-Tabelle nur mit „X“ führt
 MIG_CODES = {("UNH", "0052"): [["D", "Entwurfs-Version"]], ("UNH", "0051"): [["UN", "UN/CEFACT"]],
              ("UNH", "0057"): [["2.0b", "Versionsnummer der zugrundeliegenden BDEW-Nachrichtenbeschreibung"]],

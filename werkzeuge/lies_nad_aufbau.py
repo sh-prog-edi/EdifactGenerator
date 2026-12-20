@@ -27,6 +27,7 @@ Gruppen, Anzahl der Wiederholungen und die Muss-Erstwiederholung.
 
 from __future__ import annotations
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -34,7 +35,7 @@ from pathlib import Path
 import docx
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from spiegel import STAENDE, mig  # noqa: E402
+from spiegel import ARBEITSORDNER, STAENDE, mig  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import jsdaten  # noqa: E402  (gemeinsames Lesen/Schreiben der Daten-Dateien)
 
@@ -149,6 +150,29 @@ def lies_block(block: list[list[str]], universum: set[str]):
     return quals, elemente
 
 
+def aus_zwischendaten(stand: str, schluessel: str) -> dict | None:
+    """NAD-Aufbau aus den MIG-Zwischendaten (ahbdaten/mig/<FV>/<FORMAT>.json), wenn
+    vorhanden — dieselbe Ausgabe wie der DOCX-Leser, ohne Gruppen-Mitgliedertabelle."""
+    datei = ARBEITSORDNER / "ahbdaten" / "mig" / STAENDE[stand] / f"{schluessel}.json"
+    if not datei.exists():
+        return None
+    ergebnis: dict[str, dict] = {}
+    for seg in json.loads(datei.read_text(encoding="utf-8")).get("segmente", []):
+        if seg.get("tag") != "NAD" or not seg.get("elemente"):
+            continue
+        erstes = seg["elemente"][0]
+        quals = [c[0] for k in ([erstes] if erstes.get("art") != "C" else erstes.get("komponenten", []))
+                 for c in k.get("codes") or []]
+        elemente: dict[str, dict] = {}
+        for ei, e in enumerate(seg["elemente"][1:], start=1):
+            ks = e.get("komponenten") if e.get("art") == "C" else [e]
+            elemente[str(ei)] = {"gruppe": e["id"], "name": e.get("name", ""), "st": e.get("status", ""),
+                                 "wdh": [{"de": k["id"], "st": k.get("status", "")} for k in ks or []]}
+        for q in quals:
+            ergebnis.setdefault(q, elemente)
+    return ergebnis
+
+
 if __name__ == "__main__":
     universum = lade_qualifier_universum()
     print(f"Qualifier-Universum aus den AHB-Metas: {len(universum)} Codes")
@@ -158,6 +182,11 @@ if __name__ == "__main__":
         for format_, sparten in formate.items():
             for sparte, pfad in sparten.items():
                 schluessel = f"{format_}_{ 'STROM' if sparte == 'S' else 'GAS' }"
+                bloecke = aus_zwischendaten(stand, schluessel)
+                if bloecke:
+                    alles[stand][schluessel] = bloecke
+                    print(f"{stand} {schluessel}: {len(bloecke)} NAD-Qualifier (Zwischendaten)")
+                    continue
                 if pfad is None:
                     print(f"!! fehlt: {stand} {format_} {sparte}")
                     continue
