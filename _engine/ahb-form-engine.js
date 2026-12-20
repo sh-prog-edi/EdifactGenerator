@@ -252,6 +252,40 @@
          + `<select id="${id}">${opts}</select><div class="mighint">${escHtml(a.hinweis)}</div></div>`;
   }
 
+  // Eingabefeld für Datum/Zeit/Frist: Platzhalter nach dem Formatcode (DE2379), Kalender
+  // und der UTC-Hinweis (aus feldHtml herausgelöst, Audit CQ-04).
+  function datumFeldHtml(id, inst, deE, pflicht) {
+    const fmt = (inst.des.find(x => x.de === "2379") || { codes: [] }).codes.map(c => c[0]);
+    // Z01 = ZZRB (Kündigungsfrist, MIG UTILMD): ZZ Anzahl, R Einheit (T/W/M),
+    // B Bezugszeitpunkt (M/Q/H/J/T/R), z. B. 30TM = 30 Tage zum Monatsende.
+    if (fmt.includes("Z01") && !fmt.some(c => /^\d/.test(c)))
+      return `<div class="field"><label>${escHtml(deE.name || "Frist")}${pflicht ? "" : " (optional)"}${bedingungsSpan(deE)}</label><input id="${id}" placeholder="ZZRB, z. B. 30TM"></div>`;
+    const hatZeit = fmt.includes("303") || fmt.includes("304") || fmt.includes("203") || !fmt.length;
+    const ph = fmt.includes("610") ? "MM.JJJJ"
+      : (fmt.includes("102") && !hatZeit ? "TT.MM.JJJJ"
+      : (fmt.includes("501") && !hatZeit ? "HH:MM-HH:MM"
+      : (fmt.includes("602") && !hatZeit && !fmt.includes("106") && !fmt.includes("802") ? "JJJJ"
+      : (fmt.includes("802") && !hatZeit && !fmt.includes("106") ? "MM"
+      : (fmt.includes("106") && !hatZeit ? "TT.MM.JJJJ" : "TT.MM.JJJJ HH:MM")))));
+    // Kalenderfunktion wie im UTILMD-Generator, als Alternative zur Texteingabe im
+    // deutschen Format. Geöffnet wird das gemeinsame Kalenderblatt (_engine/kalender.js);
+    // das native Feld bleibt als Rückfallweg und als Träger des erwarteten Typs stehen.
+    const kalTyp = ph === "TT.MM.JJJJ HH:MM" ? "datetime-local"
+      : ph === "TT.MM.JJJJ" ? "date" : ph === "MM.JJJJ" ? "month" : null;
+    const eingabe = kalTyp
+      ? `<div class="dtm-feld"><input id="${id}" placeholder="${ph}">` +
+        `<button type="button" class="dtm-kalender-btn" title="Kalender öffnen" ` +
+        `onclick="EdiKalender('${id}','${kalTyp}')">&#128197;</button>` +
+        `<input type="${kalTyp}" class="dtm-kalender-input" id="${id}_kal" tabindex="-1"></div>`
+      : `<input id="${id}" placeholder="${ph}">`;
+    // Zeitangabe der Nachricht mitschreiben: EDIFACT führt Datum und Uhrzeit in UTC
+    // (Format 303: CCYYMMDDHHMM+00). Ein Termin „zum 01.09.2026" ist damit das
+    // Tagesende des 31.08.2026 — in der Nachricht steht 202608312200+00 (MESZ).
+    // Ohne diesen Hinweis wirkt die Ausgabe wie ein anderer Tag als die Eingabe.
+    return `<div class="field"><label>${escHtml(deE.name || "Datum/Zeit")}${pflicht ? "" : " (optional)"}${bedingungsSpan(deE)}</label>${eingabe}`
+         + `<div class="mighint dtm-utc" id="${id}_utc"></div></div>`;
+  }
+
   function feldHtml(pfad, inst, deE) {
     const id = `f_${pfad}`;
     const codes = deE.codes || [];
@@ -286,37 +320,7 @@
     if (codes.length === 1) {
       return `<div class="fix">DE${escHtml(deE.de)} fest: <code>${escHtml(codes[0][0])}</code> ${codes[0][1] ? "– " + escHtml(codes[0][1].slice(0, 60)) : ""}${bedingungsSpan(deE)}</div>`;
     }
-    if (DATUM_DE.has(deE.de)) {
-      const fmt = (inst.des.find(x => x.de === "2379") || { codes: [] }).codes.map(c => c[0]);
-      // Z01 = ZZRB (Kündigungsfrist, MIG UTILMD): ZZ Anzahl, R Einheit (T/W/M),
-      // B Bezugszeitpunkt (M/Q/H/J/T/R), z. B. 30TM = 30 Tage zum Monatsende.
-      if (fmt.includes("Z01") && !fmt.some(c => /^\d/.test(c)))
-        return `<div class="field"><label>${escHtml(deE.name || "Frist")}${pflicht ? "" : " (optional)"}${bedingungsSpan(deE)}</label><input id="${id}" placeholder="ZZRB, z. B. 30TM"></div>`;
-      const hatZeit = fmt.includes("303") || fmt.includes("304") || fmt.includes("203") || !fmt.length;
-      const ph = fmt.includes("610") ? "MM.JJJJ"
-        : (fmt.includes("102") && !hatZeit ? "TT.MM.JJJJ"
-        : (fmt.includes("501") && !hatZeit ? "HH:MM-HH:MM"
-        : (fmt.includes("602") && !hatZeit && !fmt.includes("106") && !fmt.includes("802") ? "JJJJ"
-        : (fmt.includes("802") && !hatZeit && !fmt.includes("106") ? "MM"
-        : (fmt.includes("106") && !hatZeit ? "TT.MM.JJJJ" : "TT.MM.JJJJ HH:MM")))));
-      // Kalenderfunktion wie im UTILMD-Generator, als Alternative zur Texteingabe im
-      // deutschen Format. Geöffnet wird das gemeinsame Kalenderblatt (_engine/kalender.js);
-      // das native Feld bleibt als Rückfallweg und als Träger des erwarteten Typs stehen.
-      const kalTyp = ph === "TT.MM.JJJJ HH:MM" ? "datetime-local"
-        : ph === "TT.MM.JJJJ" ? "date" : ph === "MM.JJJJ" ? "month" : null;
-      const eingabe = kalTyp
-        ? `<div class="dtm-feld"><input id="${id}" placeholder="${ph}">` +
-          `<button type="button" class="dtm-kalender-btn" title="Kalender öffnen" ` +
-          `onclick="EdiKalender('${id}','${kalTyp}')">&#128197;</button>` +
-          `<input type="${kalTyp}" class="dtm-kalender-input" id="${id}_kal" tabindex="-1"></div>`
-        : `<input id="${id}" placeholder="${ph}">`;
-      // Zeitangabe der Nachricht mitschreiben: EDIFACT führt Datum und Uhrzeit in UTC
-      // (Format 303: CCYYMMDDHHMM+00). Ein Termin „zum 01.09.2026" ist damit das
-      // Tagesende des 31.08.2026 — in der Nachricht steht 202608312200+00 (MESZ).
-      // Ohne diesen Hinweis wirkt die Ausgabe wie ein anderer Tag als die Eingabe.
-      return `<div class="field"><label>${escHtml(deE.name || "Datum/Zeit")}${pflicht ? "" : " (optional)"}${bedingungsSpan(deE)}</label>${eingabe}`
-           + `<div class="mighint dtm-utc" id="${id}_utc"></div></div>`;
-    }
+    if (DATUM_DE.has(deE.de)) return datumFeldHtml(id, inst, deE, pflicht);
     // Freitextfeld: MIG-Feldformat (Zeichenart + Länge) als Hinweis + maxlength
     const mig = migInfo(inst.seg, deE.de);
     if (zweiWerteCav(inst) && deE.de === "7110")
@@ -1084,7 +1088,7 @@
     });
     const genutzt = el.map(e => !!e && (e.eingabe || e.nurFest));
     // Pflichtsegment: erste frei einzugebende Angabe nach dem Qualifier muss belegt sein
-    const ersteEingabe = inst.des.find((deE, k) => deE.pos > 0 && !fest(deE) && /^[XM]\b/.test(deE.expr || ""));
+    const ersteEingabe = inst.des.find(deE => deE.pos > 0 && !fest(deE) && /^[XM]\b/.test(deE.expr || ""));
     if (ersteEingabe && !deWertIdx(inst, pfad, inst.des.indexOf(ersteEingabe))) {
       if (pflicht) errors.push(`${inst.seg}${inst.section ? " (" + inst.section + ")" : ""}: `
         + `Pflichtangabe ${ersteEingabe.name || "DE" + ersteEingabe.de} (DE${ersteEingabe.de}) fehlt.`);
@@ -1097,6 +1101,509 @@
     if (!teile.some(Boolean)) return null;
     return `${inst.seg}+${teile.join("+")}'`;
   }
+  // Segmentbau je Segmentkennzeichen (früher ein switch in emittiereInstanz, Audit
+  // CQ-04). Jede Funktion erhält den Kontext k = { inst, pfad, ctx, g, out, errors,
+  // pflicht, seg } und legt das Segment in k.out ab oder meldet in k.errors/ctx.warn.
+  const SEGMENTBAU = {
+    UNB(k) {
+      const { inst, pfad, ctx } = k;
+      const el = $(`f_${pfad}_unb26`);
+      if (el) ctx.unb0026 = el.value;
+      else {
+        const d26 = inst.des.find(d => d.de === "0026");
+        if (d26 && (d26.codes || []).length === 1) ctx.unb0026 = d26.codes[0][0];
+      }
+      return;
+    },
+    BGM(k) {
+      const { g, out, errors, pflicht } = k;
+      const c = g("1001"), doc = g("1004") || "DOC-1", f1225 = g("1225");
+      if (!c) { if (pflicht) errors.push("BGM: Nachrichtenart (DE1001) wählen."); return; }
+      out.push(`BGM+${edi(c)}+${edi(doc)}${f1225 ? "+" + edi(f1225) : ""}'`); return;
+    },
+    DTM(k) {
+      const { inst, pfad, ctx, g, out, errors, pflicht } = k;
+      const q = g("2005");
+      const kIdx = inst.des.findIndex(d => d.de === "2380");
+      const w = kIdx >= 0 ? datumNach(inst, pfad, kIdx, errors, `DTM+${q}`) : null;
+      if (!w) {
+        if (q === "137") {
+          const now = new Date(); const pad = n => String(n).padStart(2, '0');
+          out.push(`DTM+137:${now.getUTCFullYear()}${pad(now.getUTCMonth() + 1)}${pad(now.getUTCDate())}${pad(now.getUTCHours())}${pad(now.getUTCMinutes())}?+00:303'`);
+        } else if (pflicht) errors.push(`DTM+${q} (${inst.section || ""}): Datum erforderlich.`);
+        return;
+      }
+      out.push(`DTM+${edi(q)}:${edi(w[0])}:${edi(w[1])}'`);
+      if (q === "163") ctx.hat163 = true;
+      if (q === "164") ctx.hat164 = true;
+      return;
+    },
+    IMD(k) {
+      const { inst, g, out, errors, pflicht } = k;
+      // IMD+7077+C272(7081)+C273(7009:1131:3055:7008). Bisher fehlten DE7077
+      // (Beschreibungsformat C/F/X) und der Freitext DE7008 — eine PRICAT-Position
+      // mit „IMD+F++:::Einbau kME / rLM" ließ sich nicht erzeugen.
+      const fmt = g("7077"), c72 = g("7081"), c73 = g("7009"), txt = g("7008");
+      if (!c72 && !c73 && !txt) { if (pflicht) errors.push(`IMD (${inst.section || ""}): Code wählen.`); return; }
+      const c273 = (c73 || "") + (txt ? ":::" + edi(txt) : "");
+      out.push(`IMD+${edi(fmt || "")}+${edi(c72 || "")}${c273 ? "+" + edi(c273) : ""}'`); return;
+    },
+    FTX(k) {
+      const { g, out, errors, pflicht } = k;
+      const q = g("4451"), txt = g("4440"), c1131 = g("1131");
+      if (!q) { if (pflicht) errors.push("FTX: Qualifier (DE4451) wählen."); return; }
+      if (!txt && !c1131 && !pflicht) return;
+      out.push(`FTX+${q}++${c1131 ? edi(c1131) : ""}+${edi(txt || "Text")}'`); return;
+    },
+    RFF(k) {
+      const { inst, ctx, g, out, errors, pflicht } = k;
+      const q = g("1153");
+      if (!q) return;
+      if (q === "Z13") { out.push(`RFF+Z13:${ctx.pruefi}'`); return; }
+      const hat1154 = inst.des.some(d => d.de === "1154");
+      const ref = hat1154 ? g("1154") : "";
+      // DE1156 (Zeitraum-ID) steht als dritte Komponente der C506: RFF+Z49::1'
+      // (Verwendungszeitraum der Daten, Bedingung [126]).
+      const hat1156 = inst.des.some(d => d.de === "1156");
+      const zeitraum = hat1156 ? g("1156") : "";
+      if (hat1156) {
+        if (!zeitraum && pflicht) {
+          // Testmodus: Muss-Referenz ohne Eingabe wie bisher als Platzhalter.
+          if (CFG.testmodus && hat1154) { out.push(`RFF+${q}:${ref ? edi(ref) : "REF-" + q}'`); return; }
+          errors.push(`RFF+${q} (${inst.section || ""}): Zeitraum-ID (DE1156) angeben.`);
+          return;
+        }
+        if (!zeitraum && !ref) return;
+        out.push(`RFF+${q}:${ref ? edi(ref) : ""}:${edi(zeitraum)}'`);
+        return;
+      }
+      if (!ref) {
+        if (!hat1154) { out.push(`RFF+${q}'`); return; }  // Qualifier-only-RFF laut AHB
+        // Testmodus: Muss-Referenzen erhalten wie bisher einen Platzhalter, damit
+        // die Testnachricht strukturell vollständig bleibt (REF-<Qualifier>).
+        if (pflicht && CFG.testmodus) { out.push(`RFF+${q}:REF-${q}'`); return; }
+        if (pflicht) errors.push(`RFF+${q}: Referenz (DE1154) angeben.`);
+        return;
+      }
+      out.push(`RFF+${q}:${edi(ref)}'`); return;
+    },
+    NAD(k) {
+      const { inst, ctx, g, out, errors, pflicht } = k;
+      const q = g("3035");
+      // Codevergabestelle (DE3055): Vorgabe aus MP-ID-Präfix, aber nur wenn der
+      // AHB der Prüf-ID diesen Code zulässt (z.B. MSCONS Gas: nur 9/332)
+      const nad3055 = vorgabe => {
+        const codes = ((inst.des.find(d => d.de === "3055") || {}).codes || [])
+          .map(c => c[0]).filter(c => /^[0-9]{1,3}$/.test(c));
+        if (!codes.length || codes.includes(vorgabe)) return vorgabe;
+        return codes[0];
+      };
+      // Wo der AHB der Prüf-ID im MS/MR-Segment zusätzlich Name/Anschrift als
+      // unbedingtes Muss führt (INVOIC/REMADV: DE3036 Beteiligter, DE3164 Ort,
+      // DE3251 PLZ …), entstehen Beispielangaben — wie beim Ansprechpartner
+      // (CTA) weiter unten. Ohne sie wäre die erzeugte Testnachricht laut AHB
+      // unvollständig und der eigene Validator meldete zu Recht ein fehlendes
+      // Pflicht-Datenelement. Aufbau wie in echten Marktnachrichten:
+      // NAD+MS+<MP-ID>::<3055>++<Name>:::::<3045>+<Straße>::<Nr>+<Ort>++<PLZ>+<Land>
+      const brauchtAdresse = ["3036", "3164"].some(de => {
+        const e = inst.des.find(d => d.de === de);
+        return e && /^[XxM]$/.test(String(e.expr || "").trim());
+      });
+      const adresse = () => {
+        if (!brauchtAdresse) return "";
+        const c3045 = ((inst.des.find(d => d.de === "3045") || {}).codes || []).map(c => c[0]);
+        const fmt = c3045.includes("Z02") ? "Z02" : (c3045[0] || "Z02");
+        return `++Testfirma:::::${fmt}+Teststraße::1+Teststadt++12345+DE`;
+      };
+      if (q === "MS") { out.push(`NAD+MS+${ctx.abs}::${nad3055(ctx.absQ.nad)}${adresse()}'`); return; }
+      if (q === "MR") { out.push(`NAD+MR+${ctx.emp}::${nad3055(ctx.empQ.nad)}${adresse()}'`); return; }
+      const id = g("3039");
+      const name = g("3036"), strasse = g("3042"), ort = g("3164"), plz = g("3251"), land = g("3207"), zusatz = g("3124");
+      if (!q) { if (pflicht) errors.push(`NAD (${inst.section || ""}): Qualifier wählen.`); return; }
+      if (!id && !name && !pflicht) return;
+      // Reine Anschriften (z. B. NAD+Z63 Marktlokationsanschrift, NAD+DP) führen
+      // weder MP-ID noch Namen — Straße, Ort oder PLZ genügen dort als Inhalt.
+      if (!id && !name && !strasse && !ort && !plz && CFG.testmodus) {
+        // Kuratierte Masken: Ohne MP-ID/Namen entstünde ein leeres Adresssegment
+        // (DE3039 bzw. C080 sind dort Muss) - Hinweis statt Skelett.
+        errors.push(`NAD+${q} (${inst.section || ""}): MP-ID bzw. Name angeben.`);
+        return;
+      }
+      let s = `NAD+${q}`;
+      if (id) s += `+${edi(id)}::${nad3055(codevergabe(id).nad)}`;
+      else if (zusatz || name || strasse || ort || plz || land) s += "+";
+      if (zusatz || name || strasse || ort || plz || land) {
+        // C080: DE3036 (bis zu fünfmal) und an 6. Stelle DE3045 (Struktur von
+        // Personennamen Z01/Z02) — wie bei MS/MR oben (Testfirma:::::Z02).
+        const struktur = name ? g("3045") : "";
+        const c080 = edi(name || "") + (struktur ? ":::::" + struktur : "");
+        s += `+${edi(zusatz || "")}+${c080}+${edi(strasse || "")}+${edi(ort || "")}++${edi(plz || "")}+${edi(land || "")}`;
+      }
+      // Leere Datenelemente am Segmentende entfallen (Syntaxregel: keine
+      // abschließenden Trennzeichen) — „NAD+Z09+++Name'" statt „…+Name+++++'".
+      // Ein maskiertes Pluszeichen (?+) am Ende bleibt erhalten.
+      s = s.replace(/(^|[^?])\++$/, "$1");
+      out.push(s + "'"); return;
+    },
+    LOC(k) {
+      const { inst, g, out, errors, pflicht } = k;
+      const q = g("3227"), id = g("3225");
+      if (!q) return;
+      if (!id) {
+        // Ohne Objekt-ID nur, wo das AHB keine verlangt: DE3225 fehlt in der Instanz
+        // oder ist nur ergänzt (Formular-Meta „ergaenzt“, z. B. MSCONS 13006 „LOC+172“).
+        const de3225 = ((inst && inst.des) || []).find(d => d.de === "3225");
+        const idPflicht = de3225 && !de3225.ergaenzt && /^[XxM]\b/.test(String(de3225.expr || "").trim());
+        if (idPflicht) { if (pflicht) errors.push(`LOC+${q}: Objekt-ID (DE3225) angeben.`); return; }
+        if (pflicht) { out.push(`LOC+${edi(q)}'`); }
+        return;
+      }
+      out.push(`LOC+${q}+${edi(id)}'`); return;
+    },
+    // Ansprechpartner (CTA/COM): In Testnachrichten ist er meist überflüssig, und der
+    // AHB führt die Gruppe überwiegend als „Kann". Ohne Eingabe bleibt sie deshalb
+    // weg. Nur wo der AHB sie als „Muss" führt (etwa SG7 der UTILMD-Vorgänge oder
+    // SG5/SG14 im Bestellvorgang), entstehen Beispielangaben — sonst wäre die
+    // Nachricht unvollständig; ein Hinweis weist darauf hin.
+    CTA(k) {
+      const { inst, ctx, out } = k;
+      if (!kontaktErzeugen(inst, ctx)) return;
+      out.push(`CTA+IC+:${edi(ctx.kontaktName || "Ansprechpartner")}'`); return;
+    },
+    COM(k) {
+      const { inst, ctx, out } = k;
+      if (!kontaktErzeugen(inst, ctx)) return;
+      out.push(`COM+${edi(ctx.mail || "mako@beispiel.de")}:EM'`); return;
+    },
+    LIN(k) {
+      const { inst, ctx, g, out } = k;
+      ctx.lin++;
+      const aktion = g("1229");
+      // Artikel-Identifikation (C212): Wo der AHB der Prüf-ID DE7143 als
+      // unbedingtes Muss führt (INVOIC/QUOTES: Artikelnummer, Code Z01),
+      // gehört sie in die Positionszeile — Wert aus dem Formularfeld (DE7140),
+      // sonst eine gültige BDEW-Artikelnummer als Beispielangabe (Codeliste
+      // Artikelnummern, siehe _engine/daten/codelisten.js).
+      const e7143 = inst.des.find(d => d.de === "7143");
+      const brauchtArtikel = e7143 && /^[XxM]$/.test(String(e7143.expr || "").trim())
+        && (e7143.codes || []).some(c => /^[XxM]$/.test(String(c[2] || "").trim()));
+      let artikel = "";
+      if (brauchtArtikel) {
+        const nr = g("7140") || "9990001000053";
+        const code = (((e7143.codes || [])[0] || [])[0]) || "Z01";
+        artikel = `${aktion ? "" : "+"}+${edi(nr)}:${code}`;
+      }
+      out.push(`LIN+${ctx.lin}${aktion ? "+" + aktion : ""}${artikel}'`); return;
+    },
+    PIA(k) {
+      const { g, out, errors, pflicht } = k;
+      const obis = g("7140"), liste = g("7143") || "SRW";
+      const q4347 = g("4347") || "5";
+      if (!obis) { if (pflicht) errors.push("PIA: OBIS/Produkt (DE7140) angeben."); return; }
+      out.push(`PIA+${edi(q4347)}+${edi(obis)}:${edi(liste)}'`); return;
+    },
+    QTY(k) {
+      const { g, out, errors, pflicht } = k;
+      const q = g("6063"), w = g("6060"), e = g("6411");
+      if (!w) { if (pflicht) errors.push("QTY: Menge (DE6060) angeben."); return; }
+      const zahl = String(w).replace(",", ".");
+      if (isNaN(Number(zahl))) { errors.push("QTY: Menge (DE6060) muss eine Zahl sein."); return; }
+      out.push(`QTY+${edi(q || "220")}:${zahl}${e ? ":" + edi(e) : ""}'`); return;
+    },
+    // STS: Aufbau laut MIG   STS + C601 + C555 + C556 [+ C556 [+ C556]]
+    //                              9015    4405    9013:1131:3055:9012
+    // Die Gruppe C556 wiederholt sich. UTILMD Strom führt sie im Segment
+    // „Transaktionsgrund / Ergänzung / Transaktionsgrund befristete Anmeldung"
+    // dreimal — alle drei mit DE 9013 (MIG-Beispiel: STS+7++E01+ZW4+E03').
+    // Die Formular-Meta trägt deshalb je Datenelement seine Stelle im Segment
+    // (`pos` = Datenelement, `sub` = Stelle innerhalb der Gruppe), gesetzt von
+    // werkzeuge/teile_sts_positionen.py aus dem MIG. Fehlt die Angabe (ältere
+    // Meta), gilt die Standardbelegung eines einfachen STS.
+    STS(k) {
+      const { inst, pfad, out, errors, pflicht } = k;
+      const STELLE = { "9015": [0, 0], "4405": [1, 0], "9013": [2, 0], "1131": [2, 1], "3055": [2, 2], "9012": [2, 3] };
+      const elemente = [];
+      const setze = (p, s, v) => {
+        while (elemente.length <= p) elemente.push([]);
+        const gruppe = elemente[p];
+        while (gruppe.length <= s) gruppe.push("");
+        gruppe[s] = v;
+      };
+      let hat9013 = false, hat4405 = false;
+      inst.des.forEach((deE, k) => {
+        const stelle = (typeof deE.pos === "number") ? [deE.pos, deE.sub || 0] : STELLE[deE.de];
+        if (!stelle) return;
+        let v = deWertIdx(inst, pfad, k);
+        if (Array.isArray(v)) v = v.filter(Boolean)[0] || "";     // Altbestand: Mehrfachauswahl
+        if (!v) return;
+        setze(stelle[0], stelle[1], edi(String(v)));
+        if (deE.de === "9013") hat9013 = true;
+        if (deE.de === "4405") hat4405 = true;
+      });
+      if (!elemente.length || !elemente[0] || !elemente[0][0]) return;   // ohne Statuskategorie kein Segment
+      if (!hat9013 && !hat4405) {
+        if (pflicht && inst.des.some(d => d.de === "9013")) errors.push(`STS+${elemente[0][0]} (${inst.section || ""}): Grund (DE9013) wählen.`);
+        else if (pflicht) errors.push(`STS+${elemente[0][0]} (${inst.section || ""}): Status (DE4405) wählen.`);
+        return;
+      }
+      const teileEl = elemente.map(gruppe => (gruppe || []).map(x => x || "").join(":").replace(/:+$/, ""));
+      while (teileEl.length && teileEl[teileEl.length - 1] === "") teileEl.pop();
+      out.push(`STS+${teileEl.join("+")}'`); return;
+    },
+    IDE(k) {
+      const { ctx, g, out } = k;
+      const q = g("7495") || "24";
+      let nr = g("7402");
+      // Ohne Eingabe wird die Nummer nach demselben Namensaufbau gebildet wie die
+      // Vorbelegung des Formulars (siehe vorgangsNummer) — sonst trüge eine Nachricht,
+      // deren IDE nicht im Positionsteil vorbelegt wurde, einen abweichenden Aufbau.
+      if (!nr) { ctx.vorgang = (ctx.vorgang || 0) + 1; nr = vorgangsNummer(ctx.dar || nachrichtRef(), ctx.vorgang); }
+      out.push(`IDE+${q}+${edi(nr)}'`); return;
+    },
+    SEQ(k) {
+      const { g, out, pflicht } = k;
+      const c = g("1229"), nr = g("1050");
+      if (!c && !pflicht) return;
+      out.push(`SEQ+${c || ""}${nr ? "+" + edi(nr) : ""}'`); return;
+    },
+    CCI(k) {
+      const { g, out } = k;
+      const q = g("7059"), c = g("7037"), frei = g("7036");
+      if (!q && !c) return;
+      const auspraegung = c ? edi(c) : (frei ? edi(frei) : "");
+      out.push(auspraegung ? `CCI+${edi(q || "")}++${auspraegung}'` : `CCI+${edi(q)}'`); return;
+    },
+    CAV(k) {
+      const { inst, g, out, errors } = k;
+      // C889: DE7111 (Code) : DE1131 : DE3055 : DE7110. Regelfall ist der Wert im
+      // DE7110 (CAV+ZH9:::<Wert>); die Zugeordnete-Marktpartner-CAV führen die
+      // MP-ID frei im DE1131 und die Art im DE7110 (CAV+Z91:<MP-ID>::Z39 —
+      // quellengeprüft am AHB S2.1, Entscheidungsliste Phase 2, Muster E4).
+      const c = g("7111"), id1131 = g("1131"), z = g("7110");
+      // „Vor- und Nachkommastellen des Zählwerks": C889 trägt hier ZWEI DE7110
+      // (Vorkomma-, Nachkommastellen; MIG S2.2 0520/00297, G1.2 0520/00115,
+      // Beispiel CAV+:::8:3). Eingabe im Feld als „8:3" (auch 8,3 / 8;3 / 8/3).
+      if (zweiWerteCav(inst)) {
+        if (!z) return;
+        const m = String(z).match(/^\s*(\d+)\s*[:;,\/]\s*(\d+)\s*$/);
+        if (!m) {
+          errors.push(`CAV (${inst.section}): Vor- und Nachkommastellen als zwei Zahlen angeben, z. B. „8:3“ (ist „${String(z)}“).`);
+          return;
+        }
+        out.push(`CAV+${edi(c || "")}:${edi(id1131 || "")}::${m[1]}:${m[2]}'`); return;
+      }
+      // Manche Merkmalswerte führt der AHB ohne DE7111, nur mit dem Wert im DE7110
+      // (Gas „Zählergröße", Strom „Vor- und Nachkommastellen des Zählwerks",
+      // „Empfänger der Vergütung zur Einspeisung") — diese CAV fielen bisher weg.
+      if (!c && !z && !id1131) return;
+      const komp = [c, id1131 || "", "", z || ""].map(x => edi(String(x)));
+      while (komp.length && !komp[komp.length - 1]) komp.pop();
+      out.push(`CAV+${komp.join(":")}'`); return;
+    },
+    MOA(k) {
+      const { g, out, errors, pflicht } = k;
+      const q = g("5025"), betrag = g("5004");
+      if (!betrag) { if (pflicht) errors.push("MOA: Betrag (DE5004) angeben."); return; }
+      // Betrag ist n..35 (MIG) — wie QTY/PRI als Zahl prüfen; sonst gelangten
+      // Trennzeichen aus Eingabe oder #antwort=-Link in die Nachricht (Audit 4, BSEC-01).
+      const zahl = String(betrag).trim().replace(",", ".");
+      if (!/^-?\d+(\.\d+)?$/.test(zahl)) { errors.push(`MOA: Betrag (DE5004) muss eine Zahl sein (ist „${betrag}“).`); return; }
+      out.push(`MOA+${edi(q || "9")}:${zahl}'`); return;
+    },
+    AGR(k) {
+      const { g, out, errors, pflicht } = k;
+      // C543 = 7431:7433 („AGR+9:Z04"). Bisher wurde nur EIN Code geschrieben und
+      // DE7433 ging verloren, obwohl das MIG ihn mit R führt (UTILMD 55042/44042).
+      // Die Vereinbarungsart DE7433 trägt die Aussage (Z04 „Vertrag zwischen AN und MSB“
+      // ODER Z06 „Vertragsbeendigung liegt vor“) und wird bewusst NICHT vorbelegt — eine
+      // Vorbelegung träfe eine fachliche Aussage, die niemand gewählt hat. DE7431 („9“
+      // Vertrag) steht immer fest und zählt nicht als Eingabe: Ohne DE7433 entfällt das
+      // (Kann-)Segment, statt als unvollständiges „AGR+9'“ in der Nachricht zu stehen.
+      const art = g("7431") || "9", code = g("7433");
+      if (!code) {
+        if (pflicht) errors.push("AGR: Vereinbarungsart (DE7433, z. B. Z04/Z06) wählen.");
+        return;
+      }
+      out.push(`AGR+${edi(art)}:${edi(code)}'`); return;
+    },
+    MEA(k) {
+      const { g, out, pflicht } = k;
+      const q = g("6311"), attr = g("6313"), einheit = g("6411"), w = g("6314");
+      if (!w && !pflicht) return;
+      // Freier Maßwert ohne Codeliste und ohne numerische Prüfung — wie RNG
+      // (oben) über edi() escapen, sonst bricht ein Release-Zeichen im
+      // Eingabefeld das Segment vorzeitig ab.
+      out.push(`MEA+${q || "AAE"}+${edi(attr || "")}+${edi(einheit || "")}:${edi(w || "")}'`); return;
+    },
+    AJT(k) {
+      const { g, out, errors, pflicht } = k;
+      // Ablehnungsgrund (ORDRSP): DE4465 Grund-Code, DE1082 Positionsbezug/EBD-Code
+      const grund = g("4465"), pos1082 = g("1082");
+      if (!grund && !pos1082) { if (pflicht) errors.push("AJT: Ablehnungsgrund wählen."); return; }
+      out.push(`AJT+${edi(grund || pos1082)}${grund && pos1082 ? "+" + edi(pos1082) : ""}'`); return;
+    },
+    CUX(k) {
+      const { g, out } = k;
+      // Währungsangabe: C504 = 6347:6345:6343
+      const q = g("6347") || "2", waehrung = g("6345") || "EUR", art = g("6343");
+      out.push(`CUX+${edi(q)}:${edi(waehrung)}${art ? ":" + edi(art) : ""}'`); return;
+    },
+    GIN(k) {
+      const { g, out, errors, pflicht } = k;
+      const q = g("7405"), nr = g("7402");
+      if (!nr) { if (pflicht) errors.push("GIN: Identifikationsnummer (DE7402) angeben."); return; }
+      out.push(`GIN+${q || "BN"}+${edi(nr)}'`); return;
+    },
+    PRI(k) {
+      const { g, out, errors, pflicht } = k;
+      // Preisangabe: C509 ist EINE Datenelementgruppe 5125:5118:5375:5387:5284:6411
+      // (MIG QUOTES 1.3c/INVOIC 2.8e; Marktnachrichten „PRI+CAL::::1:H87“,
+      // „PRI+CAL:12.5::::DAY“). Bis 14.12.2026 standen Basis und Einheit als eigene
+      // Elemente („PRI+CAL:12::art+1+H87“) — falsch.
+      const q = g("5125") || "CAL", betrag = g("5118"), art = g("5387"), basis = g("5284"), einheit = g("6411");
+      // Der Preis ist nicht überall Pflicht (QUOTES 15002: „M [21] ∧ [912]“, nur mit
+      // IMD++Z34) — ohne Preis genügt Basis bzw. Einheit; die Bedingung prüft der Validator.
+      if (!betrag && !basis && !einheit) { if (pflicht) errors.push("PRI: Preis (DE5118) angeben."); return; }
+      const zahl = betrag ? String(betrag).replace(",", ".") : "";
+      if (zahl && isNaN(Number(zahl))) { errors.push("PRI: Preis (DE5118) muss eine Zahl sein."); return; }
+      // 5284/6411 sind i.d.R. codelistengeführt (Auswahlfeld); ohne Codeliste
+      // rendert die Engine trotzdem ein freies Eingabefeld — deshalb wie jeder
+      // andere freie Wert über edi() escapen (siehe RNG unten, selbe Ursache).
+      const c509 = [edi(q), zahl, "", edi(art || ""), edi(basis || ""), edi(einheit || "")];
+      while (c509.length > 1 && c509[c509.length - 1] === "") c509.pop();
+      out.push(`PRI+${c509.join(":")}'`); return;
+    },
+    RNG(k) {
+      const { g, out, errors, pflicht } = k;
+      // Bereichsangabe: 6167 + C280 = 6411:6162:6152
+      const q = g("6167"), einheit = g("6411"), von = g("6162"), bis = g("6152");
+      if (!q) return;
+      if (!von && !bis) { if (pflicht) errors.push(`RNG+${q}: Bereichswerte angeben.`); return; }
+      // von/bis sind freie Werte OHNE Codeliste und ohne numerische Prüfung (im
+      // Unterschied zu QTY/MOA/PRI/PCD/TAX, die vor der Ausgabe mit isNaN()
+      // prüfen) — ein Release-Zeichen im Eingabefeld (z. B. ein Apostroph als
+      // Tausendertrenner) gelangte bisher unescaped in die Ausgabe und brach
+      // dort das Segment vorzeitig ab (belegt: RNG+Z03+H87:123'999' zerlegt
+      // sich in zwei Fragmente). Wie jeder andere freie Wert über edi() escapen.
+      out.push(`RNG+${q}+${einheit ? edi(einheit) : ""}:${von ? edi(von) : ""}${bis ? ":" + edi(bis) : ""}'`); return;
+    },
+    ALC(k) {
+      const { g, out, errors, pflicht } = k;
+      // Zu-/Abschlag (INVOIC SG39): 5463 + C552 (1230 unbenutzt, 5189) -> "ALC+A+:Z01"
+      const q = g("5463"), art = g("5189");
+      if (!q) { if (pflicht) errors.push("ALC: Zu-/Abschlag (DE5463) wählen."); return; }
+      out.push(`ALC+${edi(q)}${art ? "+:" + edi(art) : ""}'`); return;
+    },
+    CNI(k) {
+      const { ctx, g, out } = k;
+      // Sendungsinformation (IFTSTA): 1490 = Vorgangsnummer -> "CNI+1"
+      let nr = g("1490");
+      if (!nr) { ctx.cni = (ctx.cni || 0) + 1; nr = String(ctx.cni); }
+      out.push(`CNI+${edi(nr)}'`); return;
+    },
+    DLI(k) {
+      const { ctx, g, out } = k;
+      // Dokumentenzeile (REMADV): 1073 + 1082 -> "DLI+1+13"
+      const c = g("1073") || "1";
+      let nr = g("1082");
+      if (!nr) { ctx.dli = (ctx.dli || 0) + 1; nr = String(ctx.dli); }
+      out.push(`DLI+${c}+${edi(nr)}'`); return;
+    },
+    DOC(k) {
+      const { g, out, errors, pflicht } = k;
+      // Dokumentangaben (INSRPT/REMADV): C002=1001 + C503=1004 -> "DOC+21+Nr"
+      const c = g("1001"), nr = g("1004");
+      if (!c) { if (pflicht) errors.push("DOC: Dokumentenname (DE1001) wählen."); return; }
+      if (!nr) { if (pflicht) errors.push(`DOC+${c}: Dokumentennummer (DE1004) angeben.`); return; }
+      out.push(`DOC+${c}+${edi(nr)}'`); return;
+    },
+    EFI(k) {
+      const { g, out, errors, pflicht } = k;
+      // Datei-Identifikation (IFTSTA): C077 (1508 unbenutzt, 7008) -> "EFI+:Z01"
+      const c = g("7008");
+      if (!c) { if (pflicht) errors.push("EFI: Kennzeichnung (DE7008) wählen."); return; }
+      out.push(`EFI+:${edi(c)}'`); return;
+    },
+    EQD(k) {
+      const { ctx, g, out } = k;
+      // Equipment (IFTSTA): 8053 + C237=8260 (Vorgangsnummer) -> "EQD+Z01+1"
+      const q = g("8053") || "Z01";
+      let nr = g("8260");
+      if (!nr) nr = String(ctx.cni || 1);
+      out.push(`EQD+${q}+${edi(nr)}'`); return;
+    },
+    FII(k) {
+      const { inst, pfad, g, out, errors, pflicht } = k;
+      // Bankverbindung (PARTIN): 3035 + C078(3194:3192[:3192]) + C088(3433::::::3432)
+      // Beispiel MIG: FII+BK+DE..0:Kontoinhaber+BIC::::::Bankname
+      const q = g("3035") || "BK", iban = g("3194"), bic = g("3433"), bank = g("3432");
+      const i92 = inst.des.map((d, i) => d.de === "3192" ? i : -1).filter(i => i >= 0);
+      const inhaber = i92.length ? wert(pfad, i92[0]) : "";
+      const inhaber2 = i92.length > 1 ? wert(pfad, i92[1]) : "";
+      if (!iban) { if (pflicht) errors.push("FII: IBAN (DE3194) angeben."); return; }
+      let s = `FII+${edi(q)}+${edi(iban)}${inhaber ? ":" + edi(inhaber) : ""}${inhaber2 ? ":" + edi(inhaber2) : ""}`;
+      if (bic || bank) s += `+${edi(bic || "")}${bank ? "::::::" + edi(bank) : ""}`;
+      out.push(s + "'"); return;
+    },
+    GEI(k) {
+      const { inst, g, out, errors, pflicht } = k;
+      // Verarbeitungsinformation (INVOIC): 9649 + C012=7365 -> "GEI+Z01+Z01"
+      const q = g("9649") || "Z01", c = g("7365");
+      if (!c && pflicht && inst.des.some(d => d.de === "7365")) {
+        errors.push(`GEI+${q}: Verarbeitungsindikator (DE7365) wählen.`); return;
+      }
+      out.push(`GEI+${edi(q)}${c ? "+" + edi(c) : ""}'`); return;
+    },
+    GID(k) {
+      const { ctx, g, out } = k;
+      // Sendungsposition (IFTSTA): 1496 -> "GID+1"
+      let nr = g("1496");
+      if (!nr) { ctx.gid = (ctx.gid || 0) + 1; nr = String(ctx.gid); }
+      out.push(`GID+${edi(nr)}'`); return;
+    },
+    PCD(k) {
+      const { g, out, errors, pflicht } = k;
+      // Prozentangabe (INVOIC SG41): C501 = 5245:5482 -> "PCD+3:10"
+      const q = g("5245") || "3", w = g("5482");
+      if (!w) { if (pflicht) errors.push("PCD: Prozentsatz (DE5482) angeben."); return; }
+      const zahl = String(w).replace(",", ".");
+      if (isNaN(Number(zahl))) { errors.push("PCD: Prozentsatz (DE5482) muss eine Zahl sein."); return; }
+      out.push(`PCD+${q}:${zahl}'`); return;
+    },
+    PGI(k) {
+      const { g, out, errors, pflicht } = k;
+      // Produktgruppe (PRICAT): 5379 -> "PGI+9"
+      const c = g("5379");
+      if (!c) { if (pflicht) errors.push("PGI: Produktgruppen-Art (DE5379) wählen."); return; }
+      out.push(`PGI+${edi(c)}'`); return;
+    },
+    PYT(k) {
+      const { g, out } = k;
+      // Zahlungsbedingungen (INVOIC): 4279 -> "PYT+3"
+      out.push(`PYT+${edi(g("4279") || "3")}'`); return;
+    },
+    TAX(k) {
+      const { inst, g, out, errors, pflicht } = k;
+      // Steuerangaben (INVOIC): 5283 + C241=5153 + C533/5286 unbenutzt +
+      // C243 (5278 als 4. Komponente) + 5305 -> "TAX+7+VAT+++:::19+S"
+      const f = g("5283") || "7", art = g("5153") || "VAT", satz = g("5278"), kat = g("5305");
+      if (!kat && pflicht && inst.des.some(d => d.de === "5305")) {
+        errors.push("TAX: Steuerkategorie (DE5305) wählen."); return;
+      }
+      let satzTeil = "";
+      if (satz) {
+        const zahl = String(satz).replace(",", ".");
+        if (isNaN(Number(zahl))) { errors.push("TAX: Steuersatz (DE5278) muss eine Zahl sein."); return; }
+        satzTeil = `:::${zahl}`;
+      }
+      let s = `TAX+${edi(f)}+${edi(art)}+++${satzTeil}${kat ? "+" + edi(kat) : ""}`;
+      s = s.replace(/\++$/, "");  // leere Endelemente kürzen
+      out.push(s + "'"); return;
+    },
+  };
+  // Segmente ohne eigenen Bau in emittiereInstanz (UNH/UNS: Rahmen der Seite)
+  const OHNE_BAU = { UNH: 1, UNS: 1 };
+
   function emittiereInstanz(inst, pfad, ctx) {
     const { seg } = inst;
     const g = de => deWert(inst, pfad, de);
@@ -1142,468 +1649,10 @@
       if (s) out.push(s);
       return;
     }
-    switch (seg) {
-      case "UNH": return;
-      case "UNB": {
-        const el = $(`f_${pfad}_unb26`);
-        if (el) ctx.unb0026 = el.value;
-        else {
-          const d26 = inst.des.find(d => d.de === "0026");
-          if (d26 && (d26.codes || []).length === 1) ctx.unb0026 = d26.codes[0][0];
-        }
-        return;
-      }
-      case "UNS": return; // einmalig nach Positionsteil (UNS+S) bzw. Formatlogik der Seite
-      case "BGM": {
-        const c = g("1001"), doc = g("1004") || "DOC-1", f1225 = g("1225");
-        if (!c) { if (pflicht) errors.push("BGM: Nachrichtenart (DE1001) wählen."); return; }
-        out.push(`BGM+${edi(c)}+${edi(doc)}${f1225 ? "+" + edi(f1225) : ""}'`); return;
-      }
-      case "DTM": {
-        const q = g("2005");
-        const kIdx = inst.des.findIndex(d => d.de === "2380");
-        const w = kIdx >= 0 ? datumNach(inst, pfad, kIdx, errors, `DTM+${q}`) : null;
-        if (!w) {
-          if (q === "137") {
-            const now = new Date(); const pad = n => String(n).padStart(2, '0');
-            out.push(`DTM+137:${now.getUTCFullYear()}${pad(now.getUTCMonth() + 1)}${pad(now.getUTCDate())}${pad(now.getUTCHours())}${pad(now.getUTCMinutes())}?+00:303'`);
-          } else if (pflicht) errors.push(`DTM+${q} (${inst.section || ""}): Datum erforderlich.`);
-          return;
-        }
-        out.push(`DTM+${edi(q)}:${edi(w[0])}:${edi(w[1])}'`);
-        if (q === "163") ctx.hat163 = true;
-        if (q === "164") ctx.hat164 = true;
-        return;
-      }
-      case "IMD": {
-        // IMD+7077+C272(7081)+C273(7009:1131:3055:7008). Bisher fehlten DE7077
-        // (Beschreibungsformat C/F/X) und der Freitext DE7008 — eine PRICAT-Position
-        // mit „IMD+F++:::Einbau kME / rLM" ließ sich nicht erzeugen.
-        const fmt = g("7077"), c72 = g("7081"), c73 = g("7009"), txt = g("7008");
-        if (!c72 && !c73 && !txt) { if (pflicht) errors.push(`IMD (${inst.section || ""}): Code wählen.`); return; }
-        const c273 = (c73 || "") + (txt ? ":::" + edi(txt) : "");
-        out.push(`IMD+${edi(fmt || "")}+${edi(c72 || "")}${c273 ? "+" + edi(c273) : ""}'`); return;
-      }
-      case "FTX": {
-        const q = g("4451"), txt = g("4440"), c1131 = g("1131");
-        if (!q) { if (pflicht) errors.push("FTX: Qualifier (DE4451) wählen."); return; }
-        if (!txt && !c1131 && !pflicht) return;
-        out.push(`FTX+${q}++${c1131 ? edi(c1131) : ""}+${edi(txt || "Text")}'`); return;
-      }
-      case "RFF": {
-        const q = g("1153");
-        if (!q) return;
-        if (q === "Z13") { out.push(`RFF+Z13:${ctx.pruefi}'`); return; }
-        const hat1154 = inst.des.some(d => d.de === "1154");
-        const ref = hat1154 ? g("1154") : "";
-        // DE1156 (Zeitraum-ID) steht als dritte Komponente der C506: RFF+Z49::1'
-        // (Verwendungszeitraum der Daten, Bedingung [126]).
-        const hat1156 = inst.des.some(d => d.de === "1156");
-        const zeitraum = hat1156 ? g("1156") : "";
-        if (hat1156) {
-          if (!zeitraum && pflicht) {
-            // Testmodus: Muss-Referenz ohne Eingabe wie bisher als Platzhalter.
-            if (CFG.testmodus && hat1154) { out.push(`RFF+${q}:${ref ? edi(ref) : "REF-" + q}'`); return; }
-            errors.push(`RFF+${q} (${inst.section || ""}): Zeitraum-ID (DE1156) angeben.`);
-            return;
-          }
-          if (!zeitraum && !ref) return;
-          out.push(`RFF+${q}:${ref ? edi(ref) : ""}:${edi(zeitraum)}'`);
-          return;
-        }
-        if (!ref) {
-          if (!hat1154) { out.push(`RFF+${q}'`); return; }  // Qualifier-only-RFF laut AHB
-          // Testmodus: Muss-Referenzen erhalten wie bisher einen Platzhalter, damit
-          // die Testnachricht strukturell vollständig bleibt (REF-<Qualifier>).
-          if (pflicht && CFG.testmodus) { out.push(`RFF+${q}:REF-${q}'`); return; }
-          if (pflicht) errors.push(`RFF+${q}: Referenz (DE1154) angeben.`);
-          return;
-        }
-        out.push(`RFF+${q}:${edi(ref)}'`); return;
-      }
-      case "NAD": {
-        const q = g("3035");
-        // Codevergabestelle (DE3055): Vorgabe aus MP-ID-Präfix, aber nur wenn der
-        // AHB der Prüf-ID diesen Code zulässt (z.B. MSCONS Gas: nur 9/332)
-        const nad3055 = vorgabe => {
-          const codes = ((inst.des.find(d => d.de === "3055") || {}).codes || [])
-            .map(c => c[0]).filter(c => /^[0-9]{1,3}$/.test(c));
-          if (!codes.length || codes.includes(vorgabe)) return vorgabe;
-          return codes[0];
-        };
-        // Wo der AHB der Prüf-ID im MS/MR-Segment zusätzlich Name/Anschrift als
-        // unbedingtes Muss führt (INVOIC/REMADV: DE3036 Beteiligter, DE3164 Ort,
-        // DE3251 PLZ …), entstehen Beispielangaben — wie beim Ansprechpartner
-        // (CTA) weiter unten. Ohne sie wäre die erzeugte Testnachricht laut AHB
-        // unvollständig und der eigene Validator meldete zu Recht ein fehlendes
-        // Pflicht-Datenelement. Aufbau wie in echten Marktnachrichten:
-        // NAD+MS+<MP-ID>::<3055>++<Name>:::::<3045>+<Straße>::<Nr>+<Ort>++<PLZ>+<Land>
-        const brauchtAdresse = ["3036", "3164"].some(de => {
-          const e = inst.des.find(d => d.de === de);
-          return e && /^[XxM]$/.test(String(e.expr || "").trim());
-        });
-        const adresse = () => {
-          if (!brauchtAdresse) return "";
-          const c3045 = ((inst.des.find(d => d.de === "3045") || {}).codes || []).map(c => c[0]);
-          const fmt = c3045.includes("Z02") ? "Z02" : (c3045[0] || "Z02");
-          return `++Testfirma:::::${fmt}+Teststraße::1+Teststadt++12345+DE`;
-        };
-        if (q === "MS") { out.push(`NAD+MS+${ctx.abs}::${nad3055(ctx.absQ.nad)}${adresse()}'`); return; }
-        if (q === "MR") { out.push(`NAD+MR+${ctx.emp}::${nad3055(ctx.empQ.nad)}${adresse()}'`); return; }
-        const id = g("3039");
-        const name = g("3036"), strasse = g("3042"), ort = g("3164"), plz = g("3251"), land = g("3207"), zusatz = g("3124");
-        if (!q) { if (pflicht) errors.push(`NAD (${inst.section || ""}): Qualifier wählen.`); return; }
-        if (!id && !name && !pflicht) return;
-        // Reine Anschriften (z. B. NAD+Z63 Marktlokationsanschrift, NAD+DP) führen
-        // weder MP-ID noch Namen — Straße, Ort oder PLZ genügen dort als Inhalt.
-        if (!id && !name && !strasse && !ort && !plz && CFG.testmodus) {
-          // Kuratierte Masken: Ohne MP-ID/Namen entstünde ein leeres Adresssegment
-          // (DE3039 bzw. C080 sind dort Muss) - Hinweis statt Skelett.
-          errors.push(`NAD+${q} (${inst.section || ""}): MP-ID bzw. Name angeben.`);
-          return;
-        }
-        let s = `NAD+${q}`;
-        if (id) s += `+${edi(id)}::${nad3055(codevergabe(id).nad)}`;
-        else if (zusatz || name || strasse || ort || plz || land) s += "+";
-        if (zusatz || name || strasse || ort || plz || land) {
-          // C080: DE3036 (bis zu fünfmal) und an 6. Stelle DE3045 (Struktur von
-          // Personennamen Z01/Z02) — wie bei MS/MR oben (Testfirma:::::Z02).
-          const struktur = name ? g("3045") : "";
-          const c080 = edi(name || "") + (struktur ? ":::::" + struktur : "");
-          s += `+${edi(zusatz || "")}+${c080}+${edi(strasse || "")}+${edi(ort || "")}++${edi(plz || "")}+${edi(land || "")}`;
-        }
-        // Leere Datenelemente am Segmentende entfallen (Syntaxregel: keine
-        // abschließenden Trennzeichen) — „NAD+Z09+++Name'" statt „…+Name+++++'".
-        // Ein maskiertes Pluszeichen (?+) am Ende bleibt erhalten.
-        s = s.replace(/(^|[^?])\++$/, "$1");
-        out.push(s + "'"); return;
-      }
-      case "LOC": {
-        const q = g("3227"), id = g("3225");
-        if (!q) return;
-        if (!id) {
-          // Ohne Objekt-ID nur, wo das AHB keine verlangt: DE3225 fehlt in der Instanz
-          // oder ist nur ergänzt (Formular-Meta „ergaenzt“, z. B. MSCONS 13006 „LOC+172“).
-          const de3225 = ((inst && inst.des) || []).find(d => d.de === "3225");
-          const idPflicht = de3225 && !de3225.ergaenzt && /^[XxM]\b/.test(String(de3225.expr || "").trim());
-          if (idPflicht) { if (pflicht) errors.push(`LOC+${q}: Objekt-ID (DE3225) angeben.`); return; }
-          if (pflicht) { out.push(`LOC+${edi(q)}'`); }
-          return;
-        }
-        out.push(`LOC+${q}+${edi(id)}'`); return;
-      }
-      // Ansprechpartner (CTA/COM): In Testnachrichten ist er meist überflüssig, und der
-      // AHB führt die Gruppe überwiegend als „Kann". Ohne Eingabe bleibt sie deshalb
-      // weg. Nur wo der AHB sie als „Muss" führt (etwa SG7 der UTILMD-Vorgänge oder
-      // SG5/SG14 im Bestellvorgang), entstehen Beispielangaben — sonst wäre die
-      // Nachricht unvollständig; ein Hinweis weist darauf hin.
-      case "CTA": {
-        if (!kontaktErzeugen(inst, ctx)) return;
-        out.push(`CTA+IC+:${edi(ctx.kontaktName || "Ansprechpartner")}'`); return;
-      }
-      case "COM": {
-        if (!kontaktErzeugen(inst, ctx)) return;
-        out.push(`COM+${edi(ctx.mail || "mako@beispiel.de")}:EM'`); return;
-      }
-      case "LIN": {
-        ctx.lin++;
-        const aktion = g("1229");
-        // Artikel-Identifikation (C212): Wo der AHB der Prüf-ID DE7143 als
-        // unbedingtes Muss führt (INVOIC/QUOTES: Artikelnummer, Code Z01),
-        // gehört sie in die Positionszeile — Wert aus dem Formularfeld (DE7140),
-        // sonst eine gültige BDEW-Artikelnummer als Beispielangabe (Codeliste
-        // Artikelnummern, siehe _engine/daten/codelisten.js).
-        const e7143 = inst.des.find(d => d.de === "7143");
-        const brauchtArtikel = e7143 && /^[XxM]$/.test(String(e7143.expr || "").trim())
-          && (e7143.codes || []).some(c => /^[XxM]$/.test(String(c[2] || "").trim()));
-        let artikel = "";
-        if (brauchtArtikel) {
-          const nr = g("7140") || "9990001000053";
-          const code = (((e7143.codes || [])[0] || [])[0]) || "Z01";
-          artikel = `${aktion ? "" : "+"}+${edi(nr)}:${code}`;
-        }
-        out.push(`LIN+${ctx.lin}${aktion ? "+" + aktion : ""}${artikel}'`); return;
-      }
-      case "PIA": {
-        const obis = g("7140"), liste = g("7143") || "SRW";
-        const q4347 = g("4347") || "5";
-        if (!obis) { if (pflicht) errors.push("PIA: OBIS/Produkt (DE7140) angeben."); return; }
-        out.push(`PIA+${edi(q4347)}+${edi(obis)}:${edi(liste)}'`); return;
-      }
-      case "QTY": {
-        const q = g("6063"), w = g("6060"), e = g("6411");
-        if (!w) { if (pflicht) errors.push("QTY: Menge (DE6060) angeben."); return; }
-        const zahl = String(w).replace(",", ".");
-        if (isNaN(Number(zahl))) { errors.push("QTY: Menge (DE6060) muss eine Zahl sein."); return; }
-        out.push(`QTY+${edi(q || "220")}:${zahl}${e ? ":" + edi(e) : ""}'`); return;
-      }
-      // STS: Aufbau laut MIG   STS + C601 + C555 + C556 [+ C556 [+ C556]]
-      //                              9015    4405    9013:1131:3055:9012
-      // Die Gruppe C556 wiederholt sich. UTILMD Strom führt sie im Segment
-      // „Transaktionsgrund / Ergänzung / Transaktionsgrund befristete Anmeldung"
-      // dreimal — alle drei mit DE 9013 (MIG-Beispiel: STS+7++E01+ZW4+E03').
-      // Die Formular-Meta trägt deshalb je Datenelement seine Stelle im Segment
-      // (`pos` = Datenelement, `sub` = Stelle innerhalb der Gruppe), gesetzt von
-      // werkzeuge/teile_sts_positionen.py aus dem MIG. Fehlt die Angabe (ältere
-      // Meta), gilt die Standardbelegung eines einfachen STS.
-      case "STS": {
-        const STELLE = { "9015": [0, 0], "4405": [1, 0], "9013": [2, 0], "1131": [2, 1], "3055": [2, 2], "9012": [2, 3] };
-        const elemente = [];
-        const setze = (p, s, v) => {
-          while (elemente.length <= p) elemente.push([]);
-          const gruppe = elemente[p];
-          while (gruppe.length <= s) gruppe.push("");
-          gruppe[s] = v;
-        };
-        let hat9013 = false, hat4405 = false;
-        inst.des.forEach((deE, k) => {
-          const stelle = (typeof deE.pos === "number") ? [deE.pos, deE.sub || 0] : STELLE[deE.de];
-          if (!stelle) return;
-          let v = deWertIdx(inst, pfad, k);
-          if (Array.isArray(v)) v = v.filter(Boolean)[0] || "";     // Altbestand: Mehrfachauswahl
-          if (!v) return;
-          setze(stelle[0], stelle[1], edi(String(v)));
-          if (deE.de === "9013") hat9013 = true;
-          if (deE.de === "4405") hat4405 = true;
-        });
-        if (!elemente.length || !elemente[0] || !elemente[0][0]) return;   // ohne Statuskategorie kein Segment
-        if (!hat9013 && !hat4405) {
-          if (pflicht && inst.des.some(d => d.de === "9013")) errors.push(`STS+${elemente[0][0]} (${inst.section || ""}): Grund (DE9013) wählen.`);
-          else if (pflicht) errors.push(`STS+${elemente[0][0]} (${inst.section || ""}): Status (DE4405) wählen.`);
-          return;
-        }
-        const teileEl = elemente.map(gruppe => (gruppe || []).map(x => x || "").join(":").replace(/:+$/, ""));
-        while (teileEl.length && teileEl[teileEl.length - 1] === "") teileEl.pop();
-        out.push(`STS+${teileEl.join("+")}'`); return;
-      }
-      case "IDE": {
-        const q = g("7495") || "24";
-        let nr = g("7402");
-        // Ohne Eingabe wird die Nummer nach demselben Namensaufbau gebildet wie die
-        // Vorbelegung des Formulars (siehe vorgangsNummer) — sonst trüge eine Nachricht,
-        // deren IDE nicht im Positionsteil vorbelegt wurde, einen abweichenden Aufbau.
-        if (!nr) { ctx.vorgang = (ctx.vorgang || 0) + 1; nr = vorgangsNummer(ctx.dar || nachrichtRef(), ctx.vorgang); }
-        out.push(`IDE+${q}+${edi(nr)}'`); return;
-      }
-      case "SEQ": {
-        const c = g("1229"), nr = g("1050");
-        if (!c && !pflicht) return;
-        out.push(`SEQ+${c || ""}${nr ? "+" + edi(nr) : ""}'`); return;
-      }
-      case "CCI": {
-        const q = g("7059"), c = g("7037"), frei = g("7036");
-        if (!q && !c) return;
-        const auspraegung = c ? edi(c) : (frei ? edi(frei) : "");
-        out.push(auspraegung ? `CCI+${edi(q || "")}++${auspraegung}'` : `CCI+${edi(q)}'`); return;
-      }
-      case "CAV": {
-        // C889: DE7111 (Code) : DE1131 : DE3055 : DE7110. Regelfall ist der Wert im
-        // DE7110 (CAV+ZH9:::<Wert>); die Zugeordnete-Marktpartner-CAV führen die
-        // MP-ID frei im DE1131 und die Art im DE7110 (CAV+Z91:<MP-ID>::Z39 —
-        // quellengeprüft am AHB S2.1, Entscheidungsliste Phase 2, Muster E4).
-        const c = g("7111"), id1131 = g("1131"), z = g("7110");
-        // „Vor- und Nachkommastellen des Zählwerks": C889 trägt hier ZWEI DE7110
-        // (Vorkomma-, Nachkommastellen; MIG S2.2 0520/00297, G1.2 0520/00115,
-        // Beispiel CAV+:::8:3). Eingabe im Feld als „8:3" (auch 8,3 / 8;3 / 8/3).
-        if (zweiWerteCav(inst)) {
-          if (!z) return;
-          const m = String(z).match(/^\s*(\d+)\s*[:;,\/]\s*(\d+)\s*$/);
-          if (!m) {
-            errors.push(`CAV (${inst.section}): Vor- und Nachkommastellen als zwei Zahlen angeben, z. B. „8:3“ (ist „${String(z)}“).`);
-            return;
-          }
-          out.push(`CAV+${edi(c || "")}:${edi(id1131 || "")}::${m[1]}:${m[2]}'`); return;
-        }
-        // Manche Merkmalswerte führt der AHB ohne DE7111, nur mit dem Wert im DE7110
-        // (Gas „Zählergröße", Strom „Vor- und Nachkommastellen des Zählwerks",
-        // „Empfänger der Vergütung zur Einspeisung") — diese CAV fielen bisher weg.
-        if (!c && !z && !id1131) return;
-        const komp = [c, id1131 || "", "", z || ""].map(x => edi(String(x)));
-        while (komp.length && !komp[komp.length - 1]) komp.pop();
-        out.push(`CAV+${komp.join(":")}'`); return;
-      }
-      case "MOA": {
-        const q = g("5025"), betrag = g("5004");
-        if (!betrag) { if (pflicht) errors.push("MOA: Betrag (DE5004) angeben."); return; }
-        // Betrag ist n..35 (MIG) — wie QTY/PRI als Zahl prüfen; sonst gelangten
-        // Trennzeichen aus Eingabe oder #antwort=-Link in die Nachricht (Audit 4, BSEC-01).
-        const zahl = String(betrag).trim().replace(",", ".");
-        if (!/^-?\d+(\.\d+)?$/.test(zahl)) { errors.push(`MOA: Betrag (DE5004) muss eine Zahl sein (ist „${betrag}“).`); return; }
-        out.push(`MOA+${edi(q || "9")}:${zahl}'`); return;
-      }
-      case "AGR": {
-        // C543 = 7431:7433 („AGR+9:Z04"). Bisher wurde nur EIN Code geschrieben und
-        // DE7433 ging verloren, obwohl das MIG ihn mit R führt (UTILMD 55042/44042).
-        // Die Vereinbarungsart DE7433 trägt die Aussage (Z04 „Vertrag zwischen AN und MSB“
-        // ODER Z06 „Vertragsbeendigung liegt vor“) und wird bewusst NICHT vorbelegt — eine
-        // Vorbelegung träfe eine fachliche Aussage, die niemand gewählt hat. DE7431 („9“
-        // Vertrag) steht immer fest und zählt nicht als Eingabe: Ohne DE7433 entfällt das
-        // (Kann-)Segment, statt als unvollständiges „AGR+9'“ in der Nachricht zu stehen.
-        const art = g("7431") || "9", code = g("7433");
-        if (!code) {
-          if (pflicht) errors.push("AGR: Vereinbarungsart (DE7433, z. B. Z04/Z06) wählen.");
-          return;
-        }
-        out.push(`AGR+${edi(art)}:${edi(code)}'`); return;
-      }
-      case "MEA": {
-        const q = g("6311"), attr = g("6313"), einheit = g("6411"), w = g("6314");
-        if (!w && !pflicht) return;
-        // Freier Maßwert ohne Codeliste und ohne numerische Prüfung — wie RNG
-        // (oben) über edi() escapen, sonst bricht ein Release-Zeichen im
-        // Eingabefeld das Segment vorzeitig ab.
-        out.push(`MEA+${q || "AAE"}+${edi(attr || "")}+${edi(einheit || "")}:${edi(w || "")}'`); return;
-      }
-      case "AJT": {
-        // Ablehnungsgrund (ORDRSP): DE4465 Grund-Code, DE1082 Positionsbezug/EBD-Code
-        const grund = g("4465"), pos1082 = g("1082");
-        if (!grund && !pos1082) { if (pflicht) errors.push("AJT: Ablehnungsgrund wählen."); return; }
-        out.push(`AJT+${edi(grund || pos1082)}${grund && pos1082 ? "+" + edi(pos1082) : ""}'`); return;
-      }
-      case "CUX": {
-        // Währungsangabe: C504 = 6347:6345:6343
-        const q = g("6347") || "2", waehrung = g("6345") || "EUR", art = g("6343");
-        out.push(`CUX+${edi(q)}:${edi(waehrung)}${art ? ":" + edi(art) : ""}'`); return;
-      }
-      case "GIN": {
-        const q = g("7405"), nr = g("7402");
-        if (!nr) { if (pflicht) errors.push("GIN: Identifikationsnummer (DE7402) angeben."); return; }
-        out.push(`GIN+${q || "BN"}+${edi(nr)}'`); return;
-      }
-      case "PRI": {
-        // Preisangabe: C509 ist EINE Datenelementgruppe 5125:5118:5375:5387:5284:6411
-        // (MIG QUOTES 1.3c/INVOIC 2.8e; Marktnachrichten „PRI+CAL::::1:H87“,
-        // „PRI+CAL:12.5::::DAY“). Bis 14.12.2026 standen Basis und Einheit als eigene
-        // Elemente („PRI+CAL:12::art+1+H87“) — falsch.
-        const q = g("5125") || "CAL", betrag = g("5118"), art = g("5387"), basis = g("5284"), einheit = g("6411");
-        // Der Preis ist nicht überall Pflicht (QUOTES 15002: „M [21] ∧ [912]“, nur mit
-        // IMD++Z34) — ohne Preis genügt Basis bzw. Einheit; die Bedingung prüft der Validator.
-        if (!betrag && !basis && !einheit) { if (pflicht) errors.push("PRI: Preis (DE5118) angeben."); return; }
-        const zahl = betrag ? String(betrag).replace(",", ".") : "";
-        if (zahl && isNaN(Number(zahl))) { errors.push("PRI: Preis (DE5118) muss eine Zahl sein."); return; }
-        // 5284/6411 sind i.d.R. codelistengeführt (Auswahlfeld); ohne Codeliste
-        // rendert die Engine trotzdem ein freies Eingabefeld — deshalb wie jeder
-        // andere freie Wert über edi() escapen (siehe RNG unten, selbe Ursache).
-        const c509 = [edi(q), zahl, "", edi(art || ""), edi(basis || ""), edi(einheit || "")];
-        while (c509.length > 1 && c509[c509.length - 1] === "") c509.pop();
-        out.push(`PRI+${c509.join(":")}'`); return;
-      }
-      case "RNG": {
-        // Bereichsangabe: 6167 + C280 = 6411:6162:6152
-        const q = g("6167"), einheit = g("6411"), von = g("6162"), bis = g("6152");
-        if (!q) return;
-        if (!von && !bis) { if (pflicht) errors.push(`RNG+${q}: Bereichswerte angeben.`); return; }
-        // von/bis sind freie Werte OHNE Codeliste und ohne numerische Prüfung (im
-        // Unterschied zu QTY/MOA/PRI/PCD/TAX, die vor der Ausgabe mit isNaN()
-        // prüfen) — ein Release-Zeichen im Eingabefeld (z. B. ein Apostroph als
-        // Tausendertrenner) gelangte bisher unescaped in die Ausgabe und brach
-        // dort das Segment vorzeitig ab (belegt: RNG+Z03+H87:123'999' zerlegt
-        // sich in zwei Fragmente). Wie jeder andere freie Wert über edi() escapen.
-        out.push(`RNG+${q}+${einheit ? edi(einheit) : ""}:${von ? edi(von) : ""}${bis ? ":" + edi(bis) : ""}'`); return;
-      }
-      case "ALC": {
-        // Zu-/Abschlag (INVOIC SG39): 5463 + C552 (1230 unbenutzt, 5189) -> "ALC+A+:Z01"
-        const q = g("5463"), art = g("5189");
-        if (!q) { if (pflicht) errors.push("ALC: Zu-/Abschlag (DE5463) wählen."); return; }
-        out.push(`ALC+${edi(q)}${art ? "+:" + edi(art) : ""}'`); return;
-      }
-      case "CNI": {
-        // Sendungsinformation (IFTSTA): 1490 = Vorgangsnummer -> "CNI+1"
-        let nr = g("1490");
-        if (!nr) { ctx.cni = (ctx.cni || 0) + 1; nr = String(ctx.cni); }
-        out.push(`CNI+${edi(nr)}'`); return;
-      }
-      case "DLI": {
-        // Dokumentenzeile (REMADV): 1073 + 1082 -> "DLI+1+13"
-        const c = g("1073") || "1";
-        let nr = g("1082");
-        if (!nr) { ctx.dli = (ctx.dli || 0) + 1; nr = String(ctx.dli); }
-        out.push(`DLI+${c}+${edi(nr)}'`); return;
-      }
-      case "DOC": {
-        // Dokumentangaben (INSRPT/REMADV): C002=1001 + C503=1004 -> "DOC+21+Nr"
-        const c = g("1001"), nr = g("1004");
-        if (!c) { if (pflicht) errors.push("DOC: Dokumentenname (DE1001) wählen."); return; }
-        if (!nr) { if (pflicht) errors.push(`DOC+${c}: Dokumentennummer (DE1004) angeben.`); return; }
-        out.push(`DOC+${c}+${edi(nr)}'`); return;
-      }
-      case "EFI": {
-        // Datei-Identifikation (IFTSTA): C077 (1508 unbenutzt, 7008) -> "EFI+:Z01"
-        const c = g("7008");
-        if (!c) { if (pflicht) errors.push("EFI: Kennzeichnung (DE7008) wählen."); return; }
-        out.push(`EFI+:${edi(c)}'`); return;
-      }
-      case "EQD": {
-        // Equipment (IFTSTA): 8053 + C237=8260 (Vorgangsnummer) -> "EQD+Z01+1"
-        const q = g("8053") || "Z01";
-        let nr = g("8260");
-        if (!nr) nr = String(ctx.cni || 1);
-        out.push(`EQD+${q}+${edi(nr)}'`); return;
-      }
-      case "FII": {
-        // Bankverbindung (PARTIN): 3035 + C078(3194:3192[:3192]) + C088(3433::::::3432)
-        // Beispiel MIG: FII+BK+DE..0:Kontoinhaber+BIC::::::Bankname
-        const q = g("3035") || "BK", iban = g("3194"), bic = g("3433"), bank = g("3432");
-        const i92 = inst.des.map((d, i) => d.de === "3192" ? i : -1).filter(i => i >= 0);
-        const inhaber = i92.length ? wert(pfad, i92[0]) : "";
-        const inhaber2 = i92.length > 1 ? wert(pfad, i92[1]) : "";
-        if (!iban) { if (pflicht) errors.push("FII: IBAN (DE3194) angeben."); return; }
-        let s = `FII+${edi(q)}+${edi(iban)}${inhaber ? ":" + edi(inhaber) : ""}${inhaber2 ? ":" + edi(inhaber2) : ""}`;
-        if (bic || bank) s += `+${edi(bic || "")}${bank ? "::::::" + edi(bank) : ""}`;
-        out.push(s + "'"); return;
-      }
-      case "GEI": {
-        // Verarbeitungsinformation (INVOIC): 9649 + C012=7365 -> "GEI+Z01+Z01"
-        const q = g("9649") || "Z01", c = g("7365");
-        if (!c && pflicht && inst.des.some(d => d.de === "7365")) {
-          errors.push(`GEI+${q}: Verarbeitungsindikator (DE7365) wählen.`); return;
-        }
-        out.push(`GEI+${edi(q)}${c ? "+" + edi(c) : ""}'`); return;
-      }
-      case "GID": {
-        // Sendungsposition (IFTSTA): 1496 -> "GID+1"
-        let nr = g("1496");
-        if (!nr) { ctx.gid = (ctx.gid || 0) + 1; nr = String(ctx.gid); }
-        out.push(`GID+${edi(nr)}'`); return;
-      }
-      case "PCD": {
-        // Prozentangabe (INVOIC SG41): C501 = 5245:5482 -> "PCD+3:10"
-        const q = g("5245") || "3", w = g("5482");
-        if (!w) { if (pflicht) errors.push("PCD: Prozentsatz (DE5482) angeben."); return; }
-        const zahl = String(w).replace(",", ".");
-        if (isNaN(Number(zahl))) { errors.push("PCD: Prozentsatz (DE5482) muss eine Zahl sein."); return; }
-        out.push(`PCD+${q}:${zahl}'`); return;
-      }
-      case "PGI": {
-        // Produktgruppe (PRICAT): 5379 -> "PGI+9"
-        const c = g("5379");
-        if (!c) { if (pflicht) errors.push("PGI: Produktgruppen-Art (DE5379) wählen."); return; }
-        out.push(`PGI+${edi(c)}'`); return;
-      }
-      case "PYT": {
-        // Zahlungsbedingungen (INVOIC): 4279 -> "PYT+3"
-        out.push(`PYT+${edi(g("4279") || "3")}'`); return;
-      }
-      case "TAX": {
-        // Steuerangaben (INVOIC): 5283 + C241=5153 + C533/5286 unbenutzt +
-        // C243 (5278 als 4. Komponente) + 5305 -> "TAX+7+VAT+++:::19+S"
-        const f = g("5283") || "7", art = g("5153") || "VAT", satz = g("5278"), kat = g("5305");
-        if (!kat && pflicht && inst.des.some(d => d.de === "5305")) {
-          errors.push("TAX: Steuerkategorie (DE5305) wählen."); return;
-        }
-        let satzTeil = "";
-        if (satz) {
-          const zahl = String(satz).replace(",", ".");
-          if (isNaN(Number(zahl))) { errors.push("TAX: Steuersatz (DE5278) muss eine Zahl sein."); return; }
-          satzTeil = `:::${zahl}`;
-        }
-        let s = `TAX+${edi(f)}+${edi(art)}+++${satzTeil}${kat ? "+" + edi(kat) : ""}`;
-        s = s.replace(/\++$/, "");  // leere Endelemente kürzen
-        out.push(s + "'"); return;
-      }
-      default:
-        ctx.warn.push(`${seg} (${inst.section || ""}) wird von der Engine noch nicht emittiert.`);
-    }
+    if (OHNE_BAU[seg]) return;
+    const bau = Object.prototype.hasOwnProperty.call(SEGMENTBAU, seg) ? SEGMENTBAU[seg] : null;
+    if (bau) return bau({ inst, pfad, ctx, g, out, errors, pflicht, seg });
+    ctx.warn.push(`${seg} (${inst.section || ""}) wird von der Engine noch nicht emittiert.`);
   }
 
   function generate(pruefi, meta) {
