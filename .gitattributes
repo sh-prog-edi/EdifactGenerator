@@ -1,0 +1,19 @@
+# Einheitliche Zeilenenden (LF) im Repository und in jeder Arbeitskopie, auch unter
+# Windows mit core.autocrlf=true: Werkzeuge und Tests vergleichen erzeugte Dateien
+# zeichengenau mit dem Bestand (Golden-Nachrichten, Seitenvorlagen, Befundkennungen).
+* text=auto eol=lf
+# Batch, PowerShell und CSV (Excel) bleiben, wie sie sind
+*.bat -text
+*.cmd -text
+*.ps1 -text
+*.png binary
+*.jpg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.docx binary
+*.xlsx binary
+*.zip binary
+*.woff binary
+*.woff2 binary
+*.csv -text

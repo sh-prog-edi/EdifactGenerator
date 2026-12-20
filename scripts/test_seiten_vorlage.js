@@ -7,7 +7,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const py = spawnSync(process.platform === 'win32' ? 'python' : 'python3',
-  [path.join(__dirname, '..', 'werkzeuge', 'baue_seiten.py'), '--pruefen'], { encoding: 'utf8' });
+  [path.join(__dirname, '..', 'werkzeuge', 'baue_seiten.py'), '--pruefen'], { encoding: 'utf8', env: { ...process.env, PYTHONIOENCODING: 'utf-8' } });
 if (py.error) {
   console.log('Hinweis: Python nicht verfügbar — Vorlagenprüfung übersprungen');
   process.exit(0);

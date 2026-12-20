@@ -10,7 +10,7 @@ const path = require('path');
 const skript = path.join(__dirname, '..', 'werkzeuge', 'baue_contrl_regeln.py');
 const kandidaten = process.platform === 'win32' ? ['python', 'py', 'python3'] : ['python3', 'python'];
 for (const py of kandidaten) {
-  const r = spawnSync(py, ['-I', skript, '--pruefen'], { encoding: 'utf8' });
+  const r = spawnSync(py, ['-I', skript, '--pruefen'], { encoding: 'utf8', env: { ...process.env, PYTHONIOENCODING: 'utf-8' } });
   if (r.error && r.error.code === 'ENOENT') continue;
   if (r.status === null && r.error) continue;
   // Windows-Platzhalter „python“ aus dem Store meldet sich mit Exit 9009 ohne Ausgabe

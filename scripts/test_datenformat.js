@@ -68,7 +68,7 @@ for (const ordner of ['werkzeuge', 'scripts']) {
 
 // Selbsttest des Daten-Moduls (ohne BDEW-Dokumente)
 const py = spawnSync(process.platform === 'win32' ? 'python' : 'python3',
-  [path.join(wurzel, 'werkzeuge', 'jsdaten.py')], { encoding: 'utf8' });
+  [path.join(wurzel, 'werkzeuge', 'jsdaten.py')], { encoding: 'utf8', env: { ...process.env, PYTHONIOENCODING: 'utf-8' } });
 if (py.error) console.log('Hinweis: Python nicht verfügbar — Selbsttest jsdaten.py übersprungen');
 else ok(py.status === 0, 'werkzeuge/jsdaten.py Selbsttest: ' + (py.stdout + py.stderr).trim());
 

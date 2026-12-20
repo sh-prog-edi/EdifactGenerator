@@ -27,7 +27,7 @@ for (const [g, titel] of Object.entries(GRUPPEN)) {
 md += `## Sonstige\n\n| Kennung | Befundart |\n|---|---|\n| \`EG-R00\` | Nachricht nicht erkannt (nur im Prüfbericht) |\n| \`EG-X00\` | Befund ohne eigene Kennung (Katalog ergänzen) |\n`;
 const ziel = path.join(__dirname, '..', 'docs', 'BEFUNDKENNUNGEN.md');
 if (process.argv.includes('--pruefen')) {
-  const ist = fs.existsSync(ziel) ? fs.readFileSync(ziel, 'utf8') : '';
+  const ist = (fs.existsSync(ziel) ? fs.readFileSync(ziel, 'utf8') : '').replace(/\r\n/g, '\n');  // Windows-Arbeitskopie
   if (ist !== md) {
     console.error('docs/BEFUNDKENNUNGEN.md ist nicht aktuell — node scripts/baue_befundkennungen.js');
     process.exit(1);
