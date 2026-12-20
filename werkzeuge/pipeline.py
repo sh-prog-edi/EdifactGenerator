@@ -30,12 +30,13 @@ verarbeitete. Ohne das Paket ebdamame bleibt der EBD-Stand unverändert (Warnung
 from __future__ import annotations
 
 import argparse
-import json
 import os
-import re
 import subprocess
 import sys
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import regeln_io  # noqa: E402
+from spiegel import UTILMD_ZIELE  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
 ARBEITSORDNER = Path(os.environ.get("EDIGEN_ARBEITSORDNER", REPO.parent.parent))
@@ -81,8 +82,7 @@ SCHRITTE: list[tuple[str, list[str]]] = [
 ]
 
 UTILMD_ZIELE = [
-    "202604/Stammdaten/UTILMD/Strom", "202604/Stammdaten/UTILMD/Gas",
-    "202610/Stammdaten/UTILMD/Strom", "202610/Stammdaten/UTILMD/Gas",
+    *(rel for _, rel in UTILMD_ZIELE),
 ]
 
 
@@ -94,9 +94,7 @@ def zeitscheiben_bestand() -> dict[str, list[str]]:
         if not pfad.exists():
             bestand[rel] = []
             continue
-        text = pfad.read_text(encoding="utf-8")
-        m = re.search(r"const ahbRulesByPrufId = (\{.*\});\n", text, re.S)
-        daten = json.loads(m.group(1)) if m else {}
+        daten = regeln_io.lade(pfad)[1]
         bestand[rel] = sorted(
             pid for pid, regel in daten.items()
             if any(s.get("id") == "RFF_VZ_QUALITAET" for s in regel.get("segments", []))

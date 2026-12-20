@@ -19,6 +19,7 @@ Skripte liegen.
 | `aenderungsliste.js` | Format-Wache: Änderungsliste einer neuen Fassung. |
 | `referenz_validierung.js` | Validiert die Referenznachrichten (`npm run referenz`). |
 | `analyse_seiten_pflichtgruppen.js` | Hilfsmodul für `test_seiten_pflichtgruppen.js`. |
+| `formatstaende.js` | Formatstände und UTILMD-Ziele für die Node-Skripte (aus `werkzeuge/formatstaende.json`). |
 
 ## Datenerzeugung (Pipeline)
 

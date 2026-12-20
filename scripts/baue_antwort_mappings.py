@@ -19,6 +19,9 @@ from collections import OrderedDict
 from pathlib import Path
 
 import openpyxl
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "werkzeuge"))
+from spiegel import UEBERSICHT_VERSION  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 # Arbeitsordner: der Ordner oberhalb des Repositorys (siehe werkzeuge/LIESMICH.md),
@@ -38,10 +41,9 @@ def _juengste_uebersicht(version: str) -> Path:
 
 
 QUELLEN = [
-    ("202604", _juengste_uebersicht("3.3"),
-     "Anwendungsübersicht der Prüfidentifikatoren 3.3 (Formatstand 202604)"),
-    ("202610", _juengste_uebersicht("4.0"),
-     "Anwendungsübersicht der Prüfidentifikatoren 4.0 (Formatstand 202610)"),
+    (stand, _juengste_uebersicht(version),
+     f"Anwendungsübersicht der Prüfidentifikatoren {version} (Formatstand {stand})")
+    for stand, version in UEBERSICHT_VERSION.items()
 ]
 ZIEL = ROOT / "_engine/daten/antwort-mappings-generiert.js"
 

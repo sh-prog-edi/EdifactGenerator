@@ -1,15 +1,18 @@
 """Erzeugt _engine/daten/validator-registry.js: je Formatstand+Nachrichtentyp die
 UNH-Kennung, den Meta-Pfad (relativ zur Projektwurzel), den Meta-Variablennamen
 und die Prüf-ID-Liste. Grundlage für die automatische Erkennung im Validator."""
-import json
 import re
 from pathlib import Path
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "werkzeuge"))
+import jsdaten  # noqa: E402  (gemeinsames Lesen/Schreiben der Daten-Dateien)
+from spiegel import STAENDE  # noqa: E402
 
 PROJEKT = Path(__file__).resolve().parents[1]
 
 # (stand, format, sparte, seiten-dir, metaDatei, metaVar, migKey)
 SEITEN = []
-for stand in ("202604", "202610"):
+for stand in STAENDE:
     SEITEN += [
         (stand, "IFTSTA", "", f"{stand}/Berichte/IFTSTA", "_form-meta.js", "formMeta", "IFTSTA"),
         (stand, "INSRPT", "", f"{stand}/Berichte/INSRPT", "_form-meta.js", "formMeta", "INSRPT"),
@@ -33,7 +36,7 @@ for stand in ("202604", "202610"):
     ]
 
 eintraege = []
-for stand, fmt, sparte, seite, metadatei, metavar, migkey in SEITEN:
+for stand, fmt, sparte, seite, metadatei, metavar, _migkey in SEITEN:
     vollform = metadatei == "VOLLFORM"
     if vollform:
         metadatei, metavar = "_form-meta.js", "formMeta"
@@ -42,8 +45,7 @@ for stand, fmt, sparte, seite, metadatei, metavar, migkey in SEITEN:
     unh = re.search(r'unhKennung:\s*["\']([^"\']+)["\']', fmtjs).group(1)
     # Alle Nachrichtentypen lesen aus derselben Formular-Meta; UTILMD zeigt lediglich
     # auf das Vollformular statt auf die kuratierte Maske.
-    mjs = (basis / "pruef-ids" / metadatei).read_text(encoding="utf-8")
-    meta = json.loads(re.search(r"var \w+ = (\{.*?\});\n", mjs, re.S).group(1))
+    meta = jsdaten.lies(basis / "pruef-ids" / metadatei)[1]
     ziel = "vollformular.html" if vollform else "index.html"
     # Seiten liegen seit Phase 3 EINMAL (ohne Stand-Präfix); der Formatstand wird
     # als URL-Parameter übergeben. Die Datenpfade bleiben je Stand getrennt.
@@ -56,7 +58,7 @@ for stand, fmt, sparte, seite, metadatei, metavar, migkey in SEITEN:
 
 js = ("// validator-registry.js - Register aller Prüfgrundlagen für den universellen\n"
       "// Nachrichten-Validator. Maschinell erzeugt (scripts/baue_validator_registry.py).\n"
-      "var validatorRegistry = " + json.dumps(eintraege, ensure_ascii=False, separators=(",", ":")) +
-      ";\nif (typeof module !== 'undefined') module.exports = validatorRegistry;\n")
+      + jsdaten.block("validatorRegistry", eintraege) +
+      "\nif (typeof module !== 'undefined') module.exports = validatorRegistry;\n")
 (PROJEKT / "_engine/daten/validator-registry.js").write_text(js, encoding="utf-8")
 print("->", PROJEKT / "_engine/daten/validator-registry.js", f"({len(js)//1024} KB)")

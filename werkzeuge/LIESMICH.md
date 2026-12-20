@@ -227,6 +227,8 @@ python3 werkzeuge/mako_wache.py pruefen            # Exit 0 / 10 Korrektur / 20 
 | Datei | Aufgabe |
 |---|---|
 | `requirements.txt` | Python-Pakete der ganzen Pipeline. |
+| `formatstaende.json` | **Die** Liste der Formatstände (Stand, Spiegelordner, Gültigkeit, Version der Anwendungsübersicht) und der kuratierten UTILMD-Ziele; gelesen über `spiegel.py` bzw. `scripts/formatstaende.js`. |
+| `jsdaten.py` | Lesen und Schreiben der erzeugten Daten-Dateien (`var x = {…};`): ein Eintrag je Zeile, js-sicher, ohne Zeitstempel. |
 | `requirements-formatwache.txt` | Gehashte Teilmenge für die Format-Wache im CI (`pip install --require-hashes`). |
 | `mako_plattform.py` | Lokale Anbindung der BDEW-MaKo-Plattform: Abgleich des Quellen-Manifests mit den dort geführten Dokumenten (`--dokumente`). |
 | `github_status.ps1` | Stand der überwachten GitHub-Workflows (Aufruf über `github_status.bat`). |

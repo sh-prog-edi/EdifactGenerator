@@ -17,49 +17,19 @@
   "use strict";
 
   // ---- EDIFACT-Parser ------------------------------------------------------
-  // Standard-Servicezeichen (UNA:+.? ') gemäß Allgemeinen Festlegungen.
+  // Zerlegung über die gemeinsame Grundfunktion (_engine/grundlagen.js), damit Validator,
+  // Umbau, Speichern und Folgenachrichten an denselben Stellen trennen.
+  const Grund = global.EdiGrund || (typeof require === "function" ? require("./grundlagen.js") : null);
+
   function parse(text) {
     const fehler = [];
-    let comp = ":", elem = "+", dez = ".", rel = "?", segTrenn = "'";
-    let una = null;
-    let t = String(text || "").replace(/^﻿/, "").trim();
-    if (t.startsWith("UNA")) {
-      una = t.slice(0, 9);
-      comp = t[3]; elem = t[4]; dez = t[5]; rel = t[6]; segTrenn = t[8];
-      t = t.slice(9);
-    }
-    // Segmente trennen (Release-Zeichen beachten), Zeilenumbrüche zwischen
-    // Segmenten sind zulässig und werden entfernt.
-    const rohSegmente = [];
-    let cur = "";
-    for (let i = 0; i < t.length; i++) {
-      const c = t[i];
-      if (c === rel && i + 1 < t.length) { cur += c + t[i + 1]; i++; continue; }
-      if (c === segTrenn) { rohSegmente.push(cur); cur = ""; continue; }
-      if (c === "\n" || c === "\r") { if (cur.trim() === "") cur = ""; else cur += ""; continue; }
-      cur += c;
-    }
-    if (cur.trim() !== "") fehler.push(`Unvollständiges Segment am Ende (fehlendes "${segTrenn}"): "${cur.slice(0, 40)}"`);
-
-    const segmente = [];
-    for (const roh of rohSegmente) {
-      const s = roh.trim();
-      if (!s) continue;
-      // Elemente/Komponenten mit Release-Logik trennen
-      const elemente = [];
-      let e = [], c = "";
-      for (let i = 0; i < s.length; i++) {
-        const ch = s[i];
-        if (ch === rel && i + 1 < s.length) { c += s[i + 1]; i++; continue; }
-        if (ch === elem) { e.push(c); elemente.push(e); e = []; c = ""; continue; }
-        if (ch === comp) { e.push(c); c = ""; continue; }
-        c += ch;
-      }
-      e.push(c); elemente.push(e);
-      const tag = (elemente.shift() || [""])[0];
-      segmente.push({ raw: s + segTrenn, tag, elemente });
-    }
-    return { una, servicezeichen: { comp, elem, dez, rel, segTrenn }, segmente, fehler };
+    const z = Grund.zerlege(text);
+    const sz = z.sz;
+    if (z.rest)
+      fehler.push(`Unvollständiges Segment am Ende (fehlendes "${sz.ende}"): "${z.rest.slice(0, 40)}"`);
+    const segmente = z.segmente.map(s => ({ raw: s.roh + sz.ende, tag: s.tag, elemente: s.elemente }));
+    return { una: sz.una, servicezeichen: { comp: sz.komponente, elem: sz.element, dez: sz.dezimal,
+             rel: sz.frei, segTrenn: sz.ende }, segmente, fehler };
   }
 
   function wert(seg, el, co) {

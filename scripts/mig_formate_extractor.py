@@ -1,7 +1,6 @@
 """Extrahiert aus den BDEW-MIG-docx je (Segment, Datenelement) den BDEW-Status und
 das Feldformat (an..35, n..17, ...) sowie je Segment die maximale Wiederholung.
 Ergebnis: _engine/daten/mig-formate.js für den universellen Validator."""
-import json
 import re
 import sys
 from pathlib import Path
@@ -11,6 +10,8 @@ import docx
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "werkzeuge"))
 from spiegel import ARBEITSORDNER as BASIS, MIG_MUSTER, STAENDE, mig  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "werkzeuge"))
+import jsdaten  # noqa: E402  (gemeinsames Lesen/Schreiben der Daten-Dateien)
 
 # Format+Stand -> MIG-Quelldatei: jeweils die jüngste Fassung im Dokumentspiegel
 # (werkzeuge/spiegel.py). Fehlerkorrekturen, die die Formatwache ablegt, greifen so
@@ -162,7 +163,7 @@ if __name__ == "__main__":
     ziel.mkdir(parents=True, exist_ok=True)
     js = ("// mig-formate.js - BDEW-Feldformate/-Status je Segment+DE aus den MIGs.\n"
           "// Maschinell erzeugt mit scripts/mig_formate_extractor.py - nicht von Hand pflegen.\n"
-          "var migFormate = " + json.dumps(ergebnis, ensure_ascii=False, separators=(",", ":")) +
-          ";\nif (typeof module !== 'undefined') module.exports = migFormate;\n")
+          + jsdaten.block("migFormate", ergebnis, tiefe=2) +
+          "\nif (typeof module !== 'undefined') module.exports = migFormate;\n")
     (ziel / "mig-formate.js").write_text(js, encoding="utf-8")
     print("->", ziel / "mig-formate.js", f"({len(js)//1024} KB)")

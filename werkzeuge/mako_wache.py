@@ -770,10 +770,10 @@ def selbsttest() -> int:
         fehler += 1
     kaputt = Dokument.aus_api({"fileId": 10442, "isFree": True, "fileType": docx, "title": "UTILMD AHB 4.0",
                                "validFrom": "2024-10-23T00:00:00", "validTo": "2024-10-23T00:00:00"})
-    if kaputt.formatstaende({"FV2604", "FV2610"}) != []:
+    if kaputt.formatstaende({"FV2604", "FV2610"}) != []:  # Testdaten
         print("FEHLER: gültig-bis <= gültig-ab darf nicht als unbefristet gelten")
         fehler += 1
-    if neu[12370].formatstaende({"FV2604", "FV2610"}) != ["FV2610"]:
+    if neu[12370].formatstaende({"FV2604", "FV2610"}) != ["FV2610"]:  # Testdaten
         print("FEHLER Formatstand der Korrektur")
         fehler += 1
     # Lock-Prüfung (NSEC-08, ASEC-04)

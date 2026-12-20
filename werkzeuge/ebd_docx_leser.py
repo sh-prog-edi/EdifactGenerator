@@ -29,6 +29,9 @@ from pathlib import Path
 
 from ebdamame import EbdNoTableSection, get_all_ebd_keys, get_ebd_docx_tables
 from ebdamame.docxtableconverter import DocxTableConverter
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from spiegel import STAENDE  # noqa: E402
 
 SPIEGEL = Path("eem/edi_energy_de")
 GRENZE_JE_KAPITEL = 30       # Sekunden je Entscheidungsbaum
@@ -51,16 +54,7 @@ def zeitgrenze(sekunden: int):
         signal.alarm(0)
         signal.signal(signal.SIGALRM, alt)
 
-STAENDE = {"202604": "FV2604", "202610": "FV2610"}
 CLUSTER_RE = re.compile(r"^\s*Cluster:\s*(Zustimmung|Ablehnung|Hinweis)\b\s*[:\-]?\s*", re.I)
-
-
-def dokumentenstand(name: str) -> str:
-    """Dokumentstand aus dem Dateinamen (…_<gültig ab>_<gültig bis>_<Stand>_<Art>_<ID>)."""
-    teile = name.rsplit(".", 1)[0].split("_")
-    if len(teile) >= 3 and re.fullmatch(r"\d{8}", teile[-3]):
-        return teile[-3]
-    return "00000000"
 
 
 def waehle_docx(ordner: Path) -> Path | None:

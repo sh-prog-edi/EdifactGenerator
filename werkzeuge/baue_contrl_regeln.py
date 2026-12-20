@@ -31,10 +31,12 @@ import json
 import re
 import sys
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import jsdaten  # noqa: E402  (gemeinsames Lesen/Schreiben der Daten-Dateien)
+from spiegel import STAENDE  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
 QUELLE = REPO / "_engine" / "daten" / "contrl-ahb.js"
-STAENDE = ("202604", "202610")
 
 #: Anwendungsfall laut AHB (Spalte in contrlAhb) -> (Datei/Prüfidentifikator, Variablenname)
 ANWENDUNGSFAELLE = {
@@ -171,7 +173,7 @@ def meta_inhalt(meta: dict, quelle: str) -> str:
             "// CONTRL-Generatorseite nutzt die Regeldateien CONTRL_*.js).\n"
             "// MASCHINELL ERZEUGT durch werkzeuge/baue_contrl_regeln.py aus _engine/daten/contrl-ahb.js\n"
             f"// (werkzeuge/lies_contrl_ahb.py; Quelle: {quelle}) — Spalten je Anwendungsfall getrennt.\n"
-            "var formMeta = " + json.dumps(meta, ensure_ascii=False) + ";\n"
+            + jsdaten.block("formMeta", meta) + "\n"
             "if (typeof module !== 'undefined') module.exports = formMeta;\n")
 
 

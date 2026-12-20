@@ -1,12 +1,13 @@
 """Extrahiert die EDI@Energy-Codelisten (PDF) in maschinenlesbare JS-Codetabellen
 für den universellen Validator: _engine/daten/codelisten.js"""
-import json
 import os
 import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "werkzeuge"))
+import jsdaten  # noqa: E402  (gemeinsames Lesen/Schreiben der Daten-Dateien)
 
 REPO = Path(__file__).resolve().parents[1]
 # Arbeitsordner (Ordner oberhalb des Repositorys, siehe werkzeuge/LIESMICH.md),
@@ -181,8 +182,8 @@ ergebnis["slpRegeln"] = {
 
 js = ("// codelisten.js - EDI@Energy-Codelisten, maschinell extrahiert\n"
       "// (scripts/codelisten_extractor.py) - nicht von Hand pflegen.\n"
-      "const codelisten = " + json.dumps(ergebnis, ensure_ascii=False, separators=(",", ":")) +
-      ";\nif (typeof module !== 'undefined') module.exports = codelisten;\n")
+      + jsdaten.block("codelisten", ergebnis, schluesselwort="const") +
+      "\nif (typeof module !== 'undefined') module.exports = codelisten;\n")
 ZIEL.mkdir(parents=True, exist_ok=True)
 (ZIEL / "codelisten.js").write_text(js, encoding="utf-8")
 for k, v in ergebnis.items():

@@ -15,7 +15,7 @@ const ROOT=path.join(__dirname,'..');
 const SEITEN=process.env.SEITEN?process.env.SEITEN.split(','):['Berichte/IFTSTA','Berichte/INSRPT','Rechnungsstellung/COMDIS','Rechnungsstellung/INVOIC','Rechnungsstellung/PRICAT','Rechnungsstellung/REMADV','Stammdaten/PARTIN','Stammdaten/UTILTS','Bestellvorgang/ORDERS','Bestellvorgang/ORDRSP','Bestellvorgang/ORDCHG','Bestellvorgang/QUOTES','Bestellvorgang/REQOTE','Bewegungsdaten/MSCONS'];
 const ZUSATZ=['_engine/daten/codelisten.js','_engine/daten/af-regeln.js','_engine/daten/bedingung-eval.js','_engine/daten/ahb-ergaenzungen.js','_engine/ahb-validator.js','_engine/import-pruefung.js'];
 (async()=>{const b=await chromium.launch();const page=await b.newPage();const erg={};
-for(const stand of (process.env.STAND||'202610').split(',')) for(const s of SEITEN){
+for(const stand of (process.env.STAND||require('./formatstaende.js').JUENGSTER).split(',')) for(const s of SEITEN){
   await page.goto('file://'+path.join(ROOT,s.endsWith('.html')?s:s+'/index.html')+'?stand='+stand);
   for(const z of ZUSATZ) await page.addScriptTag({path:path.join(ROOT,z)});
   const pruefis=await page.evaluate(()=>Array.from(document.getElementById('pruefi').options).map(o=>o.value).filter(Boolean));

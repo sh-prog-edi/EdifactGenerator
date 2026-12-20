@@ -40,7 +40,7 @@ function ladeVar(datei) {
 }
 
 const ZIELE = [];
-for (const stand of ['202604', '202610']) {
+for (const stand of require('./formatstaende.js').STAENDE) {
     for (const rel of ['Stammdaten/UTILMD/Strom', 'Stammdaten/UTILMD/Gas', 'Stammdaten/UTILTS',
                        'Stammdaten/PARTIN', 'Berichte/IFTSTA', 'Berichte/INSRPT',
                        'Bewegungsdaten/MSCONS', 'Bestellvorgang/ORDERS', 'Bestellvorgang/ORDRSP',

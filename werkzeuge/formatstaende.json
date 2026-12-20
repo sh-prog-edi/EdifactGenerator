@@ -1,0 +1,8 @@
+{
+  "_hinweis": "EINE Stelle für die Formatstände. Python: werkzeuge/spiegel.py; Node-Skripte: require('../werkzeuge/formatstaende.json'); Browser: _engine/stand.js (test_formatstaende.js prüft den Gleichlauf). Neuer Formatstand = neuer Eintrag hier plus Datenordner.",
+  "staende": [
+    { "stand": "202604", "fv": "FV2604", "ab": "2026-04-01", "bis": "2026-09-30", "uebersicht": "3.3" },
+    { "stand": "202610", "fv": "FV2610", "ab": "2026-10-01", "bis": null, "uebersicht": "4.0" }
+  ],
+  "utilmdZiele": ["Stammdaten/UTILMD/Strom", "Stammdaten/UTILMD/Gas"]
+}

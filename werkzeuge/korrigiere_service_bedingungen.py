@@ -26,10 +26,9 @@ from pathlib import Path
 import docx
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from spiegel import ARBEITSORDNER, REPO, file_id  # noqa: E402
+from spiegel import ARBEITSORDNER, file_id, REPO, STAENDE# noqa: E402
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
-STAENDE = {"202604": "FV2604", "202610": "FV2610"}
 NACHRICHTEN = ("APERAK", "CONTRL")
 RE_KOPF = re.compile(r"^\[(\d+)\]\s+(\S.*)$")
 

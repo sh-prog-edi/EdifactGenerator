@@ -27,11 +27,12 @@ from pathlib import Path
 
 import bedingungen
 
-from spiegel import ARBEITSORDNER, REPO
+from spiegel import ahbdaten, REPO, STAENDE
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import jsdaten  # noqa: E402  (gemeinsames Lesen/Schreiben der Daten-Dateien)
 
 GENERATOR = REPO
-AHBDATEN = {"202604": ARBEITSORDNER / "ahbdaten" / "FV2604",
-            "202610": ARBEITSORDNER / "ahbdaten" / "FV2610"}
+AHBDATEN = {stand: ahbdaten(stand) for stand in STAENDE}
 SKRIPT = GENERATOR / "scripts" / "ahb_form_meta.py"
 
 
@@ -39,10 +40,11 @@ def lies_form_meta(datei: Path) -> tuple[str, dict]:
     """Variablenname und Inhalt einer vorhandenen `_form-meta.js`."""
     if not datei.exists():
         return "formMeta", {}
-    treffer = re.search(r"^var\s+(\w+)\s*=\s*(\{.*\});", datei.read_text(encoding="utf-8"), re.S | re.M)
-    if not treffer:
+    try:
+        name, daten, _ = jsdaten.lies(datei)
+    except SystemExit:
         return "formMeta", {}
-    return treffer.group(1), json.loads(treffer.group(2))
+    return name, daten
 
 
 def pruefids_des_ordners(ordner: Path) -> list[str]:
@@ -231,18 +233,12 @@ def baue(ordner: Path, formatstand: str) -> tuple[int, int]:
     ziel = ordner / "_form-meta.js"
     # Der bisherige Variablenname bleibt (MSCONS nutzt z. B. msconsFormMeta),
     # sonst finden die Seiten ihre Formular-Meta nicht mehr.
-    rumpf = json.dumps(meta, ensure_ascii=False, separators=(",", ":"))
-    # U+2028/U+2029 sind in JSON erlaubt, beenden in JavaScript aber die Zeile
-    # und führen zu "Invalid or unexpected token" beim Laden der Datei.
-    rumpf = rumpf.replace("\u2028", "\\u2028").replace("\u2029", "\\u2029").replace("</", "<\\/")
-    inhalt = (
-        "// _form-meta.js - Formular-Meta (zentrale AHB-Formular-Engine).\n"
-        "// Maschinell erzeugt mit scripts/ahb_form_meta.py - nicht von Hand pflegen.\n"
-        "// Datengrundlage: vollständige AHB-Extraktion beider Tabellenlayouts (werkzeuge/extrahiere_alle.py).\n"
-        f"var {name} = " + rumpf + ";\n"
-        f"if (typeof module !== 'undefined') module.exports = {name};\n"
-    )
-    ziel.write_text(inhalt, encoding="utf-8")
+    jsdaten.schreibe(
+        ziel, name, meta,
+        kopf="// _form-meta.js - Formular-Meta (zentrale AHB-Formular-Engine).\n"
+             "// Maschinell erzeugt mit scripts/ahb_form_meta.py - nicht von Hand pflegen.\n"
+             "// Datengrundlage: AHB-Zwischendaten (ahbdaten/<FV>/<Prüf-ID>.json).",
+        nachsatz=f"if (typeof module !== 'undefined') module.exports = {name};\n")
     instanzen = sum(len(m["instanzen"]) for m in meta.values())
     return len(pruefids), instanzen
 
@@ -250,7 +246,7 @@ def baue(ordner: Path, formatstand: str) -> tuple[int, int]:
 if __name__ == "__main__":
     gesamt_pid = gesamt_inst = 0
     neu_gemeldet: list[str] = []
-    for formatstand in ("202604", "202610"):
+    for formatstand in STAENDE:
         for ordner in sorted((GENERATOR / formatstand).rglob("pruef-ids")):
             n_pid, n_inst = baue(ordner, formatstand)
             for pruefi in neue_pruefids(ordner, formatstand):

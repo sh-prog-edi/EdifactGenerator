@@ -35,6 +35,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from spiegel import ARBEITSORDNER, REPO, SPIEGEL, STAENDE, file_id  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import jsdaten  # noqa: E402  (gemeinsames Lesen/Schreiben der Daten-Dateien)
 
 DATEN = REPO / "_engine" / "daten"
 ZIEL_CODES = DATEN / "ebd-antwortcodes.js"
@@ -45,14 +47,7 @@ GRENZE_JE_BLOCK = 900          # Sekunden
 
 
 def lade_js(datei: Path) -> dict:
-    if not datei.exists():
-        return {}
-    m = re.search(r"^var\s+\w+\s*=\s*(\{.*\});\s*$", datei.read_text(encoding="utf-8"), re.M | re.S)
-    return json.loads(m.group(1)) if m else {}
-
-
-def js_sicher(rumpf: str) -> str:
-    return rumpf.replace("\u2028", "\\u2028").replace("\u2029", "\\u2029").replace("</", "<\\/")
+    return jsdaten.lies_daten(datei)
 
 
 def referenzierte_ebd() -> set[str]:
@@ -65,10 +60,7 @@ def referenzierte_ebd() -> set[str]:
     for datei in REPO.rglob("_form-meta.js"):
         if "node_modules" in datei.parts:
             continue
-        m = re.search(r"^var\s+\w+\s*=\s*(\{.*\});\s*$", datei.read_text(encoding="utf-8"), re.M | re.S)
-        if not m:
-            continue
-        for eintrag in json.loads(m.group(1)).values():
+        for eintrag in jsdaten.lies_daten(datei).values():
             for inst in eintrag.get("instanzen", []):
                 if inst.get("seg") not in ("STS", "AJT"):
                     continue
@@ -210,15 +202,15 @@ def main() -> int:
         "// Je EBD: schritte {Nr: Frage}, verzweigungen {Nr: [[Antwort, Folgeschritt,\n"
         "// Code], ...]} und bedingungen {Code: [[Nr, Antwort], ...]} - letztere sind die\n"
         "// Antworten, die auf JEDEM Weg zu diesem Code gegeben werden.\n"
-        "var ebdPfade = " + js_sicher(json.dumps(pfade_alt, ensure_ascii=False, separators=(",", ":")))
-        + ";\nif (typeof module !== 'undefined') module.exports = ebdPfade;\n", encoding="utf-8")
+        + jsdaten.block("ebdPfade", pfade_alt, tiefe=2)
+        + "\nif (typeof module !== 'undefined') module.exports = ebdPfade;\n", encoding="utf-8")
     ZIEL_CODES.write_text(
         "// ebd-antwortcodes.js - Antwortcodes der Entscheidungsbaum-Diagramme (EBD).\n"
         "// Maschinell gelesen mit werkzeuge/ebd_kette.py aus dem BDEW-Dokument\n"
         "// „Entscheidungsbaum-Diagramme und Codelisten für die Antwortnachrichten\".\n"
         "// Je Code: Hinweistext und Cluster (Zustimmung/Ablehnung) laut EBD.\n"
-        "var ebdAntwortcodes = " + js_sicher(json.dumps(codes_alt, ensure_ascii=False, separators=(",", ":")))
-        + ";\nif (typeof module !== 'undefined') module.exports = ebdAntwortcodes;\n", encoding="utf-8")
+        + jsdaten.block("ebdAntwortcodes", codes_alt, tiefe=3)
+        + "\nif (typeof module !== 'undefined') module.exports = ebdAntwortcodes;\n", encoding="utf-8")
     print(f"-> {ZIEL_CODES.name}, {ZIEL_PFADE.name}")
     return 0
 

@@ -162,6 +162,7 @@
   </footer>
 </div>
 
+<script src="_engine/grundlagen.js"></script>
 <script src="_engine/theme.js"></script>
 <script src="_engine/version.js"></script>
 <script src="_engine/daten/validator-registry.js"></script>
@@ -201,10 +202,8 @@ function sichereSeite(s){
   return typeof s === 'string' && /^[A-Za-z0-9_][A-Za-z0-9_\/.\-]*\.html(\?stand=\d{6})?$/.test(s)
     && !/\/\//.test(s) && !/(^|\/)\.\.(\/|$)/.test(s) ? s : '#';
 }
-function esc(s){
-  return String(s == null ? '' : s)
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
+// HTML-Escaping: gemeinsame Grundfunktion (_engine/grundlagen.js)
+const esc = EdiGrund.esc;
 
 // Drag & Drop + Dateiauswahl
 const drop = $('drop');

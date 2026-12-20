@@ -26,33 +26,25 @@ Aufruf:  python3 werkzeuge/korrigiere_prozess_meta.py [--pruefen]
 from __future__ import annotations
 
 import argparse
-import json
 import re
 from pathlib import Path
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import jsdaten  # noqa: E402  (gemeinsames Lesen/Schreiben der Daten-Dateien)
+from spiegel import UTILMD_ZIELE  # noqa: E402
 
 GENERATOR = Path("edigen/EdifactGenerator")
 EBD_DATEI = GENERATOR / "_engine/daten/ebd-antwortcodes.js"
-ORDNER = [
-    ("202604", "202604/Stammdaten/UTILMD/Strom"),
-    ("202604", "202604/Stammdaten/UTILMD/Gas"),
-    ("202610", "202610/Stammdaten/UTILMD/Strom"),
-    ("202610", "202610/Stammdaten/UTILMD/Gas"),
-]
+ORDNER = UTILMD_ZIELE
 
 
 def lade_js_objekt(pfad: Path) -> dict:
-    text = pfad.read_text(encoding="utf-8")
-    m = re.search(r"^var\s+\w+\s*=\s*(\{.*\});\s*$", text, re.M | re.S)
-    return json.loads(m.group(1)) if m else {}
+    return jsdaten.lies_daten(pfad)
 
 
 def lade_prozessmeta(pfad: Path) -> dict:
     """`_prozess-meta.js` ist handgeschriebenes JavaScript — über node einlesen."""
-    import subprocess
-    ergebnis = subprocess.run(
-        ["node", "-e", f"const m=require({json.dumps(str(pfad.resolve()))}); process.stdout.write(JSON.stringify(m));"],
-        capture_output=True, text=True)
-    return json.loads(ergebnis.stdout) if ergebnis.returncode == 0 and ergebnis.stdout.strip() else {}
+    return jsdaten.lies_modul(pfad, fenster=False) or {}
 
 
 def folge_verweis(ebds: dict, key: str) -> tuple[str, dict | None]:

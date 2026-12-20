@@ -42,6 +42,9 @@ import argparse
 import json
 import re
 from pathlib import Path
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import jsdaten  # noqa: E402  (gemeinsames Lesen/Schreiben der Daten-Dateien)
 
 
 def lade(pfad: Path, variable: str | None = None) -> tuple[str, dict, str]:
@@ -66,12 +69,7 @@ def lade(pfad: Path, variable: str | None = None) -> tuple[str, dict, str]:
 
 
 def schreibe(pfad: Path, text: str, name: str, daten: dict) -> None:
-    rumpf = json.dumps(daten, ensure_ascii=False, separators=(",", ":"))
-    # Ersatz als Funktion, sonst deutete re.sub Maskierungen im JSON als
-    # Rueckverweise (dieselbe Falle wie in teile_sts_positionen.py).
-    neu = re.sub(rf"^var {re.escape(name)} = \{{.*\}};$",
-                 lambda _: f"var {name} = {rumpf};", text, count=1, flags=re.M)
-    pfad.write_text(neu, encoding="utf-8")
+    jsdaten.schreibe_zurueck(pfad, text, name, daten, tiefe=2)
 
 
 def passt(eintrag: dict, pruefid: str, sequenz: str, von: str, an: str) -> bool:

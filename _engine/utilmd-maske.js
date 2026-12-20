@@ -185,7 +185,7 @@
     }
 
     // ---- Formular-Aufbau ---------------------------------------------------
-    const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const esc = s => global.EdiGrund.esc(s);
 
     // AHB-Ausdruck eines Feldes aus der Meta (Gruppe · Segment · Datenelement) -
     // daran hängt die Bedingungs-Hilfe ihr Fragezeichen-Symbol (.expr-Span).

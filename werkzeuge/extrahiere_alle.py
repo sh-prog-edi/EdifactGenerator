@@ -27,6 +27,7 @@ import docx  # noqa: E402
 
 import nested_ahb_reader as NESTED  # noqa: E402
 import tabs_ahb_reader as TABS  # noqa: E402
+from spiegel import STAENDE  # noqa: E402
 
 W = TABS.W
 
@@ -65,16 +66,6 @@ def typ_und_version(name: str) -> tuple[str, str]:
     if not m:
         return name, ""
     return m.group(1), m.group(2)
-
-
-def dokumentenstand(name: str) -> str:
-    """Der Dokumentstand aus dem Dateinamen (…_<gültig ab>_<gültig bis>_<Stand>_<Art>_<ID>.docx)."""
-    teile = name.rsplit(".", 1)[0].split("_")
-    if len(teile) >= 3:
-        kandidat = teile[-3]
-        if re.fullmatch(r"\d{8}", kandidat):
-            return kandidat
-    return "00000000"
 
 
 def waehle_dateien(ordner: Path) -> list[Path]:
@@ -181,7 +172,7 @@ def extrahiere(ordner: Path, ziel: Path) -> dict:
 if __name__ == "__main__":
     basis = Path("eem/edi_energy_de")
     gesamt = {}
-    for fv in ("FV2604", "FV2610"):
+    for fv in STAENDE.values():
         print(f"### {fv}")
         gesamt[fv] = extrahiere(basis / fv, Path("ahbdaten") / fv)
         print(f"    -> {gesamt[fv]['pruefids']} Prüf-IDs\n")

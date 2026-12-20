@@ -36,45 +36,17 @@
   // hier zusätzlich ENTSCHÄRFT (Freistellungszeichen aufgelöst), damit die
   // Eingabefelder den reinen Wert zeigen. Beim Serialisieren wird neu freigestellt.
   function zerlege(text) {
-    var roh = String(text || "").replace(/\r?\n/g, "");
-    var una = /^UNA(.{6})/.exec(roh);
-    var komponente = ":", element = "+", frei = "?", ende = "'", dezimal = ".";
-    if (una) {
-      komponente = una[1][0]; element = una[1][1]; frei = una[1][3]; ende = una[1][5];
-      // Dezimalzeichen laut UNA (AF Kap. 2.18/5) — nur Punkt oder Komma sind zulässig
-      if (una[1][2] === ",") dezimal = ",";
-      roh = roh.slice(9);
-    }
-    // Trennen mit Release-Logik: Ein Freistellungszeichen stellt IMMER das
-    // Folgezeichen frei — auch ein weiteres Freistellungszeichen. Ein Blick
-    // allein auf das Vorzeichen (Lookbehind) hält deshalb das zweite Zeichen
-    // eines freigestellten Paares "??" für eine Freistellung und verschluckt
-    // den darauf folgenden Trenner. Gescannt wird darum zeichenweise, genau
-    // wie in AhbValidator.parse — sonst laufen die Segmentzählungen beider
-    // Leser auseinander (Ablehnungs-Abgleich: CONTRL UCS DE0096).
-    var trenne = function (s, trenner, aufloesen) {
-      var teile = [], akt = "";
-      for (var i = 0; i < s.length; i++) {
-        var z = s[i];
-        if (z === frei && i + 1 < s.length) { akt += (aufloesen ? "" : z) + s[i + 1]; i++; continue; }
-        if (z === trenner) { teile.push(akt); akt = ""; continue; }
-        akt += z;
-      }
-      teile.push(akt);
-      return teile;
-    };
-    var segmente = trenne(roh, ende, false).map(function (s) {
-      s = s.trim();
-      if (!s) return null;
-      var el = trenne(s, element, false).map(function (e) {
-        return trenne(e, komponente, true);
-      });
-      return { tag: (el.shift() || [""])[0], elemente: el };
-    }).filter(Boolean);
+    // Gemeinsame Zerlegung (_engine/grundlagen.js): Freigabezeichen stellen IMMER das
+    // Folgezeichen frei, auch ein weiteres — dieselben Trennstellen wie im Validator,
+    // sonst laufen die Segmentzählungen auseinander (Ablehnungs-Abgleich, UCS DE0096).
+    var Grund = global.EdiGrund || (typeof require === "function" ? require("./grundlagen.js") : null);
+    var z = Grund.zerlege(text);
+    var segmente = z.segmente.map(function (s) { return { tag: s.tag, elemente: s.elemente }; });
     // Das Dezimalzeichen der Quelle bleibt erhalten: serialisiere(…, segmente.dezimal)
-    // schreibt es wieder ins UNA — sonst würden Werte wie „1100,574“ nach dem Zerlegen
-    // gegen den Punkt geprüft (Abgleich Marktnachrichten, 14.12.2026).
-    segmente.dezimal = dezimal;
+    // schreibt es wieder ins UNA — sonst würden Werte wie „1100,574" nach dem Zerlegen
+    // gegen den Punkt geprüft (Abgleich Marktnachrichten, 14.12.2026). Zulässig sind nur
+    // Punkt und Komma (AF Kap. 2.18/5).
+    segmente.dezimal = z.sz.dezimal === "," ? "," : ".";
     return segmente;
   }
 

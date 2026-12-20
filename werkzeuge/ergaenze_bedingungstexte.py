@@ -23,11 +23,14 @@ import json
 import os
 from datetime import date
 import re
-import subprocess
 from pathlib import Path
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import jsdaten  # noqa: E402  (gemeinsames Lesen/Schreiben der Daten-Dateien)
+from spiegel import STAENDE  # noqa: E402
 
 GENERATOR = Path("edigen/EdifactGenerator")
-AHBDATEN = {"202604": Path("ahbdaten/FV2604"), "202610": Path("ahbdaten/FV2610")}
+AHBDATEN = {stand: Path("ahbdaten") / fv for stand, fv in STAENDE.items()}
 
 RE_NUMMER = re.compile(r"\[([0-9]{1,4}|UB[0-9]+|[0-9]+P[0-9.]+)\]")
 RE_BEDINGUNG = re.compile(r"\[(\d+[A-Za-z]?)\]\s*(.*?)(?=\s*\[\d+[A-Za-z]?\]|\Z)", re.S)
@@ -124,19 +127,9 @@ def texte_aus_ahbdaten(pruefids: list[str], formatstand: str) -> dict[str, str]:
 def vorhandene_nummern(bed_datei: Path) -> set[str]:
     if not bed_datei.exists():
         return set()
-    ergebnis = subprocess.run(
-        ["node", "-e", f"""
-            global.window = {{}};
-            const m = require({json.dumps(str(bed_datei.resolve()))});
-            const b = (global.window && global.window.EdiBedingungen) || m || {{}};
-            process.stdout.write(JSON.stringify(Object.keys(b)));"""],
-        capture_output=True, text=True,
-    )
-    if ergebnis.returncode != 0 or not ergebnis.stdout.strip():
-        return set()
     try:
-        return set(json.loads(ergebnis.stdout))
-    except json.JSONDecodeError:
+        return set(jsdaten.lies_modul(bed_datei, "Object.keys(w.EdiBedingungen || m || {})") or [])
+    except SystemExit:
         return set()
 
 
@@ -147,22 +140,12 @@ def vorhandene_texte(js_text: str) -> dict[str, str]:
         tmp.write(js_text)
         pfad = tmp.name
     try:
-        ergebnis = subprocess.run(
-            ["node", "-e", f"""
-                global.window = {{}};
-                require({json.dumps(pfad)});
-                const b = global.window.EdiBedingungen || {{}};
-                const o = {{}};
-                for (const k of Object.keys(b)) if (b[k] && typeof b[k].text === 'string') o[k] = b[k].text;
-                process.stdout.write(JSON.stringify(o));"""],
-            capture_output=True, text=True,
-        )
+        return jsdaten.lies_modul(Path(pfad), "Object.fromEntries(Object.entries(w.EdiBedingungen || {})"
+                                  ".filter(([, b]) => b && typeof b.text === 'string').map(([k, b]) => [k, b.text]))") or {}
+    except SystemExit:
+        return {}
     finally:
         os.unlink(pfad)
-    try:
-        return json.loads(ergebnis.stdout or "{}")
-    except json.JSONDecodeError:
-        return {}
 
 
 def wesentlich_anders(alt: str, neu: str) -> bool:
@@ -218,11 +201,8 @@ AKT_ENDE = "// --- Ende Aktualisierung ---"
 
 
 def referenzierte_nummern(meta_datei: Path) -> set[str]:
-    treffer = re.search(r"var \w+ = (\{.*\});", meta_datei.read_text(encoding="utf-8"), re.S)
-    if not treffer:
-        return set()
     referenzen: set[str] = set()
-    for eintrag in json.loads(treffer.group(1)).values():
+    for eintrag in jsdaten.lies_daten(meta_datei).values():
         for inst in eintrag["instanzen"]:
             for feld in (inst.get("expr"), inst.get("sgExpr")):
                 referenzen |= set(RE_NUMMER.findall(feld or ""))
@@ -268,8 +248,7 @@ def bearbeite_ordner(ordner: Path, formatstand: str) -> dict:
 
     # Prüf-IDs des Ordners aus der Formular-Meta (die Regel-Einzeldateien <PID>.js
     # existieren seit dem Feldauswahl-Umbau nicht mehr).
-    meta_treffer = re.search(r"var \w+ = (\{.*\});", meta_datei.read_text(encoding="utf-8"), re.S)
-    pruefids = sorted(json.loads(meta_treffer.group(1)).keys()) if meta_treffer else []
+    pruefids = sorted(jsdaten.lies_daten(meta_datei).keys())
     texte = texte_aus_ahbdaten(pruefids, formatstand)
 
     # 2. Fehlende Texte aus den AHB-Daten nachtragen
@@ -360,7 +339,7 @@ def schreibe_nachtrag(bed_datei: Path, inhalt: str, nachtrag: dict[str, str]) ->
 
 if __name__ == "__main__":
     berichte = []
-    for formatstand in ("202604", "202610"):
+    for formatstand in STAENDE:
         for ordner in sorted((GENERATOR / formatstand).rglob("pruef-ids")):
             b = bearbeite_ordner(ordner, formatstand)
             if b["bruecke"] or b["ergaenzt"] or b.get("aktualisiert"):

@@ -65,6 +65,7 @@ function ladeGenerator(engineDir, dataDir, opts = {}){
     // seit dem Feldauswahl-Umbau (Phase 2) als EINE Datendatei _regeln.js vor —
     // sie ersetzt die früheren Einzeldateien <PID>.js und die _pid-registry.js.
     const dateien = [
+        path.join(engineDir, 'grundlagen.js'),  // Zerlegen/Escaping (EdiGrund), wie in der Seite
         path.join(engineDir, 'stand.js'),    // Formatstand (EdiStand) wie in der Seite
         path.join(pd, '_format.js'),
         path.join(pd, '_prozess-meta.js'),
@@ -264,7 +265,7 @@ function standardZiel(){
     const ziel = process.env.EDIGEN_TARGET;
     const dataDir = ziel
         ? (path.isAbsolute(ziel) ? ziel : path.join(root, ziel))
-        : path.join(root, '202610', 'Stammdaten', 'UTILMD', 'Strom');
+        : path.join(root, require('../../scripts/formatstaende.js').JUENGSTER, 'Stammdaten', 'UTILMD', 'Strom');
     return { engineDir, dataDir };
 }
 

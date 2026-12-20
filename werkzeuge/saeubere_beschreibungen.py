@@ -13,18 +13,20 @@ Formular, Vollformular und Validator zeigen dann denselben, lesbaren Text.
 
 from __future__ import annotations
 
-import json
 import re
 from pathlib import Path
 
 import openpyxl
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import jsdaten  # noqa: E402  (gemeinsames Lesen/Schreiben der Daten-Dateien)
+from spiegel import STAENDE, UEBERSICHT_VERSION  # noqa: E402
 
 GENERATOR = Path("edigen/EdifactGenerator")
 REGELWERK = Path("wdb/Wissensdatenbank/Wissensdatenbank/regelwerk")
 #: Version der Anwendungsübersicht je Formatstand. Gelesen wird die jüngste Fassung
 #: (höchste fileId) — so greift eine Fehlerkorrektur, die mako_wache.py ablegt, ohne
 #: dass hier ein Dateiname nachgezogen werden muss.
-UEBERSICHT_VERSION = {"202604": "3.3", "202610": "4.0"}
 
 
 def _juengste_uebersicht(version: str) -> Path:
@@ -57,16 +59,11 @@ def lade_bezeichnungen(formatstand: str) -> dict[str, str]:
     return namen
 
 
-def js_sicher(rumpf: str) -> str:
-    return rumpf.replace("\u2028", "\\u2028").replace("\u2029", "\\u2029").replace("</", "<\\/")
-
-
 def bearbeite(datei: Path, namen: dict[str, str]) -> int:
-    text = datei.read_text(encoding="utf-8")
-    treffer = re.search(r"^(var\s+\w+\s*=\s*)(\{.*\})(;\s*)$", text, re.M | re.S)
-    if not treffer:
+    try:
+        name, daten, text = jsdaten.lies(datei)
+    except SystemExit:
         return 0
-    daten = json.loads(treffer.group(2))
     geaendert = 0
     for pruefi, eintrag in daten.items():
         sauber = namen.get(pruefi)
@@ -82,14 +79,13 @@ def bearbeite(datei: Path, namen: dict[str, str]) -> int:
             geaendert += 1
     if not geaendert:
         return 0
-    rumpf = js_sicher(json.dumps(daten, ensure_ascii=False, separators=(",", ":")))
-    datei.write_text(text[:treffer.start(2)] + rumpf + text[treffer.end(2):], encoding="utf-8")
+    jsdaten.schreibe_zurueck(datei, text, name, daten)
     return geaendert
 
 
 if __name__ == "__main__":
     gesamt = 0
-    for stand in ("202604", "202610"):
+    for stand in STAENDE:
         namen = lade_bezeichnungen(stand)
         for datei in sorted((GENERATOR / stand).rglob("pruef-ids/_*meta.js")):
             n = bearbeite(datei, namen)

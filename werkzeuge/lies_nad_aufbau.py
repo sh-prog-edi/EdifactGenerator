@@ -27,7 +27,6 @@ Gruppen, Anzahl der Wiederholungen und die Muss-Erstwiederholung.
 
 from __future__ import annotations
 
-import json
 import re
 import sys
 from pathlib import Path
@@ -36,6 +35,8 @@ import docx
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from spiegel import STAENDE, mig  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import jsdaten  # noqa: E402  (gemeinsames Lesen/Schreiben der Daten-Dateien)
 
 GENERATOR = Path("edigen/EdifactGenerator")
 #: Quelle je Formatstand und Sparte: jüngste MIG-Fassung im Dokumentspiegel
@@ -50,10 +51,7 @@ QUELLEN = {
 def lade_qualifier_universum() -> set[str]:
     codes: set[str] = set()
     for datei in GENERATOR.rglob("pruef-ids/_form-meta.js"):
-        treffer = re.search(r"^var\s+\w+\s*=\s*(\{.*\});\s*$", datei.read_text(encoding="utf-8"), re.M | re.S)
-        if not treffer:
-            continue
-        for eintrag in json.loads(treffer.group(1)).values():
+        for eintrag in jsdaten.lies_daten(datei).values():
             for inst in eintrag.get("instanzen", []):
                 if inst.get("seg") != "NAD":
                     continue
@@ -168,16 +166,12 @@ if __name__ == "__main__":
                 print(f"{stand} {schluessel}: {len(bloecke)} NAD-Qualifier "
                       f"({', '.join(sorted(bloecke)[:8])}{' …' if len(bloecke) > 8 else ''})")
 
-    rumpf = json.dumps(alles, ensure_ascii=False, separators=(",", ":"))
     ziel = GENERATOR / "_engine" / "daten" / "nad-aufbau.js"
-    ziel.write_text(
+    jsdaten.schreibe(ziel, "nadAufbau", alles, tiefe=2, kopf=
         "// nad-aufbau.js - qualifierabhängiger Aufbau der NAD-Segmente laut BDEW-MIG.\n"
         "// Maschinell erzeugt (werkzeuge/lies_nad_aufbau.py) aus den Segmentlayouts der\n"
         "// MIG-DOCX (UTILMD Strom/Gas, beide Formatstände) - nicht von Hand pflegen.\n"
         "// Je Qualifier (DE3035): Elemente hinter dem Qualifier mit Datenelementgruppe,\n"
-        "// BDEW-Status und Status je Wiederholung (M/R/D/N/O/C).\n"
-        "var nadAufbau = " + rumpf + ";\n"
-        "if (typeof module !== 'undefined') module.exports = nadAufbau;\n",
-        encoding="utf-8",
-    )
+        "// BDEW-Status und Status je Wiederholung (M/R/D/N/O/C).",
+        nachsatz="if (typeof module !== 'undefined') module.exports = nadAufbau;\n")
     print(f"geschrieben: {ziel}")

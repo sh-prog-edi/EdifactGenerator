@@ -38,7 +38,6 @@ Aufruf:  python3 werkzeuge/lies_aperak_ahb.py
 from __future__ import annotations
 
 import argparse
-import json
 import re
 import sys
 from pathlib import Path
@@ -52,6 +51,8 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "werkzeuge"))
 from spiegel import ARBEITSORDNER, STAENDE, juengste_fassung  # noqa: E402
 from ergaenze_bedingungstexte import vorhandene_texte  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import jsdaten  # noqa: E402  (gemeinsames Lesen/Schreiben der Daten-Dateien)
 ZIEL = REPO / "_engine" / "daten" / "aperak-ahb.js"
 
 # Zeilenkennung der Strukturtabelle: "SG4\tERC\t9321" bzw. "SG5\tFTX\t00017".
@@ -61,7 +62,6 @@ KENNUNG = re.compile(r"^(SG\d\t)?([A-Z]{3})\t(\d{4,5})(?:\t|$)")
 # Code, Bezeichnung (ggf. über Folgezeilen umbrochen), Verwendungsmarke.
 # Der erste Code folgt unmittelbar auf die DE-Nummer ("…9321\tZ10\t…"), die
 # weiteren stehen nach einem Zeilenumbruch — beide Trenner zulassen.
-CODE = re.compile(r"(?:^|\n|\t)(Z\d{2})\t")
 BEDINGUNG = re.compile(r"\[(\d+)\]\s*([^\[]+)")
 
 
@@ -83,71 +83,6 @@ def finde_ahb(pfad_arg: str | None) -> Path:
             "  Abhilfe: EDIGEN_ARBEITSORDNER setzen oder --pfad angeben."
         )
     return treffer[-1]
-
-
-def entzeilen(text: str) -> str:
-    """Layout-Umbrüche zu einer Zeile. Bindestriche werden NICHT zusammengezogen —
-    im AHB stehen echte Bindestriche mitten in Bezeichnungen ("Segment- bzw.
-    Segmentgruppenwiederholbarkeit"), die dabei verstümmelt würden."""
-    text = re.sub(r"\s*\n\s*", " ", text)
-    return re.sub(r"\s{2,}", " ", text).strip(" \t")
-
-
-def lies_erc_codes(rows: list[str]) -> list[list[str]]:
-    """ERC-Codes DE9321 samt Bezeichnung; Fortsetzung über Seitenumbrüche hinweg."""
-    # Der Block beginnt an der Zeile "SG4 ERC 9321" und läuft über die
-    # Folgezeilen weiter (dazwischen wiederholte Spaltenköpfe), bis die nächste
-    # Segment-/DE-Kennung erscheint.
-    start = next((i for i, t in enumerate(rows)
-                  if KENNUNG.match(t) and "ERC\t9321" in t), None)
-    if start is None:
-        return []
-    teile = [rows[start]]
-    for i in range(start + 1, len(rows)):
-        if KENNUNG.match(rows[i]):
-            break
-        # Nur Fortsetzungszeilen der Codeliste übernehmen. Zwischen den Blöcken
-        # stehen Spaltenköpfe (Seitenumbruch) und Strukturzeilen ("Freier Text",
-        # "SG4"), die sonst als Bezeichnung des letzten Codes anhängen würden.
-        if not re.search(r"Z\d{2}\t", rows[i]):
-            continue
-        teile.append(rows[i])
-    block = "\n".join(teile)
-
-    treffer = list(CODE.finditer(block))
-    codes: list[list[str]] = []
-    for k, m in enumerate(treffer):
-        ende = treffer[k + 1].start() if k + 1 < len(treffer) else len(block)
-        roh = block[m.end():ende]
-        # Verwendungsmarke ("X", ggf. mit Bedingung) abtrennen — sie steht in
-        # einer eigenen Spalte hinter der Bezeichnung.
-        marke = ""
-        mm = re.search(r"\tX(\s*\[\d+\])?", roh)
-        if mm:
-            marke = ("X" + (mm.group(1) or "")).strip()
-            roh = roh[:mm.start()] + roh[mm.end():]
-        # Die Bedingungsspalte ("[500] Hinweis: Für Folgeprozesse.") steht als
-        # eigene Zelle MITTEN im Eintrag — sie muss herausgeschnitten werden,
-        # nicht abgeschnitten, sonst geht die Fortsetzung der Bezeichnung
-        # dahinter verloren (betraf Z14 „Objekt im IT-System nicht gefunden").
-        roh = re.sub(r"\[\d+\]\s*Hinweis:[^\[]*?\.", " ", roh, flags=re.S)
-        text = entzeilen(roh)
-        if text:
-            codes.append([m.group(1), text, marke])
-    gesehen: dict[str, list[str]] = {}
-    for c in codes:
-        gesehen.setdefault(c[0], c)
-    return [gesehen[k] for k in sorted(gesehen)]
-
-
-def lies_bedingungen(rows: list[str]) -> dict[str, str]:
-    bed: dict[str, str] = {}
-    for t in rows:
-        for nr, txt in BEDINGUNG.findall(t):
-            sauber = entzeilen(txt).rstrip(". ")
-            if sauber:
-                bed.setdefault(nr, sauber + ".")
-    return bed
 
 
 def lies_ortsangabe_codes(dokument) -> tuple[list[str], dict[str, str]]:
@@ -185,8 +120,7 @@ def lies_ortsangabe_codes(dokument) -> tuple[list[str], dict[str, str]]:
 def aus_form_meta(stand: str) -> tuple[list[list[str]], dict[str, str]]:
     """ERC-Codes [Code, Bezeichnung, Verwendung] und Bedingungen der APERAK-Fehlermeldung."""
     datei = REPO / stand / "Servicenachrichten" / "APERAK" / "pruef-ids" / "_form-meta.js"
-    m = re.search(r"^var\s+\w+\s*=\s*(\{.*\});", datei.read_text(encoding="utf-8"), re.S | re.M)
-    meta = json.loads(m.group(1))
+    meta = jsdaten.lies(datei)[1]
     eintrag = next(v for k, v in meta.items() if "Fehler" in k)
     codes: list[list[str]] = []
     # Bedingungstexte aus dem Katalog desselben Ordners (Pipeline: ergaenze_bedingungstexte)
@@ -224,7 +158,7 @@ def schreibe(daten: dict[str, dict]) -> None:
         "// " + "-" * 66,
         "// Je Formatstand: fehlercodes [code, Bezeichnung, Verwendungsmarke laut AHB],",
         "// mitOrtsangabe (Codes, bei denen der AHB FTX+Z02 verlangt), bedingungen.",
-        "var aperakAhbStaende = " + json.dumps(daten, ensure_ascii=False, indent=1) + ";",
+        jsdaten.block("aperakAhbStaende", daten),
         "",
         f"// Ohne Formatstand gilt der jüngste ({neuester}).",
         f"var aperakAhb = aperakAhbStaende[\"{neuester}\"];",

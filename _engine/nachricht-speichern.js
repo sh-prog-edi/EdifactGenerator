@@ -31,37 +31,20 @@
   // gespeicherte Datei an denselben Stellen getrennt wird wie die geprüfte Nachricht
   // (Audit 5, CSEC-03): Nicht freigestellte Zeilenumbrüche sind reine Lesehilfe; ein
   // freigestellter („?⏎“) gehört zum Wert.
-  function servicezeichen(text) {
-    var s = String(text || "");
-    var una = /^(\ufeff?\s*)UNA([^\r\n]{6})/.exec(s);
-    if (!una) return { komponente: ":", element: "+", frei: "?", ende: "'", start: 0 };
-    var z = una[2];
-    return { komponente: z[0], element: z[1], frei: z[3], ende: z[5], start: una[0].length };
-  }
+  var Grund = global.EdiGrund || (typeof require === "function" ? require("./grundlagen.js") : null);
 
+  function servicezeichen(text) { return Grund.servicezeichen(text); }
+
+  // Werte bleiben hier unverändert (Freigabezeichen erhalten): Der Aufbauvergleich und
+  // die Dateinamensbestandteile arbeiten auf dem übertragenen Text.
   function segmente(text) {
-    var sz = servicezeichen(text);
-    var roh = String(text || "").slice(sz.start);
-    // Zerlegung mit Zustand statt Lookbehind (Audit 4, BSEC-05): „??'“ ist ein
-    // freigestelltes „?“ und danach ein ECHTES Segmentende.
-    var teile = function (s, t, umbruchWeg) {
-      var aus = [""], f = false;
-      for (var i = 0; i < s.length; i++) {
-        var z = s[i];
-        if (f) { aus[aus.length - 1] += z; f = false; continue; }
-        if (z === sz.frei) { aus[aus.length - 1] += z; f = true; continue; }
-        if (umbruchWeg && (z === "\n" || z === "\r")) continue;
-        if (z === t) { aus.push(""); continue; }
-        aus[aus.length - 1] += z;
-      }
-      return aus;
-    };
-    return teile(roh, sz.ende, true).map(function (s) {
-      s = s.trim();
-      if (!s) return null;
-      var el = teile(s, sz.element).map(function (e) { return teile(e, sz.komponente); });
+    var z = Grund.zerlege(text), sz = z.sz;
+    return z.segmente.map(function (s) {
+      var el = Grund.teile(s.roh, sz.element, sz.frei, false, false).map(function (e) {
+        return Grund.teile(e, sz.komponente, sz.frei, false, false);
+      });
       return { tag: (el.shift() || [""])[0], elemente: el };
-    }).filter(Boolean);
+    });
   }
 
   // Aufbau ohne Werte: Segmentname und Zahl der Komponenten je Element. Werte dürfen sich

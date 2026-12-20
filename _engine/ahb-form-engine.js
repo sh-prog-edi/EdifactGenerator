@@ -169,8 +169,8 @@
   // BDEW-Dokumenten und kommen über die Formatwache ins Repository — ein Text mit
   // „<" darf nicht als HTML wirken (Sicherheitsaudit SEC-01, 07.12.2026).
   function escHtml(s) {
-    return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    const Grund = global.EdiGrund || (typeof require === "function" ? require("./grundlagen.js") : null);
+    return Grund.esc(s);
   }
   // CAV mit zwei Merkmalswerten DE7110 (Vor-/Nachkommastellen des Zählwerks)
   function zweiWerteCav(inst) {
@@ -1731,15 +1731,10 @@
     // Abschlussprüfung (Audit 4, BSEC-01): Jedes Segment endet an genau EINEM nicht
     // freigestellten Apostroph. Steht eines mittendrin, hat eine Eingabe ein Segment-
     // ende eingeschleust (unmaskierter Wert) — dann keine Ausgabe.
+    const Grund = global.EdiGrund || (typeof require === "function" ? require("./grundlagen.js") : null);
     ctx.seg.forEach(s => {
       if (/^UNA/.test(s)) return;
-      let enden = 0, frei = false;
-      for (let i = 0; i < s.length; i++) {
-        if (frei) { frei = false; continue; }
-        if (s[i] === "?") frei = true;
-        else if (s[i] === "'") { enden++; if (i !== s.length - 1) enden = 99; }
-      }
-      if (enden !== 1)
+      if (!Grund.genauEinEnde(s, "?", "'"))
         errors.push(`Segment ${s.slice(0, 3)}: Ein Wert enthält ein Segmentende (') oder Freigabezeichen an falscher Stelle — bitte Eingaben prüfen.`);
     });
 

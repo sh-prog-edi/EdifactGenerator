@@ -29,13 +29,13 @@ import json
 from pathlib import Path
 
 import regeln_io
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from spiegel import STAENDE, UTILMD_ZIELE  # noqa: E402
 
 GENERATOR = Path("edigen/EdifactGenerator")
-AHBDATEN = {"202604": Path("ahbdaten/FV2604"), "202610": Path("ahbdaten/FV2610")}
-ORDNER = [
-    "202604/Stammdaten/UTILMD/Strom", "202604/Stammdaten/UTILMD/Gas",
-    "202610/Stammdaten/UTILMD/Strom", "202610/Stammdaten/UTILMD/Gas",
-]
+AHBDATEN = {stand: Path("ahbdaten") / fv for stand, fv in STAENDE.items()}
+ORDNER = [rel for _, rel in UTILMD_ZIELE]
 
 #: Qualitätsangaben des Verwendungszeitraums (DE1153) mit Klartext.
 QUALITAET = {

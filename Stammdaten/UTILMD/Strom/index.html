@@ -524,6 +524,7 @@
         </div>
     </div>
 
+    <script src="../../../_engine/grundlagen.js"></script>
     <script src="../../../_engine/stand.js"></script>
 <script>EdiStand.seite('Stammdaten/UTILMD/Strom');</script>
 <script>EdiStand.lade('pruef-ids/_format.js');</script>
@@ -644,9 +645,8 @@
             return EdiImportPruefung.pruefeUndZeige(document.getElementById('importInput').value);
         }
 
-        function escapeHtml(s) {
-            return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-        }
+        // HTML-Escaping: gemeinsame Grundfunktion (_engine/grundlagen.js)
+        const escapeHtml = EdiGrund.esc;
 
         // Drag & Drop initialisieren (robust, auch wenn DOM bereits geladen ist)
         if (document.readyState === 'loading') {

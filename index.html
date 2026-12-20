@@ -187,6 +187,7 @@
   </footer>
 </div>
 
+<script src="_engine/grundlagen.js"></script>
 <script src="_engine/theme.js"></script>
 <script src="_engine/version.js"></script>
 <script src="_engine/stand.js"></script>
@@ -559,7 +560,7 @@ initVersion();
   if (!D || !ziel) return;
   var aktiv = (window.EdiStand && EdiStand.aktiv && EdiStand.aktiv()) || '';
   // vollständige HTML-Kodierung (Sicherheitsaudit SEC-10)
-  var esc = function(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); };
+  var esc = EdiGrund.esc;
   var karten = '';
   var summe = 0;
   Object.keys(D.staende).forEach(function(stand){
@@ -625,7 +626,7 @@ initVersion();
   // nur als Ganzzahl verwenden (Sicherheitsaudit 3, ASEC-02): erscheint in HTML und Vergleichen
   var recorded = Number.isInteger(D.hoechsteMakoFileId) ? D.hoechsteMakoFileId : 0;
   // vollständige HTML-Kodierung (Sicherheitsaudit SEC-10)
-  var esc = function(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); };
+  var esc = EdiGrund.esc;
   host.innerHTML = '<button id="netzPruefBtn" class="netzbtn" type="button" '
     + 'title="Fragt die öffentliche Dokumentenliste auf bdew-mako.de ab; dabei erhält der BDEW Ihre IP-Adresse.">'
     + 'Auf neue BDEW-Dokumente prüfen</button>'

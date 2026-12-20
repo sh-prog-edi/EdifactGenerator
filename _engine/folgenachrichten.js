@@ -39,29 +39,9 @@
     if (global.AhbValidator && typeof global.AhbValidator.parse === "function") {
       try { return global.AhbValidator.parse(text); } catch (e) { /* eigener Weg unten */ }
     }
-    const roh = String(text).replace(/\r?\n/g, "");
-    const segmente = [];
-    // Zerlegung mit Zustand statt Lookbehind: „??'“ ist ein echtes Segmentende
-    // (Audit 4, BSEC-05).
-    const teile = (s, t) => {
-      const aus = [""];
-      let f = false;
-      for (const z of s) {
-        if (f) { aus[aus.length - 1] += z; f = false; continue; }
-        if (z === "?") { aus[aus.length - 1] += z; f = true; continue; }
-        if (z === t) { aus.push(""); continue; }
-        aus[aus.length - 1] += z;
-      }
-      return aus;
-    };
-    teile(roh, "'").forEach(s => {
-      s = s.trim();
-      if (!s || s.startsWith("UNA")) return;
-      const elemente = teile(s, "+").map(e => teile(e, ":"));
-      const tag = (elemente.shift() || [""])[0];
-      segmente.push({ tag: tag, elemente: elemente });
-    });
-    return { segmente };
+    // Ohne Validator: dieselbe Grundfunktion (UNA-Servicezeichen, „??'" — Audit 4 BSEC-05)
+    const Grund = global.EdiGrund || (typeof require === "function" ? require("./grundlagen.js") : null);
+    return { segmente: Grund.zerlege(text).segmente.map(s => ({ tag: s.tag, elemente: s.elemente })) };
   }
 
   // Wert eines Datenelements: Segmente tragen ihre Elemente als Liste von
@@ -372,9 +352,10 @@
     return { kette: kette, eintraege: eintraege, rollen: karte };
   }
 
+  // HTML-Escaping: gemeinsame Grundfunktion (_engine/grundlagen.js)
   function esc(s) {
-    return String(s == null ? "" : s)
-      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    var Grund = global.EdiGrund || (typeof require === "function" ? require("./grundlagen.js") : null);
+    return Grund.esc(s);
   }
 
   // Folgenachrichten nach Empfänger bündeln — in der Reihenfolge ihres ersten
