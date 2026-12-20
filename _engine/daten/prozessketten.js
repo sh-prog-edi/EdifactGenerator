@@ -2,7 +2,14 @@
 // Maschinell erzeugt (werkzeuge/baue_prozessketten.py) aus der Anwendungsübersicht
 // der Prüfidentifikatoren, den GPKE-Auslösern und der AHB-Datenbasis.
 // prozessRollen: Rollenbezeichnungen, die auf dieselbe Marktpartner-ID zeigen können.
-var prozessRollen = {"LF":["LF","LFN","LFA","LFZ"],"LFN":["LFN","LF"],"LFA":["LFA","LF"],"LFZ":["LFZ","LF"],"NB":["NB","VNB"],"VNB":["VNB","NB"]};
+var prozessRollen = {
+"LF":["LF","LFN","LFA","LFZ"],
+"LFN":["LFN","LF"],
+"LFA":["LFA","LF"],
+"LFZ":["LFZ","LF"],
+"NB":["NB","VNB"],
+"VNB":["VNB","NB"]
+};
 var prozessketten = {
 "202604":{
 "13005":{"seq":"Weiterleitung von EEG-Überführungszeitreihen","label":"EEG-Überf.-ZR","ahb":"MSCONS AHB","quelleVon":"BIKO","quelleAn":"NB","schritte":[{"zeitraum":false,"zeitraumCodes":[],"zeitraumBis":false,"pid":"13026","label":"EEG-Überf.-ZR Aufgrund Ausfallarbeit","von":"BIKO","an":"BKV (NB)","vonRolle":"BIKO","anRolle":"BKV (NB)","schritt":"1","aktion":"Weiterleitung Überführungszeitreihe","herkunft":"Anwendungsübersicht: Sequenzdiagramm „Weiterleitung von EEG-Überführungszeitreihen“, Schritt 1","tauscheRichtung":false,"felder":[{"seg":"LOC","de":"3225","quelle":{"seg":"LOC","de":"3225","qualDe":"3227","qual":"237"},"qualDe":"3227","qual":"237"},{"seg":"LOC","de":"3225","quelle":{"seg":"LOC","de":"3225","qualDe":"3227","qual":"107"},"qualDe":"3227","qual":"107"},{"seg":"DTM","de":"2380","quelle":{"seg":"DTM","de":"2380","qualDe":"2005","qual":"163"},"qualDe":"2005","qual":"163"},{"seg":"DTM","de":"2380","quelle":{"seg":"DTM","de":"2380","qualDe":"2005","qual":"164"},"qualDe":"2005","qual":"164"},{"seg":"DTM","de":"2380","quelle":{"seg":"DTM","de":"2380","qualDe":"2005","qual":"293"},"qualDe":"2005","qual":"293"},{"seg":"LIN","de":"1082","quelle":{"seg":"LIN","de":"1082"}},{"seg":"PIA","de":"7140","quelle":{"seg":"PIA","de":"7140"}},{"seg":"QTY","de":"6060","quelle":{"seg":"QTY","de":"6060"}}]}]},
