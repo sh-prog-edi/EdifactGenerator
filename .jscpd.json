@@ -1,0 +1,34 @@
+{
+ "_hinweis": "Duplikatsmessung (jscpd): erzeugte Seiten (werkzeuge/baue_seiten.py aus _vorlagen/) und erzeugte Daten zählen nicht als Kopien; gemessen wird die Vorlage.",
+ "minLines": 15,
+ "format": [
+  "javascript",
+  "python",
+  "markup"
+ ],
+ "ignore": [
+  "**/node_modules/**",
+  "**/2026*/**",
+  "_engine/daten/**",
+  "docs/**",
+  "**/*.md",
+  "Berichte/IFTSTA/index.html",
+  "Berichte/INSRPT/index.html",
+  "Bestellvorgang/ORDCHG/index.html",
+  "Bestellvorgang/ORDERS/index.html",
+  "Bestellvorgang/ORDRSP/index.html",
+  "Bestellvorgang/QUOTES/index.html",
+  "Bestellvorgang/REQOTE/index.html",
+  "Bewegungsdaten/MSCONS/index.html",
+  "Rechnungsstellung/COMDIS/index.html",
+  "Rechnungsstellung/INVOIC/index.html",
+  "Rechnungsstellung/PRICAT/index.html",
+  "Rechnungsstellung/REMADV/index.html",
+  "Stammdaten/PARTIN/index.html",
+  "Stammdaten/UTILTS/index.html",
+  "Stammdaten/UTILMD/Strom/index.html",
+  "Stammdaten/UTILMD/Gas/index.html",
+  "Stammdaten/UTILMD/Strom/vollformular.html",
+  "Stammdaten/UTILMD/Gas/vollformular.html"
+ ]
+}

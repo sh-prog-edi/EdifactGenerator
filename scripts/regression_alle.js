@@ -125,6 +125,8 @@ const NODE_TESTS = [
     'scripts/test_formatstaende.js',
     'scripts/test_datenformat.js',
     'scripts/test_leser.js',
+    'scripts/test_mig_aufbau.js',
+    'scripts/test_seiten_vorlage.js',
 ];
 
 // Browser-Tests (Playwright; Reihenfolge wie in der Übergabe dokumentiert).

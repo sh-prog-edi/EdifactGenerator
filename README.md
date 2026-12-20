@@ -179,6 +179,7 @@ EdifactGenerator/
 ├── umbau.html                     Produktivnachricht -> Testnachricht (generischer Umbau)
 ├── ablehnung-abgleich.html        Eigene Nachricht gegen die Ablehnung (neg. CONTRL / APERAK)
 ├── github_status.bat             Stand der GitHub-Workflows abfragen (werkzeuge/github_status.ps1)
+├── _vorlagen/                     Vorlagen der Generatorseiten und UTILMD-Vollformulare (werkzeuge/baue_seiten.py)
 ├── _engine/                       ZENTRALE Engine (formatübergreifend, einmal gepflegt)
 │   ├── ahb-form-engine.js         Formular-Engine: Formular + EDIFACT-Nachricht aus Formular-Meta
 │   ├── ahb-validator.js           Parser + Validierung (AHB / MIG / EBD / Codelisten / AF)
@@ -189,7 +190,6 @@ EdifactGenerator/
 │   ├── antwortcode-auswahl.js     EBD-Antwortcodes: Cluster- und Prüfschritt-gerechte Auswahl
 │   ├── folgenachrichten.js        Folgeschritte des Geschäftsprozesses vorbefüllen
 │   ├── bedingung-hilfe.js         Fragezeichen-Symbol mit Klartext zu jeder AHB-Bedingung
-│   ├── _segment-struktur.js       Strukturprofile je Segment (Elemente/Komponenten)
 │   ├── stand.js                   Formatstand aus URL-Parameter bzw. Kalender-Zuständigkeit
 │   ├── version.js                 Versions-/Standanzeige im Seitenkopf
 │   ├── kapitel-sort.js            Kapitelreihenfolge des AHB für Auswahllisten
@@ -199,6 +199,7 @@ EdifactGenerator/
 │   ├── nachricht-speichern.js     Übertragungsdatei nach den Allgemeinen Festlegungen 2.12
 │   ├── daten/                     Formatübergreifende Datenbasis:
 │   │   ├── validator-registry.js  Registry (Typ/Formatstand/Prüf-ID → Meta-Pfad + Seite)
+│   │   ├── mig-aufbau.js          Segmentaufbau (Element -> Datenelementfolge) aus dem MIG
 │   │   ├── mig-formate.js         Feldformate je Segment + Datenelement
 │   │   ├── sts-struktur.js        Aufbau des STS-Segments je Nachricht (Gruppen C601/C555/C556)
 │   │   ├── nad-aufbau.js          Qualifierabhängiger NAD-Aufbau laut MIG-Segmentlayout

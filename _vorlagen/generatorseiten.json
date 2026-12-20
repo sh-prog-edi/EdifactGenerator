@@ -1,0 +1,319 @@
+{
+ "_hinweis": "Angaben je Seite für werkzeuge/baue_seiten.py: 'seiten' -> _vorlagen/generator.vorlage (<pfad>/index.html), 'vollformulare' -> _vorlagen/vollformular.vorlage (<pfad>/vollformular.html), 'utilmd' -> _vorlagen/utilmd.vorlage mit dem Inhalt der jeweiligen Datei (<pfad>/index.html).",
+ "seiten": [
+  {
+   "pfad": "Berichte/IFTSTA",
+   "format": "IFTSTA",
+   "darPrefix": "IFT",
+   "posSgRegex": "/^SG(4|14|25)$/",
+   "staende": {
+    "202610": {
+     "ahb": "2.1 (gültig ab 01.10.2026)",
+     "beschreibung": "Transportstatus/Statusbericht",
+     "unh": "IFTSTA:D:18A:UN:2.1"
+    },
+    "202604": {
+     "ahb": "2.0h (gültig bis 30.09.2026)",
+     "beschreibung": "Transportstatus/Statusbericht",
+     "unh": "IFTSTA:D:18A:UN:2.0g"
+    }
+   }
+  },
+  {
+   "pfad": "Berichte/INSRPT",
+   "format": "INSRPT",
+   "darPrefix": "INS",
+   "posSgRegex": "/^SG3$/",
+   "einheitlich": {
+    "stand": "202610",
+    "ahb": "1.1g (gültig ab 30.03.2023, kein neuer Stand zu 202610)",
+    "beschreibung": "Störungsmeldung/Prüfbericht",
+    "unh": "INSRPT:D:10A:UN:1.1a"
+   }
+  },
+  {
+   "pfad": "Bestellvorgang/ORDCHG",
+   "format": "ORDCHG",
+   "darPrefix": "OCH",
+   "posSgRegex": "/^SG(2[0-9]|3[0-9])$/",
+   "staende": {
+    "202610": {
+     "ahb": "1.1 (gültig ab 01.10.2026)",
+     "beschreibung": "Bestelländerung",
+     "unh": "ORDCHG:D:20B:UN:1.2",
+     "ahbKurz": "1.1"
+    },
+    "202604": {
+     "ahb": "1.0a (gültig 06.06.2025-30.09.2026)",
+     "beschreibung": "Bestelländerung",
+     "unh": "ORDCHG:D:20B:UN:1.1",
+     "ahbKurz": "1.0a"
+    }
+   }
+  },
+  {
+   "pfad": "Bestellvorgang/ORDERS",
+   "format": "ORDERS",
+   "darPrefix": "ORD",
+   "posSgRegex": "/^SG(29|30|34|38)$/",
+   "staende": {
+    "202610": {
+     "ahb": "1.1b, Stand 29.06.2026 (gültig ab 01.10.2026)",
+     "beschreibung": "Bestellung",
+     "unh": "ORDERS:D:09B:UN:1.4c",
+     "ahbKurz": "1.1b"
+    },
+    "202604": {
+     "ahb": "1.1a (gültig 01.04.-30.09.2026)",
+     "beschreibung": "Bestellung",
+     "unh": "ORDERS:D:09B:UN:1.4b",
+     "ahbKurz": "1.1a"
+    }
+   }
+  },
+  {
+   "pfad": "Bestellvorgang/ORDRSP",
+   "format": "ORDRSP",
+   "darPrefix": "ORS",
+   "posSgRegex": "/^SG(2[0-9]|3[0-9])$/",
+   "staende": {
+    "202610": {
+     "ahb": "1.1b (gültig ab 01.10.2026)",
+     "beschreibung": "Bestellantwort",
+     "unh": "ORDRSP:D:10A:UN:1.4c",
+     "ahbKurz": "1.1b"
+    },
+    "202604": {
+     "ahb": "1.1a (gültig 01.04.-30.09.2026)",
+     "beschreibung": "Bestellantwort",
+     "unh": "ORDRSP:D:10A:UN:1.4b",
+     "ahbKurz": "1.1a"
+    }
+   }
+  },
+  {
+   "pfad": "Bestellvorgang/QUOTES",
+   "format": "QUOTES",
+   "darPrefix": "QUO",
+   "posSgRegex": "/^SG(2[0-9]|3[0-9])$/",
+   "staende": {
+    "202610": {
+     "ahb": "1.1a (gültig ab 01.10.2026)",
+     "beschreibung": "Angebot",
+     "unh": "QUOTES:D:10A:UN:1.3c",
+     "ahbKurz": "1.1a"
+    },
+    "202604": {
+     "ahb": "1.1 (gültig 01.10.2025-30.09.2026)",
+     "beschreibung": "Angebot",
+     "unh": "QUOTES:D:10A:UN:1.3b",
+     "ahbKurz": "1.1"
+    }
+   }
+  },
+  {
+   "pfad": "Bestellvorgang/REQOTE",
+   "format": "REQOTE",
+   "darPrefix": "REQ",
+   "posSgRegex": "/^SG(2[0-9]|3[0-9])$/",
+   "staende": {
+    "202610": {
+     "ahb": "1.2, Stand 29.06.2026 (gültig ab 01.10.2026)",
+     "beschreibung": "Anfrage",
+     "unh": "REQOTE:D:10A:UN:1.3c",
+     "ahbKurz": "1.2"
+    },
+    "202604": {
+     "ahb": "1.1 (gültig 01.10.2025-30.09.2026)",
+     "beschreibung": "Anfrage",
+     "unh": "REQOTE:D:10A:UN:1.3c",
+     "ahbKurz": "1.1"
+    }
+   }
+  },
+  {
+   "pfad": "Bewegungsdaten/MSCONS",
+   "format": "MSCONS",
+   "darPrefix": "MSC",
+   "posSgRegex": "/^SG(9|10)$/",
+   "staende": {
+    "202610": {
+     "ahb": "3.2 (gültig ab 01.10.2026)",
+     "beschreibung": "Übermittlung messbarer Dienstleistungen",
+     "unh": "MSCONS:D:04B:UN:2.5",
+     "ahbKurz": "3.2"
+    },
+    "202604": {
+     "ahb": "3.1g (gültig 01.04.-30.09.2026)",
+     "beschreibung": "Übermittlung messbarer Dienstleistungen",
+     "unh": "MSCONS:D:04B:UN:2.4c",
+     "ahbKurz": "3.1g"
+    }
+   },
+   "metaVariable": "msconsFormMeta"
+  },
+  {
+   "pfad": "Rechnungsstellung/COMDIS",
+   "format": "COMDIS",
+   "darPrefix": "CDS",
+   "posSgRegex": "/^SG2$/",
+   "einheitlich": {
+    "stand": "202610",
+    "ahb": "1.0h (gültig ab 01.04.2026, kein neuer Stand zu 202610)",
+    "beschreibung": "Handelsunstimmigkeit",
+    "unh": "COMDIS:D:17A:UN:1.0g"
+   }
+  },
+  {
+   "pfad": "Rechnungsstellung/INVOIC",
+   "format": "INVOIC",
+   "darPrefix": "INV",
+   "posSgRegex": "/^SG26$/",
+   "staende": {
+    "202610": {
+     "ahb": "1.0b (gültig ab 01.10.2026)",
+     "beschreibung": "Rechnung/Netznutzungsabrechnung",
+     "unh": "INVOIC:D:06A:UN:2.8e"
+    },
+    "202604": {
+     "ahb": "1.0a (gültig bis 30.09.2026)",
+     "beschreibung": "Rechnung/Netznutzungsabrechnung",
+     "unh": "INVOIC:D:06A:UN:2.8e"
+    }
+   }
+  },
+  {
+   "pfad": "Rechnungsstellung/PRICAT",
+   "format": "PRICAT",
+   "darPrefix": "PRC",
+   "posSgRegex": "/^SG36$/",
+   "staende": {
+    "202610": {
+     "ahb": "2.1 (gültig ab 01.10.2026)",
+     "beschreibung": "Preisliste/Preisblatt",
+     "unh": "PRICAT:D:20B:UN:2.1"
+    },
+    "202604": {
+     "ahb": "2.0f (gültig bis 30.09.2026)",
+     "beschreibung": "Preisliste/Preisblatt",
+     "unh": "PRICAT:D:20B:UN:2.0e"
+    }
+   }
+  },
+  {
+   "pfad": "Rechnungsstellung/REMADV",
+   "format": "REMADV",
+   "darPrefix": "REM",
+   "posSgRegex": "/^SG5$/",
+   "einheitlich": {
+    "stand": "202610",
+    "ahb": "1.0a (gültig ab 01.04.2026, kein neuer Stand zu 202610)",
+    "beschreibung": "Zahlungsavis",
+    "unh": "REMADV:D:05A:UN:2.9e"
+   }
+  },
+  {
+   "pfad": "Stammdaten/PARTIN",
+   "format": "PARTIN",
+   "darPrefix": "PAR",
+   "posSgRegex": "/^SG4$/",
+   "staende": {
+    "202610": {
+     "ahb": "1.1 (gültig ab 01.10.2026)",
+     "beschreibung": "Kommunikationsdaten der Marktpartner",
+     "unh": "PARTIN:D:20B:UN:1.1"
+    },
+    "202604": {
+     "ahb": "1.0f (gültig bis 30.09.2026)",
+     "beschreibung": "Kommunikationsdaten der Marktpartner",
+     "unh": "PARTIN:D:20B:UN:1.0f"
+    }
+   }
+  },
+  {
+   "pfad": "Stammdaten/UTILTS",
+   "format": "UTILTS",
+   "darPrefix": "UTS",
+   "posSgRegex": "/^SG5$/",
+   "staende": {
+    "202610": {
+     "ahb": "1.1 (gültig ab 01.10.2026)",
+     "beschreibung": "Berechnungsformeln/Definitionen",
+     "unh": "UTILTS:D:18A:UN:1.1e"
+    },
+    "202604": {
+     "ahb": "1.0 (gültig bis 30.09.2026)",
+     "beschreibung": "Berechnungsformeln/Definitionen",
+     "unh": "UTILTS:D:18A:UN:1.1e"
+    }
+   }
+  }
+ ],
+ "vollformulare": [
+  {
+   "pfad": "Stammdaten/UTILMD/Strom",
+   "sparte": "Strom",
+   "darPrefix": "UTS",
+   "staende": {
+    "202610": {
+     "unh": "UTILMD:D:11A:UN:S2.2",
+     "ahb": "Strom 2.2, Stand 29.06.2026 (gültig ab 01.10.2026)",
+     "kennung": "S2.2"
+    },
+    "202604": {
+     "unh": "UTILMD:D:11A:UN:S2.1",
+     "ahb": "Strom S2.1, Stand 29.06.2026 (gültig bis 30.09.2026)",
+     "kennung": "S2.1"
+    }
+   }
+  },
+  {
+   "pfad": "Stammdaten/UTILMD/Gas",
+   "sparte": "Gas",
+   "darPrefix": "UTG",
+   "staende": {
+    "202610": {
+     "unh": "UTILMD:D:11A:UN:G1.2",
+     "ahb": "Gas 1.2, Stand 29.06.2026 (gültig ab 01.10.2026)",
+     "kennung": "G1.2"
+    },
+    "202604": {
+     "unh": "UTILMD:D:11A:UN:G1.1",
+     "ahb": "Gas G1.1, Stand 27.03.2026 (gültig bis 30.09.2026)",
+     "kennung": "G1.1"
+    }
+   }
+  }
+ ],
+ "utilmd": [
+  {
+   "pfad": "Stammdaten/UTILMD/Strom",
+   "inhalt": "utilmd-strom-inhalt.vorlage",
+   "texte": {
+    "TITEL": "MaKo EDIFACT UTILMD Test-Generator",
+    "PFADLEISTE": "<span> / <span class=\"nur-202604\">202604 / Stammdaten / UTILMD / <strong>Strom (S2.1)</strong></span><span class=\"nur-202610\">202610 / Stammdaten / UTILMD / <strong>Strom (S2.2)</strong></span></span>",
+    "UEBERSCHRIFT": "<span class=\"nur-202604\">UTILMD EDIFACT Test-Generator (Version 2.1)</span><span class=\"nur-202610\">UTILMD EDIFACT Test-Generator (Version 2.2)</span>",
+    "UNTERTITEL": "AHB-konforme Erzeugung und Struktur-/Formatvalidierung von UTILMD-Nachrichten (Strom, PID 55001–55018 und 55036–55038)",
+    "HINWEIS": "UTILMD Strom, Prüf-IDs 55001–55018"
+   },
+   "zusatzdaten": [
+    "_mig-codelisten.js",
+    "_nutzdaten-katalog.js",
+    "_produkte-55001.js",
+    "_produktpaket.js"
+   ]
+  },
+  {
+   "pfad": "Stammdaten/UTILMD/Gas",
+   "inhalt": "utilmd-gas-inhalt.vorlage",
+   "texte": {
+    "TITEL": "MaKo EDIFACT UTILMD Gas Test-Generator",
+    "PFADLEISTE": "<span> / <span class=\"nur-202604\">202604 / Stammdaten / UTILMD / <strong>Gas (G1.1)</strong></span><span class=\"nur-202610\">202610 / Stammdaten / UTILMD / <strong>Gas (G1.2)</strong></span></span>",
+    "UEBERSCHRIFT": "<span class=\"nur-202604\">UTILMD Gas EDIFACT Test-Generator (G1.1)</span><span class=\"nur-202610\">UTILMD Gas EDIFACT Test-Generator (G1.2)</span>",
+    "UNTERTITEL": "AHB-konforme Erzeugung und Struktur-/Formatvalidierung von UTILMD-Gas-Nachrichten (GeLi Gas, Kern-Prüf-IDs 44001–44018 und 44036–44038)",
+    "HINWEIS": "UTILMD Gas, Prüf-IDs 44001–44018 und 44036–44038"
+   },
+   "zusatzdaten": []
+  }
+ ]
+}

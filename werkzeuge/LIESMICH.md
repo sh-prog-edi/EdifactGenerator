@@ -46,7 +46,11 @@ oder Code mit `ahb_expression`, `conditions`, `data_element`, `index`, `name`,
   Vorrang vor der Tabellenextraktion: `extrahiere_alle` überschreibt sie nicht.
   Die DOCX-Leser bleiben der Weg für alle anderen Stände.
 - `bedingungen` / `pakete` (optional) — Bedingungs- und Pakettexte des Dokuments.
-- `ahbdaten/mig/<FV>/<FORMAT>.json` (optional) — der Segmentaufbau des Formats.
+- `ahbdaten/mig/<FV>/<FORMAT>.json` (optional) — der Segmentaufbau des Formats: je
+  Segment Kennzeichen, Status, Wiederholbarkeit, Beispiel, Gruppenpfad und die Elemente
+  mit Komponenten (Status, Format, Codes). Liegt er vor, lesen `baue_mig_aufbau`,
+  `lies_sts_struktur`, `lies_nad_aufbau` und `mig_formate_extractor` daraus; sonst
+  lesen die drei letzten die MIG-DOCX, und `mig-aufbau.js` bleibt unverändert.
 
 Aufruf also z. B. `python3 edigen/EdifactGenerator/werkzeuge/extrahiere_alle.py`
 bzw. — wie in der Chronik notiert — `python3 werkzeuge/…` aus einem Ordner, in dem
@@ -68,6 +72,7 @@ Die Einzelschritte in Pipeline-Reihenfolge (weiterhin auch einzeln lauffähig):
 
 ```bash
 python3 werkzeuge/extrahiere_alle.py            # AHB beider Formatstände -> ahbdaten/
+python3 werkzeuge/baue_mig_aufbau.py            # Segmentaufbau aller Formate -> _engine/daten/mig-aufbau.js
 python3 werkzeuge/baue_form_meta.py             # _form-meta.js je Generator-Ordner   (!)
 python3 werkzeuge/teile_sts_positionen.py       # STS-Datenelemente auf ihre Position
 python3 werkzeuge/saeubere_beschreibungen.py    # Bezeichnungen aus der Anwendungsübersicht
@@ -150,6 +155,8 @@ für Sonderfälle.
 | `saeubere_beschreibungen.py` | Bezeichnungen je Prüf-ID aus der Anwendungsübersicht, ohne Trennartefakte. |
 | `teile_sts_positionen.py` | Ordnet die Datenelemente der STS-Segmente ihrer Position zu (C556 mehrfach). |
 | `lies_sts_struktur.py` | Liest den Aufbau des STS-Segments aus den MIG-DOCX → `sts-struktur.js`. |
+| `baue_seiten.py` | Erzeugt die Generatorseiten (IFTSTA … UTILTS) und die UTILMD-Vollformulare aus `_vorlagen/generator.vorlage` bzw. `_vorlagen/vollformular.vorlage` mit den Angaben aus `_vorlagen/generatorseiten.json`; `--pruefen` meldet Abweichungen (Regression: `test_seiten_vorlage.js`). |
+| `baue_mig_aufbau.py` | Segmentaufbau aller Formate (Element → Datenelementfolge, ungenutzte Stellen, Codes späterer Vorkommen) aus `ahbdaten/mig` → `_engine/daten/mig-aufbau.js`; Grundlage für den Decoder des Validators, `ahb_form_meta` und `baue_contrl_regeln`. |
 | `lies_nad_aufbau.py` | Liest den qualifierabhängigen NAD-Aufbau (benutzte Gruppen, Wiederholungen je DE3035-Qualifier) aus den MIG-Segmentlayouts → `nad-aufbau.js`. |
 | `lies_contrl_fehlercodes.py` | Liest die CONTRL-Codelisten DE0083/DE0085 **je Segment** (UCI/UCM/UCS/UCD) aus dem MIG CONTRL → `uci-fehlercodes.js`. Ersetzt die frühere handgepflegte Teilliste (Protokoll Abschnitt 74). |
 | `baue_aperak_regeln.py` | Baut die Prüfgrundlagen der APERAK (`_form-meta.js`, `APERAK_Anerkennungsmeldung.js`, `APERAK_Fehlermeldung.js`) je Formatstand aus dem AHB APERAK — die Statusspalten Fehlermeldung/Anerkennungsmeldung getrennt, mit Gruppenstatus (z. B. SG2 RFF+TN „Soll [16]“). Läuft vor `lies_aperak_ahb.py`. |

@@ -45,6 +45,9 @@ ARBEITSORDNER = Path(os.environ.get("EDIGEN_ARBEITSORDNER", REPO.parent.parent))
 #: den Feldauswahl-Abgleich und den Registry-Neubau).
 SCHRITTE: list[tuple[str, list[str]]] = [
     ("extrahiere_alle",          ["werkzeuge/extrahiere_alle.py"]),
+    # Segmentaufbau aller Formate (ahbdaten/mig -> _engine/daten/mig-aufbau.js); vor der
+    # Formular-Meta, die daraus die Stellen wiederholter Datenelemente nimmt
+    ("mig_aufbau",               ["werkzeuge/baue_mig_aufbau.py"]),
     ("baue_form_meta",           ["werkzeuge/baue_form_meta.py"]),
     # Vorstufe: liest den STS-Aufbau aus den MIG (ahbdaten/sts_struktur.json + sts-struktur.js)
     ("lies_sts_struktur",        ["werkzeuge/lies_sts_struktur.py"]),
@@ -80,6 +83,45 @@ SCHRITTE: list[tuple[str, list[str]]] = [
     ("service_bedingungen",      ["werkzeuge/korrigiere_service_bedingungen.py"]),
     ("antwort_mappings",         ["scripts/baue_antwort_mappings.py"]),
 ]
+
+#: Eingaben außerhalb des Repositorys je Schritt (Glob relativ zum Arbeitsordner; eine
+#: Liste gilt als erfüllt, wenn mindestens ein Muster trifft). Fehlt eine Eingabe, wird
+#: der Schritt übersprungen und am Ende gemeldet — die Daten im Repository bleiben dann
+#: auf dem bisherigen Stand (Audit CQ-08).
+SPIEGEL = "eem/edi_energy_de/FV*"
+REGELWERK = "wdb/Wissensdatenbank/Wissensdatenbank/regelwerk"
+EINGABEN: dict[str, list[str]] = {
+    "extrahiere_alle":         [f"{SPIEGEL}/AHB_*.docx", "ahbdaten/FV*/*.json"],
+    "baue_form_meta":          ["ahbdaten/FV*/*.json"],
+    "lies_sts_struktur":       [f"{SPIEGEL}/MIG_*.docx", "ahbdaten/mig/FV*/*.json"],
+    "teile_sts_positionen":    ["ahbdaten/sts_struktur.json"],
+    "mig_formate":             [f"{SPIEGEL}/MIG_*.docx", "ahbdaten/mig/FV*/*.json"],
+    "lies_nad_aufbau":         [f"{SPIEGEL}/MIG_UTILMD_*.docx", "ahbdaten/mig/FV*/UTILMD_*.json"],
+    "saeubere_beschreibungen": [f"{REGELWERK}/Anwendungsuebersicht_*.xlsx"],
+    "pakete":                  [f"{SPIEGEL}/AHB_*.docx"],
+    "ebd_kette":               [f"{SPIEGEL}/EBD_*.docx"],
+    "baue_prozessketten":      [f"{REGELWERK}/Anwendungsuebersicht_*.xlsx"],
+    "codelisten":              [f"{REGELWERK}/codelisten/*.pdf", f"{REGELWERK}/codelisten/*.txt",
+                                "regelwerk/codelisten/*.pdf", "regelwerk/codelisten/*.txt"],
+    "aperak_ahb":              [f"{SPIEGEL}/AHB_APERAK*.docx"],
+    "contrl_ahb":              [f"{SPIEGEL}/AHB_CONTRL*.docx"],
+    "contrl_fehlercodes":      [f"{SPIEGEL}/AHB_CONTRL*.docx"],
+    "service_bedingungen":     [f"{SPIEGEL}/AHB_APERAK*.docx", f"{SPIEGEL}/AHB_CONTRL*.docx"],
+}
+
+
+assert set(EINGABEN) <= {n for n, _ in SCHRITTE}, "EINGABEN nennt einen unbekannten Schritt"
+
+
+def fehlende_eingabe(name: str) -> str | None:
+    """Das erste nicht erfüllte Eingabemuster des Schritts (None = alles da)."""
+    muster = EINGABEN.get(name)
+    if not muster:
+        return None
+    if any(next(ARBEITSORDNER.glob(m), None) for m in muster):
+        return None
+    return " oder ".join(muster)
+
 
 UTILMD_ZIELE = [
     *(rel for _, rel in UTILMD_ZIELE),
@@ -148,6 +190,7 @@ def main() -> None:
     for rel, pids in vorher.items():
         print(f"  {rel:38s} {len(pids)}")
 
+    uebersprungen: list[tuple[str, str]] = []
     if not args.nur_pruefen:
         aktiv = args.ab is None
         namen = [n for n, _ in SCHRITTE]
@@ -158,6 +201,11 @@ def main() -> None:
                 aktiv = True
             if not aktiv:
                 print(f"--- übersprungen: {name}")
+                continue
+            fehlt = fehlende_eingabe(name)
+            if fehlt:
+                print(f"--- übersprungen: {name} (Eingabe fehlt: {fehlt})")
+                uebersprungen.append((name, fehlt))
                 continue
             # Skriptpfad absolut (aus dem Repository), Arbeitsverzeichnis = Arbeitsordner:
             # so braucht der Arbeitsordner keinen verlinkten werkzeuge/-Ordner (CI, frische Klone).
@@ -173,6 +221,11 @@ def main() -> None:
 
         # Registry folgt der (neu gebauten) Formular-Meta.
         lauf([sys.executable, "scripts/baue_validator_registry.py"], REPO)
+
+        if uebersprungen:
+            print("\nÜbersprungene Schritte (Daten im Repository unverändert):")
+            for name, fehlt in uebersprungen:
+                print(f"  {name:26s} Eingabe fehlt: {fehlt}")
 
     if not args.ohne_regression:
         ziel = "regression" if args.volle_regression else "smoke"
