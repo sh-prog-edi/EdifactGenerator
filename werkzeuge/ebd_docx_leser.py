@@ -27,7 +27,6 @@ import signal
 from contextlib import contextmanager
 from pathlib import Path
 
-import docx
 from ebdamame import EbdNoTableSection, get_all_ebd_keys, get_ebd_docx_tables
 from ebdamame.docxtableconverter import DocxTableConverter
 
@@ -42,7 +41,7 @@ class Zeitueberschreitung(Exception):
 @contextmanager
 def zeitgrenze(sekunden: int):
     """Bricht einen Abschnitt nach `sekunden` ab (nur im Hauptthread verfügbar)."""
-    def ausloesen(signum, rahmen):                            # noqa: ARG001
+    def ausloesen(_signum, _rahmen):
         raise Zeitueberschreitung()
     alt = signal.signal(signal.SIGALRM, ausloesen)
     signal.alarm(sekunden)

@@ -124,6 +124,7 @@ const NODE_TESTS = [
     'scripts/test_zeichensatz.js',
     'scripts/test_befund_ids.js',
     'scripts/test_ebd_codelisten.js',
+    'scripts/test_werkzeug_inventar.js',
 ];
 
 // Browser-Tests (Playwright; Reihenfolge wie in der Übergabe dokumentiert).

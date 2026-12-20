@@ -11,7 +11,7 @@ Quelle nachvollziehbar bleibt und eine neue Dokumentfassung ohne Handarbeit einf
 ## Voraussetzungen
 
 * Python 3.11
-* `python-docx`, `openpyxl`, `pdfplumber`, `ebdamame`, `kohlrahbi` (nur für den Abgleich)
+* Python-Pakete laut `werkzeuge/requirements.txt` (`pip install -r werkzeuge/requirements.txt`)
 * `pdftotext` (Paket `poppler-utils`) für die Codelisten-PDF
 * Die BDEW-Dokumente im Spiegel `eem/edi_energy_de/<FV>/` bzw. in der Wissensdatenbank.
   **Die Dokumente selbst gehören nicht in dieses Repository** (siehe `.gitignore`) — sie
@@ -123,7 +123,6 @@ für Sonderfälle.
 | `extrahiere_alle.py` | Klammer: bestimmt je AHB-DOCX das Tabellenlayout und ruft den passenden Leser. |
 | `tabs_ahb_reader.py` | Klassisches Layout mit tabulatorgetrennten Spalten. |
 | `nested_ahb_reader.py` | Verschachtelte Tabellen (ab FV2604/FV2610), liest über das Roh-XML. **Die Fassungen EINES Dokuments können verschiedene Layouts haben** — UTILMD AHB Strom 2.2 liegt als Korrekturfassung 19.11.2026 verschachtelt vor (189 Prüf-IDs), als Ursprungsfassung 01.04.2026 nicht (0 Prüf-IDs, braucht `tabs_ahb_reader`). Zwei Fassungen mit zwei verschiedenen Lesern zu vergleichen heißt, Leserunterschiede für Dokumentänderungen zu halten (Protokoll 84.1). |
-| `verifikation.py`, `vergleich.py`, `pruef_tabs.py` | Abgleich der eigenen Leser gegen die kohlrahbi-Referenz, mit Klassifikation jeder Abweichung. |
 
 ### Generator-Daten erzeugen
 
@@ -155,7 +154,9 @@ für Sonderfälle.
 |---|---|
 | `bedingungen.py` | Wertet AHB-Bedingungen so weit aus, dass Formularblöcke geschaltet werden können. |
 | `repariere_bedingungen.py` | Behebt unmaskierte Zeilenumbrüche in `_bedingungen.js` (Sommer-/Winterzeit-Tabellen). |
-| `ergaenze_bedingungstexte.py` | Sorgt dafür, dass zu jedem angezeigten Verweis `[nn]` auch der Klartext vorliegt. |
+| `ergaenze_bedingungstexte.py` | Sorgt dafür, dass zu jedem angezeigten Verweis `[nn]` auch der Klartext vorliegt; abgeschnittene Texte ersetzen keine vollständigen. |
+| `lies_pakete.py` | Paketdefinitionen `[nP]` aus der Pakettabelle des AHB → `window.EdiPakete` in `_bedingungen.js` (Bedingungs-Hilfe). |
+| `korrigiere_service_bedingungen.py` | Bedingungstexte APERAK/CONTRL gegen die Bedingungszellen des AHB. |
 
 ### Entscheidungsbäume
 
@@ -220,6 +221,15 @@ python3 werkzeuge/mako_wache.py --selbsttest       # ohne Netz
 python3 werkzeuge/mako_wache.py lock-aus-spiegel   # einmalig, im Arbeitsordner
 python3 werkzeuge/mako_wache.py pruefen            # Exit 0 / 10 Korrektur / 20 Formatwechsel
 ```
+
+## Hilfsdateien
+
+| Datei | Aufgabe |
+|---|---|
+| `requirements.txt` | Python-Pakete der ganzen Pipeline. |
+| `requirements-formatwache.txt` | Gehashte Teilmenge für die Format-Wache im CI (`pip install --require-hashes`). |
+| `mako_plattform.py` | Lokale Anbindung der BDEW-MaKo-Plattform: Abgleich des Quellen-Manifests mit den dort geführten Dokumenten (`--dokumente`). |
+| `github_status.ps1` | Stand der überwachten GitHub-Workflows (Aufruf über `github_status.bat`). |
 
 ## Quellen-Manifest
 

@@ -2,7 +2,6 @@
 das Feldformat (an..35, n..17, ...) sowie je Segment die maximale Wiederholung.
 Ergebnis: _engine/daten/mig-formate.js für den universellen Validator."""
 import json
-import os
 import re
 import sys
 from pathlib import Path

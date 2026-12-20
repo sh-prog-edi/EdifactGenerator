@@ -35,7 +35,8 @@ def layout_bestimmen(pfad: Path) -> str:
     """'nested', 'tabs' oder 'unbekannt' — anhand der Kopfzeilen der Tabellen."""
     try:
         d = docx.Document(str(pfad))
-    except Exception:
+    except Exception as fehler:  # beschädigte/unlesbare DOCX: Layout unbekannt, Lauf geht weiter
+        print(f"  {pfad.name}: nicht lesbar ({type(fehler).__name__}: {fehler})", file=sys.stderr)
         return "unbekannt"
     nested = tabs = 0
     for t in d.tables:
@@ -151,7 +152,8 @@ def extrahiere(ordner: Path, ziel: Path) -> dict:
             continue
         try:
             layout, daten = leser.submit(_lies_dokument, str(pfad)).result()
-        except Exception:
+        except Exception as fehler:  # Leserprozess abgestürzt: neu starten, Datei überspringen
+            print(f"  {pfad.name}: übersprungen ({type(fehler).__name__}: {fehler})", file=sys.stderr)
             leser.shutdown(cancel_futures=True)
             leser = _leser()
             continue

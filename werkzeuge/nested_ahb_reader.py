@@ -424,7 +424,6 @@ def read_many(paths: Iterable[str | Path]) -> dict[str, dict]:
 
 
 if __name__ == "__main__":
-    import json
     import sys
 
     for pfad in sys.argv[1:]:

@@ -198,7 +198,6 @@
   const ARTNR_RE = /^99[79]\d{10}$/;
   const ARTID_RE = /^\d-\d{2}-\d(?:-\d{3})?$/;
 
-  function istMussExpr(expr) { return /^Muss\s*$/.test(expr || ""); }
   // Klassifikation eines AHB-Status-Ausdrucks bzgl. Muss-Pflicht:
   //   'hart'    = mindestens eine UNBEDINGTE "Muss"-Angabe  -> Segment ist Pflicht
   //   'bedingt' = nur konditionales Muss ("Muss [nn]")      -> Pflicht nur unter Bedingung
@@ -400,7 +399,7 @@
   //   C = Codelisten                             Z = Zeitangaben (DTM)
   const BEFUND_KATALOG = [
     ["R01", /^Unvollständiges Segment am Ende/,                "Segment ohne Endezeichen"],
-    ["R02", /^UNA weicht vom Standard/,                        "UNA abweichend"],   // seit 14.12.2026 nicht mehr gemeldet (AF Kap. 2.18/5)
+    ["R02", /^UNA weicht vom Standard/,                        "UNA abweichend — seit 14.12.2026 nicht mehr gemeldet: andere Trennzeichen per UNA sind zulässig (AF Kap. 2.18 und 5)"],
     ["R03", /^UNB DE0001\/0002/,                               "Syntaxkennung/-version"],
     ["R04", /^MP-ID .*13-stellig/,                             "MP-ID nicht 13-stellig"],
     ["R05", /^MP-ID .*Prüfziffer/,                             "MP-ID Prüfziffer falsch"],
@@ -420,8 +419,8 @@
     ["R19", /^Übertragungsdatei: UN[GE]/,                      "UNG/UNE verwendet"],
     ["R20", /^Übertragungsdatei mit verschiedenen Nachrichtentypen/, "Nachrichtentypen gemischt"],
     ["R21", /^Übertragungsdatei mit \d+ UTILMD-Nachrichten/,    "mehrere UTILMD-Nachrichten"],
-    ["R22", /^UNB DE0026 \(Anwendungsreferenz\)/,                "UNB-Anwendungsreferenz laut AHB"],
-    ["R23", /^UNB DE0007 \(Codevergabestelle/,                    "UNB-Codevergabestelle laut AHB"],
+    ["R22", /^UNB DE0026 \(Anwendungsreferenz\)/,                "UNB-Anwendungsreferenz (DE0026) laut AHB der Prüf-ID"],
+    ["R23", /^UNB DE0007 \(Codevergabestelle/,                    "UNB-Codevergabestelle (DE0007) laut AHB der Prüf-ID"],
     ["M01", /: Wert ".*" steht in Wiederholung \d+/,           "Wert in falscher Wiederholung"],
     ["M02", /: Wert ".*" steht an Komponente \d+/,             "Wert an falscher Komponente"],
     ["M03", /^NAD\+\w+: Element \d+ ist laut MIG/,             "NAD-Element nicht vorgesehen"],
@@ -450,9 +449,9 @@
     ["A06", /: laut AHB zulässig sind/,                        "Code laut AHB unzulässig"],
     ["A07", /Pflichtangabe DE\d+.* fehlt/,                     "Pflicht-Datenelement fehlt"],
     ["A11", /die Segmentgruppe SG\d+ fehlt vollständig/,      "Muss-Segmentgruppe fehlt"],
-    ["A12", /^RFF\+\w+ steht (vor dem ersten|nach) ERC .* nur in SG\d vorgesehen/, "APERAK-Referenz in falscher Segmentgruppe"],
-    ["A13", /: laut AHB nur bei ERC\+Z16 vorgesehen/,          "APERAK RFF+Z08 ohne ERC Z16"],
-    ["A14", /^ERC \w+: Pflichtreferenz SG5 RFF\+\w+ fehlt/,    "APERAK-Pflichtreferenz im Fehlerblock fehlt"],
+    ["A12", /^RFF\+\w+ steht (vor dem ersten|nach) ERC .* nur in SG\d vorgesehen/, "APERAK-Referenz in falscher Segmentgruppe (SG2 vor dem ersten ERC, SG5 danach)"],
+    ["A13", /: laut AHB nur bei ERC\+Z16 vorgesehen/,          "APERAK RFF+Z08 ohne ERC Z16 (AHB [8])"],
+    ["A14", /^ERC \w+: Pflichtreferenz SG5 RFF\+\w+ fehlt/,    "APERAK-Pflichtreferenz im Fehlerblock fehlt (SG5 RFF+ACW/RFF+AGO)"],
     ["A08", /— Bedingung erfüllt \(/,                          "Muss-Segment fehlt (Bedingung erfüllt)"],
     ["A09", /— bedingtes Muss|Pflicht nicht entscheidbar/,     "Bedingtes Muss-Segment"],
     ["Z01", /^DTM: Wert .* passt nicht zum Formatcode/,        "DTM-Wert passt nicht zum Format"],

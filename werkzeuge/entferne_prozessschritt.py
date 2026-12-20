@@ -130,7 +130,6 @@ def selbsttest() -> int:
 
     roh = ('var andere = {"x":1};\n'
            'var p = {"B":{"13007":{"seq":"X"}}};\n')
-    name, d, text = "p", json.loads('{"B":{"13007":{"seq":"X"}}}'), roh
     import tempfile
     with tempfile.TemporaryDirectory() as tmp:
         f = Path(tmp) / "p.js"

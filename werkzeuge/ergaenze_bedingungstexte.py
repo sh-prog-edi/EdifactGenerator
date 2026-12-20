@@ -24,7 +24,6 @@ import os
 from datetime import date
 import re
 import subprocess
-import sys
 from pathlib import Path
 
 GENERATOR = Path("edigen/EdifactGenerator")
