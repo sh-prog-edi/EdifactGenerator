@@ -18,7 +18,7 @@ for f in sorted(glob.glob("/tmp/ebdteile/*.json")):
         g["quelle"] = inhalt.get("quelle", g["quelle"])
         g["ebds"].update(inhalt.get("ebds", {}))
         g["ohneTabelle"] = sorted(set(g["ohneTabelle"]) | set(inhalt.get("ohneTabelle", [])))
-json.dump(gesamt, open("ahbdaten/ebd_docx.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+json.dump(gesamt, open("ahbdaten/ebd_docx.json", "w", encoding="utf-8", newline="\n"), ensure_ascii=False, indent=1)
 for stand, i in gesamt.items():
     mit = sum(1 for e in i["ebds"].values() if e.get("bedingungen"))
     print(stand, len(i["ebds"]), "EBD,", mit, "mit Baumstruktur")

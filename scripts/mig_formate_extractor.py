@@ -214,5 +214,5 @@ if __name__ == "__main__":
           "// Maschinell erzeugt mit scripts/mig_formate_extractor.py - nicht von Hand pflegen.\n"
           + jsdaten.block("migFormate", ergebnis, tiefe=2) +
           "\nif (typeof module !== 'undefined') module.exports = migFormate;\n")
-    (ziel / "mig-formate.js").write_text(js, encoding="utf-8")
+    (ziel / "mig-formate.js").write_text(js, encoding="utf-8", newline="\n")
     print("->", ziel / "mig-formate.js", f"({len(js)//1024} KB)")

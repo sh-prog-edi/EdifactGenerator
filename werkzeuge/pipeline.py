@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -157,6 +158,9 @@ def pruefe_zeitscheiben(vorher: dict[str, list[str]]) -> list[str]:
 
 def lauf(befehl: list[str], cwd: Path) -> None:
     print(f"\n=== {' '.join(befehl)}  (cwd={cwd})")
+    # Unter Windows ist npm eine .cmd-Datei, die subprocess nur über den vollen Pfad findet
+    if befehl and not Path(befehl[0]).is_absolute():
+        befehl = [shutil.which(befehl[0]) or befehl[0]] + befehl[1:]
     ergebnis = subprocess.run(befehl, cwd=cwd)
     if ergebnis.returncode != 0:
         sys.exit(f"ABBRUCH: {' '.join(befehl)} endete mit Exit {ergebnis.returncode}")

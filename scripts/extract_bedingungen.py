@@ -363,7 +363,7 @@ def main():
             **stats[nummer],
         }
 
-    with open(out, 'w', encoding='utf-8') as f:
+    with open(out, 'w', encoding='utf-8', newline="\n") as f:
         json.dump(ordered, f, ensure_ascii=False, indent=2)
 
     # Statistik nach Art

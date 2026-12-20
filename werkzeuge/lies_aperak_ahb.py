@@ -189,7 +189,7 @@ def schreibe(daten: dict[str, dict]) -> None:
         "  };",
         "",
     ]
-    ZIEL.write_text("\n".join(zeilen), encoding="utf-8")
+    ZIEL.write_text("\n".join(zeilen), encoding="utf-8", newline="\n")
 
 
 def main() -> None:

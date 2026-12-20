@@ -165,7 +165,7 @@ def main() -> None:
                                                f" (aus {quelle}{', Cluster ' + cluster if cluster else ''})")
 
         if not args.pruefen:
-            datei.write_text(text, encoding="utf-8")
+            datei.write_text(text, encoding="utf-8", newline="\n")
 
     print(f"Prozess-Meta abgeglichen: {zaehler['grund']} Transaktionsgründe, "
           f"{zaehler['ebd']} EBD-Nummern, {zaehler['code']} Antwortcodes korrigiert")

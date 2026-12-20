@@ -76,7 +76,7 @@ def extrakt_laden(docx: Path | None, zwischen: Path | None) -> dict:
     from nested_ahb_reader import read_document
     daten = read_document(docx)
     if zwischen:
-        zwischen.write_text(json.dumps(daten, ensure_ascii=False), encoding="utf-8")
+        zwischen.write_text(json.dumps(daten, ensure_ascii=False), encoding="utf-8", newline="\n")
     return daten
 
 
@@ -245,7 +245,7 @@ def bericht_schreiben(pfad: Path, ergaenzen: list[dict], ueberzaehlig: list[dict
     for code, liste in sorted(nach2.items()):
         z.append(f"* `{code}` ({liste[0]['name']}) — {len(liste)} Nennung(en), "
                  f"Prüf-IDs {', '.join(sorted({x['pid'] for x in liste}))}")
-    pfad.write_text("\n".join(z) + "\n", encoding="utf-8")
+    pfad.write_text("\n".join(z) + "\n", encoding="utf-8", newline="\n")
 
 
 # --------------------------------------------------------------- Selbsttest
@@ -361,7 +361,7 @@ def main() -> int:
         print("\n(Trockenlauf — nichts geschrieben)")
         return 0
     schreibe_meta(a.formmeta, roh, name, meta)
-    a.bedingungen.write_text(neu_btext, encoding="utf-8")
+    a.bedingungen.write_text(neu_btext, encoding="utf-8", newline="\n")
     print(f"\n-> {a.formmeta}\n-> {a.bedingungen}")
     return 0
 

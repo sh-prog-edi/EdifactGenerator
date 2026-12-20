@@ -230,7 +230,7 @@ def main() -> None:
     # Zwischenstand als JSON: davon lebt werkzeuge/teile_sts_positionen.py
     roh = Path("ahbdaten/sts_struktur.json")
     roh.parent.mkdir(parents=True, exist_ok=True)
-    roh.write_text(json.dumps(ergebnis, ensure_ascii=False, indent=1), encoding="utf-8")
+    roh.write_text(json.dumps(ergebnis, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
     ziel.write_text(
         "// sts-struktur.js - Aufbau des STS-Segments je Nachricht und Formatstand.\n"
         "// Maschinell gelesen mit werkzeuge/lies_sts_struktur.py aus den BDEW-MIG.\n"
@@ -240,7 +240,7 @@ def main() -> None:
         "// alle drei mit DE 9013 - Beispiel des MIG: STS+7++E01+ZW4+E03'\n"
         + jsdaten.block("stsStruktur", ergebnis, tiefe=2) + "\n"
         "if (typeof module !== 'undefined') module.exports = stsStruktur;\n",
-        encoding="utf-8",
+        encoding="utf-8", newline="\n",
     )
     print(f"-> {ziel} ({ziel.stat().st_size // 1024} KB)")
 

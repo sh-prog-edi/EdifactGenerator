@@ -208,14 +208,14 @@ def baue(ordner: Path, formatstand: str) -> tuple[int, int]:
             (tmp_pfad / f"{pruefi}.json").write_text(
                 json.dumps(als_zeilenformat(daten, ordnerkennung(ordner)[0]), ensure_ascii=False),
                 encoding="utf-8"
-            )
+            , newline="\n")
             gefunden += 1
         if not gefunden:
             return len(pruefids), 0
         ziel_json = tmp_pfad / "_meta.json"
         ergebnis = subprocess.run(
             [sys.executable, str(SKRIPT.resolve()), str(tmp_pfad), str(ziel_json)],
-            capture_output=True, text=True,
+            capture_output=True, text=True, encoding="utf-8",
         )
         if ergebnis.returncode != 0:
             print(f"   FEHLER {ordner}: {ergebnis.stderr.strip()[:200]}")

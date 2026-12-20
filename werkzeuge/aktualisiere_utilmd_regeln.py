@@ -343,7 +343,7 @@ if __name__ == "__main__":
                 protokoll.append(bericht)
         if geaendert:
             regeln_io.schreibe(pfad, kopf, regeln_alle)
-    Path("protokoll_utilmd.json").write_text(json.dumps(protokoll, ensure_ascii=False, indent=1), encoding="utf-8")
+    Path("protokoll_utilmd.json").write_text(json.dumps(protokoll, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
     print(json.dumps({k: v for k, v in gesamt.items() if k != "fehler"}, ensure_ascii=False))
     for f in gesamt["fehler"][:10]:
         print("FEHLER:", f)

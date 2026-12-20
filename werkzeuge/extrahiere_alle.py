@@ -168,7 +168,7 @@ def extrahiere(ordner: Path, ziel: Path) -> dict:
         if hat_vorrang(datei):
             behalten += 1
             continue
-        datei.write_text(json.dumps(inhalt, ensure_ascii=False, indent=1), encoding="utf-8")
+        datei.write_text(json.dumps(inhalt, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
     if behalten:
         print(f"    {behalten} Prüf-IDs aus vorrangigen Zwischendaten beibehalten")
 
@@ -196,4 +196,4 @@ if __name__ == "__main__":
         print(f"### {fv}")
         gesamt[fv] = extrahiere(basis / fv, Path("ahbdaten") / fv)
         print(f"    -> {gesamt[fv]['pruefids']} Prüf-IDs\n")
-    Path("ahbdaten/extraktionsbericht.json").write_text(json.dumps(gesamt, ensure_ascii=False, indent=1), encoding="utf-8")
+    Path("ahbdaten/extraktionsbericht.json").write_text(json.dumps(gesamt, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")

@@ -100,7 +100,7 @@ def schreibe(datei: Path, pakete: dict[str, dict], quelle: str) -> bool:
         ])
     if basis == inhalt:
         return False
-    datei.write_text(basis, encoding="utf-8")
+    datei.write_text(basis, encoding="utf-8", newline="\n")
     return True
 
 

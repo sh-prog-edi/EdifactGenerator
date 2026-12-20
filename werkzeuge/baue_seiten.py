@@ -146,7 +146,7 @@ def main() -> int:
             print(f"ABWEICHUNG {seite['pfad']}/{datei} — mit werkzeuge/baue_seiten.py neu erzeugen "
                   f"(Änderungen gehören in _vorlagen/)")
         else:
-            ziel.write_text(html, encoding="utf-8")
+            ziel.write_text(html, encoding="utf-8", newline="\n")
             print(f"geschrieben {seite['pfad']}/{datei}")
     # Erzeugte Seiten sind in der Duplikatsmessung ausgenommen (.jscpd.json) — gemessen
     # wird die Vorlage. Die Liste muss die erzeugten Seiten vollständig nennen.

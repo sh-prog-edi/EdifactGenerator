@@ -131,7 +131,7 @@ def selbsttest() -> int:
     import tempfile
     with tempfile.TemporaryDirectory() as tmp:
         f = Path(tmp) / "p.js"
-        f.write_text(roh, encoding="utf-8")
+        f.write_text(roh, encoding="utf-8", newline="\n")
         n2, d2, t2 = lade(f, "p")
         pruefe(n2 == "p", "bei mehreren var-Bloecken den benannten gewaehlt")
         pruefe(n2 == "p" and "B" in d2, "Datei gelesen")

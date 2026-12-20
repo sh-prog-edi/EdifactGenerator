@@ -33,6 +33,39 @@ for (const p of dateien) {
      + 'mit werkzeuge/jsdaten.py (ein Eintrag je Zeile) schreiben');
 }
 
+
+// Plattformunabhängige Python-Werkzeuge: unter Windows schreibt Python sonst CRLF und
+// liest/dekodiert mit cp1252 (Umlaute verfälscht, jede Daten-Datei „geändert“).
+// Geprüft: write_text mit newline, open(..., "w") mit encoding und newline,
+// read_text mit encoding, subprocess mit text=True nur zusammen mit encoding.
+function aufrufe(text, muster) {
+  const treffer = [];
+  for (const m of text.matchAll(muster)) {
+    let i = m.index + m[0].length, tiefe = 1;
+    while (tiefe && i < text.length) { const c = text[i++]; if (c === '(') tiefe++; else if (c === ')') tiefe--; }
+    treffer.push({ zeile: text.slice(0, m.index).split('\n').length, inhalt: text.slice(m.index + m[0].length, i - 1) });
+  }
+  return treffer;
+}
+for (const ordner of ['werkzeuge', 'scripts']) {
+  for (const f of fs.readdirSync(path.join(wurzel, ordner)).filter(f => f.endsWith('.py'))) {
+    const text = fs.readFileSync(path.join(wurzel, ordner, f), 'utf8');
+    const ort = z => `${ordner}/${f}:${z}`;
+    for (const a of aufrufe(text, /\.write_text\(/g))
+      ok(/newline=/.test(a.inhalt) && /encoding=/.test(a.inhalt), `${ort(a.zeile)}: write_text mit encoding="utf-8", newline="\\n"`);
+    for (const a of aufrufe(text, /\.read_text\(/g))
+      ok(/encoding=/.test(a.inhalt), `${ort(a.zeile)}: read_text mit encoding="utf-8"`);
+    for (const a of aufrufe(text, /(?<![\w.])open\(/g)) {
+      if (/['"][rw]b['"]/.test(a.inhalt)) continue;
+      const schreibt = /,\s*['"][wa]['"]/.test(a.inhalt);
+      ok(/encoding=/.test(a.inhalt) && (!schreibt || /newline=/.test(a.inhalt)),
+         `${ort(a.zeile)}: open mit encoding="utf-8"${schreibt ? ', newline="\\n"' : ''}`);
+    }
+    for (const a of aufrufe(text, /subprocess\.(?:run|check_output|Popen)\(/g))
+      if (/text=True|universal_newlines/.test(a.inhalt)) ok(/encoding=/.test(a.inhalt), `${ort(a.zeile)}: subprocess mit text=True braucht encoding="utf-8"`);
+  }
+}
+
 // Selbsttest des Daten-Moduls (ohne BDEW-Dokumente)
 const py = spawnSync(process.platform === 'win32' ? 'python' : 'python3',
   [path.join(wurzel, 'werkzeuge', 'jsdaten.py')], { encoding: 'utf8' });

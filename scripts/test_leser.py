@@ -206,7 +206,7 @@ with tempfile.TemporaryDirectory() as tmp:
         for f in ordner.glob("*.json"):
             f.unlink()
         daten = {"meta": {"pruefidentifikator": "99001", "description": "Test"}, "lines": zeilen}
-        (ordner / "99001.json").write_text(json.dumps(als_zeilenformat(daten)), encoding="utf-8")
+        (ordner / "99001.json").write_text(json.dumps(als_zeilenformat(daten)), encoding="utf-8", newline="\n")
         return ahb_form_meta.sammle(str(ordner))["99001"]["instanzen"]
 
     def z(seg, de, code, expr, stelle=None, sg="SG4", name=""):
@@ -261,9 +261,9 @@ with tempfile.TemporaryDirectory() as tmp:
 
     print("T9 Vorrang der Zwischendaten")
     datei = tmp / "vorrang.json"
-    datei.write_text(json.dumps({"meta": {"vorrang": True}, "lines": []}), encoding="utf-8")
+    datei.write_text(json.dumps({"meta": {"vorrang": True}, "lines": []}), encoding="utf-8", newline="\n")
     ok(extrahiere_alle.hat_vorrang(datei), "meta.vorrang erkannt")
-    datei.write_text(json.dumps({"meta": {}, "lines": []}), encoding="utf-8")
+    datei.write_text(json.dumps({"meta": {}, "lines": []}), encoding="utf-8", newline="\n")
     ok(not extrahiere_alle.hat_vorrang(datei), "ohne Vorrang überschreibbar")
     ok(not extrahiere_alle.hat_vorrang(tmp / "fehlt.json"), "fehlende Datei: kein Vorrang")
 

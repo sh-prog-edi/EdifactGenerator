@@ -80,7 +80,7 @@ def korrigiere(datei: Path, texte: dict[str, str]) -> list[str]:
 
     neu_inhalt = RE_EINTRAG.sub(ersetze, inhalt)
     if geaendert:
-        datei.write_text(neu_inhalt, encoding="utf-8")
+        datei.write_text(neu_inhalt, encoding="utf-8", newline="\n")
     return geaendert
 
 

@@ -243,7 +243,7 @@ def bearbeite_ordner(ordner: Path, formatstand: str) -> dict:
     # 1. Brücke zu window.EdiBedingungen, wo sie fehlt
     if "EdiBedingungen" not in inhalt and "bedingungTexte" in inhalt:
         inhalt = inhalt.rstrip() + "\n" + BRUECKE
-        bed_datei.write_text(inhalt, encoding="utf-8")
+        bed_datei.write_text(inhalt, encoding="utf-8", newline="\n")
         bericht["bruecke"] = True
 
     # Prüf-IDs des Ordners aus der Formular-Meta (die Regel-Einzeldateien <PID>.js
@@ -303,7 +303,7 @@ def schreibe_aktualisierung(bed_datei: Path, inhalt: str, texte: dict[str, str])
         ]
         ergebnis = basis.rstrip() + "\n" + "\n".join(zeilen)
     if ergebnis != inhalt:
-        bed_datei.write_text(ergebnis, encoding="utf-8")
+        bed_datei.write_text(ergebnis, encoding="utf-8", newline="\n")
     return sorted(neu, key=lambda x: (len(x), x))
 
 
@@ -333,7 +333,7 @@ def schreibe_nachtrag(bed_datei: Path, inhalt: str, nachtrag: dict[str, str]) ->
         "",
     ]
     neu_inhalt = kopf.rstrip() + "\n" + "\n".join(zeilen) + ("\n" + fuss if fuss else "")
-    bed_datei.write_text(neu_inhalt, encoding="utf-8")
+    bed_datei.write_text(neu_inhalt, encoding="utf-8", newline="\n")
     return neu_inhalt
 
 
@@ -348,5 +348,5 @@ if __name__ == "__main__":
                       f"ergänzt={len(b['ergaenzt']):3d} ohne Text={len(b.get('ohne_text', [])):2d} "
                       f"aktualisiert={len(b.get('aktualisiert', [])):3d}")
     Path("protokoll_bedingungstexte.json").write_text(
-        json.dumps(berichte, ensure_ascii=False, indent=1), encoding="utf-8")
+        json.dumps(berichte, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
     print(f"\n{len(berichte)} Dateien angepasst")

@@ -210,21 +210,21 @@ def main() -> None:
             for key in schluessel:
                 (ordner / f"{key}.md").write_text(
                     baum_abschnitt(key, inhalt["ebds"][key], kopf=True, stand=stand,
-                                   quelle=inhalt.get("quelle", "")), encoding="utf-8")
+                                   quelle=inhalt.get("quelle", "")), encoding="utf-8", newline="\n")
                 (ordner / f"{key}.json").write_text(
-                    json.dumps({key: strukturiert[key]}, ensure_ascii=False, indent=1), encoding="utf-8")
+                    json.dumps({key: strukturiert[key]}, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
                 einzeln += 1
 
         # 2. Sammelfassung je Gruppe
         for gruppe, schluessel in sorted(gruppen.items()):
             sammel = ziel / f"EBD-Baumstruktur_{fv}_{gruppe}.md"
-            sammel.write_text(bericht(stand, inhalt, nur=schluessel, gruppe=gruppe), encoding="utf-8")
+            sammel.write_text(bericht(stand, inhalt, nur=schluessel, gruppe=gruppe), encoding="utf-8", newline="\n")
 
         # 3. Übersicht und maschinenlesbare Gesamtdatei
         (ziel / f"EBD-Uebersicht_{fv}.md").write_text(uebersicht(stand, inhalt, strukturiert, gruppen),
-                                                      encoding="utf-8")
+                                                      encoding="utf-8", newline="\n")
         js = ziel / f"ebd_baumstruktur_{fv}.json"
-        js.write_text(json.dumps(strukturiert, ensure_ascii=False, indent=1), encoding="utf-8")
+        js.write_text(json.dumps(strukturiert, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
 
         print(f"{stand}: {len(strukturiert)} Bäume in {len(gruppen)} Gruppen "
               f"({', '.join(f'{g}={len(k)}' for g, k in sorted(gruppen.items()))}), "

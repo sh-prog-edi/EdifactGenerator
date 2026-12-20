@@ -185,7 +185,7 @@ js = ("// codelisten.js - EDI@Energy-Codelisten, maschinell extrahiert\n"
       + jsdaten.block("codelisten", ergebnis, schluesselwort="const") +
       "\nif (typeof module !== 'undefined') module.exports = codelisten;\n")
 ZIEL.mkdir(parents=True, exist_ok=True)
-(ZIEL / "codelisten.js").write_text(js, encoding="utf-8")
+(ZIEL / "codelisten.js").write_text(js, encoding="utf-8", newline="\n")
 for k, v in ergebnis.items():
     c = v.get("codes", v.get("regeln"))
     n = len(c) if hasattr(c, "__len__") else "-"

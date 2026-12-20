@@ -47,7 +47,7 @@ def schreibe(pfad: Path, kopf: str, daten: dict) -> None:
         " + 'const ahbRulesByPrufId = ' + JSON.stringify(uebergabe.daten, null, 1)"
         f" + ';\\n' + {json.dumps(FUSS)});"
     )
-    ergebnis = subprocess.run(["node", "-e", skript], capture_output=True, text=True)
+    ergebnis = subprocess.run(["node", "-e", skript], capture_output=True, text=True, encoding="utf-8")
     Path(tmp_pfad).unlink(missing_ok=True)
     if ergebnis.returncode != 0:
         raise RuntimeError(f"Schreiben über Node fehlgeschlagen: {ergebnis.stderr}")

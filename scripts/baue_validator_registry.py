@@ -60,5 +60,5 @@ js = ("// validator-registry.js - Register aller Prüfgrundlagen für den univer
       "// Nachrichten-Validator. Maschinell erzeugt (scripts/baue_validator_registry.py).\n"
       + jsdaten.block("validatorRegistry", eintraege) +
       "\nif (typeof module !== 'undefined') module.exports = validatorRegistry;\n")
-(PROJEKT / "_engine/daten/validator-registry.js").write_text(js, encoding="utf-8")
+(PROJEKT / "_engine/daten/validator-registry.js").write_text(js, encoding="utf-8", newline="\n")
 print("->", PROJEKT / "_engine/daten/validator-registry.js", f"({len(js)//1024} KB)")

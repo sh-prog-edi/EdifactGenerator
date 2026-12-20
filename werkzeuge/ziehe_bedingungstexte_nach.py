@@ -299,7 +299,7 @@ def bericht_schreiben(pfad: Path, gruppen: dict[str, list[str]],
             z.append(f"* Datenbasis: {live[nr]}")
             z.append(f"* Dokument&nbsp;&nbsp;: {dok[nr]}")
             z.append("")
-    pfad.write_text("\n".join(z) + "\n", encoding="utf-8")
+    pfad.write_text("\n".join(z) + "\n", encoding="utf-8", newline="\n")
 
 
 # ----------------------------------------------------------------- Selbsttest
@@ -440,7 +440,7 @@ def main() -> int:
     if a.trocken:
         print("(Trockenlauf — nichts geschrieben)")
         return 0
-    a.ziel.write_text(neu_js, encoding="utf-8")
+    a.ziel.write_text(neu_js, encoding="utf-8", newline="\n")
     print(f"-> {a.ziel} geschrieben")
     return 0
 

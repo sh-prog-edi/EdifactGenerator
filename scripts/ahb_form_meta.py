@@ -65,7 +65,7 @@ def setze_stellen(inst):
 def sammle(json_dir):
     meta = {}
     for f in sorted(glob.glob(f"{json_dir}/*.json")):
-        d = json.load(open(f))
+        d = json.load(open(f, encoding="utf-8"))
         p = d["meta"]["pruefidentifikator"]
         instanzen = []
         cur = None
@@ -201,6 +201,6 @@ def sammle(json_dir):
 if __name__ == "__main__":
     src, out = sys.argv[1], sys.argv[2]
     meta = sammle(src)
-    json.dump(meta, open(out, "w"), ensure_ascii=False, separators=(",", ":"))
+    json.dump(meta, open(out, "w", encoding="utf-8", newline="\n"), ensure_ascii=False, separators=(",", ":"))
     n_inst = sum(len(m["instanzen"]) for m in meta.values())
     print(f"{out}: {len(meta)} Prüfis, {n_inst} Segmentinstanzen")

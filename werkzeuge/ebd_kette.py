@@ -75,7 +75,7 @@ def anzahl_schluessel(pfad: Path) -> int:
         [sys.executable, "-W", "ignore", "-c",
          "import sys; from pathlib import Path; from ebdamame import get_all_ebd_keys; "
          "print(len(get_all_ebd_keys(Path(sys.argv[1]))))", str(pfad)],
-        capture_output=True, text=True, check=True)
+        capture_output=True, text=True, check=True, encoding="utf-8")
     return int(ergebnis.stdout.strip().splitlines()[-1])
 
 
@@ -91,7 +91,7 @@ def lies_bloecke(stand: str, anzahl: int, tmp: Path) -> tuple[dict, list[str]]:
                 [sys.executable, "-W", "ignore", str(LESER), "--stand", stand,
                  "--von", str(von), "--bis", str(bis), "--ziel", str(ziel)],
                 cwd=ARBEITSORDNER, capture_output=True, text=True, check=True,
-                timeout=GRENZE_JE_BLOCK)
+                timeout=GRENZE_JE_BLOCK, encoding="utf-8")
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as e:
             fehler.append(f"Block {von}-{bis}: {type(e).__name__}")
             continue
@@ -203,14 +203,14 @@ def main() -> int:
         "// Code], ...]} und bedingungen {Code: [[Nr, Antwort], ...]} - letztere sind die\n"
         "// Antworten, die auf JEDEM Weg zu diesem Code gegeben werden.\n"
         + jsdaten.block("ebdPfade", pfade_alt, tiefe=2)
-        + "\nif (typeof module !== 'undefined') module.exports = ebdPfade;\n", encoding="utf-8")
+        + "\nif (typeof module !== 'undefined') module.exports = ebdPfade;\n", encoding="utf-8", newline="\n")
     ZIEL_CODES.write_text(
         "// ebd-antwortcodes.js - Antwortcodes der Entscheidungsbaum-Diagramme (EBD).\n"
         "// Maschinell gelesen mit werkzeuge/ebd_kette.py aus dem BDEW-Dokument\n"
         "// „Entscheidungsbaum-Diagramme und Codelisten für die Antwortnachrichten\".\n"
         "// Je Code: Hinweistext und Cluster (Zustimmung/Ablehnung) laut EBD.\n"
         + jsdaten.block("ebdAntwortcodes", codes_alt, tiefe=3)
-        + "\nif (typeof module !== 'undefined') module.exports = ebdAntwortcodes;\n", encoding="utf-8")
+        + "\nif (typeof module !== 'undefined') module.exports = ebdAntwortcodes;\n", encoding="utf-8", newline="\n")
     print(f"-> {ZIEL_CODES.name}, {ZIEL_PFADE.name}")
     return 0
 

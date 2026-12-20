@@ -256,7 +256,7 @@ def schreibe(codelisten: dict[str, dict[str, list[list[str]]]], quelle: str) -> 
     teile.append("    contrlFehlertext: contrlFehlertext,")
     teile.append("  };")
     teile.append("")
-    ZIEL.write_text("\n".join(teile), encoding="utf-8")
+    ZIEL.write_text("\n".join(teile), encoding="utf-8", newline="\n")
 
 
 def main() -> None:

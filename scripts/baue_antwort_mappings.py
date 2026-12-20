@@ -288,7 +288,7 @@ def main():
     )
     js = kopf + "var antwortMappingsGeneriert = " + json.dumps(daten, ensure_ascii=False, indent=2) + ";\n"
     js += "if (typeof module !== 'undefined') module.exports = antwortMappingsGeneriert;\n"
-    ZIEL.write_text(js, encoding="utf-8")
+    ZIEL.write_text(js, encoding="utf-8", newline="\n")
 
     n_ziele = sum(len(d["ziele"]) for d in daten)
     n_paare = sum(len(z["pruefiMap"]) for d in daten for z in d["ziele"])

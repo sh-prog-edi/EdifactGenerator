@@ -257,7 +257,7 @@ def main() -> None:
 
     ziel = Path(args.ziel)
     ziel.parent.mkdir(parents=True, exist_ok=True)
-    ziel.write_text(json.dumps(ergebnis, ensure_ascii=False, indent=1), encoding="utf-8")
+    ziel.write_text(json.dumps(ergebnis, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
     print(f"-> {ziel}")
 
 

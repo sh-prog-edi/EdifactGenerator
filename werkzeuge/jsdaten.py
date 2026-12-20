@@ -63,7 +63,7 @@ def schreibe(pfad: Path, name: str, daten, kopf: str = "", nachsatz: str = "",
     if pfad.exists() and pfad.read_text(encoding="utf-8") == inhalt:
         return False
     pfad.parent.mkdir(parents=True, exist_ok=True)
-    pfad.write_text(inhalt, encoding="utf-8")
+    pfad.write_text(inhalt, encoding="utf-8", newline="\n")
     return True
 
 
@@ -109,7 +109,7 @@ def schreibe_zurueck(pfad: Path, text: str, name: str, daten, tiefe: int = 1) ->
     neu = ersetze(text, name, daten, tiefe)
     if neu == text:
         return False
-    Path(pfad).write_text(neu, encoding="utf-8")
+    Path(pfad).write_text(neu, encoding="utf-8", newline="\n")
     return True
 
 
@@ -122,7 +122,7 @@ def lies_modul(pfad: Path, ausdruck: str = "m", fenster: bool = True):
         + "const w = global.window || {}; "
         + f"process.stdout.write(JSON.stringify({ausdruck}) || 'null');"
     )
-    ergebnis = subprocess.run(["node", "-e", skript], capture_output=True, text=True)
+    ergebnis = subprocess.run(["node", "-e", skript], capture_output=True, text=True, encoding="utf-8")
     if ergebnis.returncode != 0:
         raise SystemExit(f"{pfad}: nicht ladbar ({ergebnis.stderr.strip()[:200]})")
     return json.loads(ergebnis.stdout or "null")
