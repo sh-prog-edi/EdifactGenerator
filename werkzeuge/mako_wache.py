@@ -568,7 +568,7 @@ def zielorte(d: Dokument, lock: dict, docs: dict[int, Dokument]) -> list[tuple[s
 def lies_aenderungen(pfad: Path, stand: date) -> list[dict]:
     """Änd-IDs der neuen Fassung über lies_aenderungshistorie.py (nur Einträge dieses Stands)."""
     ziel = AUSGABE / f"aend_{pfad.stem}.json"
-    lauf = subprocess.run([sys.executable, str(REPO / "werkzeuge" / "lies_aenderungshistorie.py"),
+    lauf = subprocess.run([sys.executable, "-X", "utf8", str(REPO / "werkzeuge" / "lies_aenderungshistorie.py"),
                            str(pfad), "--stand", f"{stand:%d.%m.%Y}", "--json", str(ziel)],
                           capture_output=True, text=True, encoding="utf-8")
     if lauf.returncode != 0 or not ziel.exists():

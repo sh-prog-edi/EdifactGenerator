@@ -72,7 +72,7 @@ def referenzierte_ebd() -> set[str]:
 
 def anzahl_schluessel(pfad: Path) -> int:
     ergebnis = subprocess.run(
-        [sys.executable, "-W", "ignore", "-c",
+        [sys.executable, "-X", "utf8", "-W", "ignore", "-c",
          "import sys; from pathlib import Path; from ebdamame import get_all_ebd_keys; "
          "print(len(get_all_ebd_keys(Path(sys.argv[1]))))", str(pfad)],
         capture_output=True, text=True, check=True, encoding="utf-8")
@@ -88,7 +88,7 @@ def lies_bloecke(stand: str, anzahl: int, tmp: Path) -> tuple[dict, list[str]]:
         ziel = tmp / f"teil_{von:04d}.json"
         try:
             subprocess.run(
-                [sys.executable, "-W", "ignore", str(LESER), "--stand", stand,
+                [sys.executable, "-X", "utf8", "-W", "ignore", str(LESER), "--stand", stand,
                  "--von", str(von), "--bis", str(bis), "--ziel", str(ziel)],
                 cwd=ARBEITSORDNER, capture_output=True, text=True, check=True,
                 timeout=GRENZE_JE_BLOCK, encoding="utf-8")

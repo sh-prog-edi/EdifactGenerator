@@ -214,7 +214,7 @@ def baue(ordner: Path, formatstand: str) -> tuple[int, int]:
             return len(pruefids), 0
         ziel_json = tmp_pfad / "_meta.json"
         ergebnis = subprocess.run(
-            [sys.executable, str(SKRIPT.resolve()), str(tmp_pfad), str(ziel_json)],
+            [sys.executable, "-X", "utf8", str(SKRIPT.resolve()), str(tmp_pfad), str(ziel_json)],
             capture_output=True, text=True, encoding="utf-8",
         )
         if ergebnis.returncode != 0:

@@ -61,8 +61,10 @@ for (const ordner of ['werkzeuge', 'scripts']) {
       ok(/encoding=/.test(a.inhalt) && (!schreibt || /newline=/.test(a.inhalt)),
          `${ort(a.zeile)}: open mit encoding="utf-8"${schreibt ? ', newline="\\n"' : ''}`);
     }
-    for (const a of aufrufe(text, /subprocess\.(?:run|check_output|Popen)\(/g))
+    for (const a of aufrufe(text, /subprocess\.(?:run|check_output|Popen)\(/g)) {
       if (/text=True|universal_newlines/.test(a.inhalt)) ok(/encoding=/.test(a.inhalt), `${ort(a.zeile)}: subprocess mit text=True braucht encoding="utf-8"`);
+      if (/^\s*\[sys\.executable,/.test(a.inhalt)) ok(/\[sys\.executable, "-X", "utf8"/.test(a.inhalt), `${ort(a.zeile)}: Python-Unterprozess mit "-X", "utf8"`);
+    }
   }
 }
 

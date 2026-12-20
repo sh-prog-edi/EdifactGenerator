@@ -161,6 +161,9 @@ def lauf(befehl: list[str], cwd: Path) -> None:
     # Unter Windows ist npm eine .cmd-Datei, die subprocess nur über den vollen Pfad findet
     if befehl and not Path(befehl[0]).is_absolute():
         befehl = [shutil.which(befehl[0]) or befehl[0]] + befehl[1:]
+    # Python-Schritte im UTF-8-Modus: Ausgaben und Dateien UTF-8 auch unter Windows (cp1252)
+    if befehl and befehl[0] == sys.executable and befehl[1:3] != ["-X", "utf8"]:
+        befehl = [befehl[0], "-X", "utf8"] + befehl[1:]
     ergebnis = subprocess.run(befehl, cwd=cwd)
     if ergebnis.returncode != 0:
         sys.exit(f"ABBRUCH: {' '.join(befehl)} endete mit Exit {ergebnis.returncode}")
