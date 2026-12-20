@@ -110,6 +110,19 @@ if (typeof window !== 'undefined') {
         if (!window.EdiBedingungen[nr]) window.EdiBedingungen[nr] = _nachtrag[nr];
     });
 }
+
+// --- Nachtrag 20.12.2026 -------------------------------------------------
+// Diese Bedingungen werden in den Formularen referenziert, fehlten aber in der
+// Bedingungsdatei; die Texte stammen aus der AHB-Extraktion desselben Stands.
+if (typeof window !== 'undefined') {
+    window.EdiBedingungen = window.EdiBedingungen || {};
+    var _nachtrag = {
+        "UB1": { text: "([931] ∧ [932] [490]) ⊻ ([931] ∧ [933] [491])", art: "zeitpunkt" },
+    };
+    Object.keys(_nachtrag).forEach(function (nr) {
+        if (!window.EdiBedingungen[nr]) window.EdiBedingungen[nr] = _nachtrag[nr];
+    });
+}
 // --- Aktualisierung aus der AHB-Extraktion (maschinell, nicht von Hand pflegen) ---
 // Wortlaut dieser Bedingungen weicht in der aktuellen AHB-Fassung ab (Fehlerkorrektur
 // oder Lesefehler der früheren Extraktion); die Texte stammen aus der AHB-Extraktion
@@ -117,7 +130,6 @@ if (typeof window !== 'undefined') {
 if (typeof window !== 'undefined') {
     window.EdiBedingungen = window.EdiBedingungen || {};
     var _aktualisierung = {
-        "2": "Wenn in dieser SG36 LIN in DE7140 9990001000813 vorhanden",
         "4": "Wenn SG36 IMD+C in diesem IMD vorhanden",
         "10": "Wenn eine weitere SG36 vorhanden ist, bei der sich der Inhalt von LIN DE7140 von LIN DE7140 dieser SG36 nur in der Ziffer nach dem letzten \"-\" unterscheidet und die Ziffer dort größer ist als in dieser SG36 (also eine Artikel-ID zur selben Gruppenartikel-ID vorhanden ist)",
         "31": "wenn BGM DE1001 = Z32 (Preisblatt Messstellenbetrieb)",

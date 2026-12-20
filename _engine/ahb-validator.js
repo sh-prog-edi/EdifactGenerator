@@ -1071,9 +1071,14 @@
             F(i, `NAD+${qualWert(seg) || ""}: Pflichtangabe DE3251 (Postleitzahl) fehlt (Prüf-ID ${ctx.pruefi}) — `
                + `[268] Das Land ${land || "(ohne Angabe)"} führt laut Codeliste der europäischen Ländercodes eine PLZ.`);
         }
+        // Stelle für die Pflichtprüfung: positionsgenau, wo dieselbe DE-Nummer in der
+        // Instanz mehrfach steht (STS C556, PIA, FTX, CAV …), sonst der DECODER — die
+        // Prüfung bleibt damit auf die Datenelemente beschränkt, die der DECODER kennt
+        // (unverändert seit 12/2026; die Stellen aller DE führt die Meta inzwischen).
+        const mehrfach = new Set(inst.des.map(d => d.de).filter((de, k, a) => a.indexOf(de) !== k));
         for (const deE of inst.des) {
-          const posPaar = deE.pos != null ? [deE.pos, deE.sub || 0]
-                                          : (DECODER[seg.tag] || {})[deE.de];
+          const genau = deE.pos != null && (mehrfach.has(deE.de) || seg.tag === "STS");
+          const posPaar = genau ? [deE.pos, deE.sub || 0] : (DECODER[seg.tag] || {})[deE.de];
           if (!posPaar) continue;
           if (!deUnbedingt(deE.expr)) continue;
           const codeListe = deE.codes || [];
@@ -1090,7 +1095,7 @@
           // PID 55658), NICHT aber die dahinterliegenden Anschrift-Elemente.
           // Positionsgenaue Instanzangaben (pos, STS-Pfad) und codierte DE
           // bleiben unverändert scharf.
-          if (!codeListe.length && deE.pos == null && posPaar[0] > 3) continue;
+          if (!codeListe.length && !genau && posPaar[0] > 3) continue;
           const roh = wert(seg, posPaar[0], posPaar[1]).replace(/\?(.)/g, "$1").trim();
           if (roh) continue;
           if (fehlenErlaubtDurchCode(seg, inst, deE.de)) continue;

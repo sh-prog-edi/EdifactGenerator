@@ -1092,7 +1092,9 @@
     }
     const teile = el.map((e, p) => genutzt[p] ? e.werte.join(":").replace(/:+$/, "") : "");
     while (teile.length && teile[teile.length - 1] === "") teile.pop();
-    if (!teile.length || !teile[0]) return null;
+    // Leer nur, wenn KEIN Element belegt ist — das erste darf leer sein (CCI+++ZB3:
+    // DE7059 und C502 unbenutzt, Merkmal in C240).
+    if (!teile.some(Boolean)) return null;
     return `${inst.seg}+${teile.join("+")}'`;
   }
   function emittiereInstanz(inst, pfad, ctx) {
@@ -1131,7 +1133,11 @@
     // FTX DE4440 ×n, CAV DE7110 ×2, CCI DE7036 ×2, IMD DE7008 ×2): die Formular-Meta
     // trägt dann je Datenelement seine Stelle im Segment (pos/sub laut MIG,
     // scripts/ahb_form_meta.py). Aufbau allgemein nach diesen Stellen.
-    if (STELLEN_SEGMENTE[seg] && inst.des.some(d => d.pos != null) && !zweiWerteCav(inst)) {
+    // Positionsgenau nur, wenn ein Datenelement mehrfach vorkommt (PIA DE7143, FTX
+    // DE4440, CAV DE7110 …); sonst gilt der Segmentbau unten (Testmodus: ein Segment mit
+    // Qualifier, aber ohne Pflichtwert, bleibt wie bisher stehen).
+    const mehrfach = inst.des.some((d, k) => inst.des.findIndex(x => x.de === d.de) !== k);
+    if (STELLEN_SEGMENTE[seg] && mehrfach && inst.des.some(d => d.pos != null) && !zweiWerteCav(inst)) {
       const s = baueNachStellen(inst, pfad, pflicht, errors);
       if (s) out.push(s);
       return;

@@ -11,6 +11,7 @@ Skripte liegen.
 |---|---|
 | `regression_alle.js` | Startet alle Prüfungen (Node-Tests, Golden-Ziele, Browser-Tests); `--schnell` ohne Browser, `--golden-update`. |
 | `test_*.js` | Einzeltests; jeder wird von `regression_alle.js` gestartet. |
+| `test_leser.py` | Lesertests der DOCX-Leser und von `ahb_form_meta` mit selbst erzeugten Tabellen (über `test_leser.js`). |
 | `pruefe_paket.js` | Paketinhalt und Versionsangaben (auch im Release-Workflow). |
 | `pruefe_pid_konsistenz.js` | Prüf-IDs in Meta, Registry und Seiten stimmen überein. |
 | `pruefe_daten_html.js` | Erzeugte Daten enthalten kein ausführbares HTML. |

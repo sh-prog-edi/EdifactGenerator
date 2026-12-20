@@ -126,6 +126,10 @@ def als_zeilenformat(daten: dict, fmt: str | None = None) -> dict:
             "ahb_expression": " ".join((z.get("ahb_expression") or "").split()),
             "conditions": z.get("conditions") or "",
         }
+        # Stelle im Segment [Element, Komponente], wenn die Zwischendaten sie führen
+        # (Quelle mit Segmentaufbau); sonst bestimmt ahb_form_meta sie aus dem Aufbau.
+        if z.get("stelle") is not None:
+            eintrag["stelle"] = list(z["stelle"])
         zeilen.append(eintrag)
     meta = dict(daten["meta"])
     meta["beschreibung"] = meta.get("description", "")

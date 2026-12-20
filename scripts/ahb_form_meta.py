@@ -51,8 +51,10 @@ def setze_stellen(inst):
     wird der nächsten passenden Stelle hinter der vorigen zugeordnet. Gelingt das
     nicht vollständig, bleibt die Instanz ohne Stellenangabe (bisheriges Verhalten).
     """
-    aufbau = AUFBAU.get(inst["seg"])
     des = [d for d in inst["des"] if not d.get("ergaenzt")]
+    if des and all(d.get("pos") is not None for d in des):
+        return  # Stellen kommen bereits aus den Zwischendaten
+    aufbau = AUFBAU.get(inst["seg"])
     nrn = [d["de"] for d in des]
     if not aufbau or len(set(nrn)) == len(nrn):
         return
@@ -135,21 +137,32 @@ def sammle(json_dir):
                 # die Zeile nicht die Codeliste der unmittelbar vorangehenden Zeile fortsetzt.
                 # Bis 18.12.2026 wurden alle Vorkommen in den ersten Eintrag gelegt.
                 ist_code = bool(v and CODE_RE.match(v))
-                eintrag = next((e for e in reversed(cur["des"]) if e["de"] == de), None)
-                fortsetzung = (eintrag is not None and cur["des"][-1] is eintrag
-                               and cur.get("_letztes_de") == de and ist_code)
+                stelle = z.get("stelle")
+                if stelle is not None:
+                    # Stelle aus den Zwischendaten: dasselbe Vorkommen genau dann, wenn
+                    # DE und Stelle übereinstimmen — keine Ableitung aus der Zeilenfolge.
+                    eintrag = next((e for e in reversed(cur["des"])
+                                    if e["de"] == de and [e.get("pos"), e.get("sub")] == list(stelle)), None)
+                    fortsetzung = eintrag is not None
+                else:
+                    eintrag = next((e for e in reversed(cur["des"]) if e["de"] == de), None)
+                    fortsetzung = (eintrag is not None and cur["des"][-1] is eintrag
+                                   and cur.get("_letztes_de") == de and ist_code)
                 # Derselbe Code ein zweites Mal im selben DE: neues Vorkommen (UTILMD STS+7
                 # DE9013 E01/E03 als Transaktionsgrund und erneut „für Lieferende bei
                 # befristeter Anmeldung", MIG S2.2 dritte C556-Wiederholung).
-                if fortsetzung and ist_code and any(c[0] == v for c in eintrag["codes"]):
+                if stelle is None and fortsetzung and ist_code and any(c[0] == v for c in eintrag["codes"]):
                     fortsetzung = False
                 zweites = ZWEITES_VORKOMMEN.get((cur["seg"], de), set())
-                if fortsetzung and ist_code and v in zweites and not any(c[0] in zweites for c in eintrag["codes"]):
+                if (stelle is None and fortsetzung and ist_code and v in zweites
+                        and not any(c[0] in zweites for c in eintrag["codes"])):
                     fortsetzung = False
                 if eintrag is not None and not fortsetzung:
                     eintrag = None
                 if eintrag is None:
                     eintrag = {"de": de, "name": n, "expr": expr, "codes": []}
+                    if stelle is not None:
+                        eintrag["pos"], eintrag["sub"] = stelle[0], stelle[1]
                     cur["des"].append(eintrag)
                 cur["_letztes_de"] = de
                 if v and CODE_RE.match(v):

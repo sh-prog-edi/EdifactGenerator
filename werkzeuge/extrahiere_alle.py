@@ -162,11 +162,31 @@ def extrahiere(ordner: Path, ziel: Path) -> dict:
             print(f"   + {pfad.name[:52]:52s} {layout:8s} {ergaenzt:4d} ergänzt", flush=True)
 
     leser.shutdown()
+    behalten = 0
     for pruefi, inhalt in gesammelt.items():
-        (ziel / f"{pruefi}.json").write_text(json.dumps(inhalt, ensure_ascii=False, indent=1), encoding="utf-8")
+        datei = ziel / f"{pruefi}.json"
+        if hat_vorrang(datei):
+            behalten += 1
+            continue
+        datei.write_text(json.dumps(inhalt, ensure_ascii=False, indent=1), encoding="utf-8")
+    if behalten:
+        print(f"    {behalten} Prüf-IDs aus vorrangigen Zwischendaten beibehalten")
 
     bericht["pruefids"] = len(gesammelt)
+    bericht["vorrang"] = behalten
     return bericht
+
+
+def hat_vorrang(datei: Path) -> bool:
+    """Zwischendaten mit meta.vorrang stammen aus einer strukturierten Fassung des
+    Dokuments (mit Segmentaufbau und Stellen); der DOCX-Leser überschreibt sie nicht,
+    er ergänzt nur, was dort fehlt."""
+    if not datei.exists():
+        return False
+    try:
+        return bool(json.loads(datei.read_text(encoding="utf-8")).get("meta", {}).get("vorrang"))
+    except (OSError, ValueError):
+        return False
 
 
 if __name__ == "__main__":

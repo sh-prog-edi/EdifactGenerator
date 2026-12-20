@@ -30,6 +30,24 @@ sprechen von dort aus mehrere Geschwisterordner an:
     └── werkzeuge/              diese Skripte
 ```
 
+### Zwischendaten `ahbdaten/`
+
+Je Formatstand eine Datei pro Prüfidentifikator (`ahbdaten/<FV>/<Prüfi>.json`):
+`meta` (Quelle, Layout) und `lines` (eine Zeile je Gruppe, Segment, Datenelement
+oder Code mit `ahb_expression`, `conditions`, `data_element`, `index`, `name`,
+`section_name`, `segment_code`, `segment_group_key`, `segment_id`,
+`value_pool_entry`). Ergänzend gilt:
+
+- `stelle: [element, komponente]` (optional) — die Position des Datenelements im
+  Segment, 0-basiert hinter dem Segmentkennzeichen. Ist sie gesetzt, übernimmt
+  `ahb_form_meta` sie als `pos`/`sub`; sonst ermittelt der Aufbau die Stelle wie
+  bisher. So bleiben gleichnamige Datenelemente (C556, C240, C889 …) getrennt.
+- `meta.vorrang: true` — die Datei stammt aus einer strukturierten Vorlage und hat
+  Vorrang vor der Tabellenextraktion: `extrahiere_alle` überschreibt sie nicht.
+  Die DOCX-Leser bleiben der Weg für alle anderen Stände.
+- `bedingungen` / `pakete` (optional) — Bedingungs- und Pakettexte des Dokuments.
+- `ahbdaten/mig/<FV>/<FORMAT>.json` (optional) — der Segmentaufbau des Formats.
+
 Aufruf also z. B. `python3 edigen/EdifactGenerator/werkzeuge/extrahiere_alle.py`
 bzw. — wie in der Chronik notiert — `python3 werkzeuge/…` aus einem Ordner, in dem
 `werkzeuge/` verlinkt ist.

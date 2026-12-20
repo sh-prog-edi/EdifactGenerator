@@ -150,7 +150,15 @@ def teile_codes(codes: list, ziele: list[dict], start: int = 0) -> list[tuple[di
 def bearbeite(instanz: dict, segment: dict, bericht: list[str], kennung: str) -> bool:
     pos = positionen(segment)
     if all("pos" in d for d in instanz["des"]):
-        return False                       # bereits zugeordnet
+        # Stellen kommen aus den Zwischendaten: nur den MIG-Status je Stelle nachtragen
+        geaendert = False
+        for de in instanz["des"]:
+            stelle = next((p for p in pos if p["de"] == de["de"] and p["pos"] == de["pos"]
+                           and p["sub"] == de.get("sub", 0)), None)
+            if stelle and de.get("migSt") != stelle["st"]:
+                de["migSt"] = stelle["st"]
+                geaendert = True
+        return geaendert
     geaendert = False
     neu: list[dict] = []
     # Mehrere AHB-Vorkommen von DE 9013 (z. B. E01/E03, dann ZW4/ZAP, dann erneut
