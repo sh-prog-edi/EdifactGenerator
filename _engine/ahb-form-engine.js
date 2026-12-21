@@ -148,8 +148,13 @@
     return MIG_CACHE;
   }
   // Qualifier-DE je Segment für das qualifierbezogene Feldformat (felderQ)
-  const QUALIFIER_DE = { DTM: "2005", NAD: "3035", LOC: "3227", RFF: "1153", CCI: "7059", CAV: "7111",
-                         FTX: "4451", PIA: "4347", QTY: "6063", MOA: "5025", SEQ: "1229", IMD: "7081" };
+  // (gleiche Zuordnung wie im Validator, QUAL_DE)
+  const QUALIFIER_DE = { DTM: "2005", NAD: "3035", LOC: "3227", RFF: "1153", STS: "9015",
+    SEQ: "1229", CCI: "7059", CTA: "3139", QTY: "6063", MEA: "6311", MOA: "5025",
+    PYT: "4279", PCD: "5245", ALC: "5463", IMD: "7081", GEI: "9649", DOC: "1001",
+    AJT: "4465", CUX: "6347", PRI: "5125", GIN: "7405", RNG: "6167", CAV: "7111",
+    FII: "3035", PGI: "5379", EQD: "8053", EFI: "7008", TAX: "5283", FTX: "4451",
+    LIN: "1229", IDE: "7495", PIA: "4347", DLI: "1073", ERC: "9321", UNS: "0081" };
   let MIG_Q_CACHE = {};
   // Feldformat laut MIG: zuerst je Qualifier der Instanz (felderQ, z. B. RFF+AUU DE1154 an17,
   // CCI+Z37 DE7037 n13), sonst je Segment und DE. Bisher galt im Formular nur das allgemeine
@@ -158,14 +163,33 @@
     const felder = migFelder();
     const qDe = QUALIFIER_DE[seg];
     const qInst = inst && qDe ? (inst.des || []).find(d => d.de === qDe) : null;
-    const q = qInst && (qInst.codes || []).length === 1 ? qInst.codes[0][0] : "";
-    const fq = q && MIG_Q_CACHE[`${seg} ${q} ${de}`];
-    const f = (fq && fq.fmt) ? fq : (felder && felder[`${seg} ${de}`]);
-    const m = f && f.fmt && /^(an|a|n)(\.\.)?(\d+)$/.exec(f.fmt);
-    if (!m) return null;
-    const art = { a: "alphabetisch", an: "alphanumerisch", n: "numerisch" }[m[1]];
-    return { fmt: f.fmt, laenge: Number(m[3]), variabel: !!m[2],
-             text: `${f.fmt} · ${art}, ${m[2] ? "max." : "genau"} ${m[3]} Zeichen` };
+    const allgemein = felder && felder[`${seg} ${de}`];
+    // Format je Qualifier-Code der Instanz. Lässt die Instanz mehrere Qualifier zu
+    // (ORDERS RFF Z18|Z20|Z59, QUOTES CAV MBW|MIW|MPW|MUW), gilt ein gemeinsames Format
+    // direkt; bei unterschiedlichen Formaten nennt der Hinweis jedes Format mit seinen
+    // Codes, maxlength ist die größte Länge (Fachaudit 21.12.2026, Nachprüfung zu N-01).
+    const je = [];
+    ((qInst && qInst.codes) || []).forEach(c => {
+      const fq = MIG_Q_CACHE[`${seg} ${c[0]} ${de}`];
+      const f = (fq && fq.fmt) ? fq : allgemein;
+      if (!f || !f.fmt) return;
+      const vorh = je.find(x => x.fmt === f.fmt);
+      if (vorh) vorh.codes.push(c[0]); else je.push({ fmt: f.fmt, codes: [c[0]] });
+    });
+    const zerlege = fmt => /^(an|a|n)(\.\.)?(\d+)$/.exec(fmt || "");
+    const art = m => ({ a: "alphabetisch", an: "alphanumerisch", n: "numerisch" })[m[1]];
+    const einzeln = fmt => {
+      const m = zerlege(fmt);
+      return m ? { fmt, laenge: Number(m[3]), variabel: !!m[2],
+                   text: `${fmt} · ${art(m)}, ${m[2] ? "max." : "genau"} ${m[3]} Zeichen` } : null;
+    };
+    if (je.length === 1) return einzeln(je[0].fmt);
+    if (je.length > 1 && je.every(x => zerlege(x.fmt))) {
+      const laenge = Math.max(...je.map(x => Number(zerlege(x.fmt)[3])));
+      return { fmt: je.map(x => x.fmt).join(" / "), laenge, variabel: true,
+               text: je.map(x => `${x.fmt} bei ${x.codes.join(", ")}`).join(" · ") };
+    }
+    return einzeln(allgemein && allgemein.fmt);
   }
 
   function edi(s) {
