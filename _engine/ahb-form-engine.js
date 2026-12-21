@@ -341,8 +341,14 @@
     // (Format 303: CCYYMMDDHHMM+00). Ein Termin „zum 01.09.2026" ist damit das
     // Tagesende des 31.08.2026 — in der Nachricht steht 202608312200+00 (MESZ).
     // Ohne diesen Hinweis wirkt die Ausgabe wie ein anderer Tag als die Eingabe.
+    // Tagesgrenze laut AHB ([UB1] Strom 00:00, [UB2] Gas 06:00 deutscher Zeit): Bei
+    // Datum mit Uhrzeit bestimmt die Eingabe die Uhrzeit — der Hinweis nennt die
+    // erwartete Tagesgrenze (Fachaudit 2, F2-07).
+    const ub = /\[UB2\]/.test(deE.expr || "") ? "Gastag: Tagesgrenze 06:00 Uhr deutscher Zeit [UB2]"
+      : (/\[UB1\]/.test(deE.expr || "") ? "Stromtag: Tagesgrenze 00:00 Uhr deutscher Zeit [UB1]" : "");
+    const ubHinweis = ub && /HH:MM$/.test(ph) ? `<div class="mighint dtm-ub">${escHtml(ub)}</div>` : "";
     return `<div class="field"><label>${escHtml(deE.name || "Datum/Zeit")}${pflicht ? "" : " (optional)"}${bedingungsSpan(deE)}</label>${eingabe}`
-         + `<div class="mighint dtm-utc" id="${id}_utc"></div></div>`;
+         + ubHinweis + `<div class="mighint dtm-utc" id="${id}_utc"></div></div>`;
   }
 
   function feldHtml(pfad, inst, deE) {

@@ -1,5 +1,6 @@
 // test_fach_ausgabe.js — fachliche Ausgabe-Regeln der Generatorseiten (Fachaudit 21.12.2026).
 //
+//  F2-07 Hinweis Tagesgrenze ([UB1]/[UB2]) an Datum-/Uhrzeitfeldern.
 //  F2-05 Format nach Unterscheider-DE (PIA DE7143, PRI DE5387).
 //  F2-04 UTILMD Gas 44001/44016: IMD+Z36 mit DE7009.
 //  F2-03 IFTSTA 21025: DE1131 E_0286 nur mit EBD-Antwortcode.
@@ -242,6 +243,14 @@ async function erzeugeAlle(page, rel) {
   // F2-05: Format nach dem Unterscheider-DE (PRI DE5387 Z01/Z02/Z03 → DE5284 n1)
   h = await hinweis('Bestellvorgang/QUOTES/index.html?stand=202610', '15003', '5284');
   pruefe(h.length > 0 && h.every(f => /MIG: n1 /.test(f.t)), 'QUOTES 15003 PRI+CAL DE5284: MIG n1');
+  // F2-07: Hinweis auf die Tagesgrenze an Datum-/Uhrzeitfeldern mit [UB2]/[UB1]
+  await page.goto('file://' + path.join(ROOT, 'Bewegungsdaten/MSCONS/index.html?stand=202610'), { waitUntil: 'load' });
+  const ubText = async pid => page.evaluate(p => {
+    document.getElementById('pruefi').value = p; onPruefi();
+    return [...document.querySelectorAll('.dtm-ub')].map(x => x.textContent);
+  }, pid);
+  pruefe((await ubText('13002')).some(t => /06:00/.test(t)), 'MSCONS 13002 (Gas): Hinweis Tagesgrenze 06:00');
+  pruefe((await ubText('13025')).every(t => !/06:00/.test(t)), 'MSCONS 13025 (Strom): kein Gas-Hinweis');
 
   // F2-03: IFTSTA 21025 (202610) — mit DE1131 E_0286 ein EBD-Antwortcode, Z74/Z75 nur ohne DE1131
   await page.goto('file://' + path.join(ROOT, 'Berichte/IFTSTA/index.html?stand=202610'), { waitUntil: 'load' });
