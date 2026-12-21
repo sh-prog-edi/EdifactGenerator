@@ -17,6 +17,7 @@ Skripte liegen.
 | `test_fach_ausgabe.js` | Browser: fachliche Ausgaberegeln der Generatorseiten — MSCONS UNS+D an der AHB-Stelle (vor SG5), Datumsformat 304 mit Sekunden (IFTSTA, UTILTS, MSCONS), CONTRL-Syntaxfehlermeldung in der Nachricht mit UCI DE0083 = 4. |
 | `test_reihenfolge_kalender.js` | Validator: Segmentreihenfolge nach AHB/MIG (Gruppenwiederholung und Qualifier-Varianten erlaubt, sonst Fehler) und Kalendergültigkeit der DTM-Werte (Monat, Tag, Schaltjahr, Uhrzeit). |
 | `test_pflicht_de.js` | Validator: leere Pflicht-Datenelemente positionsgenau (Stelle aus der Meta), auch bei „X [911]“-Ausdrücken mit Hinweis-/Formatverweisen; bedingte Ausdrücke, Codestatus-Hinweise, ungenutzte NAD-Anschrift und Ersatzzuordnungen bleiben ohne Meldung. |
+| `test_mig_laenge.js` | Validator: Feldformate je Qualifier (auch Qualifier außerhalb des MIG-Beispiels, z. B. PARTIN NAD+DEB) und für jede Wiederholung einer Datenelementgruppe (Straße, Name, Freitext, Kontoinhaber); CAV-MP-ID nach Format. |
 | `test_validator_standwahl.js` | Browser: Validator wählt bei gleicher UNH-Kennung den Formatstand nach Nachrichtendatum (DTM+137, deutsche Zeit), z. B. UTILTS 25004 CTA/COM ab FV2610 nicht mehr vorgesehen. |
 | `pruefe_paket.js` | Paketinhalt und Versionsangaben (auch im Release-Workflow). |
 | `pruefe_pid_konsistenz.js` | Prüf-IDs in Meta, Registry und Seiten stimmen überein. |

@@ -160,6 +160,35 @@
     return dec;
   }
   const DECODER = ohneProto(baueDecoder());
+  // Weitere Stellen der ausgewerteten DE: Wiederholungen in derselben Datenelementgruppe
+  // (NAD C080 DE3036 ×5, C059 DE3042 ×4, FTX C108 DE4440 ×5, FII C078 DE3192 ×2,
+  // PIA DE7140/7143, CAV DE7110 ×2). Der Decoder kennt je DE nur eine Stelle; die
+  // Formatprüfung gilt laut MIG für jede Wiederholung (Fachaudit 21.12.2026, N-03:
+  // eine zu lange zweite Straßenzeile blieb unbemerkt).
+  const WEITERE_STELLEN = ohneProto((function () {
+    const w = {};
+    const segmente = MIG_AUFBAU.segmente || {};
+    const frei = new Set();
+    for (const tag in (MIG_AUFBAU.ungenutzt || {}))
+      for (const [e, k] of MIG_AUFBAU.ungenutzt[tag]) frei.add(tag + ":" + e + ":" + k);
+    for (const tag in AUSGEWERTET) {
+      const dec = DECODER[tag] || {};
+      const liste = [];
+      (segmente[tag] || []).forEach((ks, e) => ks.forEach((de, k) => {
+        const st = dec[de];
+        if (!st || (st[0] === e && (st[1] || 0) === k) || frei.has(tag + ":" + e + ":" + k)) return;
+        if (st[0] !== e) return;          // nur Wiederholungen innerhalb derselben Gruppe
+        liste.push([de, e, k]);
+      }));
+      if (liste.length) w[tag] = liste;
+    }
+    // Nur zur Formatprüfung (nicht in den Decoder: dort zählte es für die Muss-Präsenz
+    // ohne sichere Instanzzuordnung): CAV C889 DE1131 (Codeliste/MP-ID, „CAV+Z91:<MP-ID>")
+    (segmente.CAV || []).forEach((ks, e) => ks.forEach((de, k) => {
+      if (de === "1131" && !frei.has("CAV:" + e + ":" + k)) (w.CAV = w.CAV || []).push([de, e, k]);
+    }));
+    return w;
+  })());
   if (!Object.keys(MIG_AUFBAU.segmente || {}).length && typeof console !== "undefined")
     console.warn("ahb-validator: _engine/daten/mig-aufbau.js nicht geladen — Decoder leer");
 
@@ -631,6 +660,15 @@
       if (seg.tag === "STS" && de === "9012" && ["E01", "Z35"].indexOf(deWert(pk, seg, "9015")) < 0) continue;
       const chk = formatOk(eintrag.fmt, v, (pk.parsed.servicezeichen || {}).dez);
       if (!chk.ok) pk.F(i, `DE${de} "${v}": ${chk.grund}.`);
+    }
+    for (const [de, e, k] of (WEITERE_STELLEN[seg.tag] || [])) {
+      const v = wert(seg, e, k);
+      if (!v) continue;
+      const eintrag = migFeld(pk, seg, de);
+      if (!eintrag || !eintrag.fmt) continue;
+      if (seg.tag === "STS" && de === "9012" && ["E01", "Z35"].indexOf(deWert(pk, seg, "9015")) < 0) continue;
+      const chk = formatOk(eintrag.fmt, v, (pk.parsed.servicezeichen || {}).dez);
+      if (!chk.ok) pk.F(i, `DE${de} "${v}" (Element ${e + 1}, Komponente ${k + 1}): ${chk.grund}.`);
     }
   }
 
