@@ -269,8 +269,10 @@ function generateContrl(){
     if (svcSeg) uci += `+${svcSeg}${dePos ? '+'+dePos : ''}`;
     seg.push(uci + "'");
   } else {
-    // Datei-Ebene angenommen (7); die fehlerhaften Nachrichten folgen als SG1 UCM.
-    seg.push(`UCI+${edi(refDar)}+${origAbs}:${origAbsQ.unb}+${origEmp}:${origEmpQ.unb}+7'`);
+    // AHB CONTRL 1.0, „Syntaxfehlermeldung in der Nachricht": UCI DE0083 nur Code 4
+    // (diese Ebene und alle tieferen zurückgewiesen); die fehlerhaften Nachrichten folgen
+    // als SG1 UCM. Bis 21.12.2026 stand hier 7 (Fachaudit M-03).
+    seg.push(`UCI+${edi(refDar)}+${origAbs}:${origAbsQ.unb}+${origEmp}:${origEmpQ.unb}+4'`);
     const bloecke = Array.from($('ucmListe').children);
     if (!bloecke.length) errors.push("Mindestens eine fehlerhafte Nachricht (SG1 UCM) angeben.");
     bloecke.forEach(div=>{

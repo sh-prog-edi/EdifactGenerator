@@ -195,8 +195,12 @@
     if (unsIdx > posIdxRaw)
       return { kopf: ohneUNS(raw.slice(0, posIdxRaw)), pos: raw.slice(posIdxRaw, unsIdx),
                schluss: raw.slice(unsIdx + 1), hatUNS };
+    // UNS vor den Positionen (MSCONS-artig): Im AHB stehen zwischen UNS und den Positionen
+    // noch Segmentgruppen des Kopfes (MSCONS SG5 NAD+DP, SG6 LOC, SG7 RFF, SG8 CCI). Das
+    // UNS gehört an seine AHB-Stelle, nicht hinter den ganzen Kopf — unsStelle ist der
+    // Index in „kopf", vor dem es steht (Fachaudit 21.12.2026, H-01).
     return { kopf: ohneUNS(raw.slice(0, posIdxRaw)), pos: ohneUNS(raw.slice(posIdxRaw)),
-             schluss: [], hatUNS };
+             schluss: [], hatUNS, unsStelle: unsIdx >= 0 ? unsIdx : undefined };
   }
 
   // ---- Formular ----------------------------------------------------------
@@ -1012,7 +1016,16 @@
     return [`${j2}${p(mo)}${p(d)}${p(h)}${p(jetzt.getMinutes())}+00`, zeitCode];
   }
 
+  // Datum/Uhrzeit eines DTM im Format des AHB. Code 304 ist laut MIG CCYYMMDDHHMMSSZZZ:
+  // die Sekunden (immer 00) werden ergänzt — bis 21.12.2026 entstand mit Code 304 ein Wert
+  // ohne Sekunden (Fachaudit H-02: IFTSTA DTM+334, UTILTS/MSCONS DTM+293).
   function datumNach(inst, pfad, kIdx, errors, kontext) {
+    const w = datumRoh(inst, pfad, kIdx, errors, kontext);
+    if (w && w[1] === "304" && /^\d{12}[+-]\d{2}$/.test(w[0])) return [w[0].slice(0, 12) + "00" + w[0].slice(12), "304"];
+    return w;
+  }
+
+  function datumRoh(inst, pfad, kIdx, errors, kontext) {
     const roh = wert(pfad, kIdx);
     if (!roh || Array.isArray(roh)) return null;
     const fmt = ((inst.des.find(x => x.de === "2379") || { codes: [] }).codes).map(c => c[0]);
@@ -1025,8 +1038,8 @@
         return null;
       }
     }
-    // Zeitpunkt-mit-Zeitzone: Codes 303 und 304 sind wertgleich (CCYYMMDDHHMM+00);
-    // der im AHB der Prüf-ID vorgegebene Code wird verwendet.
+    // Zeitpunkt mit Zeitzone: der im AHB der Prüf-ID vorgegebene Code wird verwendet.
+    // 303 = CCYYMMDDHHMMZZZ, 304 = CCYYMMDDHHMMSSZZZ (Sekunden ergänzt datumNach).
     const zeitCode = fmt.includes("303") || !fmt.length ? "303" : (fmt.includes("304") ? "304" : "303");
     let m = roh.match(/^(\d{2})\.(\d{4})$/);
     if (m && fmt.includes("610")) return [`${m[2]}${m[1]}`, "610"];
@@ -1802,7 +1815,7 @@
 
     const ctx = { seg: [], errors, warn, pruefi, abs, emp, mail, meta, kontaktName, kontaktPflichtSg, dar,
                   absQ: codevergabe(abs), empQ: codevergabe(emp), lin: 0, unb0026: "" };
-    const { kopf, pos, schluss, hatUNS } = teile(meta);
+    const { kopf, pos, schluss, hatUNS, unsStelle } = teile(meta);
     // UNB-Instanz zuerst auswerten (Anwendungsreferenz), dann Rahmen aufbauen
     kopf.filter(i => i.seg === "UNB").forEach((inst) => emittiere(inst, `k_${kopf.indexOf(inst)}`, ctx));
     ctx.seg.push("UNA:+.? '");
@@ -1824,14 +1837,17 @@
     // Instanzen, die die Sicht selbst bedient oder bewusst nicht erzeugt
     // (Objektgruppen ohne Datengrundlage), werden übersprungen.
     const uebersprungen = pfad => SICHT && SICHT.unterdrueckt && SICHT.unterdrueckt.has(pfad);
+    // UNS+D an seiner AHB-Stelle innerhalb des Kopfes (MSCONS), sonst nach dem Kopf
+    const unsImKopf = hatUNS && unsVorPositionen && unsStelle !== undefined && unsStelle < kopf.length;
     kopf.forEach((inst, j) => {
+      if (unsImKopf && j === unsStelle) ctx.seg.push("UNS+D'");
       if (inst.seg === "UNB") return;
       if (!uebersprungen(`k_${j}`)) emittiere(inst, `k_${j}`, ctx);
       else if (inst.sg && inst.sgExpr && !SEQ_GRUPPE[inst.sg])
         (ctx.oeffnerFehlt = ctx.oeffnerFehlt || {})[inst.sg] = inst.section || inst.sg;
       if (nachInstanz) nachInstanz(inst, `k_${j}`, ctx);
     });
-    if (hatUNS && unsVorPositionen) ctx.seg.push("UNS+D'");
+    if (hatUNS && unsVorPositionen && !unsImKopf) ctx.seg.push("UNS+D'");
     if (pos.length) emittierePositionen(pos, meta, ctx, uebersprungen, nachInstanz);
     if (hatUNS && !unsVorPositionen) ctx.seg.push("UNS+S'");
     schluss.forEach((inst, j) => emittiere(inst, `s_${j}`, ctx));

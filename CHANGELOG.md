@@ -4,6 +4,17 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **21.12.2026** – **Fachliche Korrekturen der Generatorausgabe (MSCONS, Datumsformat 304,
+  CONTRL).**
+  MSCONS: `UNS+D` steht jetzt an seiner Stelle laut AHB und MIG — nach dem Kopf (SG1/SG2) und
+  vor SG5 NAD+DP, SG6 LOC, SG7 RFF und SG8 CCI. Bisher folgte es erst unmittelbar vor den
+  Positionen (SG9 LIN); betroffen waren alle Prüf-IDs außer 13006 in beiden Formatständen.
+  Datumsformat 304 (CCYYMMDDHHMMSSZZZ) wird mit Sekunden ausgegeben
+  (`DTM+293:20260930220000?+00:304`); bisher fehlten sie (IFTSTA DTM+334, UTILTS und MSCONS
+  DTM+293). CONTRL „Syntaxfehlermeldung in der Nachricht": UCI DE0083 = 4 statt 7 (AHB CONTRL
+  1.0); der Validator meldete die eigene Ausgabe bisher als fehlerhaft.
+  Neuer Browser-Test `scripts/test_fach_ausgabe.js`.
+
 - **21.12.2026** – **Code-Qualität: Befunde N-01 bis N-06 der Nachprüfung vom 21.12.2026
   abgearbeitet.**
   Herkunft und Vorrang (N-01): Jeder Eintrag der Formular-Meta führt `quelle`, `stand` und
