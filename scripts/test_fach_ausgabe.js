@@ -1,5 +1,6 @@
 // test_fach_ausgabe.js — fachliche Ausgabe-Regeln der Generatorseiten (Fachaudit 21.12.2026).
 //
+//  F2-04 UTILMD Gas 44001/44016: IMD+Z36 mit DE7009.
 //  F2-03 IFTSTA 21025: DE1131 E_0286 nur mit EBD-Antwortcode.
 //  F2-01 Formular: Feldformat auch bei mehreren Qualifier-Codes und STS/PRI/QTY …
 //  F2-02 DVGW-MP-ID (98…) mit Codevergabestelle 502/332.
@@ -190,6 +191,10 @@ async function erzeugeAlle(page, rel) {
   z = await maske('Strom', '55071');
   pruefe(z.some(x => /^CCI\+Z19\+\+[^']+'$/.test(x)) && z.some(x => /^CCI\+Z20\+\+[^']+'$/.test(x)),
     'UTILMD 55071 CCI+Z19/Z20 mit DE7037 (Bilanzkreis, Bilanzierungsgebiet)');
+  // F2-04: UTILMD Gas 44001 IMD+Z36 mit Identifikationslogik DE7009
+  z = await maske('Gas', '44001');
+  const imd = z.find(x => x.startsWith('IMD')) || '';
+  pruefe(/^IMD\+\+Z36\+Z1[23]'$/.test(imd), `UTILMD Gas 44001 IMD+Z36 mit DE7009 (${imd})`);
 
   // N-01: Formularhinweis/maxlength nach dem qualifierbezogenen MIG-Format (RFF+Z30 an..35 statt an..70)
   // N-02: MSCONS Gas (UNB nur 14/502) mit DVGW-Beispielnummern 98…, MSCONS Strom wieder 99…
