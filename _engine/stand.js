@@ -99,6 +99,13 @@
         datenPfad: datenPfad, beschrifte: beschrifte,
         setze: function (s) { erzwungen = s || null; },
         staende: function () { return STAENDE.map(function (s) { return s.stand; }); },
+        // Formatstand, der an einem Tag (JJJJ-MM-TT, deutsche Zeit) gilt: der jüngste mit
+        // erreichtem Geltungsbeginn; vor dem ersten Geltungsbeginn der älteste.
+        standAm: function (iso) {
+            var z = STAENDE[0].stand;
+            STAENDE.forEach(function (s) { if (iso >= s.ab) z = s.stand; });
+            return z;
+        },
     };
 
     // Standabhängige Textvarianten: Elemente mit der Klasse nur-<Stand> sind nur

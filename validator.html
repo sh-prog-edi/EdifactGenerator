@@ -163,6 +163,7 @@
 </div>
 
 <script src="_engine/grundlagen.js"></script>
+<script src="_engine/stand.js"></script>
 <script src="_engine/seitenhilfe.js"></script>
 <script src="_engine/theme.js"></script>
 <script src="_engine/version.js"></script>
@@ -576,6 +577,18 @@ function aktualisiereSuchInfo(){
   info.textContent = `${n} Treffer` + (suchPos >= 0 ? ` — ${suchPos + 1}/${n}${ort}` : '');
 }
 
+// Nachrichtendatum (DTM+137) als Kalendertag deutscher Zeit (JJJJ-MM-TT) oder null.
+function nachrichtenTag(parsed){
+  const s = (parsed.segmente || []).find(x => x.tag === 'DTM' && ((x.elemente || [])[0] || [])[0] === '137');
+  const v = s ? String((s.elemente[0] || [])[1] || '') : '';
+  const m = /^(\d{4})(\d{2})(\d{2})(\d{2})?(\d{2})?/.exec(v);
+  if (!m) return null;
+  const ms = Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0));
+  if (isNaN(ms)) return null;
+  try { return new Date(ms).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' }); }
+  catch (ex){ return `${m[1]}-${m[2]}-${m[3]}`; }
+}
+
 // Erkennung + Validierung EINER Nachricht (kein DOM-Zugriff) — liefert Ergebnis
 // und den fertigen Erkennungs-HTML-Text. Von starteEinzeln und starteMehrfach genutzt.
 async function pruefeEinText(text){
@@ -628,7 +641,33 @@ async function pruefeEinText(text){
            : ((meta && meta.antwortcluster === 'zustimmung') ? 'Zustimmung' : ''),
   };
   let res;
-  if (det.pruefi && kandidatenGleich.length > 1){
+  // Gleiche UNH-Kennung in mehreren Formatständen (z. B. INVOIC 2.8e, UTILTS 1.1e): Es
+  // gilt der Stand, dessen Geltungsbeginn am Nachrichtendatum (DTM+137, deutsche Zeit)
+  // erreicht ist (Fachaudit 21.12.2026, M-02). Bisher wurde gegen alle Stände geprüft und
+  // der mit den wenigsten Fehlern genommen — eine Nachricht nach einem nicht mehr gültigen
+  // AHB galt so als fehlerfrei. Ohne lesbares Nachrichtendatum bleibt es bei der Wahl nach
+  // der Fehlerzahl.
+  const amTag = nachrichtenTag(parsed);
+  const standAmTag = amTag && window.EdiStand && EdiStand.standAm ? EdiStand.standAm(amTag) : null;
+  const kandAmTag = standAmTag ? kandidatenGleich.find(k => k.stand === standAmTag && k.pruefis.includes(det.pruefi)) : null;
+  if (det.pruefi && kandidatenGleich.length > 1 && kandAmTag){
+    let m2 = null;
+    try {
+      const g = await ladeMeta(kandAmTag);
+      m2 = g.einzel !== undefined ? g.einzel : (g.alle || {})[det.pruefi];
+    } catch (ex){ m2 = null; }
+    const migKey2 = kandAmTag.format === 'UTILMD' ? (kandAmTag.sparte === 'Gas' ? 'UTILMD_GAS' : 'UTILMD_STROM') : kandAmTag.format;
+    const ctx2 = Object.assign({}, ctx, { meta: m2, stand: kandAmTag.stand, unhSoll: kandAmTag.unh,
+      migFormat: (migFormate[kandAmTag.stand] || {})[migKey2] || { felder: {}, maxWdh: {} },
+      stsStruktur: ((typeof stsStruktur !== 'undefined' ? stsStruktur : {})[kandAmTag.stand] || {})[migKey2] || null,
+      nadAufbau: ((typeof nadAufbau !== 'undefined' ? nadAufbau : {})[kandAmTag.stand] || {})[migKey2] || null,
+      ebd: (ebdAntwortcodes[kandAmTag.stand] || {}).ebds || {} });
+    res = AhbValidator.validiere(parsed, ctx2);
+    e = kandAmTag; meta = m2;
+    erk += `<dt>Stand-Wahl</dt><dd>${esc(kandAmTag.stand)} (gültig am Nachrichtendatum ${esc(amTag.split('-').reverse().join('.'))})</dd>`;
+    if (meta && meta.beschreibung && !erk.includes('Anwendungsfall'))
+      erk += `<dt>Anwendungsfall</dt><dd>${esc(meta.beschreibung)}</dd>`;
+  } else if (det.pruefi && kandidatenGleich.length > 1){
     // beide Stände prüfen, besseren wählen
     let best = null;
     for (const kand of kandidatenGleich){
