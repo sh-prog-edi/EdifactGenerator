@@ -1111,22 +1111,30 @@
   // entsteht nur, wenn darin ein Wert eingegeben ist oder es nur feste Werte (genau ein
   // Code, z. B. der Qualifier) trägt — sonst entstünde aus der festen Codeliste Z16
   // allein eine leere Verwendungszweck-Gruppe „::Z16".
-  function baueNachStellen(inst, pfad, pflicht, errors) {
+  function baueNachStellen(inst, pfad, pflicht, errors, nurMitEingabe) {
     const el = [];
     const fest = deE => (deE.codes || []).length === 1 && !$(feldId(pfad, inst.des.indexOf(deE)));
     inst.des.forEach((deE, k) => {
       if (deE.pos == null) return;
       let v = deWertIdx(inst, pfad, k);
+      // Testmodus (kuratierte Masken): Pflicht-Code ohne eigenes Auswahlfeld (z. B.
+      // UTILMD Gas 44020 FTX+ABO DE4441 Z03/Z05) — erster Code des AHB als Beispielwert.
+      if (!v && CFG.testmodus && pflicht && (deE.codes || []).length > 1 && !$(feldId(pfad, k))
+          && /^[XM]\b/.test(String(deE.expr || "").trim()))
+        v = deE.codes[0][0];
       if (Array.isArray(v)) v = v.filter(Boolean)[0] || "";
       const e = el[deE.pos] = el[deE.pos] || { werte: [], eingabe: false, nurFest: true };
       while (e.werte.length <= (deE.sub || 0)) e.werte.push("");
       e.werte[deE.sub || 0] = v ? edi(String(v)) : "";
       if (!fest(deE)) { e.nurFest = false; if (v) e.eingabe = true; }
     });
+    if (nurMitEingabe && !pflicht && !el.some(e => e && e.eingabe)) return null;
     const genutzt = el.map(e => !!e && (e.eingabe || e.nurFest));
     // Pflichtsegment: erste frei einzugebende Angabe nach dem Qualifier muss belegt sein
     const ersteEingabe = inst.des.find(deE => deE.pos > 0 && !fest(deE) && /^[XM]\b/.test(deE.expr || ""));
-    if (ersteEingabe && !deWertIdx(inst, pfad, inst.des.indexOf(ersteEingabe))) {
+    const kE = ersteEingabe ? inst.des.indexOf(ersteEingabe) : -1;
+    const beispielCode = ersteEingabe && CFG.testmodus && pflicht && (ersteEingabe.codes || []).length > 1 && !$(feldId(pfad, kE));
+    if (ersteEingabe && !deWertIdx(inst, pfad, kE) && !beispielCode) {
       if (pflicht) errors.push(`${inst.seg}${inst.section ? " (" + inst.section + ")" : ""}: `
         + `Pflichtangabe ${ersteEingabe.name || "DE" + ersteEingabe.de} (DE${ersteEingabe.de}) fehlt.`);
       return null;
@@ -1197,6 +1205,20 @@
       const q = g("1153");
       if (!q) return;
       if (q === "Z13") { out.push(`RFF+Z13:${ctx.pruefi}'`); return; }
+      // DE1056 (Versionsnummer) steht als vierte Komponente der C506 (PARTIN RFF+AGK/ACW,
+      // QUOTES RFF+APF). Bisher fiel sie weg: „RFF+AGK'" (Fachaudit 21.12.2026, M-04).
+      const e1056 = inst.des.find(d => d.de === "1056");
+      if (e1056) {
+        const v1056 = g("1056");
+        if (!v1056 && pflicht && /^[XM]\b/.test(String(e1056.expr || "").trim())) {
+          errors.push(`RFF+${q} (${inst.section || ""}): Versionsnummer (DE1056) angeben.`);
+          return;
+        }
+        const teile = [q, g("1154"), g("1156"), v1056].map(x => x ? edi(String(x)) : "");
+        while (teile.length > 1 && !teile[teile.length - 1]) teile.pop();
+        out.push(`RFF+${teile.join(":")}'`);
+        return;
+      }
       const hat1154 = inst.des.some(d => d.de === "1154");
       const ref = hat1154 ? g("1154") : "";
       // DE1156 (Zeitraum-ID) steht als dritte Komponente der C506: RFF+Z49::1'
@@ -1295,7 +1317,14 @@
         if (pflicht) { out.push(`LOC+${edi(q)}'`); }
         return;
       }
-      out.push(`LOC+${q}+${edi(id)}'`); return;
+      // DE3223 (drittes Element, z. B. MSCONS LOC+237 „Bilanzkreis von") — bisher entfiel
+      // es (Fachaudit 21.12.2026, M-04).
+      const e3223 = ((inst && inst.des) || []).find(d => d.de === "3223");
+      const v3223 = e3223 ? g("3223") : "";
+      if (e3223 && !v3223 && pflicht && /^[XM]\b/.test(String(e3223.expr || "").trim())) {
+        errors.push(`LOC+${q}: ${e3223.name || "DE3223"} (DE3223) angeben.`); return;
+      }
+      out.push(`LOC+${q}+${edi(id)}${v3223 ? "+" + edi(v3223) : ""}'`); return;
     },
     // Ansprechpartner (CTA/COM): In Testnachrichten ist er meist überflüssig, und der
     // AHB führt die Gruppe überwiegend als „Kann". Ohne Eingabe bleibt sie deshalb
@@ -1325,6 +1354,16 @@
       const brauchtArtikel = e7143 && /^[XxM]$/.test(String(e7143.expr || "").trim())
         && (e7143.codes || []).some(c => /^[XxM]$/.test(String(c[2] || "").trim()));
       let artikel = "";
+      // Eingegebene Artikelnummer bzw. Artikel-ID gehört immer in die Positionszeile —
+      // auch wo der AHB sie nur bedingt führt (INVOIC 31002/31009, PRICAT 27002, QUOTES
+      // 15002: „X ([50] ∧ ([67] ⊻ [68])) …"). Bisher entstand dort „LIN+1'" ohne C212
+      // (Fachaudit 21.12.2026, M-04). Art der Nummer: Auswahl im Formular (DE7143), sonst
+      // der erste Code des AHB.
+      const eingabe7140 = e7143 ? g("7140") : "";
+      if (eingabe7140 && !brauchtArtikel) {
+        const code = g("7143") || (((e7143.codes || [])[0] || [])[0]) || "Z01";
+        artikel = `${aktion ? "" : "+"}+${edi(eingabe7140)}:${edi(code)}`;
+      }
       if (brauchtArtikel) {
         const nr = g("7140") || "9990001000053";
         const code = (((e7143.codes || [])[0] || [])[0]) || "Z01";
@@ -1681,8 +1720,15 @@
     // DE4440, CAV DE7110 …); sonst gilt der Segmentbau unten (Testmodus: ein Segment mit
     // Qualifier, aber ohne Pflichtwert, bleibt wie bisher stehen).
     const mehrfach = inst.des.some((d, k) => inst.des.findIndex(x => x.de === d.de) !== k);
-    if (STELLEN_SEGMENTE[seg] && mehrfach && inst.des.some(d => d.pos != null) && !zweiWerteCav(inst)) {
-      const s = baueNachStellen(inst, pfad, pflicht, errors);
+    // FTX und CCI immer positionsgenau, sobald die Meta Stellen führt: Die festen
+    // Segmentbauten kannten DE4441/DE1131 im FTX (C107) und DE1131/DE3055 im CCI (C240)
+    // nicht — „FTX+Z13+++Link" ohne Passwort, „CCI+Z23++DE" ohne „:LAND:293",
+    // „FTX+AFH++E_0100+Text" statt „FTX+AFH++<Code>:E_0100" (Fachaudit 21.12.2026, M-04).
+    const stellenVoll = inst.des.every(d => d.pos != null || d.ergaenzt);
+    const stellenweise = mehrfach || ((seg === "FTX" || seg === "CCI") && stellenVoll);
+    if (STELLEN_SEGMENTE[seg] && stellenweise && inst.des.some(d => d.pos != null) && !zweiWerteCav(inst)) {
+      // Ein FTX ohne Pflicht entsteht nur mit Eingabe (wie bisher im festen Segmentbau)
+      const s = baueNachStellen(inst, pfad, pflicht, errors, seg === "FTX");
       if (s) out.push(s);
       return;
     }
