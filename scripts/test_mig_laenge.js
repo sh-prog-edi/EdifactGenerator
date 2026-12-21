@@ -57,5 +57,13 @@ const O = "ORDERS:D:09B:UN:1.4c";
 ok(laenge("ORDERS", O, [`FTX+AAI++${X(18)}'`], "4441").length === 1, "ORDERS FTX DE4441 18 Zeichen: gemeldet");
 ok(laenge("ORDERS", O, [`FTX+AAI++${X(17)}'`], "4441").length === 0, "ORDERS FTX DE4441 17 Zeichen: zulässig");
 
+// Unterscheider (Fachaudit 2, F2-05): PIA DE7143 und PRI DE5387 bestimmen das Format
+const Q = "QUOTES:D:10A:UN:1.3c";
+const fehlerDe = (fmt, typ, segs, de) => meldungen(fmt, typ, segs).filter(m => new RegExp(`DE${de} `).test(m));
+ok(fehlerDe("QUOTES", Q, ["PIA+5+ABCDEFGHIJKLM:Z11'"], "7140").length === 1, "QUOTES PIA+5 mit Z11: DE7140 nicht numerisch gemeldet (n13)");
+ok(fehlerDe("QUOTES", Q, ["PIA+5+1234567890123:Z11'"], "7140").length === 0, "QUOTES PIA+5 mit Z11: 13 Ziffern zulässig");
+ok(fehlerDe("QUOTES", Q, ["PRI+CAL:5.12::Z01:12:H87'"], "5284").length === 1, "QUOTES PRI+CAL mit Z01: DE5284 zweistellig gemeldet (n1)");
+ok(fehlerDe("QUOTES", Q, ["PRI+CAL:5.12:::12:H87'"], "5284").length === 0, "QUOTES PRI+CAL ohne DE5387: DE5284 n..9");
+
 console.log("\nMIG-LÄNGE: " + (fails ? fails + " FAIL" : "alle OK"));
 process.exit(fails ? 1 : 0);

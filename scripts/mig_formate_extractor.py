@@ -156,6 +156,19 @@ def qualifier_codes(seg):
     return [c[0] for c in (erstes.get("codes") or []) if re.fullmatch(r"[A-Z0-9]{1,3}", c[0] or "")]
 
 
+# DE, dessen Code das Segmentlayout neben dem Qualifier unterscheidet; „-" = ohne Code
+UNTERSCHEIDER = {"PIA": "7143", "PRI": "5387"}
+
+
+def unterscheider_codes(seg, de):
+    """Codes des ersten Vorkommens von `de` im Segmentlayout ([] ohne Codeliste)."""
+    for e in seg.get("elemente") or []:
+        for k in (e.get("komponenten") if e.get("art") == "C" else [e]) or []:
+            if k.get("id") == de:
+                return [c[0] for c in (k.get("codes") or []) if re.fullmatch(r"[A-Z0-9]{1,3}", c[0] or "")]
+    return []
+
+
 def aus_zwischendaten(stand, fmt):
     """Dieselbe Auswertung aus den MIG-Zwischendaten (ahbdaten/mig/<FV>/<FORMAT>.json),
     wenn vorhanden. Liefert (quelle, formate, maxwdh, gruppen, felder_q) oder None."""
@@ -163,7 +176,7 @@ def aus_zwischendaten(stand, fmt):
     if not datei.exists():
         return None
     mig_ = json.loads(datei.read_text(encoding="utf-8"))
-    formate, maxwdh, gruppen, je_qual = {}, {}, {}, {}
+    formate, maxwdh, gruppen, je_qual, je_unter = {}, {}, {}, {}, {}
     for seg in mig_.get("segmente", []):
         tag = seg["tag"]
         if tag == "UNA":
@@ -204,6 +217,14 @@ def aus_zwischendaten(stand, fmt):
             ziel = je_qual.setdefault(f"{tag} {q}", {}).setdefault(art, {})
             for de, e in block.items():
                 ziel[de] = vereinige(ziel.get(de), e)
+            # Unterscheider: Code eines weiteren DE bestimmt das Layout (PIA DE7143:
+            # Z11 → DE7140 n13, SRW → an..35; PRI DE5387: Z01 → DE5284 n1, ohne → n..9).
+            # Schlüssel „<Seg> <Qualifier>#<Code> <DE>" (Fachaudit 2, F2-05).
+            ude = UNTERSCHEIDER.get(tag)
+            for uc in (unterscheider_codes(seg, ude) if ude else []) or (["-"] if ude else []):
+                ziel_u = je_unter.setdefault(f"{tag} {q}#{uc}", {})
+                for de, e in block.items():
+                    ziel_u[de] = vereinige(ziel_u.get(de), e)
     felder_q = {}
     for seg_q, arten in sorted(je_qual.items()):
         tag = seg_q.split()[0]
@@ -212,6 +233,13 @@ def aus_zwischendaten(stand, fmt):
         for de, e in sorted(des.items()):
             if e != formate.get(f"{tag} {de}"):
                 felder_q[f"{seg_q} {de}"] = e
+    for seg_u, des in sorted(je_unter.items()):
+        tag, qu = seg_u.split()
+        q = qu.split("#")[0]
+        for de, e in sorted(des.items()):
+            basis = felder_q.get(f"{tag} {q} {de}") or formate.get(f"{tag} {de}")
+            if e != basis:
+                felder_q[f"{seg_u} {de}"] = e
     return mig_.get("quelle", datei.name), formate, maxwdh, gruppen, felder_q
 
 

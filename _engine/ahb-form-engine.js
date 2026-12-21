@@ -168,13 +168,21 @@
     // (ORDERS RFF Z18|Z20|Z59, QUOTES CAV MBW|MIW|MPW|MUW), gilt ein gemeinsames Format
     // direkt; bei unterschiedlichen Formaten nennt der Hinweis jedes Format mit seinen
     // Codes, maxlength ist die größte Länge (Fachaudit 21.12.2026, Nachprüfung zu N-01).
+    // Unterscheider (PIA DE7143, PRI DE5387): Format je Code dieses DE (F2-05)
+    const uDe = { PIA: "7143", PRI: "5387" }[seg];
+    const uInst = uDe && inst ? (inst.des || []).find(d => d.de === uDe) : null;
+    const uCodes = ((uInst && uInst.codes) || []).map(c => c[0]);
     const je = [];
     ((qInst && qInst.codes) || []).forEach(c => {
-      const fq = MIG_Q_CACHE[`${seg} ${c[0]} ${de}`];
-      const f = (fq && fq.fmt) ? fq : allgemein;
-      if (!f || !f.fmt) return;
-      const vorh = je.find(x => x.fmt === f.fmt);
-      if (vorh) vorh.codes.push(c[0]); else je.push({ fmt: f.fmt, codes: [c[0]] });
+      (uCodes.length ? uCodes : [""]).forEach(u => {
+        const fu = u && MIG_Q_CACHE[`${seg} ${c[0]}#${u} ${de}`];
+        const fq = MIG_Q_CACHE[`${seg} ${c[0]} ${de}`];
+        const f = (fu && fu.fmt) ? fu : ((fq && fq.fmt) ? fq : allgemein);
+        if (!f || !f.fmt) return;
+        const code = u && fu && fu.fmt ? u : c[0];
+        const vorh = je.find(x => x.fmt === f.fmt);
+        if (vorh) { if (vorh.codes.indexOf(code) < 0) vorh.codes.push(code); } else je.push({ fmt: f.fmt, codes: [code] });
+      });
     });
     const zerlege = fmt => /^(an|a|n)(\.\.)?(\d+)$/.exec(fmt || "");
     const art = m => ({ a: "alphabetisch", an: "alphanumerisch", n: "numerisch" })[m[1]];
