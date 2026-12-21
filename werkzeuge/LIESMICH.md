@@ -45,6 +45,14 @@ oder Code mit `ahb_expression`, `conditions`, `data_element`, `index`, `name`,
 - `meta.vorrang: true` — die Datei stammt aus einer strukturierten Vorlage und hat
   Vorrang vor der Tabellenextraktion: `extrahiere_alle` überschreibt sie nicht.
   Die DOCX-Leser bleiben der Weg für alle anderen Stände.
+- Die Formular-Meta führt je Prüf-ID `quelle`, `stand` und ggf. `vorrang`. Läuft die
+  Pipeline ohne Zwischendaten mit Vorrang (Formatwache, frischer Klon), bleiben solche
+  Einträge – ebenso `mig-formate.js`, `sts-struktur.js`, `nad-aufbau.js` und die
+  Bedingungstexte – erhalten, solange die Tabellenfassung nicht jünger ist. Eine
+  Fehlerkorrektur mit jüngerem Stand ersetzt sie (`spiegel.tabellenfassung_gilt`,
+  `spiegel.behalte_vorrang`). Ohne Stellenangabe setzt `ahb_form_meta` die Stellen
+  aus `_engine/daten/mig-aufbau.js`; `scripts/test_stellenquote.js` verlangt ≥ 99 %.
+- Fehlt die Anwendungsübersicht, behält `baue_form_meta` die bisherigen Bezeichnungen.
 - `bedingungen` / `pakete` (optional) — Bedingungs- und Pakettexte des Dokuments.
 - `ahbdaten/mig/<FV>/<FORMAT>.json` (optional) — der Segmentaufbau des Formats: je
   Segment Kennzeichen, Status, Wiederholbarkeit, Beispiel, Gruppenpfad und die Elemente

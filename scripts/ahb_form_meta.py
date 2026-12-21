@@ -25,9 +25,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import baue_mig_aufbau  # noqa: E402
 
 # Segmentaufbau laut MIG (Datenelement -> Stelle [Element, Komponente]) aus der erzeugten
-# Datei _engine/daten/mig-aufbau.js (werkzeuge/baue_mig_aufbau.py). Gebraucht für die
-# Segmente, in denen ein Datenelement mehrfach vorkommt, wenn die Zwischendaten keine
-# Stelle führen. STS ordnet werkzeuge/teile_sts_positionen.py zu.
+# Datei _engine/daten/mig-aufbau.js (werkzeuge/baue_mig_aufbau.py). Gebraucht, wenn die
+# Zwischendaten keine Stelle führen. STS ordnet werkzeuge/teile_sts_positionen.py zu.
 _MIG = baue_mig_aufbau.lade()
 AUFBAU = {tag: baue_mig_aufbau.stellen(tag, _MIG) for tag in (_MIG.get("segmente") or {}) if tag != "STS"}
 # Codes, die laut MIG zum späteren Vorkommen eines Datenelements gehören, wenn die
@@ -37,29 +36,28 @@ ZWEITES_VORKOMMEN = {k: v for k, v in baue_mig_aufbau.zweites_vorkommen(_MIG).it
 
 
 def setze_stellen(inst):
-    """Stelle [pos, sub] je Datenelement, wenn ein DE in der Instanz mehrfach vorkommt.
+    """Stelle [pos, sub] je Datenelement aus dem MIG-Aufbau (_engine/daten/mig-aufbau.js).
 
-    Die AHB-Tabelle listet die Datenelemente in der Reihenfolge des MIG; jedes DE
-    wird der nächsten passenden Stelle hinter der vorigen zugeordnet. Gelingt das
-    nicht vollständig, bleibt die Instanz ohne Stellenangabe (bisheriges Verhalten).
+    Die AHB-Tabelle listet die Datenelemente in der Reihenfolge des MIG; jedes DE wird
+    der nächsten passenden Stelle hinter der vorigen zugeordnet. Ein DE ohne passende
+    Stelle bleibt ohne Angabe (der Validator nimmt dann den Decoder). So führen die
+    Metas auch ohne Zwischendaten mit Stellenangabe (Tabellen-Leser, Formatwache) die
+    Stellen aller Datenelemente (Audit N-01). STS ordnet teile_sts_positionen zu.
     """
     des = [d for d in inst["des"] if not d.get("ergaenzt")]
     if des and all(d.get("pos") is not None for d in des):
         return  # Stellen kommen bereits aus den Zwischendaten
     aufbau = AUFBAU.get(inst["seg"])
-    nrn = [d["de"] for d in des]
-    if not aufbau or len(set(nrn)) == len(nrn):
+    if not aufbau:
         return
-    i, stellen = 0, []
+    i = 0
     for d in des:
-        while i < len(aufbau) and aufbau[i][0] != d["de"]:
-            i += 1
-        if i >= len(aufbau):
-            return
-        stellen.append((aufbau[i][1], aufbau[i][2]))
-        i += 1
-    for d, (pos, sub) in zip(des, stellen):
-        d["pos"], d["sub"] = pos, sub
+        j = next((k for k in range(i, len(aufbau)) if aufbau[k][0] == d["de"]), None)
+        if j is None:
+            continue
+        if d.get("pos") is None:
+            d["pos"], d["sub"] = aufbau[j][1], aufbau[j][2]
+        i = j + 1
 
 
 def sammle(json_dir):

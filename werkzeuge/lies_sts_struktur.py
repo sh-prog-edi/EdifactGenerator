@@ -37,8 +37,7 @@ from pathlib import Path
 import docx
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from spiegel import STAENDE, juengste_fassung  # noqa: E402
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+from spiegel import STAENDE, juengste_fassung, tabellenfassung_gilt  # noqa: E402
 import jsdaten  # noqa: E402  (gemeinsames Lesen/Schreiben der Daten-Dateien)
 
 SPIEGEL = Path("eem/edi_energy_de")
@@ -199,6 +198,7 @@ def main() -> None:
     args = p.parse_args()
 
     ergebnis: dict[str, dict] = {}
+    bisher = jsdaten.lies_daten(Path(args.ziel), name="stsStruktur")
     for stand, fv in STAENDE.items():
         ordner = SPIEGEL / fv
         ergebnis[stand] = {}
@@ -213,6 +213,11 @@ def main() -> None:
                 datei = waehle_docx(SPIEGEL / "FV2604", muster)      # gilt formatstandübergreifend
             if not datei:
                 print(f"{stand} {nachricht}: keine MIG im Spiegel")
+                continue
+            alt = bisher.get(stand, {}).get(nachricht)
+            if alt and not tabellenfassung_gilt(datei.name, alt.get("quelle")):
+                ergebnis[stand][nachricht] = alt
+                print(f"{stand} {nachricht}: beibehalten ({alt.get('quelle')}; {datei.name} nicht jünger)")
                 continue
             segmente = lies(datei)
             if not segmente:

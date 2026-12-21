@@ -27,7 +27,7 @@ from pathlib import Path
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import jsdaten  # noqa: E402  (gemeinsames Lesen/Schreiben der Daten-Dateien)
-from spiegel import STAENDE  # noqa: E402
+from spiegel import STAENDE, ahb_herkunft, behalte_vorrang  # noqa: E402
 
 GENERATOR = Path("edigen/EdifactGenerator")
 AHBDATEN = {stand: Path("ahbdaten") / fv for stand, fv in STAENDE.items()}
@@ -248,7 +248,14 @@ def bearbeite_ordner(ordner: Path, formatstand: str) -> dict:
 
     # Prüf-IDs des Ordners aus der Formular-Meta (die Regel-Einzeldateien <PID>.js
     # existieren seit dem Feldauswahl-Umbau nicht mehr).
-    pruefids = sorted(jsdaten.lies_daten(meta_datei).keys())
+    meta = jsdaten.lies_daten(meta_datei)
+    pruefids = sorted(meta.keys())
+    # Formular-Meta aus Zwischendaten mit Vorrang, Tabellenfassung nicht jünger: Dann
+    # stammen auch die Bedingungstexte aus der genaueren Fassung und bleiben (Audit N-01).
+    if any(behalte_vorrang(ahb_herkunft(formatstand, p), meta[p]) for p in pruefids):
+        bericht["aktualisiert"] = []
+        bericht["beibehalten"] = True
+        return bericht
     texte = texte_aus_ahbdaten(pruefids, formatstand)
 
     # 2. Fehlende Texte aus den AHB-Daten nachtragen

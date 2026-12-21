@@ -37,7 +37,7 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import regeln_io  # noqa: E402
-from spiegel import UTILMD_ZIELE  # noqa: E402
+from spiegel import REGELWERK as _REGELWERK, UTILMD_ZIELE  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
 ARBEITSORDNER = Path(os.environ.get("EDIGEN_ARBEITSORDNER", REPO.parent.parent))
@@ -90,7 +90,7 @@ SCHRITTE: list[tuple[str, list[str]]] = [
 #: der Schritt übersprungen und am Ende gemeldet — die Daten im Repository bleiben dann
 #: auf dem bisherigen Stand (Audit CQ-08).
 SPIEGEL = "eem/edi_energy_de/FV*"
-REGELWERK = "wdb/Wissensdatenbank/Wissensdatenbank/regelwerk"
+REGELWERK = _REGELWERK.as_posix()
 EINGABEN: dict[str, list[str]] = {
     "extrahiere_alle":         [f"{SPIEGEL}/AHB_*.docx", "ahbdaten/FV*/*.json"],
     "baue_form_meta":          ["ahbdaten/FV*/*.json"],
