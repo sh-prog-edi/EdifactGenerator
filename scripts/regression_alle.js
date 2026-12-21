@@ -161,6 +161,7 @@ const BROWSER_TESTS = [
     'scripts/test_daten_escaping.js',
     'scripts/test_proto_schluessel.js',
     'scripts/test_sicherheit_seiten.js',
+    'scripts/test_fach_ausgabe.js',
 ];
 
 let hart = 0, weich = 0;
