@@ -1,5 +1,7 @@
 // test_fach_ausgabe.js — fachliche Ausgabe-Regeln der Generatorseiten (Fachaudit 21.12.2026).
 //
+//  N-01  Formular: qualifierbezogenes MIG-Feldformat (Hinweis + maxlength).
+//  N-02  MSCONS Gas: Beispiel-MP-IDs passend zur Codevergabestelle des UNB (14/502).
 //  H-01  MSCONS: UNS+D steht an seiner AHB-Stelle — direkt nach dem Kopf (SG1/SG2) und VOR
 //        SG5 NAD+DP / SG6 LOC / SG7 RFF / SG8 CCI, nicht erst vor den Positionen (SG9 LIN).
 //  H-02  Datumsformat 304 (CCYYMMDDHHMMSSZZZ) mit Sekunden: IFTSTA DTM+334,
@@ -185,6 +187,24 @@ async function erzeugeAlle(page, rel) {
   z = await maske('Strom', '55071');
   pruefe(z.some(x => /^CCI\+Z19\+\+[^']+'$/.test(x)) && z.some(x => /^CCI\+Z20\+\+[^']+'$/.test(x)),
     'UTILMD 55071 CCI+Z19/Z20 mit DE7037 (Bilanzkreis, Bilanzierungsgebiet)');
+
+  // N-01: Formularhinweis/maxlength nach dem qualifierbezogenen MIG-Format (RFF+Z30 an..35 statt an..70)
+  // N-02: MSCONS Gas (UNB nur 14/502) mit DVGW-Beispielnummern 98…, MSCONS Strom wieder 99…
+  await page.goto('file://' + path.join(ROOT, 'Bewegungsdaten/MSCONS/index.html?stand=202610'), { waitUntil: 'load' });
+  const ms = async pid => page.evaluate(p => {
+    document.getElementById('pruefi').value = p; onPruefi();
+    const felder = [...document.querySelectorAll('.field')].filter(f => /DE1154/.test(f.textContent))
+      .map(f => ({ t: f.textContent.replace(/\s+/g, ' '), max: (f.querySelector('input') || {}).maxLength }));
+    return { abs: document.getElementById('absender').value, emp: document.getElementById('empfaenger').value, felder };
+  }, pid);
+  let m = await ms('13002');
+  pruefe(m.felder.some(f => /Referenz, Identifikation/.test(f.t) && /an\.\.35/.test(f.t) && f.max === 35),
+    'MSCONS 13002 RFF+Z30 DE1154: MIG an..35, maxlength 35');
+  pruefe(m.abs === '9800000000001' && m.emp === '9800000000002', `MSCONS 13002 (Gas): Beispiel-MP-IDs 98… (${m.abs}/${m.emp})`);
+  m = await ms('13025');
+  pruefe(m.abs === '9900000000001' && m.emp === '9900000000002', `MSCONS 13025 (Strom): Beispiel-MP-IDs 99… (${m.abs}/${m.emp})`);
+  await page.evaluate(() => { document.getElementById('absender').value = '9812345678901'; document.getElementById('pruefi').value = '13025'; onPruefi(); });
+  pruefe(await page.evaluate(() => document.getElementById('absender').value) === '9812345678901', 'MSCONS: eigene MP-ID bleibt beim Prüf-ID-Wechsel unverändert');
 
   pruefe(jsFehler.length === 0, 'keine JS-Fehler (' + jsFehler.slice(0, 2).join(' | ') + ')');
   await browser.close();

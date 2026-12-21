@@ -139,14 +139,28 @@
         if (fmt === "UTILMD")
           fmt = /\/Gas\//.test((global.location || {}).pathname || "") ? "UTILMD_GAS" : "UTILMD_STROM";
         const s = stand && alle[stand];
-        if (s && s[fmt] && s[fmt].felder) MIG_CACHE = s[fmt].felder;
+        if (s && s[fmt] && s[fmt].felder) {
+          MIG_CACHE = s[fmt].felder;
+          MIG_Q_CACHE = s[fmt].felderQ || {};
+        }
       }
     } catch (e) { /* ohne MIG-Daten keine Hinweise */ }
     return MIG_CACHE;
   }
-  function migInfo(seg, de) {
+  // Qualifier-DE je Segment für das qualifierbezogene Feldformat (felderQ)
+  const QUALIFIER_DE = { DTM: "2005", NAD: "3035", LOC: "3227", RFF: "1153", CCI: "7059", CAV: "7111",
+                         FTX: "4451", PIA: "4347", QTY: "6063", MOA: "5025", SEQ: "1229", IMD: "7081" };
+  let MIG_Q_CACHE = {};
+  // Feldformat laut MIG: zuerst je Qualifier der Instanz (felderQ, z. B. RFF+AUU DE1154 an17,
+  // CCI+Z37 DE7037 n13), sonst je Segment und DE. Bisher galt im Formular nur das allgemeine
+  // DE-Format (an..70 bzw. an..3) — der Validator prüfte das genauere (Fachaudit 21.12.2026, N-01).
+  function migInfo(seg, de, inst) {
     const felder = migFelder();
-    const f = felder && felder[`${seg} ${de}`];
+    const qDe = QUALIFIER_DE[seg];
+    const qInst = inst && qDe ? (inst.des || []).find(d => d.de === qDe) : null;
+    const q = qInst && (qInst.codes || []).length === 1 ? qInst.codes[0][0] : "";
+    const fq = q && MIG_Q_CACHE[`${seg} ${q} ${de}`];
+    const f = (fq && fq.fmt) ? fq : (felder && felder[`${seg} ${de}`]);
     const m = f && f.fmt && /^(an|a|n)(\.\.)?(\d+)$/.exec(f.fmt);
     if (!m) return null;
     const art = { a: "alphabetisch", an: "alphanumerisch", n: "numerisch" }[m[1]];
@@ -324,7 +338,7 @@
     }
     if (DATUM_DE.has(deE.de)) return datumFeldHtml(id, inst, deE, pflicht);
     // Freitextfeld: MIG-Feldformat (Zeichenart + Länge) als Hinweis + maxlength
-    const mig = migInfo(inst.seg, deE.de);
+    const mig = migInfo(inst.seg, deE.de, inst);
     if (zweiWerteCav(inst) && deE.de === "7110")
       return `<div class="field"><label>DE7110: Vor- und Nachkommastellen${pflicht ? "" : " (optional)"}${bedingungsSpan(deE)}</label>`
            + `<input id="${id}" placeholder="Vorkomma:Nachkomma, z. B. 8:3">`
@@ -685,6 +699,29 @@
     }
   }
 
+  // Beispiel-MP-IDs passend zur Codevergabestelle des AHB: Lässt der UNB der Prüf-ID nur
+  // GS1 (14) und DVGW (502) zu (MSCONS Gas, z. B. 13002/13007/13008/13009/13013), werden die
+  // vorbelegten BDEW-Beispielnummern (99…) durch DVGW-Beispielnummern (98…) ersetzt — und
+  // umgekehrt. Eigene Eingaben bleiben unberührt (Fachaudit 21.12.2026, N-02).
+  const BEISPIEL_MP = { "9900000000001": "9800000000001", "9900000000002": "9800000000002" };
+  function beispielMpIds(meta) {
+    const unb = (meta.instanzen || []).find(i => i.seg === "UNB");
+    const codes = unb ? [].concat(...(unb.des || []).filter(d => d.de === "0007").map(d => (d.codes || []).map(c => c[0]))) : [];
+    if (!codes.length) return;
+    const nurDvgw = codes.indexOf("500") < 0 && codes.indexOf("502") >= 0;
+    const nurBdew = codes.indexOf("500") >= 0 && codes.indexOf("502") < 0;
+    ["absender", "empfaenger"].forEach(id => {
+      const el = $(id);
+      if (!el) return;
+      const v = String(el.value || "").trim();
+      if (nurDvgw && BEISPIEL_MP[v]) el.value = BEISPIEL_MP[v];
+      else if (nurBdew) {
+        const zurueck = Object.keys(BEISPIEL_MP).find(k => BEISPIEL_MP[k] === v);
+        if (zurueck) el.value = zurueck;
+      }
+    });
+  }
+
   function renderFor(pruefi, meta) {
     if (VORB === undefined) VORB = leseVorbelegung();
     // Vorbelegung verlangt eine andere Prüf-ID: Auswahl umstellen und die
@@ -708,6 +745,7 @@
     $('panelPositionen').style.display = pos.length ? '' : 'none';
     $('posListe').innerHTML = ''; posCount = 0;
     vorbelegeStandards(meta);   // Referenz + DTM+137 vorbelegen (vor addPos: gleiche Referenz)
+    beispielMpIds(meta);
     if (pos.length) addPos();
     // Abhängige Segmentgruppen sofort auswerten und bei jeder Eingabe nachführen
     ["kopfFelder", "posListe"].forEach(id => {
