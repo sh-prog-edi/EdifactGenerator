@@ -117,6 +117,7 @@
 </div>
 
 <script src="../../_engine/grundlagen.js"></script>
+<script src="../../_engine/seitenhilfe.js"></script>
 <script src="../../_engine/stand.js"></script>
 <script>EdiStand.seite('Servicenachrichten/CONTRL');</script>
 <script src="../../_engine/theme.js"></script>
@@ -168,12 +169,7 @@ const USECASE_RULES = {
   fehlernachricht:typeof ahbRulesCONTRL_Syntaxfehlermeldung_in_der_Nachricht !== 'undefined' ? ahbRulesCONTRL_Syntaxfehlermeldung_in_der_Nachricht : null
 };
 
-function codevergabe(mpId){
-  for (const c of (formatConfig.codevergabe||[])) {
-    if (String(mpId).startsWith(c.prefix)) return c;
-  }
-  return { unb:"500", nad:"293", name:"BDEW" };
-}
+function codevergabe(mpId){ return EdiGrund.codevergabe(mpId, formatConfig.codevergabe); }
 
 function fuelleFehlercodes(sel, mitLeer){
   sel.innerHTML = mitLeer ? '<option value="">– Fehlercode wählen –</option>' : '';
@@ -222,17 +218,7 @@ function onUsecase(){
 
 // HTML-Escaping: gemeinsame Grundfunktion (_engine/grundlagen.js)
 const escHtml = EdiGrund.esc;
-function renderAhb(uc){
-  const rules = USECASE_RULES[uc];
-  const box = $('ahbTabelle');
-  if(!rules){ box.innerHTML = '<em>Keine AHB-Daten geladen.</em>'; return; }
-  let html = `<table class="ahb"><tr><th>Segment</th><th>Status</th><th>Regel</th></tr>`;
-  rules.segments.forEach(s=>{
-    // Texte aus den AHB-Daten kodiert ausgeben (Sicherheitsaudit 3, ASEC-02)
-    html += `<tr><td>${escHtml(s.name)}</td><td class="status-${String(s.status||'').replace(/[^A-Za-z-]/g,'')}">${escHtml(s.status)}</td><td class="expr">${escHtml(s.rule)}</td></tr>`;
-  });
-  box.innerHTML = html + '</table>';
-}
+function renderAhb(uc){ EdiSeite.ahbTabelle($('ahbTabelle'), USECASE_RULES[uc]); }   // _engine/seitenhilfe.js
 
 let darCounter = 1;
 function generateContrl(){

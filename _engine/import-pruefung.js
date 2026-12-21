@@ -21,8 +21,6 @@
   "use strict";
 
   const $ = id => document.getElementById(id);
-  const skriptCache = {};
-  const metaCache = {};
 
   // HTML-Escaping: gemeinsame Grundfunktion (_engine/grundlagen.js)
   function esc(s) {
@@ -52,35 +50,15 @@
     return new Array(teile.length - idx - 2).fill("..").join("/") + "/";
   }
 
-  function ladeSkript(pfad) {
-    if (!skriptCache[pfad]) skriptCache[pfad] = new Promise((res, rej) => {
-      const s = document.createElement("script");
-      s.src = pfad;
-      s.onload = () => res();
-      s.onerror = () => rej(new Error("Prüfgrundlage nicht ladbar: " + pfad));
-      document.body.appendChild(s);
-    });
-    return skriptCache[pfad];
-  }
-
-  // Die Meta-Dateien belegen alle dieselbe globale Variable (formMeta, msconsFormMeta …).
-  // Nach dem Laden wird deshalb eine Momentaufnahme gesichert.
-  // Registry-Einträge steuern, welches Skript geladen wird (Audit 4, BSEC-02)
-  const REGISTRY_PFAD = /^20\d{4}\/[A-Za-z]+(\/[A-Za-z]+){1,2}\/pruef-ids\/_[a-z-]+\.js$/;
-  const REGISTRY_VAR = /^[A-Za-z][A-Za-z0-9]{0,40}$/;
+  // Die Meta-Dateien belegen alle dieselbe globale Variable (formMeta, msconsFormMeta …);
+  // Pfadprüfung, Cache und Momentaufnahme: _engine/seitenhilfe.js (Audit N-03).
   // Seitenpfad: relativ, ohne führenden Schrägstrich, ohne „//“ und „..“ (Audit 5, CSEC-02)
   const SEITE = /^[A-Za-z0-9_][A-Za-z0-9_\/.\-]*\.html(\?stand=\d{6})?$/;
   const sichereSeite = s => SEITE.test(String(s)) && !/\/\//.test(s) && !/(^|\/)\.\.(\/|$)/.test(s);
-  async function ladeMeta(eintrag) {
-    if (!REGISTRY_PFAD.test(String(eintrag.metaPfad)) || !REGISTRY_VAR.test(String(eintrag.metaVar)))
-      throw new Error("Registry-Eintrag ungültig: " + String(eintrag.metaPfad).slice(0, 80));
-    const key = eintrag.metaPfad;
-    if (!metaCache[key]) {
-      const eigene = global[eintrag.metaVar];
-      await ladeSkript(wurzel() + eintrag.metaPfad);
-      metaCache[key] = global[eintrag.metaVar] || eigene || {};
-    }
-    return metaCache[key];
+  async function metaDesEintrags(eintrag) {
+    const eigene = global[eintrag.metaVar];
+    const r = await global.EdiSeite.ladeMeta(eintrag, wurzel());
+    return r.alle || eigene || {};
   }
 
   function registry() { return global.validatorRegistry || []; }
@@ -104,7 +82,7 @@
     const eintrag = det.eintrag;
     let meta = null, ladefehler = null;
     try {
-      const alle = await ladeMeta(eintrag);
+      const alle = await metaDesEintrags(eintrag);
       meta = det.pruefi ? (alle[det.pruefi] || null) : null;
     } catch (e) { ladefehler = e.message; }
 

@@ -86,8 +86,19 @@
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
 
+  // Codevergabestelle einer MP-ID (UNB DE0007, NAD DE3055) nach den Präfixregeln des
+  // Formats (_format.js: codevergabe [{prefix, unb, nad, name}]); ohne Treffer `ersatz`,
+  // sonst BDEW (Allgemeine Festlegungen: 14 GS1, 500 BDEW, 502 DVGW).
+  var BDEW = { prefix: "99", unb: "500", nad: "293", name: "BDEW" };
+  function codevergabe(mpId, regeln, ersatz) {
+    var id = String(mpId == null ? "" : mpId).trim();
+    var liste = Array.isArray(regeln) ? regeln : [];
+    for (var i = 0; i < liste.length; i++) if (id.indexOf(liste[i].prefix) === 0) return liste[i];
+    return ersatz || BDEW;
+  }
+
   var api = { STANDARD: STANDARD, servicezeichen: servicezeichen, teile: teile, zerlege: zerlege,
-    genauEinEnde: genauEinEnde, esc: esc };
+    genauEinEnde: genauEinEnde, esc: esc, codevergabe: codevergabe };
   global.EdiGrund = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

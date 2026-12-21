@@ -7,7 +7,9 @@
 #                auf main, per Hand (workflow_dispatch) und wöchentlich montags.
 #
 # Sicherheit (Sicherheitsaudit SEC-04, 08.12.2026): nur Leserechte, kein gespeichertes
-# Token im Arbeitsordner, Actions auf Commit-SHA gepinnt.
+# Token im Arbeitsordner, Actions auf Commit-SHA gepinnt, Python-Pakete mit Hashes.
+# Python (Code-Qualitäts-Audit N-02, 21.12.2026): die Lesertests laufen auch hier; fehlt
+# python-docx in CI, schlägt test_leser.js fehl statt still zu überspringen.
 name: CI
 
 on:
@@ -33,6 +35,14 @@ jobs:
         with:
           node-version: 22
           package-manager-cache: false   # kein automatischer Cache (Audit 5, CSEC-08)
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Python-Pakete (mit Hashes, nur Binärpakete)
+        # Für die Lesertests (scripts/test_leser.py, Audit N-02) und die Python-Prüfungen
+        # der Regression; dieselbe gehashte Liste wie die Formatwache.
+        run: |
+          pip install --quiet --require-hashes --only-binary :all: -r werkzeuge/requirements-formatwache.txt
       - name: Smoke-Regression
         run: node scripts/regression_alle.js --schnell
 
@@ -49,6 +59,14 @@ jobs:
         with:
           node-version: 22
           package-manager-cache: false   # kein automatischer Cache (Audit 5, CSEC-08)
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Python-Pakete (mit Hashes, nur Binärpakete)
+        # Für die Lesertests (scripts/test_leser.py, Audit N-02) und die Python-Prüfungen
+        # der Regression; dieselbe gehashte Liste wie die Formatwache.
+        run: |
+          pip install --quiet --require-hashes --only-binary :all: -r werkzeuge/requirements-formatwache.txt
       - name: Abhängigkeiten (Playwright, aus package-lock.json mit Prüfsummen)
         run: npm ci --no-fund --no-audit
       - name: Chromium installieren

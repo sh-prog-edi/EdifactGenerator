@@ -12,6 +12,8 @@ Skripte liegen.
 | `regression_alle.js` | Startet alle Prüfungen (Node-Tests, Golden-Ziele, Browser-Tests); `--schnell` ohne Browser, `--golden-update`. |
 | `test_*.js` | Einzeltests; jeder wird von `regression_alle.js` gestartet. |
 | `test_leser.py` | Lesertests der DOCX-Leser und von `ahb_form_meta` mit selbst erzeugten Tabellen (über `test_leser.js`). |
+| `test_stellenquote.js` | Jede Formular-Meta führt für mindestens 99 % der Datenelemente die Stelle im Segment (Audit N-01). |
+| `test_seitenhilfe.js` | Gemeinsame Bausteine der Werkzeugseiten (`_engine/seitenhilfe.js`, `EdiGrund.codevergabe`) und Wächter gegen Kopien in Seiten und Engine (Audit N-03). |
 | `pruefe_paket.js` | Paketinhalt und Versionsangaben (auch im Release-Workflow). |
 | `pruefe_pid_konsistenz.js` | Prüf-IDs in Meta, Registry und Seiten stimmen überein. |
 | `pruefe_daten_html.js` | Erzeugte Daten enthalten kein ausführbares HTML. |
@@ -36,6 +38,11 @@ Skripte liegen.
 | `extract_bedingungen.py`, `generate_bedingungen_js.py` | Grundtabelle der UTILMD-`_bedingungen.js` aus dem AHB-Text (Erststand); laufende Pflege über `werkzeuge/ergaenze_bedingungstexte.py`. |
 
 ## Manuell (Doku und Auswertung)
+
+Duplikatsmessung: `npx jscpd --config .jscpd.json .` im Projektordner. Die Konfiguration
+nimmt die aus `_vorlagen/` erzeugten Seiten und die erzeugten Daten aus — sie sind keine
+Kopien im Sinne der Pflege, gemessen wird die Vorlage. Ohne die Konfiguration zählt jscpd
+jede erzeugte Seite als Duplikat ihrer Vorlage und die Quote ist nicht aussagekräftig.
 
 | Datei | Aufgabe |
 |---|---|

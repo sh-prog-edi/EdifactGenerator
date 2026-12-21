@@ -53,7 +53,6 @@ except ImportError:  # pragma: no cover
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "werkzeuge"))
 from spiegel import STAENDE, juengste_fassung  # noqa: E402
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 import jsdaten  # noqa: E402  (gemeinsames Lesen/Schreiben der Daten-Dateien)
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"

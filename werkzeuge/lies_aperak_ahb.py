@@ -51,7 +51,6 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "werkzeuge"))
 from spiegel import ARBEITSORDNER, STAENDE, juengste_fassung  # noqa: E402
 from ergaenze_bedingungstexte import vorhandene_texte  # noqa: E402
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 import jsdaten  # noqa: E402  (gemeinsames Lesen/Schreiben der Daten-Dateien)
 ZIEL = REPO / "_engine" / "daten" / "aperak-ahb.js"
 

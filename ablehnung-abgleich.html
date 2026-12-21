@@ -184,6 +184,7 @@
 </div>
 
 <script src="_engine/grundlagen.js"></script>
+<script src="_engine/seitenhilfe.js"></script>
 <script src="_engine/theme.js"></script>
 <script src="_engine/version.js"></script>
 <script src="_engine/daten/validator-registry.js"></script>
@@ -259,47 +260,9 @@ async function pruefeAlles(){
   await pruefeRechts();
 }
 
-// ---- Dynamisches Nachladen der Prüfgrundlage (wie validator.html) ---------
-const skriptCache = {};
-const metaCache = {};
-const bedCache = {};
-// Registry-Einträge steuern, welches Skript geladen wird (Audit 4, BSEC-02): nur
-// Prüfgrundlagen unter <Formatstand>/…/pruef-ids/_name.js und schlichte Variablennamen.
-const REGISTRY_PFAD = /^20\d{4}\/[A-Za-z]+(\/[A-Za-z]+){1,2}\/pruef-ids\/_[a-z-]+\.js$/;
-const REGISTRY_VAR = /^[A-Za-z][A-Za-z0-9]{0,40}$/;
-function pruefeRegistryPfad(pfad, variable){
-  if (!REGISTRY_PFAD.test(String(pfad)) || (variable !== undefined && !REGISTRY_VAR.test(String(variable))))
-    throw new Error('Registry-Eintrag ungültig: ' + String(pfad).slice(0, 80));
-}
-async function ladeBedingungen(metaPfad){
-  const pfad = metaPfad.replace(/[^/]*$/, '_bedingungen.js');
-  pruefeRegistryPfad(pfad);
-  if (!(pfad in bedCache)){
-    const vorher = window.EdiBedingungen;
-    window.EdiBedingungen = {};
-    try { await ladeSkript(pfad); bedCache[pfad] = window.EdiBedingungen || {}; }
-    catch(e){ bedCache[pfad] = {}; }
-    window.EdiBedingungen = vorher || {};
-  }
-  return bedCache[pfad];
-}
-function ladeSkript(pfad){
-  if (!skriptCache[pfad]) skriptCache[pfad] = new Promise((res, rej) => {
-    const s = document.createElement('script');
-    s.src = pfad; s.onload = () => res(); s.onerror = () => rej(new Error('Skript nicht ladbar: ' + pfad));
-    document.body.appendChild(s);
-  });
-  return skriptCache[pfad];
-}
-async function ladeMeta(eintrag){
-  const key = eintrag.metaPfad;
-  pruefeRegistryPfad(eintrag.metaPfad, eintrag.metaVar);
-  if (!metaCache[key]){
-    await ladeSkript(eintrag.metaPfad);
-    metaCache[key] = window[eintrag.metaVar];
-  }
-  return { alle: metaCache[key] };
-}
+// Nachladen der Prüfgrundlagen (Formular-Meta, Bedingungen) je Registry-Eintrag mit
+// Pfadprüfung und Cache: _engine/seitenhilfe.js (EdiSeite, Audit N-03).
+const { ladeMeta } = EdiSeite;
 
 // Übertragungsdatei in einzeln prüfbare Nachrichten (UNH…UNT) zerlegen — OHNE
 // Vorgangs-Filterung (im Unterschied zu validator.html/baueEinheiten): die

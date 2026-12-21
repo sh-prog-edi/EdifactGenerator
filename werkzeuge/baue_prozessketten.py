@@ -35,22 +35,11 @@ import openpyxl
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import jsdaten  # noqa: E402  (gemeinsames Lesen/Schreiben der Daten-Dateien)
-from spiegel import STAENDE, UEBERSICHT_VERSION  # noqa: E402
+from spiegel import STAENDE, UEBERSICHT_VERSION, juengste_uebersicht  # noqa: E402
 
 GENERATOR = Path("edigen/EdifactGenerator")
-REGELWERK = Path("wdb/Wissensdatenbank/Wissensdatenbank/regelwerk")
-#: Version der Anwendungsübersicht je Formatstand. Gelesen wird die jüngste Fassung
-#: (höchste fileId) — so greift eine Fehlerkorrektur, die mako_wache.py ablegt, ohne
-#: dass hier ein Dateiname nachgezogen werden muss.
-
-
-def _juengste_uebersicht(version: str) -> Path:
-    kandidaten = sorted(REGELWERK.glob(f"Anwendungsuebersicht_{version}_LF_*.xlsx"),
-                        key=lambda p: int(p.stem.rsplit("_", 1)[-1]))
-    return kandidaten[-1] if kandidaten else REGELWERK / f"Anwendungsuebersicht_{version}_LF_fehlt.xlsx"
-
-
-UEBERSICHT = {fs: _juengste_uebersicht(v) for fs, v in UEBERSICHT_VERSION.items()}
+#: Anwendungsübersicht je Formatstand, jüngste Fassung (spiegel.juengste_uebersicht).
+UEBERSICHT = {fs: juengste_uebersicht(v) for fs, v in UEBERSICHT_VERSION.items()}
 
 #: Segmente, deren Werte je Nachricht neu vergeben werden.
 NEU_JE_NACHRICHT = {"UNH", "UNB", "UNT", "UNZ", "BGM"}
@@ -383,8 +372,11 @@ if __name__ == "__main__":
         schritte = sum(len(k["schritte"]) for k in ketten.values())
         felder = sum(len(s["felder"]) for k in ketten.values() for s in k["schritte"])
         print(f"{stand}: {len(ketten)} Ketten, {schritte} Folgenachrichten, {felder} Feldzuordnungen")
-    k = alles["202604"].get("55001")
+    # Beispielausgabe einer Kette nur auf Wunsch: python baue_prozessketten.py 55001
+    beispiel = sys.argv[1] if len(sys.argv) > 1 else None
+    juengster = max(alles)
+    k = alles[juengster].get(beispiel) if beispiel else None
     if k:
-        print("\n55001 (202604):", k["seq"])
+        print(f"\n{beispiel} ({juengster}):", k["seq"])
         for s in k["schritte"]:
             print(f"   {s['pid']} {s['label'][:36]:38s} {s['von']}->{s['an']:6s} Felder: {len(s['felder'])}")

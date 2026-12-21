@@ -187,7 +187,7 @@ catch (e) {   // ohne Git (ausgepacktes ZIP): Seiten selbst suchen
   for (const rel of ['validator.html', 'ablehnung-abgleich.html']) {
     await page.goto(url(rel));
     const r = await page.evaluate(() => {
-      const wirft = (p, v) => { try { pruefeRegistryPfad(p, v); return false; } catch (e) { return true; } };
+      const wirft = (p, v) => { try { EdiSeite.pruefeRegistryPfad(p, v); return false; } catch (e) { return true; } };
       return { gut: !wirft('202610/Rechnungsstellung/REMADV/pruef-ids/_form-meta.js', 'formMeta'),
                boese: ['../../../../tmp/evil.js', '/etc/x.js', 'https://evil.example/x.js',
                        '202610/x/../../evil/pruef-ids/_form-meta.js'].every(p => wirft(p, 'formMeta')),

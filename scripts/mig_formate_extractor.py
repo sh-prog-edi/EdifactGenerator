@@ -10,8 +10,7 @@ import docx
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "werkzeuge"))
-from spiegel import ARBEITSORDNER as BASIS, MIG_MUSTER, STAENDE, mig  # noqa: E402
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "werkzeuge"))
+from spiegel import ARBEITSORDNER as BASIS, MIG_MUSTER, STAENDE, mig, tabellenfassung_gilt  # noqa: E402
 import jsdaten  # noqa: E402  (gemeinsames Lesen/Schreiben der Daten-Dateien)
 
 # Format+Stand -> MIG-Quelldatei: jeweils die jüngste Fassung im Dokumentspiegel
@@ -187,6 +186,7 @@ def aus_zwischendaten(stand, fmt):
 
 if __name__ == "__main__":
     ergebnis = {}
+    bisher = jsdaten.lies_daten(BASIS / "edigen/EdifactGenerator/_engine/daten/mig-formate.js", name="migFormate")
     for stand, quellen in QUELLEN.items():
         ergebnis[stand] = {}
         for fmt, pfad in quellen.items():
@@ -200,6 +200,11 @@ if __name__ == "__main__":
                 continue
             if pfad is None or not pfad.exists():
                 print(f"!! fehlt: {stand} {fmt}")
+                continue
+            alt = bisher.get(stand, {}).get(fmt)
+            if alt and not tabellenfassung_gilt(pfad.name, alt.get("quelle")):
+                ergebnis[stand][fmt] = alt
+                print(f"{stand} {fmt}: beibehalten ({alt.get('quelle')}; {pfad.name} nicht jünger)")
                 continue
             formate, maxwdh, gruppen, felder_q = extrahiere(pfad)
             # felderQ: „SEG QUAL DE" -> Format, wo das MIG je Qualifier abweicht

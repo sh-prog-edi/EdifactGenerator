@@ -83,6 +83,37 @@ def ersetze_feld(text: str, pruefi: str, feld: str, wert: str) -> tuple[str, boo
     return text[:m.start()] + neu + text[m.end():], True
 
 
+def passendes_ebd(ebds: dict, ahbEbds: list[str], antwortcode: str | None, cluster: str) -> str:
+    """Bevorzugt das AHB-EBD, das den Antwortcode im richtigen Cluster führt; sonst
+    eines mit Codes des Clusters, sonst das erste des AHB."""
+    treffer = None
+    for kandidat in ahbEbds:
+        _, e = folge_verweis(ebds, kandidat)
+        if not e:
+            continue
+        codes = e.get("codes", {})
+        if antwortcode in codes and (not cluster or codes[antwortcode].get("cluster") == cluster):
+            return kandidat
+        if treffer is None and cluster and any(c.get("cluster") == cluster for c in codes.values()):
+            treffer = kandidat
+    return treffer or ahbEbds[0]
+
+
+def ersatzcodes(codes: dict, code: str, cluster: str) -> list[str]:
+    """Mögliche Antwortcodes, wenn der bisherige nicht zum EBD passt.
+
+    Vorrang: Codes des geforderten Clusters. Viele Entscheidungsbäume kennzeichnen
+    nur die Ablehnungen — die übrigen Codes tragen kein Cluster und kommen für eine
+    Bestätigung sehr wohl infrage."""
+    moeglich = [c for c in sorted(codes)
+                if c != "A**" and cluster and codes[c].get("cluster") == cluster]
+    if not moeglich:
+        moeglich = [c for c in sorted(codes) if c != "A**" and not codes[c].get("cluster")]
+    if not moeglich and code not in codes:
+        moeglich = [c for c in sorted(codes) if c != "A**"]
+    return moeglich
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--pruefen", action="store_true", help="nur berichten, nichts schreiben")
@@ -119,18 +150,7 @@ def main() -> None:
             #    Cluster führt; sonst das erste des AHB.
             ebd = pm.get("ebd")
             if ahbEbds and ebd and ebd not in ahbEbds:
-                treffer = None
-                for kandidat in ahbEbds:
-                    _, e = folge_verweis(ebds, kandidat)
-                    if not e:
-                        continue
-                    codes = e.get("codes", {})
-                    if pm.get("antwortcode") in codes and (not cluster or codes[pm["antwortcode"]].get("cluster") == cluster):
-                        treffer = kandidat
-                        break
-                    if treffer is None and cluster and any(c.get("cluster") == cluster for c in codes.values()):
-                        treffer = kandidat
-                neu = treffer or ahbEbds[0]
+                neu = passendes_ebd(ebds, ahbEbds, pm.get("antwortcode"), cluster)
                 text, ok = ersetze_feld(text, pruefi, "ebd", neu)
                 if ok:
                     zaehler["ebd"] += 1
@@ -146,23 +166,13 @@ def main() -> None:
                     codes = e.get("codes", {})
                     passt = code in codes and (not cluster or not codes[code].get("cluster")
                                                or codes[code]["cluster"] == cluster)
-                    if not passt:
-                        # Vorrang: Codes des geforderten Clusters. Viele Entscheidungsbäume
-                        # kennzeichnen nur die Ablehnungen — die übrigen Codes tragen kein
-                        # Cluster und kommen für eine Bestätigung sehr wohl infrage.
-                        moeglich = [c for c in sorted(codes)
-                                    if c != "A**" and cluster and codes[c].get("cluster") == cluster]
-                        if not moeglich:
-                            moeglich = [c for c in sorted(codes)
-                                        if c != "A**" and not codes[c].get("cluster")]
-                        if not moeglich and code not in codes:
-                            moeglich = [c for c in sorted(codes) if c != "A**"]
-                        if moeglich:
-                            text, ok = ersetze_feld(text, pruefi, "antwortcode", moeglich[0])
-                            if ok:
-                                zaehler["code"] += 1
-                                bericht.append(f"{stand} {rel.split('/')[-1]} {pruefi}: Antwortcode {code} -> {moeglich[0]}"
-                                               f" (aus {quelle}{', Cluster ' + cluster if cluster else ''})")
+                    moeglich = [] if passt else ersatzcodes(codes, code, cluster)
+                    if moeglich:
+                        text, ok = ersetze_feld(text, pruefi, "antwortcode", moeglich[0])
+                        if ok:
+                            zaehler["code"] += 1
+                            bericht.append(f"{stand} {rel.split('/')[-1]} {pruefi}: Antwortcode {code} -> {moeglich[0]}"
+                                           f" (aus {quelle}{', Cluster ' + cluster if cluster else ''})")
 
         if not args.pruefen:
             datei.write_text(text, encoding="utf-8", newline="\n")

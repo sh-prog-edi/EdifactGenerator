@@ -8,8 +8,9 @@ const { spawnSync } = require('child_process');
 const py = spawnSync(process.platform === 'win32' ? 'python' : 'python3',
   [path.join(__dirname, 'test_leser.py')], { encoding: 'utf8', env: { ...process.env, PYTHONIOENCODING: 'utf-8' } });
 if (py.error) {
-  console.log('Hinweis: Python nicht verfügbar — Lesertests übersprungen');
-  process.exit(0);
+  // In CI muss Python da sein (Audit N-02); lokal ohne Python nur ein Hinweis.
+  console.log('Python nicht verfügbar — Lesertests ' + (process.env.CI ? 'nicht ausführbar' : 'übersprungen'));
+  process.exit(process.env.CI ? 1 : 0);
 }
 process.stdout.write(py.stdout);
 process.stderr.write(py.stderr);

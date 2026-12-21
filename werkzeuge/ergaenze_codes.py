@@ -55,7 +55,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import jsdaten  # noqa: E402  (gemeinsames Lesen/Schreiben der Daten-Dateien)
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 
 # ------------------------------------------------------------------ Dateien

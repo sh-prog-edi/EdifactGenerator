@@ -27,7 +27,7 @@ from pathlib import Path
 
 import bedingungen
 
-from spiegel import ahbdaten, REPO, STAENDE
+from spiegel import ahbdaten, behalte_vorrang, herkunft, REPO, STAENDE, uebersicht_vorhanden
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import jsdaten  # noqa: E402  (gemeinsames Lesen/Schreiben der Daten-Dateien)
 
@@ -200,11 +200,13 @@ def baue(ordner: Path, formatstand: str) -> tuple[int, int]:
     with tempfile.TemporaryDirectory() as tmp:
         tmp_pfad = Path(tmp)
         gefunden = 0
+        herkuenfte: dict[str, dict] = {}
         for pruefi in pruefids:
             datei = quelle / f"{pruefi}.json"
             if not datei.exists():
                 continue
             daten = json.loads(datei.read_text(encoding="utf-8"))
+            herkuenfte[pruefi] = herkunft(daten.get("meta") or {})
             (tmp_pfad / f"{pruefi}.json").write_text(
                 json.dumps(als_zeilenformat(daten, ordnerkennung(ordner)[0]), ensure_ascii=False),
                 encoding="utf-8"
@@ -222,11 +224,26 @@ def baue(ordner: Path, formatstand: str) -> tuple[int, int]:
             return len(pruefids), 0
         meta = json.loads(ziel_json.read_text(encoding="utf-8"))
 
-    for eintrag in meta.values():
+    behalten = []
+    for pruefi, eintrag in meta.items():
         ergaenze_schalter(eintrag["instanzen"])
+        eintrag.update(herkuenfte.get(pruefi, {}))
+        if behalte_vorrang(eintrag, bisher.get(pruefi)):
+            meta[pruefi] = bisher[pruefi]
+            behalten.append(pruefi)
+    if behalten:
+        print(f"   Hinweis {ordner.relative_to(GENERATOR)}: {len(behalten)} Prüf-IDs aus Zwischendaten mit "
+              f"Vorrang beibehalten (Tabellenfassung nicht jünger)")
 
     # Prüf-IDs ohne AHB-Daten (Quelle fehlt oder nicht lesbar) behalten ihren
     # bisherigen Eintrag, statt still aus dem Formular zu verschwinden.
+    # Ohne Anwendungsübersicht (Formatwache, frischer Klon) überspringt die Pipeline
+    # saeubere_beschreibungen; dann bleiben die bisherigen Bezeichnungen, statt auf die
+    # Tabellentexte mit Silbentrennung zurückzufallen (Audit N-01).
+    if not uebersicht_vorhanden():
+        for pruefi, eintrag in meta.items():
+            if bisher.get(pruefi, {}).get("beschreibung"):
+                eintrag["beschreibung"] = bisher[pruefi]["beschreibung"]
     fehlend = [p for p in pruefids if p not in meta]
     for pruefi in fehlend:
         meta[pruefi] = bisher[pruefi]

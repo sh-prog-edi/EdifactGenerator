@@ -35,7 +35,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from spiegel import ARBEITSORDNER, REPO, SPIEGEL, STAENDE, file_id  # noqa: E402
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 import jsdaten  # noqa: E402  (gemeinsames Lesen/Schreiben der Daten-Dateien)
 
 DATEN = REPO / "_engine" / "daten"
@@ -102,6 +101,43 @@ def lies_bloecke(stand: str, anzahl: int, tmp: Path) -> tuple[dict, list[str]]:
     return {"ebds": ebds, "ohneTabelle": sorted(ohne)}, fehler
 
 
+def trenne_wege(gelesen: dict, ebds: dict, pfade: dict, referenziert: set,
+                bedingungen_noetig: bool) -> None:
+    """Codes je EBD nach `ebds`, Prüfschritt-Wege referenzierter EBD nach `pfade`.
+    Aus ebdamame zählen nur Bäume mit ausgewerteten Bedingungen; der eigene Baum-Leser
+    liefert Wege auch ohne."""
+    for key, e in gelesen.items():
+        schritte = e.pop("schritte", None)
+        verzweigungen = e.pop("verzweigungen", None)
+        bedingungen = e.pop("bedingungen", None)
+        ebds[key] = e
+        if not schritte or (bedingungen_noetig and bedingungen is None):
+            continue
+        if not referenziert or key in referenziert:
+            pfade[key] = {"schritte": schritte, "verzweigungen": verzweigungen or {},
+                          "bedingungen": bedingungen if bedingungen_noetig else (bedingungen or {})}
+
+
+def schreibe(codes_alt: dict, pfade_alt: dict) -> None:
+    ZIEL_PFADE.write_text(
+        "// ebd-pfade.js - Prüfschritte der Entscheidungsbaum-Diagramme (EBD) und die\n"
+        "// Wege, auf denen ein Antwortcode erreicht wird.\n"
+        "// Maschinell gelesen mit werkzeuge/ebd_kette.py (ebd_docx_leser.py, Hochfrequenz-\n"
+        "// Werkzeug ebdamame) aus der DOCX-Fassung des BDEW-Dokuments.\n"
+        "// Je EBD: schritte {Nr: Frage}, verzweigungen {Nr: [[Antwort, Folgeschritt,\n"
+        "// Code], ...]} und bedingungen {Code: [[Nr, Antwort], ...]} - letztere sind die\n"
+        "// Antworten, die auf JEDEM Weg zu diesem Code gegeben werden.\n"
+        + jsdaten.block("ebdPfade", pfade_alt, tiefe=2)
+        + "\nif (typeof module !== 'undefined') module.exports = ebdPfade;\n", encoding="utf-8", newline="\n")
+    ZIEL_CODES.write_text(
+        "// ebd-antwortcodes.js - Antwortcodes der Entscheidungsbaum-Diagramme (EBD).\n"
+        "// Maschinell gelesen mit werkzeuge/ebd_kette.py aus dem BDEW-Dokument\n"
+        "// „Entscheidungsbaum-Diagramme und Codelisten für die Antwortnachrichten\".\n"
+        "// Je Code: Hinweistext und Cluster (Zustimmung/Ablehnung) laut EBD.\n"
+        + jsdaten.block("ebdAntwortcodes", codes_alt, tiefe=3)
+        + "\nif (typeof module !== 'undefined') module.exports = ebdAntwortcodes;\n", encoding="utf-8", newline="\n")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--stand")
@@ -143,14 +179,7 @@ def main() -> int:
 
         alt_ebds = (codes_alt.get(stand) or {}).get("ebds", {})
         ebds, pfade = {}, {}
-        for key, e in daten["ebds"].items():
-            schritte = e.pop("schritte", None)
-            verzweigungen = e.pop("verzweigungen", None)
-            bedingungen = e.pop("bedingungen", None)
-            ebds[key] = e
-            if schritte and bedingungen is not None and (not referenziert or key in referenziert):
-                pfade[key] = {"schritte": schritte, "verzweigungen": verzweigungen or {},
-                              "bedingungen": bedingungen}
+        trenne_wege(daten["ebds"], ebds, pfade, referenziert, bedingungen_noetig=True)
         codelisten = ebd_codelisten_leser.lies(datei)
         neu_cl = 0
         for key, e in codelisten.items():
@@ -161,14 +190,7 @@ def main() -> int:
         # Zeilen, wechselnde Spaltenzahl) — eigener Tabellenleser, gleiche Wegeanalyse.
         offen_baum = {k for k in daten.get("ohneTabelle", []) if k.startswith("E_") and k not in ebds}
         baeume = ebd_baum_leser.lies_baeume(datei, offen_baum) if offen_baum else {}
-        for key, e in baeume.items():
-            schritte = e.pop("schritte", None)
-            verzweigungen = e.pop("verzweigungen", None)
-            bedingungen = e.pop("bedingungen", None)
-            ebds[key] = e
-            if schritte and (not referenziert or key in referenziert):
-                pfade[key] = {"schritte": schritte, "verzweigungen": verzweigungen or {},
-                              "bedingungen": bedingungen or {}}
+        trenne_wege(baeume, ebds, pfade, referenziert, bedingungen_noetig=False)
         uebernommen = sorted(k for k in alt_ebds if k not in ebds)
         for key in uebernommen:
             ebds[key] = alt_ebds[key]
@@ -194,23 +216,7 @@ def main() -> int:
 
     if not geaendert:
         return 0
-    ZIEL_PFADE.write_text(
-        "// ebd-pfade.js - Prüfschritte der Entscheidungsbaum-Diagramme (EBD) und die\n"
-        "// Wege, auf denen ein Antwortcode erreicht wird.\n"
-        "// Maschinell gelesen mit werkzeuge/ebd_kette.py (ebd_docx_leser.py, Hochfrequenz-\n"
-        "// Werkzeug ebdamame) aus der DOCX-Fassung des BDEW-Dokuments.\n"
-        "// Je EBD: schritte {Nr: Frage}, verzweigungen {Nr: [[Antwort, Folgeschritt,\n"
-        "// Code], ...]} und bedingungen {Code: [[Nr, Antwort], ...]} - letztere sind die\n"
-        "// Antworten, die auf JEDEM Weg zu diesem Code gegeben werden.\n"
-        + jsdaten.block("ebdPfade", pfade_alt, tiefe=2)
-        + "\nif (typeof module !== 'undefined') module.exports = ebdPfade;\n", encoding="utf-8", newline="\n")
-    ZIEL_CODES.write_text(
-        "// ebd-antwortcodes.js - Antwortcodes der Entscheidungsbaum-Diagramme (EBD).\n"
-        "// Maschinell gelesen mit werkzeuge/ebd_kette.py aus dem BDEW-Dokument\n"
-        "// „Entscheidungsbaum-Diagramme und Codelisten für die Antwortnachrichten\".\n"
-        "// Je Code: Hinweistext und Cluster (Zustimmung/Ablehnung) laut EBD.\n"
-        + jsdaten.block("ebdAntwortcodes", codes_alt, tiefe=3)
-        + "\nif (typeof module !== 'undefined') module.exports = ebdAntwortcodes;\n", encoding="utf-8", newline="\n")
+    schreibe(codes_alt, pfade_alt)
     print(f"-> {ZIEL_CODES.name}, {ZIEL_PFADE.name}")
     return 0
 

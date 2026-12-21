@@ -4,6 +4,33 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **21.12.2026** – **Code-Qualität: Befunde N-01 bis N-06 der Nachprüfung vom 21.12.2026
+  abgearbeitet.**
+  Herkunft und Vorrang (N-01): Jeder Eintrag der Formular-Meta führt `quelle`, `stand` und
+  bei Bedarf `vorrang`. Ein Neuaufbau aus der Tabellenextraktion ersetzt einen Eintrag mit
+  Vorrang nur, wenn das Dokument eine jüngere Korrekturfassung ist; das gilt ebenso für
+  STS-Aufbau, NAD-Aufbau, Feldformate und Bedingungstexte. Die Stellen aller Datenelemente
+  kommen aus dem MIG-Segmentaufbau (`_engine/daten/mig-aufbau.js`), nicht mehr nur aus den
+  Zwischendaten; neuer Test `scripts/test_stellenquote.js` verlangt mindestens 99 % DE mit
+  Stelle je Formular-Meta. Beschreibungen bleiben erhalten, wenn keine
+  Anwendungsübersicht vorliegt. Ein Lauf der Format-Wache ohne Zwischendaten ändert die
+  Daten damit nicht mehr.
+  Tests in der CI (N-02): `test_leser.py`/`test_leser.js` brechen in der CI ab, statt still
+  zu überspringen, wenn Python oder python-docx fehlen; die CI richtet Python ein.
+  Gemeinsamer Seitencode (N-03): `_engine/seitenhilfe.js` (EdiSeite: Registry-Pfad,
+  Skriptladen, Meta und Bedingungen laden, AHB-Tabelle) ersetzt die Kopien in Validator,
+  Ablehnungsabgleich, Importprüfung, APERAK- und CONTRL-Seite; Codevergabe einheitlich über
+  `EdiGrund.codevergabe`. Neuer Test `scripts/test_seitenhilfe.js`.
+  Große Funktionen (N-04): Validator ohne Funktion über 200 Zeilen (innere Funktionen auf
+  Modulebene), Form-Engine, UTILMD-Maske und die Python-Werkzeuge `ahb_form_meta`,
+  `aktualisiere_utilmd_regeln`, `tabs_ahb_reader`, `ebd_pdf_leser`, `ebd_kette`,
+  `korrigiere_prozess_meta`, `baue_antwort_mappings` in Teilfunktionen zerlegt —
+  Ausgaben nachweislich unverändert.
+  Kleinigkeiten (N-05/N-06): Duplikatsmessung in `scripts/LIESMICH.md` beschrieben;
+  `spiegel.JUENGSTER` entfernt, `lies_sts_struktur` ohne festen Formatstand im Rückfall,
+  `baue_prozessketten` zeigt eine Beispielkette nur auf Wunsch (Prüf-ID als Argument),
+  doppelte `sys.path`-Einträge entfernt.
+
 - **20.12.2026** – **Code-Qualität: Befunde CQ-01 bis CQ-11 des Code-Qualitäts-Audits
   vom 20.12.2026 abgearbeitet.**
   Aufräumen (CQ-10/11): nicht mehr verwendete Werkzeuge entfernt (`extract_pdf_tables`,

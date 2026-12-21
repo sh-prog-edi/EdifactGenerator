@@ -35,8 +35,7 @@ from pathlib import Path
 import docx
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from spiegel import ARBEITSORDNER, STAENDE, mig  # noqa: E402
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+from spiegel import ARBEITSORDNER, STAENDE, mig, tabellenfassung_gilt  # noqa: E402
 import jsdaten  # noqa: E402  (gemeinsames Lesen/Schreiben der Daten-Dateien)
 
 GENERATOR = Path("edigen/EdifactGenerator")
@@ -177,6 +176,11 @@ if __name__ == "__main__":
     universum = lade_qualifier_universum()
     print(f"Qualifier-Universum aus den AHB-Metas: {len(universum)} Codes")
     alles: dict[str, dict] = {}
+    ziel = GENERATOR / "_engine" / "daten" / "nad-aufbau.js"
+    bisher = jsdaten.lies_daten(ziel, name="nadAufbau")
+    # nad-aufbau.js führt keine Quelle; maßgeblich ist die MIG-Fassung, aus der
+    # mig-formate.js (läuft vorher) gelesen wurde.
+    mig_quellen = jsdaten.lies_daten(GENERATOR / "_engine" / "daten" / "mig-formate.js", name="migFormate")
     for stand, formate in QUELLEN.items():
         alles[stand] = {}
         for format_, sparten in formate.items():
@@ -190,12 +194,17 @@ if __name__ == "__main__":
                 if pfad is None:
                     print(f"!! fehlt: {stand} {format_} {sparte}")
                     continue
+                alt = bisher.get(stand, {}).get(schluessel)
+                quelle_bisher = mig_quellen.get(stand, {}).get(schluessel, {}).get("quelle")
+                if alt and not tabellenfassung_gilt(Path(pfad).name, quelle_bisher):
+                    alles[stand][schluessel] = alt
+                    print(f"{stand} {schluessel}: beibehalten ({quelle_bisher}; {Path(pfad).name} nicht jünger)")
+                    continue
                 bloecke = lies_bloecke(Path(pfad), universum)
                 alles[stand][schluessel] = bloecke
                 print(f"{stand} {schluessel}: {len(bloecke)} NAD-Qualifier "
                       f"({', '.join(sorted(bloecke)[:8])}{' …' if len(bloecke) > 8 else ''})")
 
-    ziel = GENERATOR / "_engine" / "daten" / "nad-aufbau.js"
     jsdaten.schreibe(ziel, "nadAufbau", alles, tiefe=2, kopf=
         "// nad-aufbau.js - qualifierabhängiger Aufbau der NAD-Segmente laut BDEW-MIG.\n"
         "// Maschinell erzeugt (werkzeuge/lies_nad_aufbau.py) aus den Segmentlayouts der\n"

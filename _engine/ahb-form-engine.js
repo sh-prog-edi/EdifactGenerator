@@ -158,10 +158,8 @@
     return String(s == null ? "" : s).replace(/\?/g, "??").replace(/\+/g, "?+").replace(/:/g, "?:").replace(/'/g, "?'");
   }
   function codevergabe(mpId) {
-    for (const c of ((CFG.formatConfig || {}).codevergabe || [])) {
-      if (String(mpId).startsWith(c.prefix)) return c;
-    }
-    return { unb: "500", nad: "293", name: "BDEW" };
+    const Grund = global.EdiGrund || (typeof require === "function" ? require("./grundlagen.js") : null);
+    return Grund.codevergabe(mpId, (CFG.formatConfig || {}).codevergabe);
   }
   function istMuss(expr) { return /^Muss\s*$/.test(expr || ""); }
   // HTML-Kodierung für alle Texte aus Meta- und Datendateien (AHB-Bezeichnungen,
@@ -358,7 +356,9 @@
     return ` <span class="expr">${escHtml(teile.join(" · "))}</span>`;
   }
 
-  function instanzHtml(pfad, inst) {
+  // Instanzen ohne eigene Eingabefelder (Rahmen, globale Felder, automatisch belegt):
+  // fertiges HTML oder "" — null, wenn die Instanz normale Felder bekommt (aus instanzHtml).
+  function festeInstanzHtml(pfad, inst) {
     const seg = inst.seg;
     if (seg === "UNH" || seg === "UNS") return "";
     if (seg === "UNB") {
@@ -382,6 +382,28 @@
       if (q && q[0] === "Z13")
         return `<div class="fix">${escHtml(inst.sg || "")} RFF+Z13 – Prüfidentifikator (automatisch)</div>`;
     }
+    return null;
+  }
+
+  // Statusfarbe wie im UTILMD-Generator: Muss (rot) / bedingt+Soll (orange) / Kann (grün)
+  function statusKlasse(ausdruck) {
+    const expr = (ausdruck || "").trim();
+    return expr === "Muss" ? " status-Muss"
+      : (/^(Muss|Soll)/.test(expr) ? " status-Bedingt" : (/^Kann/.test(expr) ? " status-Kann" : ""));
+  }
+
+  // Schaltregel einer bedingten Segmentgruppe: Attribut für aktualisiereAbhaengigkeiten()
+  // und lesbarer Hinweis ([Attribut, Hinweis-HTML]).
+  function schalterHtml(pfad, schalter) {
+    if (!schalter || !schalter.length) return ["", ""];
+    return [` data-instanz="${pfad}" data-schalter='${JSON.stringify(schalter).replace(/'/g, "&#39;")}'`,
+      `<div class="hint">Gilt, ${schalter.map(s => `wenn ${escHtml(s.sg ? s.sg + " " : "")}${escHtml(s.seg)}+${escHtml(s.qualifier)} den Code <code>${escHtml(s.code)}</code> ${s.art === "code_fehlt" ? "nicht enthält" : "enthält"} [${escHtml(s.nr)}]`).join(" und ")}.</div>`];
+  }
+
+  function instanzHtml(pfad, inst) {
+    const seg = inst.seg;
+    const fest = festeInstanzHtml(pfad, inst);
+    if (fest !== null) return fest;
     // Der Bedingungsausdruck der Segmentgruppe steht im AHB an der Gruppe, nicht am
     // Segment (SG5 „Ruhende Marktlokation" = Muss [2061] ∧ [96], das LOC selbst nur
     // „Muss"). Ohne ihn bliebe genau die Bedingung unsichtbar, die den Anwendungsfall
@@ -404,17 +426,10 @@
       .filter(Boolean);
     if (restBedingungen.length)
       inner += `<div class="fix">Format (DE2379): <span class="expr">${restBedingungen.join(" · ")}</span></div>`;
-    // Statusfarbe wie im UTILMD-Generator: Muss (rot) / bedingt+Soll (orange) / Kann (grün)
-    const expr = (inst.expr || "").trim();
-    const status = expr === "Muss" ? " status-Muss"
-      : (/^(Muss|Soll)/.test(expr) ? " status-Bedingt" : (/^Kann/.test(expr) ? " status-Kann" : ""));
+    const status = statusKlasse(inst.expr);
     // Bedingte Segmentgruppen tragen ihre Schaltregel am Block; die Anzeige wird
     // von aktualisiereAbhaengigkeiten() gesteuert.
-    const schalterAttr = (inst.schalter && inst.schalter.length)
-      ? ` data-instanz="${pfad}" data-schalter='${JSON.stringify(inst.schalter).replace(/'/g, "&#39;")}'` : "";
-    const schalterHinweis = (inst.schalter && inst.schalter.length)
-      ? `<div class="hint">Gilt, ${inst.schalter.map(s => `wenn ${escHtml(s.sg ? s.sg + " " : "")}${escHtml(s.seg)}+${escHtml(s.qualifier)} den Code <code>${escHtml(s.code)}</code> ${s.art === "code_fehlt" ? "nicht enthält" : "enthält"} [${escHtml(s.nr)}]`).join(" und ")}.</div>`
-      : "";
+    const [schalterAttr, schalterHinweis] = schalterHtml(pfad, inst.schalter);
     return `<div class="segblock${status}"${schalterAttr}><h3>${kopfzeile}</h3>${schalterHinweis}${inner || '<div class="fix">keine variablen Angaben</div>'}</div>`;
   }
 
@@ -947,11 +962,60 @@
     });
   }
 
+  // Datum mit Uhrzeit (TT.MM.JJJJ HH:MM, deutsche Zeit) im Format des AHB (aus datumNach).
+  function datumMitUhrzeit(m, fmt, zeitCode) {
+    const pad = n => String(n).padStart(2, '0');
+    const d = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), Number(m[4]), Number(m[5]));
+    const v = `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}`;
+    if (fmt.includes("303") || fmt.includes("304") || !fmt.length) return [`${v}+00`, zeitCode];
+    if (fmt.includes("203")) return [v, "203"];
+    if (fmt.includes("501")) return [`${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}2359+00`, "501"];
+    if (fmt.includes("102")) return [`${m[3]}${m[2]}${m[1]}`, "102"];
+    if (fmt.includes("106")) return [`${m[2]}${m[1]}`, "106"];   // MMDD
+    if (fmt.includes("802")) return [m[2], "802"];               // Monat
+    if (fmt.includes("602")) return [m[3], "602"];               // CCYY
+    return [`${v}+00`, zeitCode];
+  }
+
+  // Reines Datum (TT.MM.JJJJ) im Format des AHB; kuratierte Masken (CFG.makoDatum)
+  // setzen den prozessualen Tagesbeginn (aus datumNach).
+  function reinesDatum(inst, m, fmt, zeitCode) {
+    if (fmt.includes("102")) return [`${m[3]}${m[2]}${m[1]}`, "102"];
+    // Reines Datum als prozessualer Termin (kuratierte Masken, CFG.makoDatum):
+    // Tagesbeginn deutscher Zeit (Strom 00:00 / Gas 06:00) in UTC umgerechnet.
+    // Ausnahme DTM+137 (Nachrichtendatum): Datum + Uhrzeit der Erstellung.
+    if (CFG.makoDatum && (fmt.includes("303") || fmt.includes("304") || !fmt.length)) {
+      if (((inst.des.find(x => x.de === "2005") || { codes: [] }).codes || []).some(c => c[0] === "137"))
+        return nachrichtenzeitpunkt(m, zeitCode);
+      return [makoUtc(Number(m[1]), Number(m[2]), Number(m[3]), (CFG.formatConfig || {}).sparte), zeitCode];
+    }
+    if (fmt.includes("303") || fmt.includes("304") || !fmt.length)
+      return [`${m[3]}${m[2]}${m[1]}0000+00`, zeitCode];
+    if (fmt.includes("203")) return [`${m[3]}${m[2]}${m[1]}0000`, "203"];
+    if (fmt.includes("106")) return [`${m[2]}${m[1]}`, "106"];   // MMDD
+    if (fmt.includes("802")) return [m[2], "802"];               // Monat
+    if (fmt.includes("602")) return [m[3], "602"];               // CCYY
+    return [`${m[3]}${m[2]}${m[1]}0000+00`, zeitCode];
+  }
+
+  // DTM+137 (Nachrichtendatum): Datum + Uhrzeit der Erstellung in UTC.
+  function nachrichtenzeitpunkt(m, zeitCode) {
+    const jetzt = new Date(); const p = n => String(n).padStart(2, "0");
+    const tag = Number(m[1]), monat = Number(m[2]), jahr = Number(m[3]);
+    const versatz = istMESZ(jahr, monat, tag, jetzt.getHours()) ? 2 : 1;
+    let h = jetzt.getHours() - versatz, d = tag, mo = monat, j2 = jahr;
+    if (h < 0) {
+      h += 24;
+      const vortag = new Date(Date.UTC(jahr, monat - 1, tag - 1));
+      d = vortag.getUTCDate(); mo = vortag.getUTCMonth() + 1; j2 = vortag.getUTCFullYear();
+    }
+    return [`${j2}${p(mo)}${p(d)}${p(h)}${p(jetzt.getMinutes())}+00`, zeitCode];
+  }
+
   function datumNach(inst, pfad, kIdx, errors, kontext) {
     const roh = wert(pfad, kIdx);
     if (!roh || Array.isArray(roh)) return null;
     const fmt = ((inst.des.find(x => x.de === "2379") || { codes: [] }).codes).map(c => c[0]);
-    const pad = n => String(n).padStart(2, '0');
     // Z01 = ZZRB (Kündigungsfrist): 2-stellige Anzahl + Einheit (T/W/M) + Bezug (M/Q/H/J/T/R)
     if (fmt.includes("Z01")) {
       const z = roh.toUpperCase().match(/^(\d{1,2})([TWM])([MQHJTR])$/);
@@ -969,49 +1033,9 @@
     m = roh.match(/^(\d{2}):?(\d{2})\s*[-–]\s*(\d{2}):?(\d{2})$/);
     if (m && fmt.includes("501")) return [`${m[1]}${m[2]}${m[3]}${m[4]}+00`, "501"];
     m = roh.match(/^(\d{2})\.(\d{2})\.(\d{4})\s+(\d{2}):(\d{2})$/);
-    if (m) {
-      const d = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), Number(m[4]), Number(m[5]));
-      const v = `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}`;
-      if (fmt.includes("303") || fmt.includes("304") || !fmt.length) return [`${v}+00`, zeitCode];
-      if (fmt.includes("203")) return [v, "203"];
-      if (fmt.includes("501")) return [`${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}2359+00`, "501"];
-      if (fmt.includes("102")) return [`${m[3]}${m[2]}${m[1]}`, "102"];
-      if (fmt.includes("106")) return [`${m[2]}${m[1]}`, "106"];   // MMDD
-      if (fmt.includes("802")) return [m[2], "802"];               // Monat
-      if (fmt.includes("602")) return [m[3], "602"];               // CCYY
-      return [`${v}+00`, zeitCode];
-    }
+    if (m) return datumMitUhrzeit(m, fmt, zeitCode);
     m = roh.match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
-    if (m) {
-      if (fmt.includes("102")) return [`${m[3]}${m[2]}${m[1]}`, "102"];
-      // Reines Datum als prozessualer Termin (kuratierte Masken, CFG.makoDatum):
-      // Tagesbeginn deutscher Zeit (Strom 00:00 / Gas 06:00) in UTC umgerechnet.
-      // Ausnahme DTM+137 (Nachrichtendatum): Datum + Uhrzeit der Erstellung.
-      if (CFG.makoDatum && (fmt.includes("303") || fmt.includes("304") || !fmt.length)) {
-        const ist137 = ((inst.des.find(x => x.de === "2005") || { codes: [] }).codes || [])
-          .some(c => c[0] === "137");
-        if (ist137) {
-          const jetzt = new Date(); const p = n => String(n).padStart(2, "0");
-          const tag = Number(m[1]), monat = Number(m[2]), jahr = Number(m[3]);
-          const versatz = istMESZ(jahr, monat, tag, jetzt.getHours()) ? 2 : 1;
-          let h = jetzt.getHours() - versatz, d = tag, mo = monat, j2 = jahr;
-          if (h < 0) {
-            h += 24;
-            const vortag = new Date(Date.UTC(jahr, monat - 1, tag - 1));
-            d = vortag.getUTCDate(); mo = vortag.getUTCMonth() + 1; j2 = vortag.getUTCFullYear();
-          }
-          return [`${j2}${p(mo)}${p(d)}${p(h)}${p(jetzt.getMinutes())}+00`, zeitCode];
-        }
-        return [makoUtc(Number(m[1]), Number(m[2]), Number(m[3]), (CFG.formatConfig || {}).sparte), zeitCode];
-      }
-      if (fmt.includes("303") || fmt.includes("304") || !fmt.length)
-        return [`${m[3]}${m[2]}${m[1]}0000+00`, zeitCode];
-      if (fmt.includes("203")) return [`${m[3]}${m[2]}${m[1]}0000`, "203"];
-      if (fmt.includes("106")) return [`${m[2]}${m[1]}`, "106"];   // MMDD
-      if (fmt.includes("802")) return [m[2], "802"];               // Monat
-      if (fmt.includes("602")) return [m[3], "602"];               // CCYY
-      return [`${m[3]}${m[2]}${m[1]}0000+00`, zeitCode];
-    }
+    if (m) return reinesDatum(inst, m, fmt, zeitCode);
     m = roh.match(/^(\d{4})$/);
     if (m && fmt.includes("602")) return [m[1], "602"];
     m = roh.match(/^(\d{1,2})$/);
@@ -1655,6 +1679,92 @@
     ctx.warn.push(`${seg} (${inst.section || ""}) wird von der Engine noch nicht emittiert.`);
   }
 
+  // Segmentgruppen, in denen der Ansprechpartner (CTA) laut AHB Pflicht ist (aus generate).
+  function kontaktPflichtGruppen(meta) {
+    const kontaktPflichtSg = [];
+    const letzteSgExpr = {};
+    (meta.instanzen || []).forEach(i => {
+      if (i.sg && i.sgExpr) letzteSgExpr[i.sg] = i.sgExpr;
+      if (i.seg !== "CTA") return;
+      const gruppe = i.sgExpr || letzteSgExpr[i.sg || ""] || "";
+      if (/^Muss/.test(gruppe) && (i.sgExpr || istMuss(i.expr))) kontaktPflichtSg.push(i.sg || "");
+    });
+    return kontaktPflichtSg;
+  }
+
+  // Steht UNS+D vor den Positionen (MSCONS-artig) oder UNS+S danach (ORDERS-artig)?
+  // Entscheidung über die UNS-Position im AHB (aus generate).
+  function unsVorDenPositionen(meta) {
+    const unsIdx = (meta.instanzen || []).findIndex(i => i.seg === "UNS");
+    const posIdx = (meta.instanzen || []).findIndex(i => CFG.posSgRegex.test(i.sg || ""));
+    // Ohne Positionsgruppe (z. B. MSCONS 13006 Storno: nur SG5/SG6 nach dem UNS)
+    // entscheidet der AHB-Code am UNS selbst (DE0081 „D" bzw. „S") — bisher entstand
+    // dort „UNS+S" statt „UNS+D".
+    const unsInst = unsIdx >= 0 ? meta.instanzen[unsIdx] : null;
+    const unsCodes = unsInst ? (((unsInst.des || []).find(d => d.de === "0081") || {}).codes || []).map(c => c[0]) : [];
+    return unsIdx >= 0 && (posIdx >= 0 ? unsIdx < posIdx : unsCodes.length === 1 && unsCodes[0] === "D");
+  }
+
+  // Positionsteil: je Positionsblock alle Instanzen, weitere Verwendungszeiträume und
+  // die Paarregel der Messperiode (aus generate).
+  function emittierePositionen(pos, meta, ctx, uebersprungen, nachInstanz) {
+    const errors = ctx.errors;
+    // Kuratierte Sicht: genau eine Position (ein Vorgang), ohne posListe-DOM.
+    const bloecke = (SICHT && SICHT.posAktiv)
+      ? ["1"]
+      : Array.from((EL('posListe') || { children: [] }).children).map(div => div.id.replace('pos', ''));
+    if (!bloecke.length) errors.push("Mindestens eine Position angeben.");
+    const zg = zeitraumGruppe(pos);
+    const wdhListe = i => (SICHT && SICHT.posAktiv)
+      ? ((typeof SICHT.zeitraumWdh === "function" ? SICHT.zeitraumWdh() : []) || [])
+      : zeitraumBloecke(i);
+    bloecke.forEach(i => {
+      ctx.hat163 = ctx.hat164 = false;
+      pos.forEach((inst, j) => {
+        if (!uebersprungen(`p${i}_${j}`)) emittiere(inst, `p${i}_${j}`, ctx);
+        // Unterdrückt die Sicht eine SEQ, gehören auch ihre Gruppensegmente nicht
+        // in die Nachricht (siehe emittiere, SEQ-Gruppen).
+        else if (inst.seg === "SEQ" && inst.sg === "SG8") { ctx.seqFehlt = true; ctx.seqName = inst.section || ""; }
+        // ebenso ein unterdrückter Öffner einer anderen Gruppe (siehe emittiere)
+        else if (inst.sg && inst.sgExpr && !SEQ_GRUPPE[inst.sg])
+          (ctx.oeffnerFehlt = ctx.oeffnerFehlt || {})[inst.sg] = inst.section || inst.sg;
+        // Weitere Verwendungszeiträume unmittelbar nach dem ersten ausgeben —
+        // die Zeiträume stehen im AHB als aufeinanderfolgende SG6-Wiederholungen.
+        if (zg && j === zg.bis)
+          wdhListe(i).forEach(nr => {
+            for (let x = zg.von; x <= zg.bis; x++) emittiere(pos[x], `p${i}w${nr}_${x}`, ctx);
+          });
+        if (nachInstanz) nachInstanz(inst, `p${i}_${j}`, ctx);
+      });
+      // Regel [11]: Messperiode nur mit Beginn UND Ende
+      // nur wenn 163/164 als getrennte Fest-Code-Segmente vorliegen (MSCONS),
+      // nicht bei Auswahl 163 ODER 164 in einem DTM (z.B. PRICAT Preisstaffel)
+      // Segmente, die durch eine AHB-Bedingung derzeit ausgeschlossen sind, zählen
+      // nicht als "angeboten" — sonst verlangte die Paarregel ein Ende, das die
+      // Bedingungslage gerade verbietet.
+      const aktivesDtm = code => pos.some(x =>
+        x.seg === "DTM" &&
+        x.des.some(d => (d.codes || []).length === 1 && d.codes[0][0] === code) &&
+        schalterErfuellt(x, meta));
+      const bietet163 = aktivesDtm("163");
+      const bietet164 = aktivesDtm("164");
+      if (bietet163 && bietet164 && (ctx.hat163 !== ctx.hat164))
+        errors.push(`Position ${i}: Messperiode erfordert Beginn (DTM+163) UND Ende (DTM+164).`);
+    });
+  }
+
+  // Abschlussprüfung (Audit 4, BSEC-01): jedes Segment endet an genau einem nicht
+  // freigestellten Apostroph (aus generate).
+  function pruefeSegmentenden(segmente, errors) {
+    const Grund = global.EdiGrund || (typeof require === "function" ? require("./grundlagen.js") : null);
+    segmente.forEach(s => {
+      if (/^UNA/.test(s)) return;
+      if (!Grund.genauEinEnde(s, "?", "'"))
+        errors.push(`Segment ${s.slice(0, 3)}: Ein Wert enthält ein Segmentende (') oder Freigabezeichen an falscher Stelle — bitte Eingaben prüfen.`);
+    });
+
+  }
+
   function generate(pruefi, meta) {
     const errors = [], warn = [];
     const abs = (EL('absender') || { value: "" }).value.trim(), emp = (EL('empfaenger') || { value: "" }).value.trim();
@@ -1679,14 +1789,7 @@
     // führt (29001/29002). Maßgeblich ist daher die sgExpr des CTA oder, wenn sie
     // fehlt, die des letzten Gruppenöffners derselben Gruppe davor — und der CTA
     // selbst muss unbedingt „Muss" sein.
-    const kontaktPflichtSg = [];
-    let letzteSgExpr = {};
-    (meta.instanzen || []).forEach(i => {
-      if (i.sg && i.sgExpr) letzteSgExpr[i.sg] = i.sgExpr;
-      if (i.seg !== "CTA") return;
-      const gruppe = i.sgExpr || letzteSgExpr[i.sg || ""] || "";
-      if (/^Muss/.test(gruppe) && (i.sgExpr || istMuss(i.expr))) kontaktPflichtSg.push(i.sg || "");
-    });
+    const kontaktPflichtSg = kontaktPflichtGruppen(meta);
     if (kontaktName && !mail && (meta.instanzen || []).some(i => i.seg === "COM"))
       errors.push("Zum Ansprechpartner gehört laut AHB eine Kommunikationsverbindung (COM) — E-Mail angeben.");
 
@@ -1715,14 +1818,7 @@
 
     // MSCONS-artige Nachrichten: UNS+D trennt Kopf- und Positionsteil VOR den Positionen,
     // ORDERS-artige: UNS+S nach dem Positionsteil. Entscheidung über die UNS-Position im AHB:
-    const unsIdx = (meta.instanzen || []).findIndex(i => i.seg === "UNS");
-    const posIdx = (meta.instanzen || []).findIndex(i => CFG.posSgRegex.test(i.sg || ""));
-    // Ohne Positionsgruppe (z. B. MSCONS 13006 Storno: nur SG5/SG6 nach dem UNS)
-    // entscheidet der AHB-Code am UNS selbst (DE0081 „D" bzw. „S") — bisher entstand
-    // dort „UNS+S" statt „UNS+D".
-    const unsInst = unsIdx >= 0 ? meta.instanzen[unsIdx] : null;
-    const unsCodes = unsInst ? (((unsInst.des || []).find(d => d.de === "0081") || {}).codes || []).map(c => c[0]) : [];
-    const unsVorPositionen = unsIdx >= 0 && (posIdx >= 0 ? unsIdx < posIdx : unsCodes.length === 1 && unsCodes[0] === "D");
+    const unsVorPositionen = unsVorDenPositionen(meta);
 
     const nachInstanz = (SICHT && typeof SICHT.zusatzSegmente === "function") ? SICHT.zusatzSegmente : null;
     // Instanzen, die die Sicht selbst bedient oder bewusst nicht erzeugt
@@ -1736,62 +1832,14 @@
       if (nachInstanz) nachInstanz(inst, `k_${j}`, ctx);
     });
     if (hatUNS && unsVorPositionen) ctx.seg.push("UNS+D'");
-    if (pos.length) {
-      // Kuratierte Sicht: genau eine Position (ein Vorgang), ohne posListe-DOM.
-      const bloecke = (SICHT && SICHT.posAktiv)
-        ? ["1"]
-        : Array.from((EL('posListe') || { children: [] }).children).map(div => div.id.replace('pos', ''));
-      if (!bloecke.length) errors.push("Mindestens eine Position angeben.");
-      const zg = zeitraumGruppe(pos);
-      const wdhListe = i => (SICHT && SICHT.posAktiv)
-        ? ((typeof SICHT.zeitraumWdh === "function" ? SICHT.zeitraumWdh() : []) || [])
-        : zeitraumBloecke(i);
-      bloecke.forEach(i => {
-        ctx.hat163 = ctx.hat164 = false;
-        pos.forEach((inst, j) => {
-          if (!uebersprungen(`p${i}_${j}`)) emittiere(inst, `p${i}_${j}`, ctx);
-          // Unterdrückt die Sicht eine SEQ, gehören auch ihre Gruppensegmente nicht
-          // in die Nachricht (siehe emittiere, SEQ-Gruppen).
-          else if (inst.seg === "SEQ" && inst.sg === "SG8") { ctx.seqFehlt = true; ctx.seqName = inst.section || ""; }
-          // ebenso ein unterdrückter Öffner einer anderen Gruppe (siehe emittiere)
-          else if (inst.sg && inst.sgExpr && !SEQ_GRUPPE[inst.sg])
-            (ctx.oeffnerFehlt = ctx.oeffnerFehlt || {})[inst.sg] = inst.section || inst.sg;
-          // Weitere Verwendungszeiträume unmittelbar nach dem ersten ausgeben —
-          // die Zeiträume stehen im AHB als aufeinanderfolgende SG6-Wiederholungen.
-          if (zg && j === zg.bis)
-            wdhListe(i).forEach(nr => {
-              for (let x = zg.von; x <= zg.bis; x++) emittiere(pos[x], `p${i}w${nr}_${x}`, ctx);
-            });
-          if (nachInstanz) nachInstanz(inst, `p${i}_${j}`, ctx);
-        });
-        // Regel [11]: Messperiode nur mit Beginn UND Ende
-        // nur wenn 163/164 als getrennte Fest-Code-Segmente vorliegen (MSCONS),
-        // nicht bei Auswahl 163 ODER 164 in einem DTM (z.B. PRICAT Preisstaffel)
-        // Segmente, die durch eine AHB-Bedingung derzeit ausgeschlossen sind, zählen
-        // nicht als "angeboten" — sonst verlangte die Paarregel ein Ende, das die
-        // Bedingungslage gerade verbietet.
-        const aktivesDtm = code => pos.some(x =>
-          x.seg === "DTM" &&
-          x.des.some(d => (d.codes || []).length === 1 && d.codes[0][0] === code) &&
-          schalterErfuellt(x, meta));
-        const bietet163 = aktivesDtm("163");
-        const bietet164 = aktivesDtm("164");
-        if (bietet163 && bietet164 && (ctx.hat163 !== ctx.hat164))
-          errors.push(`Position ${i}: Messperiode erfordert Beginn (DTM+163) UND Ende (DTM+164).`);
-      });
-    }
+    if (pos.length) emittierePositionen(pos, meta, ctx, uebersprungen, nachInstanz);
     if (hatUNS && !unsVorPositionen) ctx.seg.push("UNS+S'");
     schluss.forEach((inst, j) => emittiere(inst, `s_${j}`, ctx));
 
     // Abschlussprüfung (Audit 4, BSEC-01): Jedes Segment endet an genau EINEM nicht
     // freigestellten Apostroph. Steht eines mittendrin, hat eine Eingabe ein Segment-
     // ende eingeschleust (unmaskierter Wert) — dann keine Ausgabe.
-    const Grund = global.EdiGrund || (typeof require === "function" ? require("./grundlagen.js") : null);
-    ctx.seg.forEach(s => {
-      if (/^UNA/.test(s)) return;
-      if (!Grund.genauEinEnde(s, "?", "'"))
-        errors.push(`Segment ${s.slice(0, 3)}: Ein Wert enthält ein Segmentende (') oder Freigabezeichen an falscher Stelle — bitte Eingaben prüfen.`);
-    });
+    pruefeSegmentenden(ctx.seg, errors);
 
     const errBox = EL('errorBox');
     const meldungen = errors.concat(warn.map(w => "Hinweis: " + w));

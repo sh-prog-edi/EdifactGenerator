@@ -16,12 +16,15 @@ an denen die Leser in der Vergangenheit Fehler hatten:
   T7  ahb_form_meta ohne Stellenangabe: derselbe Code erneut = neues Vorkommen
   T8  ahb_form_meta: über zwei Zeilen umbrochener Gruppenausdruck
   T9  extrahiere_alle: Zwischendaten mit Vorrang werden nicht überschrieben
+  T10 ahb_form_meta ohne Stellenangabe: Stellen aus dem MIG-Aufbau (N-01)
+  T11 Vorrang gegen Tabellenfassung: nur eine jüngere Fehlerkorrektur ersetzt (N-01)
 
 Aufruf:  python3 scripts/test_leser.py   (Exit 0 = alles grün)
 """
 from __future__ import annotations
 
 import json
+import os
 import sys
 import tempfile
 from pathlib import Path
@@ -35,13 +38,17 @@ try:
     from docx.enum.text import WD_TAB_ALIGNMENT
     from docx.shared import Emu
 except ImportError:  # pragma: no cover
-    print("Hinweis: python-docx fehlt (pip install -r werkzeuge/requirements.txt) — Lesertests übersprungen")
-    sys.exit(0)
+    # In CI (GitHub Actions setzt CI=true) sind die Pakete installiert; fehlen sie dort,
+    # ist das ein Fehler und kein stilles Überspringen (Audit N-02).
+    print("python-docx fehlt (pip install -r werkzeuge/requirements.txt) — Lesertests "
+          + ("nicht ausführbar" if os.environ.get("CI") else "übersprungen"))
+    sys.exit(1 if os.environ.get("CI") else 0)
 
 import ahb_form_meta  # noqa: E402
 import extrahiere_alle  # noqa: E402
 import lies_pakete  # noqa: E402
 import nested_ahb_reader  # noqa: E402
+import spiegel  # noqa: E402
 import tabs_ahb_reader  # noqa: E402
 from baue_form_meta import als_zeilenformat  # noqa: E402
 
@@ -266,6 +273,38 @@ with tempfile.TemporaryDirectory() as tmp:
     datei.write_text(json.dumps({"meta": {}, "lines": []}), encoding="utf-8", newline="\n")
     ok(not extrahiere_alle.hat_vorrang(datei), "ohne Vorrang überschreibbar")
     ok(not extrahiere_alle.hat_vorrang(tmp / "fehlt.json"), "fehlende Datei: kein Vorrang")
+
+    print("T10 Stellen aus dem MIG-Aufbau ohne Stellenangabe")
+    cav_ohne = [dict(x) for x in cav]
+    for x in cav_ohne:
+        x.pop("stelle", None)
+    des = next((i["des"] for i in meta_aus(cav_ohne) if i["seg"] == "CAV"), [])
+    ok([(d["de"], d.get("pos"), d.get("sub")) for d in des]
+       == [("7111", 0, 0), ("1131", 0, 1), ("7110", 0, 3), ("7110", 0, 4)],
+       f"CAV: Stellen aus mig-aufbau.js ({[(d['de'], d.get('pos'), d.get('sub')) for d in des]})")
+    dtm = [z("DTM", None, None, "Muss"), z("DTM", "2005", "137", "X"), z("DTM", "2380", None, "X"),
+           z("DTM", "2379", "303", "X")]
+    des = next((i["des"] for i in meta_aus(dtm) if i["seg"] == "DTM"), [])
+    ok([(d["de"], d.get("pos"), d.get("sub")) for d in des] == [("2005", 0, 0), ("2380", 0, 1), ("2379", 0, 2)],
+       "DTM: Stellen aus mig-aufbau.js")
+
+print("T11 Vorrang gegen Tabellenfassung")
+xoxx = "AHB_UTILMD_S2.2_20261119_99991231_20261119_xoxx_12362.docx"
+neuer = "AHB_UTILMD_S2.2_20261119_99991231_20270115_xoxx_12999.docx"
+ooox = "AHB_ORDCHG_1.1_20261001_99991231_20261001_ooox_12179.docx"
+strukt = "UTILMD AHB Strom 2.2 Fehlerkorrektur Stand 19.11.2026"
+ok(spiegel.fassung(xoxx) == ("20261119", False) and spiegel.fassung(ooox) == ("", False)
+   and spiegel.fassung(strukt) == ("20261119", True), "Stand aus Dateiname bzw. „Stand TT.MM.JJJJ“")
+ok(not spiegel.tabellenfassung_gilt(xoxx, strukt), "gleich alte Fehlerkorrektur ersetzt nicht")
+ok(not spiegel.tabellenfassung_gilt(ooox, "ORDCHG AHB 1.1 Stand 01.04.2026"), "reguläre Fassung ersetzt nicht")
+ok(spiegel.tabellenfassung_gilt(neuer, strukt), "jüngere Fehlerkorrektur ersetzt")
+ok(spiegel.tabellenfassung_gilt(xoxx, xoxx) and spiegel.tabellenfassung_gilt(xoxx, None),
+   "ohne strukturierte Fassung gilt die Tabellenfassung")
+bisher = spiegel.herkunft({"quelle": strukt, "vorrang": True})
+ok(spiegel.behalte_vorrang(spiegel.herkunft({"quelle": xoxx}), bisher), "Formular-Meta: Vorrang bleibt")
+ok(not spiegel.behalte_vorrang(spiegel.herkunft({"quelle": neuer}), bisher), "Formular-Meta: Korrektur gilt")
+ok(not spiegel.behalte_vorrang(spiegel.herkunft({"quelle": strukt, "vorrang": True}), bisher),
+   "Formular-Meta: neue Zwischendaten gelten")
 
 print(f"LESER: {gesamt - fehler}/{gesamt} OK" if not fehler else f"LESER: {fehler}/{gesamt} FEHLER")
 sys.exit(1 if fehler else 0)

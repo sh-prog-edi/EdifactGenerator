@@ -33,8 +33,6 @@ STAENDE = {e["stand"]: e["fv"] for e in _FORMATSTAENDE["staende"]}
 UEBERSICHT_VERSION = {e["stand"]: e["uebersicht"] for e in _FORMATSTAENDE["staende"]}
 #: Kuratierte UTILMD-Ziele (Golden, Regeldateien) je Formatstand: [(stand, "stand/Pfad"), …]
 UTILMD_ZIELE = [(st, f"{st}/{z}") for st in STAENDE for z in _FORMATSTAENDE["utilmdZiele"]]
-#: Der jüngste Formatstand (Vorgabe für Werkzeuge mit einem Stand)
-JUENGSTER = max(STAENDE)
 
 
 def ahbdaten(stand: str) -> Path:
@@ -95,3 +93,75 @@ if __name__ == "__main__":
         for fmt in MIG_MUSTER:
             p = mig(st, fmt)
             print(f"{st} {fmt:13s} {p.name if p else '— fehlt —'}")
+
+
+#: Regelwerk der Wissensdatenbank (relativ zum Arbeitsordner): Anwendungsübersichten,
+#: Codelisten. Fehlt es (Formatwache, frischer Klon), überspringt die Pipeline die
+#: abhängigen Schritte, und die Daten im Repository bleiben auf ihrem Stand.
+REGELWERK = Path("wdb/Wissensdatenbank/Wissensdatenbank/regelwerk")
+
+
+def juengste_uebersicht(version: str) -> Path:
+    """Jüngste Anwendungsübersicht einer Version (höchste fileId) — so greift eine
+    Fehlerkorrektur, ohne dass ein Dateiname nachgezogen werden muss."""
+    kandidaten = sorted(REGELWERK.glob(f"Anwendungsuebersicht_{version}_LF_*.xlsx"),
+                        key=lambda p: int(p.stem.rsplit("_", 1)[-1]))
+    return kandidaten[-1] if kandidaten else REGELWERK / f"Anwendungsuebersicht_{version}_LF_fehlt.xlsx"
+
+
+def uebersicht_vorhanden() -> bool:
+    """Liegt im Arbeitsordner mindestens eine Anwendungsübersicht?"""
+    return any((ARBEITSORDNER / REGELWERK).glob("Anwendungsuebersicht_*.xlsx"))
+
+
+def fassung(quelle: str) -> tuple[str, bool]:
+    """(Stand JJJJMMTT, strukturiert) einer Quellangabe.
+
+    Tabellenfassung: Dateiname AHB_/MIG_<Format>_<Version>_<ab>_<bis>_<Stand>_<Kennung>_…;
+    nur eine Fehlerkorrektur oder außerordentliche Fassung (Kennung ≠ ooox) trägt einen
+    Stand, eine reguläre Veröffentlichung gilt als nie jünger. Strukturierte Fassung:
+    „… Stand TT.MM.JJJJ“ (Zwischendaten mit Vorrang)."""
+    quelle = str(quelle or "")
+    m = re.match(r"[A-Z]+_[A-Z]+_[^_]+_\d{8}_\d{8}_(\d{8})_([ox]{4})_", quelle)
+    if m:
+        return ("" if m.group(2) == "ooox" else m.group(1)), False
+    m = re.search(r"Stand (\d{2})\.(\d{2})\.(\d{4})", quelle)
+    return (f"{m.group(3)}{m.group(2)}{m.group(1)}" if m else ""), bool(m)
+
+
+def tabellenfassung_gilt(neu: str, bisher: str | None) -> bool:
+    """Darf eine aus der Tabellenfassung `neu` gelesene Angabe die bisherige ersetzen?
+    Nein, wenn die bisherige aus strukturierten Zwischendaten stammt und `neu` nicht
+    jünger ist — sonst nähme ein Lauf ohne diese Zwischendaten (Formatwache, frischer
+    Klon) die genaueren Daten zurück (Audit N-01)."""
+    if not bisher:
+        return True
+    stand_bisher, strukturiert = fassung(bisher)
+    if not strukturiert:
+        return True
+    return fassung(neu)[0] > stand_bisher
+
+
+def herkunft(daten_meta: dict) -> dict:
+    """Herkunft einer Prüf-ID aus den AHB-Zwischendaten: Quelle, Stand, Vorrang."""
+    quelle = str(daten_meta.get("quelle") or "")
+    erg = {"quelle": quelle, "stand": fassung(quelle)[0]}
+    if daten_meta.get("vorrang"):
+        erg["vorrang"] = True
+    return erg
+
+
+def behalte_vorrang(neu: dict, bisher: dict | None) -> bool:
+    """Bisherigen Formular-Meta-Eintrag behalten? Ja, wenn er aus Zwischendaten mit
+    Vorrang stammt und die neue Grundlage (Tabellen-Leser) nicht jünger ist (N-01)."""
+    if neu.get("vorrang") or not bisher or not bisher.get("vorrang"):
+        return False
+    return (neu.get("stand") or "") <= (bisher.get("stand") or "")
+
+
+def ahb_herkunft(formatstand: str, pruefi: str) -> dict:
+    """Herkunft der AHB-Zwischendaten einer Prüf-ID ({} ohne Datei)."""
+    datei = ahbdaten(formatstand) / f"{pruefi}.json"
+    if not datei.exists():
+        return {}
+    return herkunft(json.loads(datei.read_text(encoding="utf-8")).get("meta") or {})
