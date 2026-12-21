@@ -38,7 +38,12 @@
   // Formular-Meta eines Registry-Eintrags; Momentaufnahme sichern, weil die nächste
   // Ladung dieselbe globale Variable überschreiben kann. `praefix`: Weg von der Seite
   // zur Projektwurzel (Generatorseiten in Unterordnern, _engine/import-pruefung.js).
+  // praefix: Weg von der Seite zur Projektwurzel ("" oder "../…/") — nichts anderes.
+  // Ein fremder zweiter Wert (früher: die Prüf-ID) ergäbe einen falschen Pfad und eine
+  // still leere Prüfgrundlage; deshalb wird er abgewiesen.
   function ladeMeta(eintrag, praefix) {
+    if (praefix != null && praefix !== "" && !/^(\.\.\/)+$|^\.\/$/.test(String(praefix)))
+      return Promise.reject(new Error("ladeMeta: ungültiges Pfadpräfix " + String(praefix).slice(0, 40)));
     var key = eintrag.metaPfad;
     pruefeRegistryPfad(eintrag.metaPfad, eintrag.metaVar);
     if (metaCache[key]) return Promise.resolve({ alle: metaCache[key] });

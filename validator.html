@@ -229,6 +229,7 @@ function leeren(){
 
 // Nachladen der Prüfgrundlagen (Formular-Meta, Bedingungen) je Registry-Eintrag mit
 // Pfadprüfung und Cache: _engine/seitenhilfe.js (EdiSeite, Audit N-03).
+// Der Validator liegt in der Projektwurzel: ladeMeta ohne Pfadpräfix aufrufen.
 const { ladeMeta, ladeBedingungen } = EdiSeite;
 
 // Übertragungsdatei in einzeln prüfbare Einheiten zerlegen — je Nachricht
@@ -598,7 +599,7 @@ async function pruefeEinText(text){
   let meta = null, variantenHinweis = '';
   try {
     if (det.pruefi && e.pruefis.includes(det.pruefi)){
-      const m = await ladeMeta(e, det.pruefi);
+      const m = await ladeMeta(e);
       meta = m.einzel !== undefined ? m.einzel : (m.alle || {})[det.pruefi];
       const b = meta && meta.beschreibung ? meta.beschreibung : '';
       // Texte der Prüfgrundlage (BDEW-Dokumente) kodiert ausgeben (SEC-01)
@@ -634,7 +635,7 @@ async function pruefeEinText(text){
       if (!kand.pruefis.includes(det.pruefi)) continue;
       let m2 = null;
       try {
-        const g = await ladeMeta(kand, det.pruefi);
+        const g = await ladeMeta(kand);
         m2 = g.einzel !== undefined ? g.einzel : (g.alle || {})[det.pruefi];
       } catch (ex){ continue; }
       const migKey2 = kand.format === 'UTILMD' ? (kand.sparte === 'Gas' ? 'UTILMD_GAS' : 'UTILMD_STROM') : kand.format;
@@ -659,7 +660,7 @@ async function pruefeEinText(text){
   } else if (!det.pruefi){
     // APERAK/CONTRL: keine Prüf-ID - beste AHB-Variante wählen
     try {
-      const m = await ladeMeta(e, null);
+      const m = await ladeMeta(e);
       const best = AhbValidator.besteVariante(parsed, ctx, m.alle || {});
       res = best.res; variantenHinweis = best.key;
       erk += `<dt>AHB-Variante</dt><dd>${esc(String(best.key).replace(/_/g, ' '))} (beste Übereinstimmung)</dd>`;

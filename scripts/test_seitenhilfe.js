@@ -38,6 +38,11 @@ const S = sandbox.EdiSeite, G = sandbox.EdiGrund;
   sandbox.formMeta = { anders: 1 };
   const m2 = await S.ladeMeta({ metaPfad: meta, metaVar: 'formMeta' });
   ok(m1.alle['33001'] && m2.alle === m1.alle, 'Formular-Meta geladen und als Momentaufnahme zwischengespeichert');
+  // Ein zweiter Wert, der kein Pfadpräfix ist (früher übergab der Validator die Prüf-ID),
+  // muss abgewiesen werden statt still eine leere Prüfgrundlage zu liefern.
+  const abgewiesen = await S.ladeMeta({ metaPfad: meta, metaVar: 'formMeta' }, '55001').then(() => false, () => true);
+  const praefixOk = await S.ladeMeta({ metaPfad: meta, metaVar: 'formMeta' }, '../../').then(() => true, () => false);
+  ok(abgewiesen && praefixOk, 'ladeMeta: nur ein echtes Pfadpräfix als zweiter Wert');
 
   const bed = '202610/Rechnungsstellung/REMADV/pruef-ids/_bedingungen.js';
   dateien[bed] = 'window.EdiBedingungen["1"] = {text: "Wenn x"};';
