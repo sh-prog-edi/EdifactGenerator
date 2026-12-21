@@ -24,6 +24,7 @@ Aufruf:  python3 scripts/test_leser.py   (Exit 0 = alles grün)
 from __future__ import annotations
 
 import json
+import os
 import sys
 import tempfile
 from pathlib import Path
@@ -37,13 +38,17 @@ try:
     from docx.enum.text import WD_TAB_ALIGNMENT
     from docx.shared import Emu
 except ImportError:  # pragma: no cover
-    print("Hinweis: python-docx fehlt (pip install -r werkzeuge/requirements.txt) — Lesertests übersprungen")
-    sys.exit(0)
+    # In CI (GitHub Actions setzt CI=true) sind die Pakete installiert; fehlen sie dort,
+    # ist das ein Fehler und kein stilles Überspringen (Audit N-02).
+    print("python-docx fehlt (pip install -r werkzeuge/requirements.txt) — Lesertests "
+          + ("nicht ausführbar" if os.environ.get("CI") else "übersprungen"))
+    sys.exit(1 if os.environ.get("CI") else 0)
 
 import ahb_form_meta  # noqa: E402
 import extrahiere_alle  # noqa: E402
 import lies_pakete  # noqa: E402
 import nested_ahb_reader  # noqa: E402
+import spiegel  # noqa: E402
 import tabs_ahb_reader  # noqa: E402
 from baue_form_meta import als_zeilenformat  # noqa: E402
 
@@ -284,7 +289,6 @@ with tempfile.TemporaryDirectory() as tmp:
        "DTM: Stellen aus mig-aufbau.js")
 
 print("T11 Vorrang gegen Tabellenfassung")
-import spiegel  # noqa: E402
 xoxx = "AHB_UTILMD_S2.2_20261119_99991231_20261119_xoxx_12362.docx"
 neuer = "AHB_UTILMD_S2.2_20261119_99991231_20270115_xoxx_12999.docx"
 ooox = "AHB_ORDCHG_1.1_20261001_99991231_20261001_ooox_12179.docx"
