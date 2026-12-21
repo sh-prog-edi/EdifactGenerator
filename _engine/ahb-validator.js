@@ -1009,12 +1009,48 @@
   }
 
   // DTM: Wertformat, Tagesgrenze, Gleichheitsbedingungen
+  // Kalendergültigkeit eines formatgerechten Werts (Fachaudit 21.12.2026, M-01):
+  // Monat 1–12, Tag passend zu Monat und Schaltjahr, Stunde 0–23, Minute/Sekunde 0–59.
+  // Bisher prüfte der Validator nur Länge und Ziffern („202613…" galt als gültig).
+  function tageImMonat(j, m) { return new Date(Date.UTC(j, m, 0)).getUTCDate(); }
+  function datumTeilFehler(j, m, t) {
+    if (m < 1 || m > 12) return `Monat ${String(m).padStart(2, "0")} gibt es nicht`;
+    if (t !== undefined && (t < 1 || t > tageImMonat(j === undefined ? 2024 : j, m)))
+      return `Tag ${String(t).padStart(2, "0")} gibt es im Monat ${String(m).padStart(2, "0")}${j !== undefined ? "." + j : ""} nicht`;
+    return null;
+  }
+  function zeitTeilFehler(h, mi, se) {
+    if (h > 23) return `Stunde ${h} gibt es nicht`;
+    if (mi > 59) return `Minute ${mi} gibt es nicht`;
+    if (se !== undefined && se > 59) return `Sekunde ${se} gibt es nicht`;
+    return null;
+  }
+  function kalenderFehler(fmt, v) {
+    const n = (a, b) => Number(v.slice(a, b));
+    if (fmt === "102" || fmt === "203" || fmt === "303" || fmt === "304") {
+      const f = datumTeilFehler(n(0, 4), n(4, 6), n(6, 8));
+      if (f || fmt === "102") return f;
+      return zeitTeilFehler(n(8, 10), n(10, 12), fmt === "304" && /^\d{14}/.test(v) ? n(12, 14) : undefined);
+    }
+    if (fmt === "610") return datumTeilFehler(n(0, 4), n(4, 6));
+    if (fmt === "106") return datumTeilFehler(undefined, n(0, 2), n(2, 4));
+    if (fmt === "104") {
+      const z = v.replace("-", "");
+      return datumTeilFehler(undefined, Number(z.slice(0, 2)), Number(z.slice(2, 4)))
+        || datumTeilFehler(undefined, Number(z.slice(4, 6)), Number(z.slice(6, 8)));
+    }
+    return null;
+  }
+
   function pruefeDtm(pk, i, seg, inst) {
     // DTM-Wertformat gegen Formatcode (2379)
     if (seg.tag === "DTM") {
       const fmt = deWert(pk, seg, "2379"), v = deWert(pk, seg, "2380");
+      const kal = fmt && v && DTM_FORMATE[fmt] && DTM_FORMATE[fmt].test(v) ? kalenderFehler(fmt, v) : null;
       if (fmt && v && DTM_FORMATE[fmt] && !DTM_FORMATE[fmt].test(v))
         pk.F(i, `DTM: Wert "${v}" passt nicht zum Formatcode ${fmt}${fmt === "303" ? " (CCYYMMDDHHMM+00, UTC)" : ""}.`);
+      else if (kal)
+        pk.F(i, `DTM+${deWert(pk, seg, "2005")}: Wert "${v}" ist kein gültiger Zeitpunkt (${kal}).`);
       else if (fmt === "303" && v && !v.endsWith(pk.af ? pk.af.zeit.dtm303Suffix : "+00"))
         pk.F(i, `DTM: Format 303 verlangt UTC-Angabe mit Suffix "+00".`);
       else if (fmt === "303" && v) {
@@ -1049,6 +1085,49 @@
     }
   }
 
+  // Segmentreihenfolge (Fachaudit 21.12.2026, H-03): Die Instanzen der Prüfgrundlage
+  // stehen in AHB- und damit MIG-Reihenfolge. Ein Segment darf hinter dem vorigen nur
+  // dann auf eine frühere Instanz zurückspringen,
+  //  - wenn es eine Segmentgruppe eröffnet (Instanz mit Gruppenausdruck sgExpr) und
+  //    zwischen beiden Instanzen nur Segmentgruppen liegen (Wiederholung der Gruppe
+  //    bzw. einer übergeordneten Gruppe), oder
+  //  - wenn es dasselbe Segment derselben Gruppe ist (Qualifier-Varianten einer
+  //    MIG-Stelle, z. B. DTM+164 vor DTM+163 — deren Reihenfolge ist frei).
+  // Bisher prüfte der Validator die Reihenfolge nicht: ein BGM am Nachrichtenende
+  // oder ein UNS hinter dem Lokationsteil (MSCONS) blieb unbemerkt.
+  function rueckSprungErlaubt(pk, von, nach) {
+    const I = pk.instanzen, ziel = I[nach], vor = I[von];
+    if (!ziel || !vor) return true;
+    if (ziel.seg === vor.seg && (ziel.sg || "") === (vor.sg || "")) return true;
+    if (ziel.sgExpr === undefined || !ziel.sg) return false;
+    for (let k = nach; k <= von; k++) if (!I[k].sg) return false;
+    return true;
+  }
+
+  // Zuordnung verlässlich? Verlangt die Instanz einen Qualifier (Codeliste am
+  // Qualifier-DE), muss das Segment ihn tragen. Sonst ist die Instanz nur eine
+  // Ersatzzuordnung (z. B. „CCI+++E04" einer Nachricht nach älterem AHB) und taugt
+  // nicht als Maßstab für die Reihenfolge.
+  function sichereZuordnung(pk, seg, inst) {
+    const qde = QUAL_DE[seg.tag];
+    if (!qde) return true;
+    const codes = echteCodes(inst.des.find(d => d.de === qde) || { codes: [] });
+    return !codes.length || codes.includes(qualWert(pk, seg));
+  }
+
+  function pruefeReihenfolge(pk, i, seg, kand, idx) {
+    const vor = pk.letzterIdx, vorSicher = pk.letzterSicher;
+    const sicher = sichereZuordnung(pk, seg, pk.instanzen[idx]);
+    pk.letzterIdx = idx;
+    pk.letzterSicher = sicher;
+    if (!sicher || !vorSicher) return;
+    if (vor === undefined || vor < 0 || idx >= vor) return;
+    if (kand.some(k => k >= vor || rueckSprungErlaubt(pk, vor, k))) return;
+    const name = x => `${x.seg}${x.section ? " (" + x.section + ")" : ""}`;
+    pk.F(i, `Reihenfolge: ${seg.tag}${qualWert(pk, seg) ? "+" + qualWert(pk, seg) : ""} steht laut AHB/MIG vor `
+       + `${name(pk.instanzen[vor])}, in der Nachricht aber dahinter.`);
+  }
+
   // Ein Segment der Nachricht: Instanz zuordnen, dann die Prüfschritte.
   function pruefeSegment(pk, i) {
     const seg = pk.segs[i];
@@ -1057,6 +1136,10 @@
     // Eine SEQ, die der AHB nicht führt, beginnt trotzdem eine neue Gruppe —
     // ihre Untersegmente gehören nicht mehr zur vorigen SEQ.
     if (!kand.length && seg.tag === "SEQ") pk.seqBlock = null;
+    // Ein Segment ohne Instanz (nicht im AHB) unterbricht die Reihenfolgeprüfung: Die
+    // folgenden Segmente gehören womöglich zu einer unbekannten Gruppe (z. B. eine SEQ,
+    // die der AHB nicht mehr führt) — ihre Zuordnung ist dann kein verlässlicher Maßstab.
+    if (!kand.length) pk.letzterIdx = -1;
     if (!kand.length) {
       // Manche Datengruppen beschreibt der AHB in eigenen Kapiteln statt in der
       // Prüf-ID-Tabelle (Produktpaket-Block, Kapitel 8.2). Sie stehen in
@@ -1084,6 +1167,7 @@
     }
     let idx = kand.find(k => k >= pk.cursor);
     if (idx === undefined) idx = kand[0]; // Wiederholung (neuer Vorgang/Position)
+    pruefeReihenfolge(pk, i, seg, kand, idx);
     pk.cursor = idx;
     pk.matchZahl[idx]++;
     const inst = pk.instanzen[idx];
@@ -1349,6 +1433,7 @@
     pk.matchVorgang = pk.instanzen.map(() => new Set());
     pk.vorgangNr = 0;
     pk.cursor = 0;
+    pk.letzterIdx = -1;
     // SEQ-Block (UTILMD: SG8 SEQ mit den Untergruppen SG9/SG10). Die Instanzen der
     // Formularstruktur stehen in AHB-Reihenfolge: Auf eine SG8-SEQ folgen ihre
     // SG8-Segmente (RFF, PIA …) und die SG9/SG10-Segmente bis zur nächsten SEQ.
