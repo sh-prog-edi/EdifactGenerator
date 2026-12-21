@@ -158,10 +158,8 @@
     return String(s == null ? "" : s).replace(/\?/g, "??").replace(/\+/g, "?+").replace(/:/g, "?:").replace(/'/g, "?'");
   }
   function codevergabe(mpId) {
-    for (const c of ((CFG.formatConfig || {}).codevergabe || [])) {
-      if (String(mpId).startsWith(c.prefix)) return c;
-    }
-    return { unb: "500", nad: "293", name: "BDEW" };
+    const Grund = global.EdiGrund || (typeof require === "function" ? require("./grundlagen.js") : null);
+    return Grund.codevergabe(mpId, (CFG.formatConfig || {}).codevergabe);
   }
   function istMuss(expr) { return /^Muss\s*$/.test(expr || ""); }
   // HTML-Kodierung für alle Texte aus Meta- und Datendateien (AHB-Bezeichnungen,

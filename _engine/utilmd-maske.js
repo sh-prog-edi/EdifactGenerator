@@ -36,12 +36,11 @@
 
     // Ausstellende Codevergabestelle je MP-ID (Regeln aus _format.js -> codevergabe).
     function codevergabeStelle(mpId) {
-        const id = String(mpId || "").trim();
+        // Ohne Treffer gilt die erste Regel der Sparte (Gas: DVGW), ohne Regeln BDEW/GS1.
         const regeln = Array.isArray(fmt().codevergabe) ? fmt().codevergabe
             : [{ prefix: "99", unb: "500", nad: "293", name: "BDEW" },
                { prefix: "4", unb: "14", nad: "9", name: "GS1" }];
-        for (const r of regeln) if (id.startsWith(r.prefix)) return r;
-        return regeln[0];
+        return global.EdiGrund.codevergabe(mpId, regeln, regeln[0]);
     }
 
     function isoZuDe(iso) {

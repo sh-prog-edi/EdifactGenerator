@@ -128,6 +128,7 @@ const NODE_TESTS = [
     'scripts/test_mig_aufbau.js',
     'scripts/test_seiten_vorlage.js',
     'scripts/test_stellenquote.js',
+    'scripts/test_seitenhilfe.js',
 ];
 
 // Browser-Tests (Playwright; Reihenfolge wie in der Übergabe dokumentiert).
