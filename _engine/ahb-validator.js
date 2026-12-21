@@ -183,10 +183,13 @@
       if (liste.length) w[tag] = liste;
     }
     // Nur zur Formatprüfung (nicht in den Decoder: dort zählte es für die Muss-Präsenz
-    // ohne sichere Instanzzuordnung): CAV C889 DE1131 (Codeliste/MP-ID, „CAV+Z91:<MP-ID>")
-    (segmente.CAV || []).forEach((ks, e) => ks.forEach((de, k) => {
-      if (de === "1131" && !frei.has("CAV:" + e + ":" + k)) (w.CAV = w.CAV || []).push([de, e, k]);
-    }));
+    // ohne sichere Instanzzuordnung): CAV C889 DE1131 (Codeliste/MP-ID, „CAV+Z91:<MP-ID>"),
+    // FTX C107 DE4441 (Freitextcode, an..17; Fachaudit 2, F2-06).
+    const NUR_FORMAT = { CAV: ["1131"], FTX: ["4441"] };
+    for (const tag in NUR_FORMAT)
+      (segmente[tag] || []).forEach((ks, e) => ks.forEach((de, k) => {
+        if (NUR_FORMAT[tag].indexOf(de) >= 0 && !frei.has(tag + ":" + e + ":" + k)) (w[tag] = w[tag] || []).push([de, e, k]);
+      }));
     return w;
   })());
   if (!Object.keys(MIG_AUFBAU.segmente || {}).length && typeof console !== "undefined")
