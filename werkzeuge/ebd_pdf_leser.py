@@ -89,115 +89,138 @@ def spalte_von(w: dict, grenzen: dict) -> str:
     return treffer
 
 
-def lies(pfad: Path, max_seiten: int | None = None) -> dict:
-    ebds: dict[str, dict] = {}
-    aktuell: str | None = None
-    letzter_code: str | None = None
-    grenzen: dict | None = None
-    liste: dict | None = None
+class _Leser:
+    """Zustand beim zeilenweisen Lesen der EBD-Datei; je Zeilenart eine Methode,
+    die True liefert, wenn sie die Zeile verbraucht hat."""
 
+    def __init__(self) -> None:
+        self.ebds: dict[str, dict] = {}
+        self.aktuell: str | None = None
+        self.letzter_code: str | None = None
+        self.grenzen: dict | None = None
+        self.liste: dict | None = None
+
+    def zeile(self, zeile: list[dict]) -> None:
+        text = " ".join(w["text"] for w in zeile)
+        for schritt in (self._ueberschrift, self._rolle, self._spaltenkopf, self._listenkopf,
+                        self._listenzeile):
+            if schritt(zeile, text):
+                return
+        if self.aktuell and self.grenzen and not text.startswith("Version:"):
+            self._tabellenzeile(zeile, text)
+
+    def _ueberschrift(self, zeile, text) -> bool:
+        # Überschrift eines EBD (Verzeichniseinträge tragen Punktführung)
+        m = KOPF_RE.match(text)
+        if not m or "...." in text:
+            return False
+        schluessel = m.group(1)
+        titel = re.sub(r"\s*\(Basiert auf EBD:.*$", "", m.group(2)).strip()
+        self.aktuell = schluessel
+        self.letzter_code = None
+        self.liste = None
+        eintrag = self.ebds.setdefault(schluessel, {"titel": titel, "rolle": "", "codes": {}})
+        if titel and not eintrag["titel"]:
+            eintrag["titel"] = titel
+        return True
+
+    def _rolle(self, zeile, text) -> bool:
+        r = ROLLE_RE.match(text)
+        if not (r and self.aktuell):
+            return False
+        self.ebds[self.aktuell]["rolle"] = r.group(1).split(" Kommentar")[0].strip()
+        return True
+
+    def _spaltenkopf(self, zeile, text) -> bool:
+        neu = spaltengrenzen(zeile)
+        if not neu:
+            return False
+        self.grenzen = neu
+        self.liste = None
+        self.letzter_code = None
+        return True
+
+    def _listenkopf(self, zeile, text) -> bool:
+        # Kopfzeile einer Codeliste („Code Nutzung [Bedingung] Name")
+        lk = {w["text"]: w["x0"] for w in zeile}
+        if not all(k in lk for k in LISTE_KOPF) or "Nr." in lk:
+            return False
+        self.liste = {k: lk[k] for k in LISTE_KOPF}
+        self.grenzen = None
+        self.letzter_code = None
+        return True
+
+    def _listenzeile(self, zeile, text) -> bool:
+        if not (self.aktuell and self.liste and not text.startswith("Version:")):
+            return False
+        # Erste Spalte = Code, letzte Spalte = Name/Beschreibung
+        code_w = [w["text"] for w in zeile if w["x0"] < self.liste["Nutzung"] - 4]
+        name_w = [w["text"] for w in zeile if w["x0"] >= self.liste["Name"] - 6]
+        kandidat = code_w[0] if code_w else ""
+        codes = self.ebds[self.aktuell]["codes"]
+        if LISTE_CODE_RE.match(kandidat):
+            self.letzter_code = kandidat
+            ziel = codes.setdefault(kandidat, {"cluster": "", "text": ""})
+            rest = " ".join(name_w).strip()
+            if rest:
+                c = re.match(r"^(Zustimmung|Ablehnung)\b", rest, re.I)
+                if c and not ziel["cluster"]:
+                    ziel["cluster"] = c.group(1).capitalize()
+                ziel["text"] = (ziel["text"] + " " + rest).strip()
+        elif self.letzter_code and name_w:
+            ziel = codes[self.letzter_code]
+            ziel["text"] = (ziel["text"] + " " + " ".join(name_w)).strip()
+        return True
+
+    def _tabellenzeile(self, zeile, text) -> None:
+        # Verweis auf ein anderes EBD („Es ist das EBD E_0527 zu nutzen.")
+        v = VERWEIS_RE.match(text)
+        if v:
+            self.ebds[self.aktuell]["verweistAuf"] = v.group(1)
+            return
+        # Wörter positionsgenau in die Spalten einsortieren. Die Spalte „Code"
+        # ist schmal; bei enger Satzbreite rutscht das erste Wort des Hinweises
+        # mit hinein. Deshalb gilt nur ein exakt passendes erstes Wort als Code,
+        # alles danach gehört zum Hinweistext.
+        teile: dict[str, list[str]] = {k: [] for k in KOPFWOERTER}
+        for w in zeile:
+            teile[spalte_von(w, self.grenzen)].append(w["text"])
+        code_spalte = teile["Code"]
+        code_text = code_spalte[0] if code_spalte and CODE_RE.match(code_spalte[0]) else ""
+        rest = code_spalte[1:] if code_text else code_spalte
+        hinweis = " ".join(rest + teile["Hinweis"]).strip()
+
+        codes = self.ebds[self.aktuell]["codes"]
+        if code_text:
+            self.letzter_code = code_text
+            ziel = codes.setdefault(code_text, {"cluster": "", "text": ""})
+        elif self.letzter_code and hinweis:
+            ziel = codes[self.letzter_code]
+        else:
+            return
+        if hinweis:
+            c = CLUSTER_RE.match(hinweis)
+            if c:
+                ziel["cluster"] = c.group(1).capitalize()
+                hinweis = CLUSTER_RE.sub("", hinweis).strip()
+            if hinweis:
+                ziel["text"] = (ziel["text"] + " " + hinweis).strip()
+
+
+def lies(pfad: Path, max_seiten: int | None = None) -> dict:
+    leser = _Leser()
     with pdfplumber.open(pfad) as pdf:
         seiten = pdf.pages if max_seiten is None else pdf.pages[:max_seiten]
         for seite in seiten:
             woerter = seite.extract_words(use_text_flow=False, keep_blank_chars=False)
             for zeile in zeilen_aus_woertern(woerter):
-                text = " ".join(w["text"] for w in zeile)
-
-                # Überschrift eines EBD (Verzeichniseinträge tragen Punktführung)
-                m = KOPF_RE.match(text)
-                if m and "...." not in text:
-                    schluessel = m.group(1)
-                    titel = re.sub(r"\s*\(Basiert auf EBD:.*$", "", m.group(2)).strip()
-                    aktuell = schluessel
-                    letzter_code = None
-                    liste = None
-                    eintrag = ebds.setdefault(schluessel, {"titel": titel, "rolle": "", "codes": {}})
-                    if titel and not eintrag["titel"]:
-                        eintrag["titel"] = titel
-                    continue
-
-                r = ROLLE_RE.match(text)
-                if r and aktuell:
-                    ebds[aktuell]["rolle"] = r.group(1).split(" Kommentar")[0].strip()
-                    continue
-
-                neu = spaltengrenzen(zeile)
-                if neu:
-                    grenzen = neu
-                    liste = None
-                    letzter_code = None
-                    continue
-
-                # Kopfzeile einer Codeliste („Code Nutzung [Bedingung] Name")
-                lk = {w["text"]: w["x0"] for w in zeile}
-                if all(k in lk for k in LISTE_KOPF) and "Nr." not in lk:
-                    liste = {k: lk[k] for k in LISTE_KOPF}
-                    grenzen = None
-                    letzter_code = None
-                    continue
-
-                if aktuell and liste and not text.startswith("Version:"):
-                    # Erste Spalte = Code, letzte Spalte = Name/Beschreibung
-                    code_w = [w["text"] for w in zeile if w["x0"] < liste["Nutzung"] - 4]
-                    name_w = [w["text"] for w in zeile if w["x0"] >= liste["Name"] - 6]
-                    kandidat = code_w[0] if code_w else ""
-                    if LISTE_CODE_RE.match(kandidat):
-                        letzter_code = kandidat
-                        ziel = ebds[aktuell]["codes"].setdefault(kandidat, {"cluster": "", "text": ""})
-                        rest = " ".join(name_w).strip()
-                        if rest:
-                            c = re.match(r"^(Zustimmung|Ablehnung)\b", rest, re.I)
-                            if c and not ziel["cluster"]:
-                                ziel["cluster"] = c.group(1).capitalize()
-                            ziel["text"] = (ziel["text"] + " " + rest).strip()
-                        continue
-                    if letzter_code and name_w:
-                        ziel = ebds[aktuell]["codes"][letzter_code]
-                        ziel["text"] = (ziel["text"] + " " + " ".join(name_w)).strip()
-                    continue
-
-                if not aktuell or not grenzen or text.startswith("Version:"):
-                    continue
-
-                # Verweis auf ein anderes EBD („Es ist das EBD E_0527 zu nutzen.")
-                v = VERWEIS_RE.match(text)
-                if v:
-                    ebds[aktuell]["verweistAuf"] = v.group(1)
-                    continue
-
-                # Wörter positionsgenau in die Spalten einsortieren. Die Spalte „Code"
-                # ist schmal; bei enger Satzbreite rutscht das erste Wort des Hinweises
-                # mit hinein. Deshalb gilt nur ein exakt passendes erstes Wort als Code,
-                # alles danach gehört zum Hinweistext.
-                teile: dict[str, list[str]] = {k: [] for k in KOPFWOERTER}
-                for w in zeile:
-                    teile[spalte_von(w, grenzen)].append(w["text"])
-                code_spalte = teile["Code"]
-                code_text = code_spalte[0] if code_spalte and CODE_RE.match(code_spalte[0]) else ""
-                rest = code_spalte[1:] if code_text else code_spalte
-                hinweis = " ".join(rest + teile["Hinweis"]).strip()
-
-                if code_text:
-                    letzter_code = code_text
-                    ziel = ebds[aktuell]["codes"].setdefault(code_text, {"cluster": "", "text": ""})
-                elif letzter_code and hinweis:
-                    ziel = ebds[aktuell]["codes"][letzter_code]
-                else:
-                    continue
-
-                if hinweis:
-                    c = CLUSTER_RE.match(hinweis)
-                    if c:
-                        ziel["cluster"] = c.group(1).capitalize()
-                        hinweis = CLUSTER_RE.sub("", hinweis).strip()
-                    if hinweis:
-                        ziel["text"] = (ziel["text"] + " " + hinweis).strip()
+                leser.zeile(zeile)
 
     # Trennstriche aus dem Blocksatz zusammenziehen, Leerzeichen normalisieren
-    for e in ebds.values():
+    for e in leser.ebds.values():
         for c in e["codes"].values():
             c["text"] = re.sub(r"(\w)- (\w)", r"\1\2", " ".join(c["text"].split()))
-    return {k: v for k, v in ebds.items() if v["codes"] or v.get("verweistAuf")}
+    return {k: v for k, v in leser.ebds.items() if v["codes"] or v.get("verweistAuf")}
 
 
 def main() -> None:

@@ -332,6 +332,67 @@
     }
 
     // ---- Formular rendern --------------------------------------------------
+    // Feste Vorbelegung eines kuratierten Feldes je Feld-ID bzw. Feldtyp (aus renderForm).
+    function vorbelegungFuer(r, eintrag, pm, dar, heute) {
+        if (r.id === 'UNH') return `Referenz: ${dar} | ${fmt().unhKennung}`;
+        else if (r.id === 'BGM') return dar;
+        // MP-IDs werden NICHT mehr vorbelegt: Test-Empfangssysteme prüfen auf
+        // angelegte Marktpartnercodes (sonst negative CONTRL, Code 23) — hier
+        // gehören die echten Test-MP-IDs hinein. Der Platzhalter zeigt das
+        // sparten-/AHB-gerechte Beispiel (E6-Logik) nur noch als Hinweis.
+        else if (r.id === 'IDE') return vorgangsNummer(dar, 1);
+        else if (r.id === 'DTM_137') return heute;
+        else if (r.id === 'RFF_TN') return 'REF' + Math.floor(100000 + Math.random() * 900000);
+        else if (r.id === 'FTX' && pm.art === 'ablehnung') return 'Ablehnung - Begruendung (Beispiel)';
+        else if (eintrag.typ === 'info') return `${r.name.split(':')[0]} (automatisch)`;
+        return '';
+    }
+
+    // Vorgabewert eines Auswahlfeldes (Transaktionsgrund, Ergänzung, Qualität des
+    // Verwendungszeitraums) (aus renderForm).
+    function selectVorgabe(eintrag, pm, regeln) {
+        if (eintrag.sts7Art === '_grund') return pm.transaktionsgrund || '';
+        else if (eintrag.sts7Art === '') {
+            const codes = (eintrag.e.inst.des[eintrag.k].codes || []).map(c => c[0]);
+            // Trägt das Feld den Grund (einzige C556), gilt der Prozess-Grund;
+            // sonst die bevorzugte Ergänzung (ZW4/ZW3/ZW5-Logik der Engine).
+            return (pm.transaktionsgrund && codes.indexOf(pm.transaktionsgrund) >= 0)
+                ? pm.transaktionsgrund
+                : global.AhbFormEngine.bevorzugteErgaenzung(codes, regeln.bezeichnung || '');
+        } else if (eintrag.k >= 0 && eintrag.e.inst.des[eintrag.k].de === '1153' && !eintrag.wdh2) {
+            // Qualität des Verwendungszeitraums: Vorgabe Z49 („Gültige Daten"),
+            // sonst die erste im AHB geführte Qualität. Die 2. Wiederholung
+            // bleibt ohne Vorgabe — sie entsteht nur bei bewusster Eingabe.
+            const codes = (eintrag.e.inst.des[eintrag.k].codes || []).map(c => c[0]);
+            return codes.indexOf('Z49') >= 0 ? 'Z49' : (codes[0] || '');
+        }
+        return '';
+    }
+
+    // Hülle eines kuratierten Feldes mit Statusfarbe und Abhängigkeitshinweis (aus renderForm).
+    function feldGruppeHtml(r, eintrag, domId, vorbelegung) {
+        return `<div class="form-group status-${esc(r.status || 'Kann')}"`
+            + (r.abhaengig ? ` data-abhaengig-feld="${esc(r.abhaengig.feld)}"`
+                + ` data-abhaengig-code="${esc(r.abhaengig.code)}"`
+                + ` data-abhaengig-negiert="${r.abhaengig.negiert ? '1' : '0'}"` : '')
+            + `>${feldHtml(eintrag, domId, vorbelegung)}`
+            + (r.abhaengig ? `<div class="hint">Gilt, wenn ${esc(r.abhaengig.feld)} den Code `
+                + `<code>${esc(r.abhaengig.code)}</code> ${r.abhaengig.negiert ? 'nicht enthält' : 'enthält'}`
+                + ` (Bedingung [${esc(r.abhaengig.bedingung || '')}]).</div>` : '')
+            + `</div>`;
+    }
+
+    // Konkreten Qualifier still beitragen, wenn der AHB am Qualifier-DE mehrere Codes
+    // führt (das Feld adressiert genau einen davon) (aus renderForm).
+    function stillerQualifier(eintrag, domId) {
+        const kQ = deIdx(eintrag.e.inst, eintrag.stillQualifier.de);
+        if (kQ < 0) return '';
+        const basis = eintrag.wdh2 ? `p1w2_${eintrag.e.j}` : eintrag.e.pfad;
+        const qId = `still_q_${domId}`;
+        Z.stille.push({ pfadKey: `${basis}_${kQ}`, domId: qId });
+        return stillHtml(qId, eintrag.stillQualifier.code);
+    }
+
     function renderForm() {
         const sel = $('prufId'), container = $('dynamicForm');
         if (!sel || !container) return;   // Seite (noch) ohne Formular-Grundgerüst
@@ -407,40 +468,14 @@
                     + `13-stellig – z. B. ${mpDefaults[r.id]} ...`;
 
             // Vorbelegung und Optionslisten je Feldtyp
-            let vorbelegung = '';
-            if (r.id === 'UNH') vorbelegung = `Referenz: ${dar} | ${fmt().unhKennung}`;
-            else if (r.id === 'BGM') vorbelegung = dar;
-            // MP-IDs werden NICHT mehr vorbelegt: Test-Empfangssysteme prüfen auf
-            // angelegte Marktpartnercodes (sonst negative CONTRL, Code 23) — hier
-            // gehören die echten Test-MP-IDs hinein. Der Platzhalter zeigt das
-            // sparten-/AHB-gerechte Beispiel (E6-Logik) nur noch als Hinweis.
-            else if (r.id === 'IDE') vorbelegung = vorgangsNummer(dar, 1);
-            else if (r.id === 'DTM_137') vorbelegung = heute;
-            else if (r.id === 'RFF_TN') vorbelegung = 'REF' + Math.floor(100000 + Math.random() * 900000);
-            else if (r.id === 'FTX' && pm.art === 'ablehnung') vorbelegung = 'Ablehnung - Begruendung (Beispiel)';
-            else if (eintrag.typ === 'info') vorbelegung = `${r.name.split(':')[0]} (automatisch)`;
+            let vorbelegung = vorbelegungFuer(r, eintrag, pm, dar, heute);
 
             if (eintrag.typ === 'select') {
                 // Felder der 2. Zeitraum-Wiederholung sind stets optional - die
                 // Wiederholung entsteht nur bei bewusster Eingabe.
                 const leerErlaubt = eintrag.sts7Art === '_befristet' || eintrag.wdh2
                     || !/^Muss/.test(r.status || '');
-                let vorgabe = '';
-                if (eintrag.sts7Art === '_grund') vorgabe = pm.transaktionsgrund || '';
-                else if (eintrag.sts7Art === '') {
-                    const codes = (eintrag.e.inst.des[eintrag.k].codes || []).map(c => c[0]);
-                    // Trägt das Feld den Grund (einzige C556), gilt der Prozess-Grund;
-                    // sonst die bevorzugte Ergänzung (ZW4/ZW3/ZW5-Logik der Engine).
-                    vorgabe = (pm.transaktionsgrund && codes.indexOf(pm.transaktionsgrund) >= 0)
-                        ? pm.transaktionsgrund
-                        : E.bevorzugteErgaenzung(codes, regeln.bezeichnung || '');
-                } else if (eintrag.k >= 0 && eintrag.e.inst.des[eintrag.k].de === '1153' && !eintrag.wdh2) {
-                    // Qualität des Verwendungszeitraums: Vorgabe Z49 („Gültige Daten"),
-                    // sonst die erste im AHB geführte Qualität. Die 2. Wiederholung
-                    // bleibt ohne Vorgabe — sie entsteht nur bei bewusster Eingabe.
-                    const codes = (eintrag.e.inst.des[eintrag.k].codes || []).map(c => c[0]);
-                    vorgabe = codes.indexOf('Z49') >= 0 ? 'Z49' : (codes[0] || '');
-                }
+                const vorgabe = selectVorgabe(eintrag, pm, regeln);
                 eintrag.optHtml = optionenAusMeta(eintrag.e.inst, eintrag.k,
                     eintrag.sts7Art === '_befristet' ? '' : vorgabe, leerErlaubt);
             }
@@ -458,30 +493,14 @@
                 }
             }
 
-            const div = `<div class="form-group status-${esc(r.status || 'Kann')}"`
-                + (r.abhaengig ? ` data-abhaengig-feld="${esc(r.abhaengig.feld)}"`
-                    + ` data-abhaengig-code="${esc(r.abhaengig.code)}"`
-                    + ` data-abhaengig-negiert="${r.abhaengig.negiert ? '1' : '0'}"` : '')
-                + `>${feldHtml(eintrag, domId, vorbelegung)}`
-                + (r.abhaengig ? `<div class="hint">Gilt, wenn ${esc(r.abhaengig.feld)} den Code `
-                    + `<code>${esc(r.abhaengig.code)}</code> ${r.abhaengig.negiert ? 'nicht enthält' : 'enthält'}`
-                    + ` (Bedingung [${esc(r.abhaengig.bedingung || '')}]).</div>` : '')
-                + `</div>`;
+            const div = feldGruppeHtml(r, eintrag, domId, vorbelegung);
             html += div;
 
             if (eintrag.wdh2) Z.wdh2Felder.push(domId);
             if (eintrag.e) Z.benutztePfade.add(eintrag.e.pfad);
             // Konkreten Qualifier still beitragen, wenn der AHB am Qualifier-DE
             // mehrere Codes führt (das Feld adressiert genau einen davon).
-            if (eintrag.e && eintrag.stillQualifier) {
-                const kQ = deIdx(eintrag.e.inst, eintrag.stillQualifier.de);
-                if (kQ >= 0) {
-                    const basis = eintrag.wdh2 ? `p1w2_${eintrag.e.j}` : eintrag.e.pfad;
-                    const qId = `still_q_${domId}`;
-                    Z.stille.push({ pfadKey: `${basis}_${kQ}`, domId: qId });
-                    html += stillHtml(qId, eintrag.stillQualifier.code);
-                }
-            }
+            if (eintrag.e && eintrag.stillQualifier) html += stillerQualifier(eintrag, domId);
             Z.felder.push(eintrag);
         });
 

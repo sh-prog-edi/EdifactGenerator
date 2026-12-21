@@ -133,6 +133,78 @@ def kuratierte_paare():
 ANTWORT_RE = re.compile(r"^(Antwort|Bestätigung|Ablehnung|Zustimmung|Abweisung|Rückmeldung)", re.I)
 
 
+def _text(r, i):
+    return str(r[i] or "").strip()
+
+
+class _Paarleser:
+    """Gemeinsamer Zustand für die expliziten und die heuristischen Antwortpaare."""
+
+    def __init__(self, stand, pruefi_format, format_pruefis, protokoll):
+        self.stand, self.pruefi_format = stand, pruefi_format
+        self.format_pruefis, self.protokoll = format_pruefis, protokoll
+
+    def ziel_ok(self, ahb, antwort, zg, quellen_txt):
+        ziel_fmt = AHB_FORMAT.get(ahb)
+        if ziel_fmt is None:
+            self.protokoll.append(f"{self.stand}: AHB '{ahb}' unbekannt ({antwort})")
+            return None
+        if antwort not in self.format_pruefis.get((ziel_fmt, self.stand), set()):
+            self.protokoll.append(f"{self.stand}: Ziel-Prüf-ID {antwort} ({ziel_fmt}) nicht im Generator")
+            return None
+        if zg not in TUPEL:
+            self.protokoll.append(f"{self.stand}: Tupel '{zg}' ohne Übersetzung ({quellen_txt} -> {antwort})")
+            return None
+        return ziel_fmt
+
+    def quellformat(self, q, antwort, zusatz=""):
+        q_fmt = self.pruefi_format.get(q)
+        if q_fmt is None:
+            self.protokoll.append(f"{self.stand}: Quell-Prüf-ID {q} nicht im Generator ({antwort}{zusatz})")
+        return q_fmt
+
+    def explizit(self, rows, paare, explizite_ziele):
+        """Explizite Paare (Spalte 'Reaktion auf Prüfidentifikator')."""
+        for r in rows:
+            antwort = _text(r, 3)                   # Prüfidentifikator (der Antwortzeile)
+            quellen = re.findall(r"\b\d{5}\b", str(r[4] or ""))
+            if not quellen or not re.fullmatch(r"\d{5}", antwort):
+                continue
+            zg = _text(r, 13)
+            ziel_fmt = self.ziel_ok(_text(r, 1), antwort, zg, ", ".join(quellen))
+            if ziel_fmt is None:
+                continue
+            explizite_ziele.add(antwort)
+            for q in quellen:
+                q_fmt = self.quellformat(q, antwort)
+                if q_fmt is not None:
+                    paare.append((q_fmt, ziel_fmt, q, antwort, zg, _text(r, 2), self.stand, "explizit"))
+
+    def heuristisch(self, grp, paare):
+        """Antwortzeile in Schritt n antwortet auf die Zeile in Schritt n-1 mit
+        gespiegelter Kommunikationsrichtung."""
+        for r in grp:
+            antwort, beschr, aktion, zg, schritt = (_text(r, 3), _text(r, 2), _text(r, 9),
+                                                    _text(r, 13), _text(r, 8))
+            if not re.fullmatch(r"\d{5}", antwort) or not schritt.isdigit() or zg not in TUPEL:
+                continue
+            if not (aktion.startswith("Antwort") or ANTWORT_RE.match(beschr)):
+                continue
+            ziel_fmt = self.ziel_ok(_text(r, 1), antwort, zg, "Schrittfolge")
+            if ziel_fmt is None:
+                continue
+            von, an = _text(r, 10), _text(r, 11)
+            for r2 in grp:
+                q, s2 = _text(r2, 3), _text(r2, 8)
+                if not re.fullmatch(r"\d{5}", q) or not s2.isdigit() or int(s2) != int(schritt) - 1:
+                    continue
+                if _text(r2, 10) != an or _text(r2, 11) != von:
+                    continue  # Kommunikationsrichtung muss gespiegelt sein
+                q_fmt = self.quellformat(q, antwort, ", Heuristik")
+                if q_fmt is not None:
+                    paare.append((q_fmt, ziel_fmt, q, antwort, zg, beschr, self.stand, "heuristik"))
+
+
 def lies_paare(datei, stand, pruefi_format, format_pruefis, protokoll):
     """Antwortpaare aus einer Anwendungsübersicht.
 
@@ -148,80 +220,20 @@ def lies_paare(datei, stand, pruefi_format, format_pruefis, protokoll):
     rows = list(ws.iter_rows(values_only=True))[1:]
     paare = []
     explizite_ziele = set()
+    leser = _Paarleser(stand, pruefi_format, format_pruefis, protokoll)
+    leser.explizit(rows, paare, explizite_ziele)
 
-    def ziel_ok(ahb, antwort, zg, quellen_txt):
-        ziel_fmt = AHB_FORMAT.get(ahb)
-        if ziel_fmt is None:
-            protokoll.append(f"{stand}: AHB '{ahb}' unbekannt ({antwort})")
-            return None
-        if antwort not in format_pruefis.get((ziel_fmt, stand), set()):
-            protokoll.append(f"{stand}: Ziel-Prüf-ID {antwort} ({ziel_fmt}) nicht im Generator")
-            return None
-        if zg not in TUPEL:
-            protokoll.append(f"{stand}: Tupel '{zg}' ohne Übersetzung ({quellen_txt} -> {antwort})")
-            return None
-        return ziel_fmt
-
-    # 1) Explizite Paare (Spalte 'Reaktion auf Prüfidentifikator')
-    for r in rows:
-        antwort = str(r[3] or "").strip()          # Prüfidentifikator (der Antwortzeile)
-        quellen = re.findall(r"\b\d{5}\b", str(r[4] or ""))
-        if not quellen or not re.fullmatch(r"\d{5}", antwort):
-            continue
-        zg = str(r[13] or "").strip()
-        ziel_fmt = ziel_ok(str(r[1] or "").strip(), antwort, zg, ", ".join(quellen))
-        if ziel_fmt is None:
-            continue
-        explizite_ziele.add(antwort)
-        for q in quellen:
-            q_fmt = pruefi_format.get(q)
-            if q_fmt is None:
-                protokoll.append(f"{stand}: Quell-Prüf-ID {q} nicht im Generator ({antwort})")
-                continue
-            paare.append((q_fmt, ziel_fmt, q, antwort, zg,
-                          str(r[2] or "").strip(), stand, "explizit"))
-
-    # 2) Heuristische Paare aus der Schrittabfolge (nur wo nichts Explizites existiert)
+    # Heuristische Paare aus der Schrittabfolge (nur wo nichts Explizites existiert)
     gruppen = OrderedDict()
     for r in rows:
-        pb, seq = str(r[5] or "").strip(), str(r[7] or "").strip()
+        pb, seq = _text(r, 5), _text(r, 7)
         if pb and seq:
             gruppen.setdefault((pb, seq), []).append(r)
-    for (pb, seq), grp in gruppen.items():
-        if any(str(r[3] or "").strip() in explizite_ziele for r in grp):
+    for grp in gruppen.values():
+        if any(_text(r, 3) in explizite_ziele for r in grp):
             continue  # Gruppe hat explizite Zuordnungen - Heuristik überspringen
-        for r in grp:
-            antwort = str(r[3] or "").strip()
-            beschr = str(r[2] or "").strip()
-            aktion = str(r[9] or "").strip()
-            zg = str(r[13] or "").strip()
-            schritt = str(r[8] or "").strip()
-            if not re.fullmatch(r"\d{5}", antwort) or not schritt.isdigit():
-                continue
-            if zg not in TUPEL:
-                continue
-            if not (aktion.startswith("Antwort") or ANTWORT_RE.match(beschr)):
-                continue
-            ziel_fmt = ziel_ok(str(r[1] or "").strip(), antwort, zg, "Schrittfolge")
-            if ziel_fmt is None:
-                continue
-            von, an = str(r[10] or "").strip(), str(r[11] or "").strip()
-            for r2 in grp:
-                q = str(r2[3] or "").strip()
-                s2 = str(r2[8] or "").strip()
-                if not re.fullmatch(r"\d{5}", q) or not s2.isdigit():
-                    continue
-                if int(s2) != int(schritt) - 1:
-                    continue
-                if str(r2[10] or "").strip() != an or str(r2[11] or "").strip() != von:
-                    continue  # Kommunikationsrichtung muss gespiegelt sein
-                q_fmt = pruefi_format.get(q)
-                if q_fmt is None:
-                    protokoll.append(f"{stand}: Quell-Prüf-ID {q} nicht im Generator ({antwort}, Heuristik)")
-                    continue
-                paare.append((q_fmt, ziel_fmt, q, antwort, zg, beschr, stand, "heuristik"))
+        leser.heuristisch(grp, paare)
     return paare
-
 
 def main():
     pruefi_format, format_pruefis = lade_registry()

@@ -60,141 +60,164 @@ def setze_stellen(inst):
         i = j + 1
 
 
-def sammle(json_dir):
-    meta = {}
-    for f in sorted(glob.glob(f"{json_dir}/*.json")):
-        d = json.load(open(f, encoding="utf-8"))
-        p = d["meta"]["pruefidentifikator"]
-        instanzen = []
-        cur = None
-        section = None
-        pending_expr = None
-        pending_cond = None
-        for z in d["lines"]:
-            zt = z["zeilentyp"]
-            if zt == "segmentname":
-                s = (z.get("section_name") or "").replace("\n", " ").strip()
-                if s and not s.startswith("EDIFACT Struktur"):
-                    section = s
-            elif zt == "segment_status" and z.get("segment_code"):
-                if cur: instanzen.append(cur)
-                cur = {"sg": z.get("segment_group_key"), "seg": z["segment_code"],
-                       "expr": (z.get("ahb_expression") or "").strip(),
-                       "section": section, "des": []}
-                if pending_expr:
-                    cur["sgExpr"] = pending_expr
-                if pending_cond:
-                    cur["bedingungen"] = pending_cond
-                if (z.get("conditions") or "").strip():
-                    cur["bedingungen"] = ((cur.get("bedingungen", "") + "\n" +
-                                           z["conditions"]).strip())
-                pending_expr = None
-                pending_cond = None
-            elif zt == "segment_status":
-                e = (z.get("ahb_expression") or "").split("\t")[0].strip()
-                if e:
-                    # Über zwei Tabellenzeilen umbrochener Gruppenausdruck („Muss [517] ⊻“ /
-                    # „[518] ⊻ … ⊻ [537]“, REMADV 33003 SG7): zusammensetzen statt den
-                    # ersten Teil zu verwerfen.
-                    if pending_expr and (re.search(r"[⊻∧∨(]\s*$", pending_expr) or re.match(r"^[⊻∧∨)\[]", e)):
-                        pending_expr = pending_expr + " " + e
-                    else:
-                        pending_expr = e
-                c = (z.get("conditions") or "").strip()
-                if c:
-                    pending_cond = c
-            elif zt == "datenelement" and z.get("data_element"):
-                seg = z.get("segment_code")
-                if seg and (cur is None or seg != cur["seg"]):
-                    # Verwaiste Datenzeile (Segmentstatus durch Tabellensplit verloren):
-                    # neue Instanz aus den Zeilenangaben selbst eröffnen
-                    if cur: instanzen.append(cur)
-                    cur = {"sg": z.get("segment_group_key"), "seg": seg,
-                           "expr": pending_expr or "", "section": section, "des": []}
-                    if pending_cond:
-                        cur["bedingungen"] = pending_cond
-                    pending_expr = None
-                    pending_cond = None
-                if cur is None:
-                    continue
-                de = z["data_element"]
-                v, n = z.get("value_pool_entry"), (z.get("name") or "").strip()
-                expr = (z.get("ahb_expression") or "").strip()
-                if (z.get("conditions") or "").strip() and z["conditions"] not in (cur.get("bedingungen") or ""):
-                    cur["bedingungen"] = ((cur.get("bedingungen", "") + "\n" + z["conditions"]).strip())
-                # Wiederholtes Datenelement (PIA DE7143 Verwendungszweck NB/LF/ÜNB, FTX DE4440,
-                # FII DE3192 …): ein neues Vorkommen beginnt, wenn das DE schon geführt wird und
-                # die Zeile nicht die Codeliste der unmittelbar vorangehenden Zeile fortsetzt.
-                # Bis 18.12.2026 wurden alle Vorkommen in den ersten Eintrag gelegt.
-                ist_code = bool(v and CODE_RE.match(v))
-                stelle = z.get("stelle")
-                if stelle is not None:
-                    # Stelle aus den Zwischendaten: dasselbe Vorkommen genau dann, wenn
-                    # DE und Stelle übereinstimmen — keine Ableitung aus der Zeilenfolge.
-                    eintrag = next((e for e in reversed(cur["des"])
-                                    if e["de"] == de and [e.get("pos"), e.get("sub")] == list(stelle)), None)
-                    fortsetzung = eintrag is not None
-                else:
-                    eintrag = next((e for e in reversed(cur["des"]) if e["de"] == de), None)
-                    fortsetzung = (eintrag is not None and cur["des"][-1] is eintrag
-                                   and cur.get("_letztes_de") == de and ist_code)
-                # Derselbe Code ein zweites Mal im selben DE: neues Vorkommen (UTILMD STS+7
-                # DE9013 E01/E03 als Transaktionsgrund und erneut „für Lieferende bei
-                # befristeter Anmeldung", MIG S2.2 dritte C556-Wiederholung).
-                if stelle is None and fortsetzung and ist_code and any(c[0] == v for c in eintrag["codes"]):
-                    fortsetzung = False
-                zweites = ZWEITES_VORKOMMEN.get((cur["seg"], de), set())
-                if (stelle is None and fortsetzung and ist_code and v in zweites
-                        and not any(c[0] in zweites for c in eintrag["codes"])):
-                    fortsetzung = False
-                if eintrag is not None and not fortsetzung:
-                    eintrag = None
-                if eintrag is None:
-                    eintrag = {"de": de, "name": n, "expr": expr, "codes": []}
-                    if stelle is not None:
-                        eintrag["pos"], eintrag["sub"] = stelle[0], stelle[1]
-                    cur["des"].append(eintrag)
-                cur["_letztes_de"] = de
-                if v and CODE_RE.match(v):
-                    if not any(c[0] == v for c in eintrag["codes"]):
-                        eintrag["codes"].append([v, n, expr])
-                elif v:
-                    # Pseudo-Code (Namensfragment aus der Extraktion) -> als Name führen
-                    if not eintrag["name"]:
-                        eintrag["name"] = v
-                    if not eintrag["expr"]:
-                        eintrag["expr"] = expr
-                else:
-                    # Zeile ohne Code = Freitext-Charakteristik des DE
-                    if not eintrag["name"]:
-                        eintrag["name"] = n
-                    if not eintrag["expr"]:
-                        eintrag["expr"] = expr
-        if cur: instanzen.append(cur)
-        for i in instanzen:
-            i.pop("_letztes_de", None)
-            setze_stellen(i)
+def _beginne_instanz(z, seg, zustand, instanzen):
+    """Schließt die laufende Segmentinstanz ab und eröffnet eine neue; ein vorher
+    gelesener Gruppenausdruck und Gruppenbedingungen gehen auf sie über."""
+    if zustand["cur"]:
+        instanzen.append(zustand["cur"])
+    cur = {"sg": z.get("segment_group_key"), "seg": seg,
+           "expr": (z.get("ahb_expression") or "").strip() if z["zeilentyp"] == "segment_status"
+           else zustand["expr"] or "",
+           "section": zustand["section"], "des": []}
+    if z["zeilentyp"] == "segment_status" and zustand["expr"]:
+        cur["sgExpr"] = zustand["expr"]
+    if zustand["cond"]:
+        cur["bedingungen"] = zustand["cond"]
+    zustand["cur"] = cur
+    zustand["expr"] = zustand["cond"] = None
+    return cur
+
+
+def _gruppenzeile(z, zustand):
+    """Segmentstatus ohne Segment = Zeile der Segmentgruppe (Ausdruck, Bedingungen)."""
+    e = (z.get("ahb_expression") or "").split("\t")[0].strip()
+    if e:
+        # Über zwei Tabellenzeilen umbrochener Gruppenausdruck („Muss [517] ⊻“ /
+        # „[518] ⊻ … ⊻ [537]“, REMADV 33003 SG7): zusammensetzen statt den
+        # ersten Teil zu verwerfen.
+        bisher = zustand["expr"]
+        if bisher and (re.search(r"[⊻∧∨(]\s*$", bisher) or re.match(r"^[⊻∧∨)\[]", e)):
+            zustand["expr"] = bisher + " " + e
+        else:
+            zustand["expr"] = e
+    c = (z.get("conditions") or "").strip()
+    if c:
+        zustand["cond"] = c
+
+
+def _vorkommen(cur, de, v, stelle):
+    """Bisheriger DE-Eintrag, den die Zeile fortsetzt — oder None für ein neues Vorkommen.
+
+    Wiederholtes Datenelement (PIA DE7143 Verwendungszweck NB/LF/ÜNB, FTX DE4440,
+    FII DE3192 …): ein neues Vorkommen beginnt, wenn das DE schon geführt wird und
+    die Zeile nicht die Codeliste der unmittelbar vorangehenden Zeile fortsetzt.
+    Bis 18.12.2026 wurden alle Vorkommen in den ersten Eintrag gelegt."""
+    if stelle is not None:
+        # Stelle aus den Zwischendaten: dasselbe Vorkommen genau dann, wenn
+        # DE und Stelle übereinstimmen — keine Ableitung aus der Zeilenfolge.
+        return next((e for e in reversed(cur["des"])
+                     if e["de"] == de and [e.get("pos"), e.get("sub")] == list(stelle)), None)
+    ist_code = bool(v and CODE_RE.match(v))
+    eintrag = next((e for e in reversed(cur["des"]) if e["de"] == de), None)
+    if not (eintrag is not None and cur["des"][-1] is eintrag
+            and cur.get("_letztes_de") == de and ist_code):
+        return None
+    # Derselbe Code ein zweites Mal im selben DE: neues Vorkommen (UTILMD STS+7
+    # DE9013 E01/E03 als Transaktionsgrund und erneut „für Lieferende bei
+    # befristeter Anmeldung", MIG S2.2 dritte C556-Wiederholung).
+    if any(c[0] == v for c in eintrag["codes"]):
+        return None
+    zweites = ZWEITES_VORKOMMEN.get((cur["seg"], de), set())
+    if v in zweites and not any(c[0] in zweites for c in eintrag["codes"]):
+        return None
+    return eintrag
+
+
+def _trage_ein(eintrag, v, n, expr):
+    """Code, Pseudo-Code oder Freitext-Charakteristik in den DE-Eintrag übernehmen."""
+    if v and CODE_RE.match(v):
+        if not any(c[0] == v for c in eintrag["codes"]):
+            eintrag["codes"].append([v, n, expr])
+        return
+    # Pseudo-Code (Namensfragment aus der Extraktion) -> als Name führen;
+    # Zeile ohne Code = Freitext-Charakteristik des DE
+    if not eintrag["name"]:
+        eintrag["name"] = v or n
+    if not eintrag["expr"]:
+        eintrag["expr"] = expr
+
+
+def _datenzeile(z, zustand, instanzen):
+    seg = z.get("segment_code")
+    cur = zustand["cur"]
+    if seg and (cur is None or seg != cur["seg"]):
+        # Verwaiste Datenzeile (Segmentstatus durch Tabellensplit verloren):
+        # neue Instanz aus den Zeilenangaben selbst eröffnen
+        cur = _beginne_instanz(z, seg, zustand, instanzen)
+    if cur is None:
+        return
+    de = z["data_element"]
+    v, n = z.get("value_pool_entry"), (z.get("name") or "").strip()
+    expr = (z.get("ahb_expression") or "").strip()
+    if (z.get("conditions") or "").strip() and z["conditions"] not in (cur.get("bedingungen") or ""):
+        cur["bedingungen"] = ((cur.get("bedingungen", "") + "\n" + z["conditions"]).strip())
+    stelle = z.get("stelle")
+    eintrag = _vorkommen(cur, de, v, stelle)
+    if eintrag is None:
+        eintrag = {"de": de, "name": n, "expr": expr, "codes": []}
+        if stelle is not None:
+            eintrag["pos"], eintrag["sub"] = stelle[0], stelle[1]
+        cur["des"].append(eintrag)
+    cur["_letztes_de"] = de
+    _trage_ein(eintrag, v, n, expr)
+
+
+def _ergaenze_felder(instanzen):
+    """Eingabefelder ohne Pflicht ergänzen, die der AHB nicht immer führt."""
+    for i in instanzen:
         # LOC ohne DE3225: ID-Feld als Eingabemöglichkeit ergänzen, aber OHNE Pflicht
         # und als ergänzt markiert. Manche AHB sehen die Lokationsangabe wirklich ohne
         # Objekt-ID vor (MSCONS 13006 „Messwert Storno“: nur LOC+172, AHB 3.2 vom 01.10.
         # und 19.11.2026; Abgleich mit Marktnachrichten 14.12.2026). Als Pflicht („X“)
         # verlangte der Generator eine ID und der Validator meldete sie als fehlend.
-        for i in instanzen:
-            if i["seg"] == "LOC" and not any(e["de"] == "3225" for e in i["des"]):
-                i["des"].append({"de": "3225", "name": "Objekt-ID (Bezeichnung)", "expr": "",
-                                 "codes": [], "ergaenzt": True})
-        for i in instanzen:
-            if i["seg"] == "PRI" and not any(e["de"] == "5118" for e in i["des"]):
-                # Wie bei LOC: Eingabefeld ohne Pflicht, als ergänzt markiert — z. B. QUOTES
-                # 15005 führt im PRI+CAL keinen Preis (AHB QUOTES 1.1a).
-                i["des"].append({"de": "5118", "name": "Preis, Betrag", "expr": "", "codes": [],
-                                 "ergaenzt": True})
-        # Rahmensegmente entfernen (werden vom Generator erzeugt)
-        instanzen = [i for i in instanzen if i["seg"] not in RAHMEN]
-        meta[p] = {"beschreibung": (d["meta"].get("beschreibung") or "").strip(),
-                   "instanzen": instanzen}
-    return meta
+        if i["seg"] == "LOC" and not any(e["de"] == "3225" for e in i["des"]):
+            i["des"].append({"de": "3225", "name": "Objekt-ID (Bezeichnung)", "expr": "",
+                             "codes": [], "ergaenzt": True})
+        # Wie bei LOC: Eingabefeld ohne Pflicht, als ergänzt markiert — z. B. QUOTES
+        # 15005 führt im PRI+CAL keinen Preis (AHB QUOTES 1.1a).
+        if i["seg"] == "PRI" and not any(e["de"] == "5118" for e in i["des"]):
+            i["des"].append({"de": "5118", "name": "Preis, Betrag", "expr": "", "codes": [],
+                             "ergaenzt": True})
 
+
+def lies_instanzen(zeilen):
+    """Segmentinstanzen einer Prüf-ID aus den Zeilen der Zwischendaten."""
+    instanzen = []
+    zustand = {"cur": None, "section": None, "expr": None, "cond": None}
+    for z in zeilen:
+        zt = z["zeilentyp"]
+        if zt == "segmentname":
+            s = (z.get("section_name") or "").replace("\n", " ").strip()
+            if s and not s.startswith("EDIFACT Struktur"):
+                zustand["section"] = s
+        elif zt == "segment_status" and z.get("segment_code"):
+            cur = _beginne_instanz(z, z["segment_code"], zustand, instanzen)
+            if (z.get("conditions") or "").strip():
+                cur["bedingungen"] = ((cur.get("bedingungen", "") + "\n" +
+                                       z["conditions"]).strip())
+        elif zt == "segment_status":
+            _gruppenzeile(z, zustand)
+        elif zt == "datenelement" and z.get("data_element"):
+            _datenzeile(z, zustand, instanzen)
+    if zustand["cur"]:
+        instanzen.append(zustand["cur"])
+    for i in instanzen:
+        i.pop("_letztes_de", None)
+        setze_stellen(i)
+    _ergaenze_felder(instanzen)
+    # Rahmensegmente entfernen (werden vom Generator erzeugt)
+    return [i for i in instanzen if i["seg"] not in RAHMEN]
+
+
+def sammle(json_dir):
+    meta = {}
+    for f in sorted(glob.glob(f"{json_dir}/*.json")):
+        with open(f, encoding="utf-8") as fh:
+            d = json.load(fh)
+        meta[d["meta"]["pruefidentifikator"]] = {
+            "beschreibung": (d["meta"].get("beschreibung") or "").strip(),
+            "instanzen": lies_instanzen(d["lines"])}
+    return meta
 
 if __name__ == "__main__":
     src, out = sys.argv[1], sys.argv[2]

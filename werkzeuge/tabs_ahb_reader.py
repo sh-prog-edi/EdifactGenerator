@@ -153,6 +153,82 @@ class BodyEntry:
     expressions: list[str] = field(default_factory=list)
 
 
+def _positionen(p, tabstops: list[int], teile: list[str]) -> list[int]:
+    """Positionen der Textstücke: das erste steht links des ersten Tabstops."""
+    if len(teile) == len(tabstops) + 1:
+        return [p.paragraph_format.left_indent or 0] + list(tabstops)
+    if len(teile) == len(tabstops):
+        return list(tabstops)
+    positionen = ([p.paragraph_format.left_indent or 0] + list(tabstops))[: len(teile)]
+    while len(positionen) < len(teile):
+        positionen.append(positionen[-1] if positionen else 0)
+    return positionen
+
+
+def _ordne_spalten(positionen, teile, head: TableHead):
+    """Textstücke den Prüf-ID-Spalten zuordnen; der Rest ist Vorspann (Code, Name)."""
+    n = len(head.pruefis)
+    pid_teile: list[tuple[int, str]] = []
+    vorspann: list[tuple[int, str]] = []
+    for pos, stueck in zip(positionen, teile):
+        idx = min(range(n), key=lambda k: abs(head.positionen[k] - pos))
+        if abs(head.positionen[idx] - pos) <= SPALTEN_TOLERANZ:
+            pid_teile.append((idx, stueck.strip()))
+        else:
+            vorspann.append((pos, stueck.strip()))
+    return pid_teile, vorspann
+
+
+def _code_und_name(tabstops, vorspann, head: TableHead) -> tuple[str | None, list[str]]:
+    """Steht links der Bezeichnungsspalte noch ein Textstück, ist das der Codewert.
+    Die Bezeichnungsspalte ist der Tabstop deutlich links der ersten Prüf-ID-Spalte."""
+    grenze = head.positionen[0] - SPALTEN_TOLERANZ
+    bezeichnungs_tabstops = [t for t in tabstops if t < grenze]
+    if not (bezeichnungs_tabstops and vorspann):
+        return None, [t for _, t in vorspann if t]
+    code: str | None = None
+    name_teile: list[str] = []
+    erste_bezeichnung = min(bezeichnungs_tabstops)
+    for pos, stueck in vorspann:
+        if not stueck:
+            continue
+        if pos < erste_bezeichnung - 1000 and code is None and not name_teile:
+            code = stueck
+        else:
+            name_teile.append(stueck)
+    return code, name_teile
+
+
+def _fuehre_fort(aktuell: BodyEntry, code: str | None, name_teile: list[str]) -> None:
+    """Absatz ohne neuen Eintrag: Code bzw. Bezeichnung über den Zeilenumbruch fortsetzen."""
+    if code is not None:
+        if aktuell.value_pool_entry is None:
+            aktuell.value_pool_entry = code
+        else:
+            # Codewerte enthalten nie Leerzeichen: über den Zeilenumbruch
+            # getrennte Teile werden unmittelbar zusammengesetzt.
+            aktuell.value_pool_entry += code
+    if name_teile:
+        zusatz = " ".join(name_teile)
+        if aktuell.name.endswith("-") and not aktuell.name.endswith(" -"):
+            aktuell.name += zusatz
+        else:
+            aktuell.name = (aktuell.name + " " + zusatz).strip()
+
+
+def _bereinige(e: BodyEntry) -> None:
+    e.name = " ".join(e.name.split())
+    # Ein über den Zeilenumbruch getrennter Codewert, dessen Rest in der Bezeich-
+    # nungsspalte gelandet ist: Code „E_028", Bezeichnung „EBD Nr. E_0286 6"
+    # (IFTSTA 2.0h). Steht Code + letztes Wort vollständig in der Bezeichnung,
+    # gehört das letzte Wort zum Code.
+    woerter = e.name.split()
+    if e.value_pool_entry and len(woerter) >= 2 and e.value_pool_entry + woerter[-1] in woerter[:-1]:
+        e.value_pool_entry += woerter[-1]
+        e.name = " ".join(woerter[:-1])
+    e.expressions = [" ".join(x.split()) for x in e.expressions]
+
+
 def parse_body(cell, head: TableHead) -> list[BodyEntry]:
     """Zerlegt die mittlere Spalte einer Datenzeile in Codewerte, Namen und Ausdrücke."""
     n = len(head.pruefis)
@@ -160,12 +236,6 @@ def parse_body(cell, head: TableHead) -> list[BodyEntry]:
         return []
 
     entries: list[BodyEntry] = []
-
-    def neue_zeile() -> BodyEntry:
-        e = BodyEntry(expressions=[""] * n)
-        entries.append(e)
-        return e
-
     aktuell: BodyEntry | None = None
 
     for p in cell.paragraphs:
@@ -174,69 +244,20 @@ def parse_body(cell, head: TableHead) -> list[BodyEntry]:
             continue
         tabstops = _tabstops(p)
         teile = text.split("\t")
-
-        # Positionen der Textstücke: das erste steht links des ersten Tabstops.
-        if len(teile) == len(tabstops) + 1:
-            positionen = [p.paragraph_format.left_indent or 0] + list(tabstops)
-        elif len(teile) == len(tabstops):
-            positionen = list(tabstops)
-        else:
-            positionen = ([p.paragraph_format.left_indent or 0] + list(tabstops))[: len(teile)]
-            while len(positionen) < len(teile):
-                positionen.append(positionen[-1] if positionen else 0)
-
-        # Textstücke den Spalten zuordnen
-        pid_teile: list[tuple[int, str]] = []
-        vorspann: list[tuple[int, str]] = []
-        for pos, stueck in zip(positionen, teile):
-            idx = min(range(n), key=lambda k: abs(head.positionen[k] - pos))
-            if abs(head.positionen[idx] - pos) <= SPALTEN_TOLERANZ:
-                pid_teile.append((idx, stueck.strip()))
-            else:
-                vorspann.append((pos, stueck.strip()))
-
-        # Steht links der Bezeichnungsspalte noch ein Textstück, ist das der Codewert.
-        # Die Bezeichnungsspalte ist der Tabstop deutlich links der ersten Prüf-ID-Spalte.
-        grenze = head.positionen[0] - SPALTEN_TOLERANZ
-        bezeichnungs_tabstops = [t for t in tabstops if t < grenze]
-        code: str | None = None
-        name_teile: list[str] = []
-        if bezeichnungs_tabstops and vorspann:
-            erste_bezeichnung = min(bezeichnungs_tabstops)
-            for pos, stueck in vorspann:
-                if not stueck:
-                    continue
-                if pos < erste_bezeichnung - 1000 and code is None and not name_teile:
-                    code = stueck
-                else:
-                    name_teile.append(stueck)
-        else:
-            name_teile = [t for _, t in vorspann if t]
+        pid_teile, vorspann = _ordne_spalten(_positionen(p, tabstops, teile), teile, head)
+        code, name_teile = _code_und_name(tabstops, vorspann, head)
 
         # Ein neuer Codewert beginnt nur dann eine neue Zeile, wenn der Absatz auch
         # AHB-Ausdrücke trägt. Absätze ohne Ausdruck setzen einen über den Zeilen-
         # umbruch getrennten Code bzw. Namen fort (z. B. "GABi-" + "RLMmT").
         hat_ausdruck = any(t for _, t in pid_teile)
-        beginnt_neue_zeile = code is not None and aktuell is not None and hat_ausdruck
-
-        if aktuell is None or beginnt_neue_zeile:
-            aktuell = neue_zeile()
+        if aktuell is None or (code is not None and hat_ausdruck):
+            aktuell = BodyEntry(expressions=[""] * n)
+            entries.append(aktuell)
             aktuell.value_pool_entry = code
             aktuell.name = " ".join(name_teile)
         else:
-            if code is not None:
-                if aktuell.value_pool_entry is None:
-                    aktuell.value_pool_entry = code
-                else:
-                    # Codewerte enthalten nie Leerzeichen: über den Zeilenumbruch
-                    # getrennte Teile werden unmittelbar zusammengesetzt.
-                    aktuell.value_pool_entry += code
-            if name_teile:
-                zusatz = " ".join(name_teile)
-                if aktuell.name.endswith("-") and not aktuell.name.endswith(" -"):
-                    aktuell.name += zusatz
-                else:
-                    aktuell.name = (aktuell.name + " " + zusatz).strip()
+            _fuehre_fort(aktuell, code, name_teile)
 
         for idx, stueck in pid_teile:
             if not stueck:
@@ -245,17 +266,103 @@ def parse_body(cell, head: TableHead) -> list[BodyEntry]:
             aktuell.expressions[idx] = (vorher + " " + stueck).strip() if vorher else stueck
 
     for e in entries:
-        e.name = " ".join(e.name.split())
-        # Ein über den Zeilenumbruch getrennter Codewert, dessen Rest in der Bezeich-
-        # nungsspalte gelandet ist: Code „E_028", Bezeichnung „EBD Nr. E_0286 6"
-        # (IFTSTA 2.0h). Steht Code + letztes Wort vollständig in der Bezeichnung,
-        # gehört das letzte Wort zum Code.
-        woerter = e.name.split()
-        if e.value_pool_entry and len(woerter) >= 2 and e.value_pool_entry + woerter[-1] in woerter[:-1]:
-            e.value_pool_entry += woerter[-1]
-            e.name = " ".join(woerter[:-1])
-        e.expressions = [" ".join(x.split()) for x in e.expressions]
+        _bereinige(e)
     return entries
+
+
+def _beginne_bloecke(kopf: TableHead, trs, table, ergebnis: dict, bloecke: dict, aktiv: dict) -> None:
+    """Neuer Tabellenkopf: je Prüf-ID einen neuen Zeilenblock beginnen und die
+    Spaltenpositionen an den Inhaltszeilen der Tabelle ausrichten."""
+    for pruefi in kopf.pruefis:
+        ergebnis.setdefault(
+            pruefi,
+            {
+                "meta": {
+                    "pruefidentifikator": pruefi,
+                    "description": kopf.beschreibung.get(pruefi, ""),
+                    "direction": kopf.kommunikation.get(pruefi, ""),
+                    "maus_version": "tabs-reader/1.0",
+                },
+                "lines": [],
+            },
+        )
+        neuer_block: list[dict] = []
+        bloecke.setdefault(pruefi, []).append(neuer_block)
+        aktiv[pruefi] = neuer_block
+    # Spaltenpositionen an den Inhaltszeilen dieser Tabelle ausrichten
+    kalibriere(
+        (
+            _Cell(tc, table)
+            for tr in trs[1:40]
+            for tc in tr.findall(W + "tc")[1:2]
+        ),
+        kopf,
+    )
+
+
+def _setze_bedingung_fort(rest: str, vorige_bedingung: str, kopf: TableHead, aktiv: dict) -> str:
+    """Rest eines über den Seitenumbruch getrennten Bedingungstextes anhängen; liefert
+    den fortgeschriebenen Bedingungstext."""
+    # Fortgesetzt wird nur die Zeile, die aus der unmittelbar vorangehenden
+    # Tabellenzeile stammt (gleicher Zellentext) — bei mehreren Prüf-IDs je
+    # Tabelle kann die letzte Zeile einer Prüf-ID von weiter oben stammen.
+    if not (rest and rest[0].islower() and vorige_bedingung
+            and not vorige_bedingung.rstrip().endswith((".", "!", "?"))):
+        return vorige_bedingung
+    for pruefi in kopf.pruefis:
+        zeilen = aktiv.get(pruefi)
+        if zeilen and zeilen[-1]["conditions"] == vorige_bedingung:
+            zeilen[-1]["conditions"] = (vorige_bedingung + "\n" + rest).strip()
+    return (vorige_bedingung + "\n" + rest).strip()
+
+
+def _setze_bezeichnung_fort(erster: BodyEntry, info: StructInfo, kopf: TableHead, aktiv: dict) -> bool:
+    """Reine Textfortsetzung nach einem Seitenumbruch: die Bezeichnung der zuvor
+    geschriebenen Zeile wird fortgesetzt. True, wenn der erste Eintrag damit verbraucht ist."""
+    if not (erster.value_pool_entry is None and not any(erster.expressions) and erster.name):
+        return False
+    for pruefi in kopf.pruefis:
+        zeilen = aktiv.get(pruefi)
+        if not zeilen:
+            continue
+        letzte = zeilen[-1]
+        # nur fortsetzen, wenn die letzte Zeile zum selben Datenelement gehört
+        if (
+            letzte["segment_code"] != info.segment_code
+            or letzte["data_element"] != info.data_element
+            or letzte["segment_group_key"] != info.segment_group_key
+        ):
+            continue
+        vorherige = letzte["name"]
+        trenner = "" if vorherige.endswith("-") else " "
+        letzte["name"] = (vorherige + trenner + erster.name).strip()
+    return True
+
+
+def _schreibe_zeilen(eintraege, info: StructInfo, bedingung: str, section_name: str,
+                    kopf: TableHead, aktiv: dict) -> None:
+    for eintrag in eintraege:
+        for pruefi, expr in zip(kopf.pruefis, eintrag.expressions):
+            if not expr:
+                continue
+            ziel = aktiv.get(pruefi)
+            if ziel is None:
+                continue
+            ziel.append(
+                {
+                    "ahb_expression": expr,
+                    "conditions": bedingung,
+                    "data_element": info.data_element,
+                    "guid": str(uuid.uuid5(uuid.NAMESPACE_URL, f"{pruefi}|{len(ziel)}|{info.segment_code}|{info.data_element}|{eintrag.value_pool_entry}")),
+                    "index": len(ziel) + 1,
+                    "name": eintrag.name,
+                    "section_name": section_name,
+                    "segment_code": info.segment_code,
+                    "segment_group_key": info.segment_group_key,
+                    "segment_id": info.segment_id,
+                    "value_pool_entry": eintrag.value_pool_entry,
+                }
+            )
 
 
 def read_document(path: str | Path) -> dict[str, dict]:
@@ -294,31 +401,7 @@ def read_document(path: str | Path) -> dict[str, dict]:
             letzte_segment_id = None
             letzte_info = None
             start = 1
-            for pruefi in kopf.pruefis:
-                ergebnis.setdefault(
-                    pruefi,
-                    {
-                        "meta": {
-                            "pruefidentifikator": pruefi,
-                            "description": kopf.beschreibung.get(pruefi, ""),
-                            "direction": kopf.kommunikation.get(pruefi, ""),
-                            "maus_version": "tabs-reader/1.0",
-                        },
-                        "lines": [],
-                    },
-                )
-                neuer_block: list[dict] = []
-                bloecke.setdefault(pruefi, []).append(neuer_block)
-                aktiv[pruefi] = neuer_block
-            # Spaltenpositionen an den Inhaltszeilen dieser Tabelle ausrichten
-            kalibriere(
-                (
-                    _Cell(tc, table)
-                    for tr in trs[1:40]
-                    for tc in tr.findall(W + "tc")[1:2]
-                ),
-                kopf,
-            )
+            _beginne_bloecke(kopf, trs, table, ergebnis, bloecke, aktiv)
         if aktueller_kopf is None:
             continue
 
@@ -341,16 +424,7 @@ def read_document(path: str | Path) -> dict[str, dict]:
                 # Zelle davor endet ohne Satzende. Andere Restzeilen (wiederholte
                 # Spaltenenden) gehören zu keiner sicher bestimmbaren Zeile.
                 rest = cond_zelle.text.strip() if cond_zelle is not None else ""
-                # Fortgesetzt wird nur die Zeile, die aus der unmittelbar vorangehenden
-                # Tabellenzeile stammt (gleicher Zellentext) — bei mehreren Prüf-IDs je
-                # Tabelle kann die letzte Zeile einer Prüf-ID von weiter oben stammen.
-                if rest and rest[0].islower() and vorige_bedingung \
-                        and not vorige_bedingung.rstrip().endswith((".", "!", "?")):
-                    for pruefi in aktueller_kopf.pruefis:
-                        zeilen = aktiv.get(pruefi)
-                        if zeilen and zeilen[-1]["conditions"] == vorige_bedingung:
-                            zeilen[-1]["conditions"] = (vorige_bedingung + "\n" + rest).strip()
-                    vorige_bedingung = (vorige_bedingung + "\n" + rest).strip()
+                vorige_bedingung = _setze_bedingung_fort(rest, vorige_bedingung, aktueller_kopf, aktiv)
                 continue
 
             # Bei Seitenumbrüchen wiederholt sich der Tabellenkopf mitten in der Tabelle.
@@ -383,48 +457,10 @@ def read_document(path: str | Path) -> dict[str, dict]:
 
             # Reine Textfortsetzung nach einem Seitenumbruch: die Bezeichnung der
             # zuvor geschriebenen Zeile wird fortgesetzt, es entsteht keine neue Zeile.
-            if fortsetzung and eintraege:
-                erster = eintraege[0]
-                if erster.value_pool_entry is None and not any(erster.expressions) and erster.name:
-                    for pruefi in aktueller_kopf.pruefis:
-                        zeilen = aktiv.get(pruefi)
-                        if not zeilen:
-                            continue
-                        letzte = zeilen[-1]
-                        # nur fortsetzen, wenn die letzte Zeile zum selben Datenelement gehört
-                        if (
-                            letzte["segment_code"] != info.segment_code
-                            or letzte["data_element"] != info.data_element
-                            or letzte["segment_group_key"] != info.segment_group_key
-                        ):
-                            continue
-                        vorherige = letzte["name"]
-                        trenner = "" if vorherige.endswith("-") else " "
-                        letzte["name"] = (vorherige + trenner + erster.name).strip()
-                    eintraege = eintraege[1:]
+            if fortsetzung and eintraege and _setze_bezeichnung_fort(eintraege[0], info, aktueller_kopf, aktiv):
+                eintraege = eintraege[1:]
 
-            for eintrag in eintraege:
-                for pruefi, expr in zip(aktueller_kopf.pruefis, eintrag.expressions):
-                    if not expr:
-                        continue
-                    ziel = aktiv.get(pruefi)
-                    if ziel is None:
-                        continue
-                    ziel.append(
-                        {
-                            "ahb_expression": expr,
-                            "conditions": bedingung,
-                            "data_element": info.data_element,
-                            "guid": str(uuid.uuid5(uuid.NAMESPACE_URL, f"{pruefi}|{len(ziel)}|{info.segment_code}|{info.data_element}|{eintrag.value_pool_entry}")),
-                            "index": len(ziel) + 1,
-                            "name": eintrag.name,
-                            "section_name": section_name,
-                            "segment_code": info.segment_code,
-                            "segment_group_key": info.segment_group_key,
-                            "segment_id": info.segment_id,
-                            "value_pool_entry": eintrag.value_pool_entry,
-                        }
-                    )
+            _schreibe_zeilen(eintraege, info, bedingung, section_name, aktueller_kopf, aktiv)
 
     for pruefi, kandidaten in bloecke.items():
         beste = max(kandidaten, key=len)

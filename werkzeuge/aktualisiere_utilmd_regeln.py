@@ -72,91 +72,97 @@ def codes_von(inst: dict, de: str) -> list[tuple[str, str]]:
     return []
 
 
+def _ahb_ausdruck(inst: dict) -> str:
+    """Der für die Hilfe anzuzeigende Ausdruck: Bedingung der Segmentgruppe und des
+    Segments, dazu die an einzelnen Codewerten hängenden Bedingungen."""
+    teile = []
+    for kandidat in (inst.get("sgExpr"), inst.get("expr")):
+        kandidat = (kandidat or "").strip()
+        if kandidat and kandidat not in teile and re.search(r"[\[∧∨⊻⊕]", kandidat):
+            teile.append(kandidat)
+    code_bed = []
+    for de in inst.get("des", []):
+        for code in de.get("codes", []):
+            ausdruck = (code[2] if len(code) > 2 else "") or ""
+            for nummer in re.findall(r"\[[^\]]+\]", ausdruck):
+                marke = f"{code[0]} {nummer}"
+                if nummer not in " ".join(teile) and marke not in code_bed:
+                    code_bed.append(marke)
+    if code_bed:
+        teile.append("Codes: " + ", ".join(code_bed))
+    return " · ".join(teile)
+
+
+def _sts7_soll(inst: dict, gemeinsam: dict, vorgabe_grund: str | None, soll: dict) -> None:
+    """Felder des STS+7 (Transaktionsgrund, Ergänzung, befristetes Lieferende)."""
+    # Das MIG führt die Gruppe C556 dreimal, jede mit DE 9013:
+    #   STS+7++<Grund>+<Ergänzung>+<Ergänzung befristetes Lieferende>
+    # Die Formular-Meta trägt die Stelle je Eintrag (`pos`), gesetzt von
+    # werkzeuge/teile_sts_positionen.py. Damit ist keine Heuristik über die
+    # Codegestalt mehr nötig — sie ordnete etwa ZX6 („Änderung Daten der
+    # MaLo", ein Grund) fälschlich der Ergänzung zu.
+    nach_stelle: dict[int, list[tuple[str, str]]] = {}
+    for eintrag in inst.get("des", []):
+        if eintrag["de"] != "9013" or "pos" not in eintrag:
+            continue
+        nach_stelle.setdefault(eintrag["pos"], []).extend(
+            (c[0], c[1]) for c in eintrag.get("codes", []))
+    if nach_stelle:
+        gruende = nach_stelle.get(2, [])
+        ergaenzungen = nach_stelle.get(3, [])
+        befristet = nach_stelle.get(4, [])
+    else:                                   # Rückfall: Meta ohne Positionsangabe
+        alle = codes_von(inst, "9013")
+        istErgaenzung = lambda code: bool(RE_ERGAENZUNG.match(code)) and code != vorgabe_grund
+        ergaenzungen = [c for c in alle if istErgaenzung(c[0])]
+        gruende = [c for c in alle if not istErgaenzung(c[0])]
+        befristet = []
+    if befristet:
+        soll["STS_7_befristet"] = {
+            **gemeinsam, "art": "STS", "optionen": befristet,
+            "name": "SG4 STS+7: Ergänzung für Lieferende bei befristeter Anmeldung"}
+    if ergaenzungen:
+        soll["STS_7"] = {**gemeinsam, "art": "STS", "optionen": ergaenzungen,
+                         "name": "SG4 STS+7: Transaktionsgrundergänzung"}
+    if gruende:
+        # Der für diesen Anwendungsfall vorgesehene Transaktionsgrund steht
+        # an erster Stelle, damit Formular und erzeugte Nachricht ihn ohne
+        # Zutun des Anwenders tragen; die übrigen zulässigen Codes folgen.
+        if vorgabe_grund and any(c == vorgabe_grund for c, _ in gruende):
+            gruende = ([c for c in gruende if c[0] == vorgabe_grund]
+                       + [c for c in gruende if c[0] != vorgabe_grund])
+        soll["STS_7_grund"] = {**gemeinsam, "art": "STS", "optionen": gruende,
+                               "name": "SG4 STS+7: Transaktionsgrund"}
+
+
+# Segment -> (Qualifier-DE, Segmentgruppe im Feldnamen, Ersatzname, ausgenommene Codes,
+# nur innerhalb einer Segmentgruppe)
+QUALIFIZIERT = {
+    "LOC": ("3227", "SG5", "Lokation", (), False),
+    "DTM": ("2005", "SG4", "Datum", (), True),
+    "RFF": ("1153", "SG6", "Referenz", ("Z13", "TN"), True),
+}
+
+
 def soll_segmente(instanzen: list[dict], vorgabe_grund: str | None = None) -> dict[str, dict]:
     """Leitet aus den AHB-Instanzen die Segment-Kennungen der Regeldateien ab."""
     soll: dict[str, dict] = {}
     for inst in instanzen:
         seg = inst["seg"]
-        schalter = inst.get("schalter") or []
-        # Der für die Hilfe anzuzeigende Ausdruck: Bedingung der Segmentgruppe und des
-        # Segments, dazu die an einzelnen Codewerten hängenden Bedingungen.
-        teile = []
-        for kandidat in (inst.get("sgExpr"), inst.get("expr")):
-            kandidat = (kandidat or "").strip()
-            if kandidat and kandidat not in teile and re.search(r"[\[∧∨⊻⊕]", kandidat):
-                teile.append(kandidat)
-        code_bed = []
-        for de in inst.get("des", []):
-            for code in de.get("codes", []):
-                ausdruck = (code[2] if len(code) > 2 else "") or ""
-                for nummer in re.findall(r"\[[^\]]+\]", ausdruck):
-                    marke = f"{code[0]} {nummer}"
-                    if nummer not in " ".join(teile) and marke not in code_bed:
-                        code_bed.append(marke)
-        if code_bed:
-            teile.append("Codes: " + ", ".join(code_bed))
         gemeinsam = {
             "expr": inst.get("sgExpr") or inst.get("expr") or "",
-            "ahbExpr": " · ".join(teile),
+            "ahbExpr": _ahb_ausdruck(inst),
             "section": inst.get("section") or "",
-            "schalter": schalter,
+            "schalter": inst.get("schalter") or [],
         }
-        if seg == "LOC":
-            code = code_von(inst, "3227")
-            if code:
-                soll[f"LOC_{code}"] = {**gemeinsam, "art": "LOC", "code": code,
-                                       "name": f"SG5 LOC+{code}: {inst.get('section') or 'Lokation'}"}
-        elif seg == "DTM" and inst.get("sg"):
-            code = code_von(inst, "2005")
-            if code:
-                soll[f"DTM_{code}"] = {**gemeinsam, "art": "DTM", "code": code,
-                                       "name": f"SG4 DTM+{code}: {inst.get('section') or 'Datum'}"}
-        elif seg == "RFF" and inst.get("sg"):
-            code = code_von(inst, "1153")
-            if code and code not in ("Z13", "TN"):
-                soll[f"RFF_{code}"] = {**gemeinsam, "art": "RFF", "code": code,
-                                       "name": f"SG6 RFF+{code}: {inst.get('section') or 'Referenz'}"}
-        elif seg == "STS":
-            art = code_von(inst, "9015")
-            if art == "7":
-                # Das MIG führt die Gruppe C556 dreimal, jede mit DE 9013:
-                #   STS+7++<Grund>+<Ergänzung>+<Ergänzung befristetes Lieferende>
-                # Die Formular-Meta trägt die Stelle je Eintrag (`pos`), gesetzt von
-                # werkzeuge/teile_sts_positionen.py. Damit ist keine Heuristik über die
-                # Codegestalt mehr nötig — sie ordnete etwa ZX6 („Änderung Daten der
-                # MaLo", ein Grund) fälschlich der Ergänzung zu.
-                nach_stelle: dict[int, list[tuple[str, str]]] = {}
-                for eintrag in inst.get("des", []):
-                    if eintrag["de"] != "9013" or "pos" not in eintrag:
-                        continue
-                    nach_stelle.setdefault(eintrag["pos"], []).extend(
-                        (c[0], c[1]) for c in eintrag.get("codes", []))
-                if nach_stelle:
-                    gruende = nach_stelle.get(2, [])
-                    ergaenzungen = nach_stelle.get(3, [])
-                    befristet = nach_stelle.get(4, [])
-                else:                                   # Rückfall: Meta ohne Positionsangabe
-                    alle = codes_von(inst, "9013")
-                    istErgaenzung = lambda code: bool(RE_ERGAENZUNG.match(code)) and code != vorgabe_grund
-                    ergaenzungen = [c for c in alle if istErgaenzung(c[0])]
-                    gruende = [c for c in alle if not istErgaenzung(c[0])]
-                    befristet = []
-                if befristet:
-                    soll["STS_7_befristet"] = {
-                        **gemeinsam, "art": "STS", "optionen": befristet,
-                        "name": "SG4 STS+7: Ergänzung für Lieferende bei befristeter Anmeldung"}
-                if ergaenzungen:
-                    soll["STS_7"] = {**gemeinsam, "art": "STS", "optionen": ergaenzungen,
-                                     "name": "SG4 STS+7: Transaktionsgrundergänzung"}
-                if gruende:
-                    # Der für diesen Anwendungsfall vorgesehene Transaktionsgrund steht
-                    # an erster Stelle, damit Formular und erzeugte Nachricht ihn ohne
-                    # Zutun des Anwenders tragen; die übrigen zulässigen Codes folgen.
-                    if vorgabe_grund and any(c == vorgabe_grund for c, _ in gruende):
-                        gruende = ([c for c in gruende if c[0] == vorgabe_grund]
-                                   + [c for c in gruende if c[0] != vorgabe_grund])
-                    soll["STS_7_grund"] = {**gemeinsam, "art": "STS", "optionen": gruende,
-                                           "name": "SG4 STS+7: Transaktionsgrund"}
+        if seg in QUALIFIZIERT:
+            de, sg, ersatz, ausgenommen, nur_in_gruppe = QUALIFIZIERT[seg]
+            code = code_von(inst, de) if (inst.get("sg") or not nur_in_gruppe) else None
+            if code and code not in ausgenommen:
+                soll[f"{seg}_{code}"] = {**gemeinsam, "art": seg, "code": code,
+                                         "name": f"{sg} {seg}+{code}: {inst.get('section') or ersatz}"}
+        elif seg == "STS" and code_von(inst, "9015") == "7":
+            _sts7_soll(inst, gemeinsam, vorgabe_grund, soll)
     return soll
 
 
@@ -173,15 +179,8 @@ def status_aus_ausdruck(ausdruck: str) -> str:
     return "Bedingt"
 
 
-def bearbeite(pruefi: str, regeln: dict, soll: dict[str, dict], instanzen: list | None = None) -> dict:
-    bericht = {"pruefi": pruefi, "optionen_korrigiert": [], "ergaenzt": [], "abhaengig": []}
-    if not regeln or "segments" not in regeln:
-        bericht["fehler"] = "Regelobjekt nicht lesbar"
-        return bericht
-
-    vorhanden = {s["id"]: s for s in regeln["segments"]}
-
-    # 1. Codelisten korrigieren
+# 1. Codelisten korrigieren
+def _korrigiere_codelisten(vorhanden: dict, soll: dict, bericht: dict) -> None:
     for kennung, info in soll.items():
         if kennung not in vorhanden or "optionen" not in info:
             continue
@@ -193,11 +192,13 @@ def bearbeite(pruefi: str, regeln: dict, soll: dict[str, dict], instanzen: list 
             seg["options"] = [{"v": c, "t": f"{c} - {n}" if n else c} for c, n in info["optionen"]]
             bericht["optionen_korrigiert"].append({"id": kennung, "vorher": ist, "nachher": soll_codes})
 
-    # 1b. Führt der AHB dieser Prüf-ID überhaupt keine Transaktionsgrundergänzung,
-    #     darf das Formular auch keine anbieten. Betroffen sind die Ablehnungs- und
-    #     Beendigungsfälle (55005, 55006, 55008, 55009, 55011, 55012): dort stand
-    #     bisher die generische Platzhalterliste ZW4/ZW3/ZW5, obwohl das AHB-Feld
-    #     ausschließlich Transaktionsgründe kennt.
+
+# 1b. Führt der AHB dieser Prüf-ID überhaupt keine Transaktionsgrundergänzung,
+#     darf das Formular auch keine anbieten. Betroffen sind die Ablehnungs- und
+#     Beendigungsfälle (55005, 55006, 55008, 55009, 55011, 55012): dort stand
+#     bisher die generische Platzhalterliste ZW4/ZW3/ZW5, obwohl das AHB-Feld
+#     ausschließlich Transaktionsgründe kennt.
+def _entferne_ergaenzung(regeln: dict, vorhanden: dict, soll: dict, bericht: dict) -> None:
     if "STS_7" not in soll and "STS_7_grund" in soll and "STS_7" in vorhanden:
         regeln["segments"] = [s for s in regeln["segments"] if s["id"] != "STS_7"]
         entfernt = vorhanden.pop("STS_7")
@@ -205,47 +206,52 @@ def bearbeite(pruefi: str, regeln: dict, soll: dict[str, dict], instanzen: list 
             {"id": "STS_7", "vorher": [o["v"] for o in entfernt.get("options", [])], "nachher": "entfernt (AHB führt keine Ergänzung)"}
         )
 
-    # 1b-2. Felder, deren Qualifier der AHB dieser Prüf-ID gar nicht führt, gehören
-    #       nicht ins Formular. Sie stammen aus der Zeit, als die Masken von Hand je
-    #       Prozess zusammengestellt wurden — etwa RFF+ACW in einer Bestätigung, die
-    #       laut AHB RFF+TN führt, oder LOC+Z16 in einer reinen Antwortnachricht.
-    if instanzen is not None:
-        qualifier = {"LOC": "3227", "DTM": "2005", "RFF": "1153"}
-        vorhandenImAhb = {art: set() for art in qualifier}
-        for inst in instanzen:
-            art = inst.get("seg")
-            if art not in qualifier:
-                continue
-            for de in inst.get("des", []):
-                if de["de"] == qualifier[art]:
-                    vorhandenImAhb[art].update(c[0] for c in de.get("codes", []))
-        entferneIds = []
-        for seg in regeln["segments"]:
-            m = re.fullmatch(r"(LOC|DTM|RFF)_([A-Z0-9]+)", seg["id"])
-            if not m:
-                continue
-            art, code = m.group(1), m.group(2)
-            if code == "Z13":                      # Prüfidentifikator, automatisch
-                continue
-            if not vorhandenImAhb[art]:            # AHB führt das Segment gar nicht
-                entferneIds.append(seg["id"])
-            elif code not in vorhandenImAhb[art]:
-                entferneIds.append(seg["id"])
-        if entferneIds:
-            regeln["segments"] = [s for s in regeln["segments"] if s["id"] not in entferneIds]
-            for kennung in entferneIds:
-                vorhanden.pop(kennung, None)
-                bericht["optionen_korrigiert"].append(
-                    {"id": kennung, "vorher": "vorhanden", "nachher": "entfernt (Qualifier steht nicht im AHB dieser Prüf-ID)"})
 
-    # 1c. Den AHB-Ausdruck an jedem Segment hinterlegen, das im AHB vorkommt. Er ist
-    #     die Grundlage für das Fragezeichen-Symbol der Bedingungs-Hilfe im Formular.
+# 1b-2. Felder, deren Qualifier der AHB dieser Prüf-ID gar nicht führt, gehören
+#       nicht ins Formular. Sie stammen aus der Zeit, als die Masken von Hand je
+#       Prozess zusammengestellt wurden — etwa RFF+ACW in einer Bestätigung, die
+#       laut AHB RFF+TN führt, oder LOC+Z16 in einer reinen Antwortnachricht.
+def _entferne_fremde_qualifier(regeln: dict, vorhanden: dict, instanzen: list, bericht: dict) -> None:
+    qualifier = {"LOC": "3227", "DTM": "2005", "RFF": "1153"}
+    vorhandenImAhb = {art: set() for art in qualifier}
+    for inst in instanzen:
+        art = inst.get("seg")
+        if art not in qualifier:
+            continue
+        for de in inst.get("des", []):
+            if de["de"] == qualifier[art]:
+                vorhandenImAhb[art].update(c[0] for c in de.get("codes", []))
+    entferneIds = []
+    for seg in regeln["segments"]:
+        m = re.fullmatch(r"(LOC|DTM|RFF)_([A-Z0-9]+)", seg["id"])
+        if not m:
+            continue
+        art, code = m.group(1), m.group(2)
+        if code == "Z13":                      # Prüfidentifikator, automatisch
+            continue
+        if not vorhandenImAhb[art]:            # AHB führt das Segment gar nicht
+            entferneIds.append(seg["id"])
+        elif code not in vorhandenImAhb[art]:
+            entferneIds.append(seg["id"])
+    if entferneIds:
+        regeln["segments"] = [s for s in regeln["segments"] if s["id"] not in entferneIds]
+        for kennung in entferneIds:
+            vorhanden.pop(kennung, None)
+            bericht["optionen_korrigiert"].append(
+                {"id": kennung, "vorher": "vorhanden", "nachher": "entfernt (Qualifier steht nicht im AHB dieser Prüf-ID)"})
+
+
+# 1c. Den AHB-Ausdruck an jedem Segment hinterlegen, das im AHB vorkommt. Er ist
+#     die Grundlage für das Fragezeichen-Symbol der Bedingungs-Hilfe im Formular.
+def _hinterlege_ausdruecke(vorhanden: dict, soll: dict, bericht: dict) -> None:
     for kennung, info in soll.items():
         if kennung in vorhanden and info.get("ahbExpr") and vorhanden[kennung].get("ahbExpr") != info["ahbExpr"]:
             vorhanden[kennung]["ahbExpr"] = info["ahbExpr"]
             bericht.setdefault("ahbExpr", []).append(kennung)
 
-    # 2. Fehlende Segmente ergänzen
+
+# 2. Fehlende Segmente ergänzen
+def _ergaenze_segmente(regeln: dict, vorhanden: dict, soll: dict, bericht: dict) -> None:
     for kennung, info in soll.items():
         if kennung in vorhanden:
             continue
@@ -261,9 +267,11 @@ def bearbeite(pruefi: str, regeln: dict, soll: dict[str, dict], instanzen: list 
         vorhanden[kennung] = neu
         bericht["ergaenzt"].append(kennung)
 
-    # 3. Abhängigkeiten eintragen — nur, wenn der Code im Zielfeld auch wählbar ist.
-    #    Sonst entstünde eine Regel, die das Feld dauerhaft verbirgt (etwa wenn eine
-    #    Bedingung den Transaktionsgrund meint, das Formularfeld aber die Ergänzung führt).
+
+# 3. Abhängigkeiten eintragen — nur, wenn der Code im Zielfeld auch wählbar ist.
+#    Sonst entstünde eine Regel, die das Feld dauerhaft verbirgt (etwa wenn eine
+#    Bedingung den Transaktionsgrund meint, das Formularfeld aber die Ergänzung führt).
+def _setze_abhaengigkeiten(vorhanden: dict, soll: dict, bericht: dict) -> None:
     def zielfeld(regel: dict) -> str | None:
         if regel["seg"] != "STS":
             kandidat = f"{regel['seg']}_{regel['qualifier']}"
@@ -293,9 +301,11 @@ def bearbeite(pruefi: str, regeln: dict, soll: dict[str, dict], instanzen: list 
             vorhanden[kennung]["abhaengig"] = eintrag
             bericht["abhaengig"].append(kennung)
 
-    # 4. Alternativpaare: hängt von zwei Lokationsangaben derselben Segmentgruppe genau
-    #    eine an einem Code (LOC+Z22 ⇐ ZAP), gilt für die andere die Umkehrung. Ohne
-    #    diesen Schritt böte das Formular beide gleichzeitig an.
+
+# 4. Alternativpaare: hängt von zwei Lokationsangaben derselben Segmentgruppe genau
+#    eine an einem Code (LOC+Z22 ⇐ ZAP), gilt für die andere die Umkehrung. Ohne
+#    diesen Schritt böte das Formular beide gleichzeitig an.
+def _leite_alternativen_ab(regeln: dict, bericht: dict) -> None:
     for praefix in ("LOC_", "DTM_", "RFF_"):
         gruppe = [s for s in regeln["segments"] if s["id"].startswith(praefix)]
         mit = [s for s in gruppe if (s.get("abhaengig") or {}).get("feld") in ("STS_7", "STS_7_grund")]
@@ -307,10 +317,26 @@ def bearbeite(pruefi: str, regeln: dict, soll: dict[str, dict], instanzen: list 
             ohne[0]["abhaengig"] = gegen
             bericht["abhaengig"].append(ohne[0]["id"] + " (abgeleitet)")
 
+
+def bearbeite(pruefi: str, regeln: dict, soll: dict[str, dict], instanzen: list | None = None) -> dict:
+    bericht = {"pruefi": pruefi, "optionen_korrigiert": [], "ergaenzt": [], "abhaengig": []}
+    if not regeln or "segments" not in regeln:
+        bericht["fehler"] = "Regelobjekt nicht lesbar"
+        return bericht
+
+    vorhanden = {s["id"]: s for s in regeln["segments"]}
+    _korrigiere_codelisten(vorhanden, soll, bericht)
+    _entferne_ergaenzung(regeln, vorhanden, soll, bericht)
+    if instanzen is not None:
+        _entferne_fremde_qualifier(regeln, vorhanden, instanzen, bericht)
+    _hinterlege_ausdruecke(vorhanden, soll, bericht)
+    _ergaenze_segmente(regeln, vorhanden, soll, bericht)
+    _setze_abhaengigkeiten(vorhanden, soll, bericht)
+    _leite_alternativen_ab(regeln, bericht)
+
     bericht["geaendert"] = bool(bericht["optionen_korrigiert"] or bericht["ergaenzt"]
                                 or bericht["abhaengig"] or bericht.get("ahbExpr"))
     return bericht
-
 
 if __name__ == "__main__":
     gesamt = {"pruefis": 0, "optionen": 0, "ergaenzt": 0, "abhaengig": 0, "fehler": []}
