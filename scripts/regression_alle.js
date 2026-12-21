@@ -129,6 +129,7 @@ const NODE_TESTS = [
     'scripts/test_seiten_vorlage.js',
     'scripts/test_stellenquote.js',
     'scripts/test_seitenhilfe.js',
+    'scripts/test_reihenfolge_kalender.js',
 ];
 
 // Browser-Tests (Playwright; Reihenfolge wie in der Übergabe dokumentiert).

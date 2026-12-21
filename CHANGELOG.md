@@ -4,6 +4,19 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **21.12.2026** – **Validator: Segmentreihenfolge und Kalendergültigkeit.**
+  Der Validator prüft jetzt die Reihenfolge der Segmente gegen die Prüfgrundlage (AHB-/MIG-
+  Reihenfolge). Erlaubt sind die Wiederholung einer Segmentgruppe und die freie Folge der
+  Qualifier-Varianten einer MIG-Stelle (z. B. DTM+164 vor DTM+163); alles andere ist ein
+  Fehler („Reihenfolge: … steht laut AHB/MIG vor …"). Nach einem Segment, das der AHB nicht
+  vorsieht, und bei Ersatzzuordnungen ohne passenden Qualifier setzt die Prüfung aus — so
+  entstehen bei Nachrichten nach älterem AHB keine Folgemeldungen. Bisher blieb etwa ein UNS
+  hinter dem Lokationsteil (MSCONS) oder ein BGM am Nachrichtenende unbemerkt.
+  DTM-Werte werden auf Kalendergültigkeit geprüft (Monat, Tag mit Monatslänge und Schaltjahr,
+  Stunde, Minute, Sekunde) für die Formate 102, 203, 303, 304, 610, 106 und 104; bisher galt
+  z. B. ein Monat 13 als gültig.
+  Neuer Test `scripts/test_reihenfolge_kalender.js`.
+
 - **21.12.2026** – **Fachliche Korrekturen der Generatorausgabe (MSCONS, Datumsformat 304,
   CONTRL).**
   MSCONS: `UNS+D` steht jetzt an seiner Stelle laut AHB und MIG — nach dem Kopf (SG1/SG2) und
