@@ -1,5 +1,7 @@
 // test_fach_ausgabe.js — fachliche Ausgabe-Regeln der Generatorseiten (Fachaudit 21.12.2026).
 //
+//  F2-01 Formular: Feldformat auch bei mehreren Qualifier-Codes und STS/PRI/QTY …
+//  F2-02 DVGW-MP-ID (98…) mit Codevergabestelle 502/332.
 //  N-01  Formular: qualifierbezogenes MIG-Feldformat (Hinweis + maxlength).
 //  N-02  MSCONS Gas: Beispiel-MP-IDs passend zur Codevergabestelle des UNB (14/502).
 //  H-01  MSCONS: UNS+D steht an seiner AHB-Stelle — direkt nach dem Kopf (SG1/SG2) und VOR
@@ -205,6 +207,31 @@ async function erzeugeAlle(page, rel) {
   pruefe(m.abs === '9900000000001' && m.emp === '9900000000002', `MSCONS 13025 (Strom): Beispiel-MP-IDs 99… (${m.abs}/${m.emp})`);
   await page.evaluate(() => { document.getElementById('absender').value = '9812345678901'; document.getElementById('pruefi').value = '13025'; onPruefi(); });
   pruefe(await page.evaluate(() => document.getElementById('absender').value) === '9812345678901', 'MSCONS: eigene MP-ID bleibt beim Prüf-ID-Wechsel unverändert');
+
+  // F2-02: DVGW-MP-ID (98…) mit Codevergabestelle 502 im UNB und 332 im NAD
+  await page.evaluate(() => { document.getElementById('pruefi').value = '13002'; onPruefi(); });
+  await befuelle(page);
+  await page.evaluate(() => erzeuge());
+  const z13002 = (await page.evaluate(() => document.getElementById('ediOut').value)).split('\n');
+  const unb13002 = z13002.find(z => z.startsWith('UNB')) || '';
+  pruefe(/\+98\d{11}:502\+98\d{11}:502\+/.test(unb13002), `MSCONS 13002 UNB mit 98…:502 (${unb13002.slice(0, 60)})`);
+  pruefe(z13002.some(z => /^NAD\+MS\+98\d{11}::332'/.test(z)), 'MSCONS 13002 NAD+MS mit 98…::332');
+
+  // F2-01: Feldformat je Qualifier auch bei mehreren Qualifier-Codes und für STS
+  const hinweis = async (rel, pid, de) => {
+    await page.goto('file://' + path.join(ROOT, rel), { waitUntil: 'load' });
+    return page.evaluate(([p, d]) => {
+      document.getElementById('pruefi').value = p; onPruefi();
+      return [...document.querySelectorAll('.field')].filter(f => f.textContent.includes('DE' + d + ':'))
+        .map(f => ({ t: f.textContent.replace(/\s+/g, ' '), max: (f.querySelector('input') || {}).maxLength }));
+    }, [pid, de]);
+  };
+  let h = await hinweis('Stammdaten/UTILTS/index.html?stand=202610', '25001', '9013');
+  pruefe(h.some(f => /MIG: n1 /.test(f.t) && f.max === 1), 'UTILTS 25001 STS+Z23 DE9013: MIG n1');
+  h = await hinweis('Bestellvorgang/ORDERS/index.html?stand=202610', '17118', '7037');
+  pruefe(h.some(f => /MIG: an\.\.3 /.test(f.t) && f.max === 3), 'ORDERS 17118 CCI+Z39 DE7037: MIG an..3 (Codes Z39|Z41)');
+  h = await hinweis('Bestellvorgang/QUOTES/index.html?stand=202610', '15001', '7110');
+  pruefe(h.some(f => /MIG: n\.\.35 /.test(f.t)), 'QUOTES 15001 CAV MBW/MIW/MPW/MUW DE7110: MIG n..35');
 
   pruefe(jsFehler.length === 0, 'keine JS-Fehler (' + jsFehler.slice(0, 2).join(' | ') + ')');
   await browser.close();
