@@ -1,10 +1,18 @@
 // test_fach_ausgabe.js — fachliche Ausgabe-Regeln der Generatorseiten (Fachaudit 21.12.2026).
 //
+//  N-01  Formular: qualifierbezogenes MIG-Feldformat (Hinweis + maxlength).
+//  N-02  MSCONS Gas: Beispiel-MP-IDs passend zur Codevergabestelle des UNB (14/502).
 //  H-01  MSCONS: UNS+D steht an seiner AHB-Stelle — direkt nach dem Kopf (SG1/SG2) und VOR
 //        SG5 NAD+DP / SG6 LOC / SG7 RFF / SG8 CCI, nicht erst vor den Positionen (SG9 LIN).
 //  H-02  Datumsformat 304 (CCYYMMDDHHMMSSZZZ) mit Sekunden: IFTSTA DTM+334,
 //        UTILTS / MSCONS DTM+293.
 //  M-03  CONTRL „Syntaxfehlermeldung in der Nachricht": UCI DE0083 = 4 (AHB CONTRL 1.0).
+//  M-04  Pflicht-Datenelemente, die der Segmentbau bisher wegließ: RFF DE1056 (PARTIN,
+//        QUOTES 15001), FTX DE4441/DE1131 (ORDERS 17133/17211, UTILTS 25010), LOC DE3223
+//        (MSCONS 13005), LIN C212 (INVOIC 31002, QUOTES 15002), UTILMD CCI+Z23 „:LAND:293",
+//        CCI+Z19/Z20 mit DE7037 (55071), FTX DE4441 (55077).
+//  M-06  UTILMD 55001: kein RFF+Z60 (gehört laut AHB zur Bestätigung 55002).
+//  M-07  PARTIN DTM+Z36…Z41 (Format 501 HHMMHHMM): ohne Zonenanhang.
 //
 // Alle Felder werden formatgerecht befüllt (Datum mit Uhrzeit = Tagesbeginn), erzeugt und
 // die Segmentfolge bzw. die Werte geprüft. Ausschließlich synthetische Daten.
@@ -124,6 +132,79 @@ async function erzeugeAlle(page, rel) {
     });
     pruefe(/\+4'$/.test(uci), `CONTRL ${stand} Syntaxfehlermeldung in der Nachricht: UCI DE0083 = 4 (${uci})`);
   }
+
+  // ---- M-04 / M-07: Engine-Seiten (FV2610) ----
+  const seg = (alle, p, re) => ((alle.find(x => x.p === p) || { zeilen: [] }).zeilen).filter(z => re.test(z));
+  const partin = await erzeugeAlle(page, 'Stammdaten/PARTIN/index.html?stand=202610');
+  const agk = partin.flatMap(x => x.zeilen.filter(z => /^RFF\+(AGK|ACW)/.test(z)));
+  pruefe(agk.length > 0 && agk.every(z => /^RFF\+(AGK|ACW):[^:']*:[^:']*:\d+'$/.test(z)), `PARTIN RFF+AGK/ACW mit Versionsnummer DE1056 (${agk[0]})`);
+  const d501 = partin.flatMap(x => x.zeilen.filter(z => /:501'$/.test(z)));
+  pruefe(d501.length > 0 && d501.every(z => /:\d{8}:501'$/.test(z)), `PARTIN Format 501 ohne Zonenanhang (${d501[0]})`);
+  const orders = await erzeugeAlle(page, 'Bestellvorgang/ORDERS/index.html?stand=202610');
+  const afh = seg(orders, '17211', /^FTX\+AFH/)[0] || '';
+  pruefe(/^FTX\+AFH\+\+[^+':]+:E_0100'$/.test(afh), `ORDERS 17211 FTX+AFH mit DE4441 und E_0100 in C107, ohne C108 (${afh})`);
+  const z13 = seg(orders, '17133', /^FTX\+Z13/)[0] || '';
+  pruefe(/^FTX\+Z13\+\+[^+']+\+[^+']+'$/.test(z13), `ORDERS 17133 FTX+Z13 mit Passwort (DE4441) und Link (${z13})`);
+  const utilts = await erzeugeAlle(page, 'Stammdaten/UTILTS/index.html?stand=202610');
+  const acb = seg(utilts, '25010', /^FTX\+ACB/)[0] || '';
+  pruefe(/^FTX\+ACB\+\+[^+']+\+/.test(acb), `UTILTS 25010 FTX+ACB mit Zeitraum-ID (DE4441) (${acb})`);
+  const ms10 = await erzeugeAlle(page, 'Bewegungsdaten/MSCONS/index.html?stand=202610');
+  const l237 = seg(ms10, '13005', /^LOC\+237/)[0] || '';
+  pruefe(/^LOC\+237\+[^+']+\+[^+']+'$/.test(l237), `MSCONS 13005 LOC+237 mit DE3223 (${l237})`);
+  const quotes = await erzeugeAlle(page, 'Bestellvorgang/QUOTES/index.html?stand=202610');
+  const apf = seg(quotes, '15001', /^RFF\+APF/)[0] || '';
+  pruefe(/^RFF\+APF:[^:']+:[^:']+:[^:']+'$/.test(apf), `QUOTES 15001 RFF+APF mit DE1056 (${apf})`);
+  const lin15002 = seg(quotes, '15002', /^LIN\+/)[0] || '';
+  pruefe(/^LIN\+1\+\+[^:']+:Z0[19]'$/.test(lin15002), `QUOTES 15002 LIN mit Artikelangabe C212 (${lin15002})`);
+  const invoic = await erzeugeAlle(page, 'Rechnungsstellung/INVOIC/index.html?stand=202610');
+  const lin31002 = seg(invoic, '31002', /^LIN\+/)[0] || '';
+  pruefe(/^LIN\+1\+\+[^:']+:Z0[19]'$/.test(lin31002), `INVOIC 31002 LIN mit Artikelangabe C212 (${lin31002})`);
+
+  // ---- M-04 / M-06: UTILMD-Masken (FV2610) ----
+  const maske = async (sparte, pid) => {
+    await page.goto('file://' + path.join(ROOT, `Stammdaten/UTILMD/${sparte}/index.html?stand=202610`), { waitUntil: 'load' });
+    return page.evaluate(pid => {
+      document.getElementById('prufId').value = pid; renderForm();
+      document.querySelectorAll('#dynamicForm .form-group').forEach(block => {
+        if (block.style.display === 'none') return;
+        block.querySelectorAll('input[type=text], input[type=number]').forEach(el => {
+          if (el.readOnly || el.value) return;
+          const ph = el.placeholder || '';
+          el.value = (/TT\.MM\.JJJJ/.test(ph) || /^DTM_/.test(el.id)) ? '01.10.2026' : '1234567890123';
+        });
+      });
+      generateEdifact();
+      return document.getElementById('edifactOutput').value.split('\n').filter(Boolean);
+    }, pid);
+  };
+  let z = await maske('Strom', '55001');
+  pruefe(z.some(x => x.startsWith('SEQ+Z79')) && !z.some(x => x.startsWith('RFF+Z60')), 'UTILMD 55001: Produktpaket ohne RFF+Z60');
+  z = await maske('Strom', '55077');
+  const z23 = z.find(x => x.startsWith('CCI+Z23')) || '';
+  pruefe(/^CCI\+Z23\+\+[^:']+:LAND:293'$/.test(z23), `UTILMD 55077 CCI+Z23 mit LAND:293 (${z23})`);
+  const ftx77 = z.find(x => x.startsWith('FTX+Z13')) || '';
+  pruefe(/^FTX\+Z13\+\+[^+']+\+[^+']+'$/.test(ftx77), `UTILMD 55077 FTX+Z13 mit DE4441 (${ftx77})`);
+  z = await maske('Strom', '55071');
+  pruefe(z.some(x => /^CCI\+Z19\+\+[^']+'$/.test(x)) && z.some(x => /^CCI\+Z20\+\+[^']+'$/.test(x)),
+    'UTILMD 55071 CCI+Z19/Z20 mit DE7037 (Bilanzkreis, Bilanzierungsgebiet)');
+
+  // N-01: Formularhinweis/maxlength nach dem qualifierbezogenen MIG-Format (RFF+Z30 an..35 statt an..70)
+  // N-02: MSCONS Gas (UNB nur 14/502) mit DVGW-Beispielnummern 98…, MSCONS Strom wieder 99…
+  await page.goto('file://' + path.join(ROOT, 'Bewegungsdaten/MSCONS/index.html?stand=202610'), { waitUntil: 'load' });
+  const ms = async pid => page.evaluate(p => {
+    document.getElementById('pruefi').value = p; onPruefi();
+    const felder = [...document.querySelectorAll('.field')].filter(f => /DE1154/.test(f.textContent))
+      .map(f => ({ t: f.textContent.replace(/\s+/g, ' '), max: (f.querySelector('input') || {}).maxLength }));
+    return { abs: document.getElementById('absender').value, emp: document.getElementById('empfaenger').value, felder };
+  }, pid);
+  let m = await ms('13002');
+  pruefe(m.felder.some(f => /Referenz, Identifikation/.test(f.t) && /an\.\.35/.test(f.t) && f.max === 35),
+    'MSCONS 13002 RFF+Z30 DE1154: MIG an..35, maxlength 35');
+  pruefe(m.abs === '9800000000001' && m.emp === '9800000000002', `MSCONS 13002 (Gas): Beispiel-MP-IDs 98… (${m.abs}/${m.emp})`);
+  m = await ms('13025');
+  pruefe(m.abs === '9900000000001' && m.emp === '9900000000002', `MSCONS 13025 (Strom): Beispiel-MP-IDs 99… (${m.abs}/${m.emp})`);
+  await page.evaluate(() => { document.getElementById('absender').value = '9812345678901'; document.getElementById('pruefi').value = '13025'; onPruefi(); });
+  pruefe(await page.evaluate(() => document.getElementById('absender').value) === '9812345678901', 'MSCONS: eigene MP-ID bleibt beim Prüf-ID-Wechsel unverändert');
 
   pruefe(jsFehler.length === 0, 'keine JS-Fehler (' + jsFehler.slice(0, 2).join(' | ') + ')');
   await browser.close();

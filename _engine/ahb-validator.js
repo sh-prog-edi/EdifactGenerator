@@ -160,6 +160,35 @@
     return dec;
   }
   const DECODER = ohneProto(baueDecoder());
+  // Weitere Stellen der ausgewerteten DE: Wiederholungen in derselben Datenelementgruppe
+  // (NAD C080 DE3036 ×5, C059 DE3042 ×4, FTX C108 DE4440 ×5, FII C078 DE3192 ×2,
+  // PIA DE7140/7143, CAV DE7110 ×2). Der Decoder kennt je DE nur eine Stelle; die
+  // Formatprüfung gilt laut MIG für jede Wiederholung (Fachaudit 21.12.2026, N-03:
+  // eine zu lange zweite Straßenzeile blieb unbemerkt).
+  const WEITERE_STELLEN = ohneProto((function () {
+    const w = {};
+    const segmente = MIG_AUFBAU.segmente || {};
+    const frei = new Set();
+    for (const tag in (MIG_AUFBAU.ungenutzt || {}))
+      for (const [e, k] of MIG_AUFBAU.ungenutzt[tag]) frei.add(tag + ":" + e + ":" + k);
+    for (const tag in AUSGEWERTET) {
+      const dec = DECODER[tag] || {};
+      const liste = [];
+      (segmente[tag] || []).forEach((ks, e) => ks.forEach((de, k) => {
+        const st = dec[de];
+        if (!st || (st[0] === e && (st[1] || 0) === k) || frei.has(tag + ":" + e + ":" + k)) return;
+        if (st[0] !== e) return;          // nur Wiederholungen innerhalb derselben Gruppe
+        liste.push([de, e, k]);
+      }));
+      if (liste.length) w[tag] = liste;
+    }
+    // Nur zur Formatprüfung (nicht in den Decoder: dort zählte es für die Muss-Präsenz
+    // ohne sichere Instanzzuordnung): CAV C889 DE1131 (Codeliste/MP-ID, „CAV+Z91:<MP-ID>")
+    (segmente.CAV || []).forEach((ks, e) => ks.forEach((de, k) => {
+      if (de === "1131" && !frei.has("CAV:" + e + ":" + k)) (w.CAV = w.CAV || []).push([de, e, k]);
+    }));
+    return w;
+  })());
   if (!Object.keys(MIG_AUFBAU.segmente || {}).length && typeof console !== "undefined")
     console.warn("ahb-validator: _engine/daten/mig-aufbau.js nicht geladen — Decoder leer");
 
@@ -346,7 +375,9 @@
   const DTM_FORMATE = ohneProto({ "303": /^\d{12}\+00$/, "304": /^\d{12}(\d{2})?\+00$/, "203": /^\d{12}$/,
                         "102": /^\d{8}$/, "610": /^\d{6}$/, "106": /^\d{4}$/,
                         "104": /^\d{4}-?\d{4}$/, "802": /^\d{1,2}$/, "602": /^\d{4}$/,
-                        "501": /^\d{8}(\+00)?$/,
+                        // 501 = HHMMHHMM laut MIG, gesetzliche deutsche Zeit — ohne Zonenanhang
+                        // (bisher wurde „+00" geduldet; Fachaudit 21.12.2026, M-07)
+                        "501": /^\d{8}$/,
                         // Z01 = ZZRB (Kündigungsfrist, MIG UTILMD): Anzahl + Einheit T/W/M
                         // + Bezugszeitpunkt M/Q/H/J/T/R, z. B. 30TM
                         "Z01": /^\d{2}[TWM][MQHJTR]$/ });
@@ -629,6 +660,15 @@
       if (seg.tag === "STS" && de === "9012" && ["E01", "Z35"].indexOf(deWert(pk, seg, "9015")) < 0) continue;
       const chk = formatOk(eintrag.fmt, v, (pk.parsed.servicezeichen || {}).dez);
       if (!chk.ok) pk.F(i, `DE${de} "${v}": ${chk.grund}.`);
+    }
+    for (const [de, e, k] of (WEITERE_STELLEN[seg.tag] || [])) {
+      const v = wert(seg, e, k);
+      if (!v) continue;
+      const eintrag = migFeld(pk, seg, de);
+      if (!eintrag || !eintrag.fmt) continue;
+      if (seg.tag === "STS" && de === "9012" && ["E01", "Z35"].indexOf(deWert(pk, seg, "9015")) < 0) continue;
+      const chk = formatOk(eintrag.fmt, v, (pk.parsed.servicezeichen || {}).dez);
+      if (!chk.ok) pk.F(i, `DE${de} "${v}" (Element ${e + 1}, Komponente ${k + 1}): ${chk.grund}.`);
     }
   }
 
@@ -924,7 +964,18 @@
     // sie), sonst der zentrale DECODER. Ohne den Fallback blieb die Prüfung
     // auf STS beschränkt: „IDE+24'" ohne Vorgangsnummer (DE7402) oder ein
     // NAD+MS ohne MP-ID (DE3039) rutschten grün durch (belegt an PID 55658).
-    const deUnbedingt = e => /^[XxM]$/.test(String(e == null ? "" : e).trim());
+    // Unbedingt ist auch ein Ausdruck, dessen Verweise nur Hinweise oder Formate sind
+    // ([500]–[999], Unterbedingungen [UBn]): „X [911]" (Positionsnummer), „X [908][505]"
+    // (Versionsnummer), „X [931]" (Datum in UTC). Bisher galt nur das nackte „X" —
+    // „LIN+'" ohne Positionsnummer oder „RFF+ACW'" ohne Referenz blieben unbemerkt
+    // (Fachaudit 21.12.2026, M-05). Paket- ([nP…]) und echte Bedingungen ([1]–[499]) und
+    // Operatoren bleiben bedingt.
+    const deUnbedingt = e => {
+      const t = String(e == null ? "" : e).trim();
+      const m = /^([XxM])((?:\s*\[(?:\d+|UB\d+)\])*)\s*$/.exec(t);
+      if (!m) return false;
+      return (m[2].match(/\[(\d+)\]/g) || []).every(x => Number(x.slice(1, -1)) >= 500);
+    };
     // Postleitzahl „M [268]": Pflicht, wenn das Land laut Codeliste der europäischen
     // Ländercodes eine PLZ führt (Spalte „PLZ vorhanden") — maschinell entscheidbar
     // (Audit G3, 07.12.2026). Nur wenn die Anschrift (Ort oder Land) angegeben ist.
@@ -941,13 +992,24 @@
     // Prüfung bleibt damit auf die Datenelemente beschränkt, die der DECODER kennt
     // (unverändert seit 12/2026; die Stellen aller DE führt die Meta inzwischen).
     const mehrfach = new Set(inst.des.map(d => d.de).filter((de, k, a) => a.indexOf(de) !== k));
+    // NAD-Anschrift (ab Element 5, C059 Straße …): Pflicht nur, wenn der Anschriftblock
+    // überhaupt genutzt wird (dieselbe Regel wie bisher über den DECODER).
+    const adresseGenutzt = seg.tag === "NAD" && (seg.elemente || []).slice(4).some(e => (e || []).some(Boolean));
+    // Ersatzzuordnung ohne passenden Qualifier (z. B. „CAV+:::7:3" einer Nachricht nach
+    // älterem AHB auf die CAV+Z91-Instanz): nur die bisherige, vorsichtige Prüfung.
+    const sicher = sichereZuordnung(pk, seg, inst);
     for (const deE of inst.des) {
-      const genau = deE.pos != null && (mehrfach.has(deE.de) || seg.tag === "STS");
+      // Stelle bevorzugt aus der Meta (pos/sub laut MIG — inzwischen für ≥ 99 % aller
+      // Datenelemente vorhanden), sonst der DECODER (Fachaudit 21.12.2026, M-05).
+      const genau = sicher && deE.pos != null && !deE.ergaenzt;
       const posPaar = genau ? [deE.pos, deE.sub || 0] : (DECODER[seg.tag] || {})[deE.de];
       if (!posPaar) continue;
-      if (!deUnbedingt(deE.expr)) continue;
+      if (sicher ? !deUnbedingt(deE.expr) : !/^[XxM]$/.test(String(deE.expr == null ? "" : deE.expr).trim())) continue;
       const codeListe = deE.codes || [];
-      if (codeListe.length && !codeListe.some(c => deUnbedingt(c[2]))) continue;
+      // Codestatus bleibt streng: nur ein nacktes „X"/„M" am Code macht das DE zur
+      // Pflicht (Hinweise wie „X [560]" am Code stehen für Auswahlregeln, z. B. die
+      // optionale STS+7-Ergänzung ZW0/ZW2 in 55601).
+      if (codeListe.length && !codeListe.some(c => /^[XxM]$/.test(String(c[2] == null ? "" : c[2]).trim()))) continue;
       // Verlässlichkeitsgrenze des Status bei freien Wert-DE über den
       // DECODER-Fallback: „X"/„M" der AHB-Extraktion heißt beim ADRESSBLOCK
       // des NAD (Straße/Ort/Land, Elemente ab C059) nur „verwendet" bzw.
@@ -961,6 +1023,7 @@
       // Positionsgenaue Instanzangaben (pos, STS-Pfad) und codierte DE
       // bleiben unverändert scharf.
       if (!codeListe.length && !genau && posPaar[0] > 3) continue;
+      if (seg.tag === "NAD" && posPaar[0] > 3 && !adresseGenutzt) continue;
       const roh = wert(seg, posPaar[0], posPaar[1]).replace(/\?(.)/g, "$1").trim();
       if (roh) continue;
       if (fehlenErlaubtDurchCode(pk, seg, inst, deE.de)) continue;
@@ -1033,6 +1096,11 @@
       return zeitTeilFehler(n(8, 10), n(10, 12), fmt === "304" && /^\d{14}/.test(v) ? n(12, 14) : undefined);
     }
     if (fmt === "610") return datumTeilFehler(n(0, 4), n(4, 6));
+    if (fmt === "501") {
+      if (n(0, 2) > 24 || n(4, 6) > 24) return "Stunde über 24";
+      if (n(2, 4) > 59 || n(6, 8) > 59) return "Minute über 59";
+      return null;
+    }
     if (fmt === "106") return datumTeilFehler(undefined, n(0, 2), n(2, 4));
     if (fmt === "104") {
       const z = v.replace("-", "");

@@ -139,14 +139,28 @@
         if (fmt === "UTILMD")
           fmt = /\/Gas\//.test((global.location || {}).pathname || "") ? "UTILMD_GAS" : "UTILMD_STROM";
         const s = stand && alle[stand];
-        if (s && s[fmt] && s[fmt].felder) MIG_CACHE = s[fmt].felder;
+        if (s && s[fmt] && s[fmt].felder) {
+          MIG_CACHE = s[fmt].felder;
+          MIG_Q_CACHE = s[fmt].felderQ || {};
+        }
       }
     } catch (e) { /* ohne MIG-Daten keine Hinweise */ }
     return MIG_CACHE;
   }
-  function migInfo(seg, de) {
+  // Qualifier-DE je Segment für das qualifierbezogene Feldformat (felderQ)
+  const QUALIFIER_DE = { DTM: "2005", NAD: "3035", LOC: "3227", RFF: "1153", CCI: "7059", CAV: "7111",
+                         FTX: "4451", PIA: "4347", QTY: "6063", MOA: "5025", SEQ: "1229", IMD: "7081" };
+  let MIG_Q_CACHE = {};
+  // Feldformat laut MIG: zuerst je Qualifier der Instanz (felderQ, z. B. RFF+AUU DE1154 an17,
+  // CCI+Z37 DE7037 n13), sonst je Segment und DE. Bisher galt im Formular nur das allgemeine
+  // DE-Format (an..70 bzw. an..3) — der Validator prüfte das genauere (Fachaudit 21.12.2026, N-01).
+  function migInfo(seg, de, inst) {
     const felder = migFelder();
-    const f = felder && felder[`${seg} ${de}`];
+    const qDe = QUALIFIER_DE[seg];
+    const qInst = inst && qDe ? (inst.des || []).find(d => d.de === qDe) : null;
+    const q = qInst && (qInst.codes || []).length === 1 ? qInst.codes[0][0] : "";
+    const fq = q && MIG_Q_CACHE[`${seg} ${q} ${de}`];
+    const f = (fq && fq.fmt) ? fq : (felder && felder[`${seg} ${de}`]);
     const m = f && f.fmt && /^(an|a|n)(\.\.)?(\d+)$/.exec(f.fmt);
     if (!m) return null;
     const art = { a: "alphabetisch", an: "alphanumerisch", n: "numerisch" }[m[1]];
@@ -324,7 +338,7 @@
     }
     if (DATUM_DE.has(deE.de)) return datumFeldHtml(id, inst, deE, pflicht);
     // Freitextfeld: MIG-Feldformat (Zeichenart + Länge) als Hinweis + maxlength
-    const mig = migInfo(inst.seg, deE.de);
+    const mig = migInfo(inst.seg, deE.de, inst);
     if (zweiWerteCav(inst) && deE.de === "7110")
       return `<div class="field"><label>DE7110: Vor- und Nachkommastellen${pflicht ? "" : " (optional)"}${bedingungsSpan(deE)}</label>`
            + `<input id="${id}" placeholder="Vorkomma:Nachkomma, z. B. 8:3">`
@@ -685,6 +699,29 @@
     }
   }
 
+  // Beispiel-MP-IDs passend zur Codevergabestelle des AHB: Lässt der UNB der Prüf-ID nur
+  // GS1 (14) und DVGW (502) zu (MSCONS Gas, z. B. 13002/13007/13008/13009/13013), werden die
+  // vorbelegten BDEW-Beispielnummern (99…) durch DVGW-Beispielnummern (98…) ersetzt — und
+  // umgekehrt. Eigene Eingaben bleiben unberührt (Fachaudit 21.12.2026, N-02).
+  const BEISPIEL_MP = { "9900000000001": "9800000000001", "9900000000002": "9800000000002" };
+  function beispielMpIds(meta) {
+    const unb = (meta.instanzen || []).find(i => i.seg === "UNB");
+    const codes = unb ? [].concat(...(unb.des || []).filter(d => d.de === "0007").map(d => (d.codes || []).map(c => c[0]))) : [];
+    if (!codes.length) return;
+    const nurDvgw = codes.indexOf("500") < 0 && codes.indexOf("502") >= 0;
+    const nurBdew = codes.indexOf("500") >= 0 && codes.indexOf("502") < 0;
+    ["absender", "empfaenger"].forEach(id => {
+      const el = $(id);
+      if (!el) return;
+      const v = String(el.value || "").trim();
+      if (nurDvgw && BEISPIEL_MP[v]) el.value = BEISPIEL_MP[v];
+      else if (nurBdew) {
+        const zurueck = Object.keys(BEISPIEL_MP).find(k => BEISPIEL_MP[k] === v);
+        if (zurueck) el.value = zurueck;
+      }
+    });
+  }
+
   function renderFor(pruefi, meta) {
     if (VORB === undefined) VORB = leseVorbelegung();
     // Vorbelegung verlangt eine andere Prüf-ID: Auswahl umstellen und die
@@ -708,6 +745,7 @@
     $('panelPositionen').style.display = pos.length ? '' : 'none';
     $('posListe').innerHTML = ''; posCount = 0;
     vorbelegeStandards(meta);   // Referenz + DTM+137 vorbelegen (vor addPos: gleiche Referenz)
+    beispielMpIds(meta);
     if (pos.length) addPos();
     // Abhängige Segmentgruppen sofort auswerten und bei jeder Eingabe nachführen
     ["kopfFelder", "posListe"].forEach(id => {
@@ -973,7 +1011,9 @@
     const v = `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}`;
     if (fmt.includes("303") || fmt.includes("304") || !fmt.length) return [`${v}+00`, zeitCode];
     if (fmt.includes("203")) return [v, "203"];
-    if (fmt.includes("501")) return [`${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}2359+00`, "501"];
+    // 501 = HHMMHHMM (Zeitspanne) in gesetzlicher deutscher Zeit ([503]) — ohne
+    // Zonenanhang und ohne UTC-Umrechnung (Fachaudit 21.12.2026, M-07).
+    if (fmt.includes("501")) return [`${m[4]}${m[5]}2359`, "501"];
     if (fmt.includes("102")) return [`${m[3]}${m[2]}${m[1]}`, "102"];
     if (fmt.includes("106")) return [`${m[2]}${m[1]}`, "106"];   // MMDD
     if (fmt.includes("802")) return [m[2], "802"];               // Monat
@@ -1044,7 +1084,7 @@
     let m = roh.match(/^(\d{2})\.(\d{4})$/);
     if (m && fmt.includes("610")) return [`${m[2]}${m[1]}`, "610"];
     m = roh.match(/^(\d{2}):?(\d{2})\s*[-–]\s*(\d{2}):?(\d{2})$/);
-    if (m && fmt.includes("501")) return [`${m[1]}${m[2]}${m[3]}${m[4]}+00`, "501"];
+    if (m && fmt.includes("501")) return [`${m[1]}${m[2]}${m[3]}${m[4]}`, "501"];
     m = roh.match(/^(\d{2})\.(\d{2})\.(\d{4})\s+(\d{2}):(\d{2})$/);
     if (m) return datumMitUhrzeit(m, fmt, zeitCode);
     m = roh.match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
@@ -1111,22 +1151,30 @@
   // entsteht nur, wenn darin ein Wert eingegeben ist oder es nur feste Werte (genau ein
   // Code, z. B. der Qualifier) trägt — sonst entstünde aus der festen Codeliste Z16
   // allein eine leere Verwendungszweck-Gruppe „::Z16".
-  function baueNachStellen(inst, pfad, pflicht, errors) {
+  function baueNachStellen(inst, pfad, pflicht, errors, nurMitEingabe) {
     const el = [];
     const fest = deE => (deE.codes || []).length === 1 && !$(feldId(pfad, inst.des.indexOf(deE)));
     inst.des.forEach((deE, k) => {
       if (deE.pos == null) return;
       let v = deWertIdx(inst, pfad, k);
+      // Testmodus (kuratierte Masken): Pflicht-Code ohne eigenes Auswahlfeld (z. B.
+      // UTILMD Gas 44020 FTX+ABO DE4441 Z03/Z05) — erster Code des AHB als Beispielwert.
+      if (!v && CFG.testmodus && pflicht && (deE.codes || []).length > 1 && !$(feldId(pfad, k))
+          && /^[XM]\b/.test(String(deE.expr || "").trim()))
+        v = deE.codes[0][0];
       if (Array.isArray(v)) v = v.filter(Boolean)[0] || "";
       const e = el[deE.pos] = el[deE.pos] || { werte: [], eingabe: false, nurFest: true };
       while (e.werte.length <= (deE.sub || 0)) e.werte.push("");
       e.werte[deE.sub || 0] = v ? edi(String(v)) : "";
       if (!fest(deE)) { e.nurFest = false; if (v) e.eingabe = true; }
     });
+    if (nurMitEingabe && !pflicht && !el.some(e => e && e.eingabe)) return null;
     const genutzt = el.map(e => !!e && (e.eingabe || e.nurFest));
     // Pflichtsegment: erste frei einzugebende Angabe nach dem Qualifier muss belegt sein
     const ersteEingabe = inst.des.find(deE => deE.pos > 0 && !fest(deE) && /^[XM]\b/.test(deE.expr || ""));
-    if (ersteEingabe && !deWertIdx(inst, pfad, inst.des.indexOf(ersteEingabe))) {
+    const kE = ersteEingabe ? inst.des.indexOf(ersteEingabe) : -1;
+    const beispielCode = ersteEingabe && CFG.testmodus && pflicht && (ersteEingabe.codes || []).length > 1 && !$(feldId(pfad, kE));
+    if (ersteEingabe && !deWertIdx(inst, pfad, kE) && !beispielCode) {
       if (pflicht) errors.push(`${inst.seg}${inst.section ? " (" + inst.section + ")" : ""}: `
         + `Pflichtangabe ${ersteEingabe.name || "DE" + ersteEingabe.de} (DE${ersteEingabe.de}) fehlt.`);
       return null;
@@ -1197,6 +1245,20 @@
       const q = g("1153");
       if (!q) return;
       if (q === "Z13") { out.push(`RFF+Z13:${ctx.pruefi}'`); return; }
+      // DE1056 (Versionsnummer) steht als vierte Komponente der C506 (PARTIN RFF+AGK/ACW,
+      // QUOTES RFF+APF). Bisher fiel sie weg: „RFF+AGK'" (Fachaudit 21.12.2026, M-04).
+      const e1056 = inst.des.find(d => d.de === "1056");
+      if (e1056) {
+        const v1056 = g("1056");
+        if (!v1056 && pflicht && /^[XM]\b/.test(String(e1056.expr || "").trim())) {
+          errors.push(`RFF+${q} (${inst.section || ""}): Versionsnummer (DE1056) angeben.`);
+          return;
+        }
+        const teile = [q, g("1154"), g("1156"), v1056].map(x => x ? edi(String(x)) : "");
+        while (teile.length > 1 && !teile[teile.length - 1]) teile.pop();
+        out.push(`RFF+${teile.join(":")}'`);
+        return;
+      }
       const hat1154 = inst.des.some(d => d.de === "1154");
       const ref = hat1154 ? g("1154") : "";
       // DE1156 (Zeitraum-ID) steht als dritte Komponente der C506: RFF+Z49::1'
@@ -1295,7 +1357,14 @@
         if (pflicht) { out.push(`LOC+${edi(q)}'`); }
         return;
       }
-      out.push(`LOC+${q}+${edi(id)}'`); return;
+      // DE3223 (drittes Element, z. B. MSCONS LOC+237 „Bilanzkreis von") — bisher entfiel
+      // es (Fachaudit 21.12.2026, M-04).
+      const e3223 = ((inst && inst.des) || []).find(d => d.de === "3223");
+      const v3223 = e3223 ? g("3223") : "";
+      if (e3223 && !v3223 && pflicht && /^[XM]\b/.test(String(e3223.expr || "").trim())) {
+        errors.push(`LOC+${q}: ${e3223.name || "DE3223"} (DE3223) angeben.`); return;
+      }
+      out.push(`LOC+${q}+${edi(id)}${v3223 ? "+" + edi(v3223) : ""}'`); return;
     },
     // Ansprechpartner (CTA/COM): In Testnachrichten ist er meist überflüssig, und der
     // AHB führt die Gruppe überwiegend als „Kann". Ohne Eingabe bleibt sie deshalb
@@ -1325,6 +1394,16 @@
       const brauchtArtikel = e7143 && /^[XxM]$/.test(String(e7143.expr || "").trim())
         && (e7143.codes || []).some(c => /^[XxM]$/.test(String(c[2] || "").trim()));
       let artikel = "";
+      // Eingegebene Artikelnummer bzw. Artikel-ID gehört immer in die Positionszeile —
+      // auch wo der AHB sie nur bedingt führt (INVOIC 31002/31009, PRICAT 27002, QUOTES
+      // 15002: „X ([50] ∧ ([67] ⊻ [68])) …"). Bisher entstand dort „LIN+1'" ohne C212
+      // (Fachaudit 21.12.2026, M-04). Art der Nummer: Auswahl im Formular (DE7143), sonst
+      // der erste Code des AHB.
+      const eingabe7140 = e7143 ? g("7140") : "";
+      if (eingabe7140 && !brauchtArtikel) {
+        const code = g("7143") || (((e7143.codes || [])[0] || [])[0]) || "Z01";
+        artikel = `${aktion ? "" : "+"}+${edi(eingabe7140)}:${edi(code)}`;
+      }
       if (brauchtArtikel) {
         const nr = g("7140") || "9990001000053";
         const code = (((e7143.codes || [])[0] || [])[0]) || "Z01";
@@ -1681,8 +1760,15 @@
     // DE4440, CAV DE7110 …); sonst gilt der Segmentbau unten (Testmodus: ein Segment mit
     // Qualifier, aber ohne Pflichtwert, bleibt wie bisher stehen).
     const mehrfach = inst.des.some((d, k) => inst.des.findIndex(x => x.de === d.de) !== k);
-    if (STELLEN_SEGMENTE[seg] && mehrfach && inst.des.some(d => d.pos != null) && !zweiWerteCav(inst)) {
-      const s = baueNachStellen(inst, pfad, pflicht, errors);
+    // FTX und CCI immer positionsgenau, sobald die Meta Stellen führt: Die festen
+    // Segmentbauten kannten DE4441/DE1131 im FTX (C107) und DE1131/DE3055 im CCI (C240)
+    // nicht — „FTX+Z13+++Link" ohne Passwort, „CCI+Z23++DE" ohne „:LAND:293",
+    // „FTX+AFH++E_0100+Text" statt „FTX+AFH++<Code>:E_0100" (Fachaudit 21.12.2026, M-04).
+    const stellenVoll = inst.des.every(d => d.pos != null || d.ergaenzt);
+    const stellenweise = mehrfach || ((seg === "FTX" || seg === "CCI") && stellenVoll);
+    if (STELLEN_SEGMENTE[seg] && stellenweise && inst.des.some(d => d.pos != null) && !zweiWerteCav(inst)) {
+      // Ein FTX ohne Pflicht entsteht nur mit Eingabe (wie bisher im festen Segmentbau)
+      const s = baueNachStellen(inst, pfad, pflicht, errors, seg === "FTX");
       if (s) out.push(s);
       return;
     }

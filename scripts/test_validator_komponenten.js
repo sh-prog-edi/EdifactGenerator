@@ -24,8 +24,9 @@ const KAPUTT =
   "RFF+Z13:55013'RFF+TN:844156800099'" +
   // Kunden-/Beteiligten-NADs korrekt: Name in C080 (Element 3), ggf. zweite
   // Namenszeile als 3036-Wiederholung — C082/C058 bleiben bei diesen Qualifiern leer.
-  "NAD+Z65+++Meier:Lieselotte'NAD+Z66+++Meier'NAD+Z67+++Anschlussnehmer Meier'" +
-  "NAD+Z68+++Hausverwaltung Gera GmbH'NAD+Z69+++Meier'NAD+Z70+++Hausverwaltung Gera GmbH'" +
+  // DE3045 (Z01 Person / Z02 Firma) ist laut AHB Pflicht, sobald C080 genutzt wird.
+  "NAD+Z65+++Meier:Lieselotte::::Z01'NAD+Z66+++Meier:::::Z01'NAD+Z67+++Anschlussnehmer Meier:::::Z01'" +
+  "NAD+Z68+++Hausverwaltung Gera GmbH:::::Z02'NAD+Z69+++Meier:::::Z01'NAD+Z70+++Hausverwaltung Gera GmbH:::::Z02'" +
   "NAD+Z63++:LADEN !++Weg::3Lusan+Gera++07555+DE'" +
   "UNT+25+844156800099'UNZ+1+844156800099'";
 
@@ -77,7 +78,7 @@ const AUFBAU_FEHLER =
   for (const q of ['Z65', 'Z66', 'Z67', 'Z68', 'Z69', 'Z70']) {
     geprueft++;
     const z = erg.zeilen.find(x => x.text.includes('NAD+' + q));
-    if (z && !z.rot) ok++; else fehler.push(`korrektes NAD+${q} (Name in C080) fälschlich beanstandet`);
+    if (z && !z.rot) ok++; else fehler.push(`korrektes NAD+${q} (Name in C080) fälschlich beanstandet: ${z ? z.text.replace(/\s+/g, " ").slice(0, 300) : "fehlt"}`);
   }
   pruefe('CTA+IC+:Name bleibt ohne Fehlalarm (DE3412)',
     (erg.zeilen.find(z => z.text.includes('CTA+IC')) || {}).rot === false);

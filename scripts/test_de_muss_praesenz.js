@@ -47,6 +47,9 @@ const DOKUMENTIERT = [
   /^CCI\+Z21: Pflichtangabe DE7037/,   // Marktgebiet (Gas)
   /^CCI\+Z23: Pflichtangabe DE7037/,   // Land der Förderung
   /^CAV\+Z30: Pflichtangabe DE7110/,   // Gerätenummer
+  // Positionsgenaue Prüfung (Fachaudit 21.12.2026, M-05): MP-ID des zugeordneten
+  // Marktpartners im CAV+Z91 (C889 DE1131) — Anwendereingabe.
+  /^CAV\+Z91: Pflichtangabe DE1131/,
 ];
 const istDokumentiert = f => DOKUMENTIERT.some(re => re.test(f.msg));
 

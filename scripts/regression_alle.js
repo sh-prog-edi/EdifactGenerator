@@ -130,6 +130,8 @@ const NODE_TESTS = [
     'scripts/test_stellenquote.js',
     'scripts/test_seitenhilfe.js',
     'scripts/test_reihenfolge_kalender.js',
+    'scripts/test_pflicht_de.js',
+    'scripts/test_mig_laenge.js',
 ];
 
 // Browser-Tests (Playwright; Reihenfolge wie in der Übergabe dokumentiert).
@@ -163,6 +165,7 @@ const BROWSER_TESTS = [
     'scripts/test_proto_schluessel.js',
     'scripts/test_sicherheit_seiten.js',
     'scripts/test_fach_ausgabe.js',
+    'scripts/test_validator_standwahl.js',
 ];
 
 let hart = 0, weich = 0;

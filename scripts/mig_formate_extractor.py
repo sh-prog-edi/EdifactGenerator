@@ -144,6 +144,18 @@ def vereinige(vorh, eintrag):
     return vorh
 
 
+def qualifier_codes(seg):
+    """Codes des führenden Datenelements (bzw. der ersten Komponente des ersten
+    Composite) — der Segment-Qualifier, z. B. NAD DE3035, RFF DE1153, DTM DE2005."""
+    elemente = seg.get("elemente") or []
+    if not elemente:
+        return []
+    erstes = elemente[0]
+    if erstes.get("art") == "C":
+        erstes = (erstes.get("komponenten") or [{}])[0]
+    return [c[0] for c in (erstes.get("codes") or []) if re.fullmatch(r"[A-Z0-9]{1,3}", c[0] or "")]
+
+
 def aus_zwischendaten(stand, fmt):
     """Dieselbe Auswertung aus den MIG-Zwischendaten (ahbdaten/mig/<FV>/<FORMAT>.json),
     wenn vorhanden. Liefert (quelle, formate, maxwdh, gruppen, felder_q) oder None."""
@@ -170,14 +182,33 @@ def aus_zwischendaten(stand, fmt):
                 schluessel = f"{tag} {k['id']}"
                 formate[schluessel] = vereinige(formate.get(schluessel), eintrag)
                 block[k["id"]] = vereinige(block.get(k["id"]), eintrag)
+        # Qualifier des Segments: alle Codes des führenden Datenelements (z. B. PARTIN SG4
+        # NAD mit SU, DDM, DEB, Z31 … in EINEM Segmentlayout), dazu der Qualifier des
+        # MIG-Beispiels. Bis 21.12.2026 galt nur das Beispiel — für NAD+DEB fehlte damit
+        # das Format an..35, und das zusammengefasste an..70 griff (Fachaudit N-03).
+        # Das Beispiel-Qualifier und ein Segment mit nur einem Qualifier-Code sind
+        # „eigene" Layouts dieses Qualifiers; gemeinsame Layouts mehrerer Qualifier gelten
+        # für einen Qualifier nur, wenn er kein eigenes hat (UTILMD RFF+Z32: eigenes an11,
+        # nicht das an..33 des gemeinsamen Layouts mit Z18/Z19/Z37).
+        codes = qualifier_codes(seg)
         m_bsp = re.match(r"^([A-Z]{3})\+([A-Z0-9]{1,3})[+:']", seg.get("beispiel") or "")
-        if m_bsp and m_bsp.group(1) == tag:
-            ziel = je_qual.setdefault(f"{tag} {m_bsp.group(2)}", {})
+        bsp = m_bsp.group(2) if m_bsp and m_bsp.group(1) == tag else None
+        if len(codes) == 1:
+            eigen = set(codes)
+        elif not codes and bsp:
+            eigen = {bsp}
+        else:
+            eigen = set()
+        for q in set(codes) | eigen | ({bsp} if bsp else set()):
+            art = "eigen" if q in eigen else "gemeinsam"
+            ziel = je_qual.setdefault(f"{tag} {q}", {}).setdefault(art, {})
             for de, e in block.items():
                 ziel[de] = vereinige(ziel.get(de), e)
     felder_q = {}
-    for seg_q, des in sorted(je_qual.items()):
+    for seg_q, arten in sorted(je_qual.items()):
         tag = seg_q.split()[0]
+        des = dict(arten.get("gemeinsam", {}))
+        des.update(arten.get("eigen", {}))
         for de, e in sorted(des.items()):
             if e != formate.get(f"{tag} {de}"):
                 felder_q[f"{seg_q} {de}"] = e

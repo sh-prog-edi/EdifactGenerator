@@ -4,6 +4,33 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **21.12.2026** – **Fachliche Korrekturen: Stand-Wahl, Pflicht-Datenelemente, Formate.**
+  Stand-Wahl (Validator): Ist der Nachrichtenkopf in mehreren Formatständen gleich, gilt der
+  Stand, der am Nachrichtendatum (DTM+137, deutsche Zeit) gültig ist; bisher gewann der Stand
+  mit den wenigsten Meldungen, sodass z. B. UTILTS-Nachrichten vom Dezember 2026 mit CTA/COM
+  nach dem älteren Stand als fehlerfrei galten. Neuer Browser-Test
+  `scripts/test_validator_standwahl.js`.
+  Pflicht-Datenelemente (Generator): FTX und CCI werden nach den MIG-Stellen aufgebaut; im
+  Testmodus erhält ein Pflicht-Code-DE ohne Eingabe den ersten zulässigen Code
+  (z. B. `FTX+ABO++Z03`); RFF gibt DE1056, LIN DE7143 und LOC DE3223 aus. Die UTILMD-Maske
+  bietet CCI DE7037 als Textfeld und FTX DE4441 an.
+  Pflicht-Datenelemente (Validator): Leere Pflicht-DE werden an ihrer MIG-Stelle gemeldet,
+  auch bei Ausdrücken wie „X [911]" oder „X [UB1]"; ein Codestatus „X [560]" macht ein DE
+  nicht zur Pflicht, NAD-Anschriften werden nur bei genutztem Anschriftblock verlangt. Neuer
+  Test `scripts/test_pflicht_de.js`.
+  UTILMD 55001: kein `RFF+Z60` mehr (laut AHB Strom 2.2 Kap. 8.2 nur in 55002; Prüfdokument
+  `docs/PRUEFUNG_KAP_8.2.md` angepasst).
+  Format 501 (Zeitspanne HHMMHHMM): Ausgabe ohne Zonenanhang (`DTM+Z36:08001700:501`); der
+  Validator prüft acht Ziffern mit gültigen Uhrzeiten.
+  Formular: Hinweis und maxlength folgen dem Feldformat des jeweiligen Qualifiers
+  (RFF+Z30 an..35 statt an..70). MSCONS Gas (UNB nur GS1/DVGW): Beispiel-MP-IDs 98… statt 99…;
+  eigene Eingaben bleiben unverändert.
+  Feldformate: Qualifier, die nicht im MIG-Beispiel stehen, erhalten ihr Format aus dem
+  gemeinsamen Segmentlayout (z. B. PARTIN NAD+DEB DE3036 an..35); `_engine/daten/mig-formate.js`
+  neu erzeugt (546 zusätzliche Einträge, UTILMD RFF+Z18 jetzt n11). Der Validator prüft jede
+  Wiederholung einer Datenelementgruppe (2. bis 4. Straßenzeile, Namenszeilen, Freitext,
+  Kontoinhaber) sowie die MP-ID in CAV. Neuer Test `scripts/test_mig_laenge.js`.
+
 - **21.12.2026** – **Validator: Segmentreihenfolge und Kalendergültigkeit.**
   Der Validator prüft jetzt die Reihenfolge der Segmente gegen die Prüfgrundlage (AHB-/MIG-
   Reihenfolge). Erlaubt sind die Wiederholung einer Segmentgruppe und die freie Folge der

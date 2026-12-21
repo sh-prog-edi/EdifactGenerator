@@ -21,7 +21,9 @@ var ahbErgaenzungen = [
     pruefis: ["55001"],
     formate: ["UTILMD"],
     segmente: [
-      { seg: "RFF", qual: "Z60", was: "informativ zur Umsetzung geplantes Produktpaket" },
+      // RFF+Z60 („Informativ zur Umsetzung geplantes Produktpaket") gehört laut Tabelle in
+      // Kapitel 8.2 (AHB Strom 2.1/2.2) zur Bestätigung 55002, nicht zur Anmeldung 55001
+      // (Fachaudit 21.12.2026, M-06) — daher hier nicht mehr als Ergänzung geführt.
       { seg: "SEQ", qual: "Z79", was: "Produktpaket" },
       { seg: "SEQ", qual: "ZH0", was: "Produktpaket-Priorisierung" },
       { seg: "SEQ", qual: "Z99", was: "Produktdaten" },

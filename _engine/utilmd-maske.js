@@ -132,6 +132,13 @@
             const e = sucheInstanz(L, i => i.seg === 'FTX');
             return e ? { regel, e, k: deIdx(e.inst, '4440'), typ: 'text' } : null;
         }
+        // DE4441 im FTX (C107, z. B. Passwort zum Link der Abtretungserklärung, FTX+Z13
+        // in 55077/55608): eigenes Feld neben dem Freitext (Fachaudit 21.12.2026, M-04).
+        if (id === 'FTX_4441') {
+            const e = sucheInstanz(L, i => i.seg === 'FTX');
+            const k = e ? deIdx(e.inst, '4441') : -1;
+            return k >= 0 ? { regel, e, k, typ: 'text' } : null;
+        }
         if ((m = id.match(/^RFF_VZ_QUALITAET(_2)?$/))) {
             const e = sucheInstanz(L, i => i.seg === 'RFF'
                 && deCodes(i, '1153').some(c => ZEITRAUM_CODES.indexOf(c) >= 0));
@@ -181,7 +188,12 @@
                 && (hatCode(i, '7037', m[1]) || hatCode(i, '7059', m[1])));
             if (!e) return null;
             const k7037 = deIdx(e.inst, '7037');
-            const mehrere = k7037 >= 0 && ((e.inst.des[k7037].codes || []).length > 1);
+            const codes7037 = k7037 >= 0 ? (e.inst.des[k7037].codes || []).length : -1;
+            const mehrere = codes7037 > 1;
+            // DE7037 ohne Codeliste (Bilanzkreis, Bilanzierungsgebiet in 55071/55072) ist
+            // eine Eingabe — bisher lief das Feld „automatisch" und „CCI+Z19'" blieb ohne
+            // Wert (Fachaudit 21.12.2026, M-04).
+            if (codes7037 === 0) return { regel, e, k: k7037, typ: 'text' };
             return { regel, e, k: mehrere ? k7037 : -1, typ: mehrere ? 'select' : 'info' };
         }
         return null;
@@ -454,7 +466,17 @@
         const heute = isoZuDe(new Date().toISOString().split('T')[0]);
 
         let html = '';
-        (regeln.segments || []).forEach((r, idx) => {
+        // Zusatzfeld DE4441 hinter dem FTX-Feld, wo der AHB es im FTX führt
+        const ftxE = sucheInstanz(ip.liste, i => i.seg === 'FTX');
+        const ftx4441 = ftxE ? (ftxE.inst.des || []).find(d => d.de === '4441') : null;
+        const segmente = [];
+        (regeln.segments || []).forEach(r => {
+            segmente.push(r);
+            if (r.id === 'FTX' && ftx4441)
+                segmente.push({ id: 'FTX_4441', name: `${r.name.split(':')[0]}: ${ftx4441.name || 'DE4441'} (DE4441)`,
+                                status: r.status, abhaengig: r.abhaengig, ahbExpr: r.ahbExpr });
+        });
+        segmente.forEach((r, idx) => {
             const eintrag = ordneRegelZu(r, ip, prufId);
             if (!eintrag) return;   // Feld ohne Grundlage in der Meta - nicht anbieten
             if (r.status !== 'Muss' && !r.abhaengig && strengerStatus(eintrag, ip)) {
@@ -683,7 +705,11 @@
                     ctx.seg.push(`RFF+Z60:${global.AhbFormEngine.edi(String(st.pakete[0].paketId))}'`);
             };
             const ppBlock = ctx => { buildProduktpaketSegments().forEach(s => ctx.seg.push(s)); };
-            if (z13E) Z.zusatzNachPfad[z13E.pfad] = rffZ60;
+            // RFF+Z60 nur, wo der AHB der Prüf-ID es führt (UTILMD Strom: 55002, 55078,
+            // 55602, 55603) — in 55001 steht das Paket allein in SEQ+Z79/ZH0 (Fachaudit
+            // 21.12.2026, M-06).
+            const z60E = sucheInstanz(ip.liste, i => i.seg === 'RFF' && hatCode(i, '1153', 'Z60'));
+            if (z13E && z60E) Z.zusatzNachPfad[z13E.pfad] = rffZ60;
             if (letzte) {
                 const vorher = Z.zusatzNachPfad[letzte.pfad];
                 Z.zusatzNachPfad[letzte.pfad] = ctx => { if (vorher) vorher(ctx); ppBlock(ctx); };
