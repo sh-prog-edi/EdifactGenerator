@@ -260,7 +260,17 @@
   // Auswahlfeld der EBD-Antwortcodes für ein STS-Statussegment. Liefert "" (kein
   // eigenes Feld), wenn die Prüf-ID kein EBD nennt oder die Codes nicht vorliegen —
   // dann bleibt es beim freien Eingabefeld.
-  function antwortcodeFeld(id, inst, deE, pflicht) {
+  // STS mit eigener Codeliste in DE9013 UND einem bedingten EBD-Verweis in DE1131
+  // (IFTSTA 21025: Z74/Z75 „X [103]" = nur ohne DE1131; mit DE1131 = E_0286 der
+  // Antwortcode aus dem EBD, „X [153] ∧ [538]"). Liefert den EBD-Code, wenn DE1131
+  // genau einen EBD nennt und nicht unbedingt ist (Fachaudit 2, F2-03).
+  function bedingterEbd(inst) {
+    const d = (inst.des || []).find(x => x.de === "1131");
+    if (!d || (d.codes || []).length !== 1 || !/^(E|S|G|GS)_\d{3,4}$/.test(d.codes[0][0])) return "";
+    return /^\s*(S|K|Soll|Kann)\b/.test(d.expr || "") ? d.codes[0][0] : "";
+  }
+
+  function antwortcodeFeld(id, inst, deE, pflicht, zusatzCodes) {
     const AC = global.EdiAntwortcodes || (typeof EdiAntwortcodes !== "undefined" ? EdiAntwortcodes : null);
     if (!AC) return "";
     const ebds = (inst.des.find(d => d.de === "1131") || { codes: [] }).codes.map(c => c[0])
@@ -287,7 +297,8 @@
     const a = AC.auswahl(ebds, cluster, vorgabeCode, "", ebdKontext());
     if (!a.optionen.length) return "";
     const opts = (pflicht ? "" : `<option value="">– keine Angabe –</option>`) +
-      a.optionen.map(o => `<option value="${escHtml(o.code)}" data-ebd="${escHtml(o.ebd)}"${o.v === a.vorgabe ? " selected" : ""}>${escHtml(o.t)}</option>`).join("");
+      a.optionen.map(o => `<option value="${escHtml(o.code)}" data-ebd="${escHtml(o.ebd)}"${o.v === a.vorgabe ? " selected" : ""}>${escHtml(o.t)}</option>`).join("") +
+      (zusatzCodes || []).map(([c, n]) => `<option value="${escHtml(c)}">${escHtml(c)}${n ? " – " + escHtml(n.slice(0, 60)) : ""} (ohne EBD-Verweis)</option>`).join("");
     return `<div class="field"><label>DE${escHtml(deE.de)}: ${escHtml(deE.name || "Antwortcode")}${bedingungsSpan(deE)}</label>`
          + `<select id="${id}">${opts}</select><div class="mighint">${escHtml(a.hinweis)}</div></div>`;
   }
@@ -343,6 +354,10 @@
     // AHB-Bedingung nennt ([360] Zustimmung / [359] Ablehnung).
     if (inst.seg === "STS" && deE.de === "9013" && !codes.length) {
         const feld = antwortcodeFeld(id, inst, deE, pflicht);
+        if (feld) return feld;
+    }
+    if (inst.seg === "STS" && deE.de === "9013" && codes.length && (deE.pos || 0) < 3 && bedingterEbd(inst)) {
+        const feld = antwortcodeFeld(id, inst, deE, pflicht, codes);
         if (feld) return feld;
     }
     if (inst.seg === "STS" && deE.de === "9013" && (deE.pos || 0) >= 3 && codes.length) {
@@ -1470,9 +1485,16 @@
         gruppe[s] = v;
       };
       let hat9013 = false, hat4405 = false;
+      // Bedingter EBD-Verweis (F2-03): DE1131 nur, wenn in DE9013 ein Antwortcode des
+      // EBD gewählt ist — nicht bei den eigenen Codes des AHB (Z74/Z75 „nur ohne DE1131").
+      const ebdBedingt = bedingterEbd(inst);
+      const k9013 = inst.des.findIndex(d => d.de === "9013" && (d.pos || 0) < 3);
+      const wahl9013 = k9013 >= 0 ? String(deWertIdx(inst, pfad, k9013) || "") : "";
+      const eigene9013 = k9013 >= 0 ? (inst.des[k9013].codes || []).map(c => c[0]) : [];
       inst.des.forEach((deE, k) => {
         const stelle = (typeof deE.pos === "number") ? [deE.pos, deE.sub || 0] : STELLE[deE.de];
         if (!stelle) return;
+        if (ebdBedingt && deE.de === "1131" && (!wahl9013 || eigene9013.indexOf(wahl9013) >= 0)) return;
         let v = deWertIdx(inst, pfad, k);
         if (Array.isArray(v)) v = v.filter(Boolean)[0] || "";     // Altbestand: Mehrfachauswahl
         if (!v) return;

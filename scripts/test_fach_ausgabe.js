@@ -1,5 +1,6 @@
 // test_fach_ausgabe.js — fachliche Ausgabe-Regeln der Generatorseiten (Fachaudit 21.12.2026).
 //
+//  F2-03 IFTSTA 21025: DE1131 E_0286 nur mit EBD-Antwortcode.
 //  F2-01 Formular: Feldformat auch bei mehreren Qualifier-Codes und STS/PRI/QTY …
 //  F2-02 DVGW-MP-ID (98…) mit Codevergabestelle 502/332.
 //  N-01  Formular: qualifierbezogenes MIG-Feldformat (Hinweis + maxlength).
@@ -232,6 +233,22 @@ async function erzeugeAlle(page, rel) {
   pruefe(h.some(f => /MIG: an\.\.3 /.test(f.t) && f.max === 3), 'ORDERS 17118 CCI+Z39 DE7037: MIG an..3 (Codes Z39|Z41)');
   h = await hinweis('Bestellvorgang/QUOTES/index.html?stand=202610', '15001', '7110');
   pruefe(h.some(f => /MIG: n\.\.35 /.test(f.t)), 'QUOTES 15001 CAV MBW/MIW/MPW/MUW DE7110: MIG n..35');
+
+  // F2-03: IFTSTA 21025 (202610) — mit DE1131 E_0286 ein EBD-Antwortcode, Z74/Z75 nur ohne DE1131
+  await page.goto('file://' + path.join(ROOT, 'Berichte/IFTSTA/index.html?stand=202610'), { waitUntil: 'load' });
+  await page.evaluate(() => { document.getElementById('pruefi').value = '21025'; onPruefi(); });
+  await befuelle(page);
+  const sts21025 = async wahl => page.evaluate(w => {
+    const f = [...document.querySelectorAll('.field')].find(x => /DE9013/.test(x.textContent));
+    const sel = f && f.querySelector('select');
+    if (sel && w) sel.value = w;
+    erzeuge();
+    return (document.getElementById('ediOut').value.split('\n').find(z => z.startsWith('STS+Z15')) || '');
+  }, wahl);
+  let st = await sts21025('');
+  pruefe(/^STS\+Z15\+Z13\+A0[1-3]:E_0286'$|^STS\+Z15\+Z13\+A99:E_0286'$/.test(st), `IFTSTA 21025 Vorgabe: EBD-Antwortcode mit E_0286 (${st})`);
+  st = await sts21025('Z74');
+  pruefe(st === "STS+Z15+Z13+Z74'", `IFTSTA 21025 Z74: ohne DE1131 (${st})`);
 
   pruefe(jsFehler.length === 0, 'keine JS-Fehler (' + jsFehler.slice(0, 2).join(' | ') + ')');
   await browser.close();
