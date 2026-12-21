@@ -924,7 +924,18 @@
     // sie), sonst der zentrale DECODER. Ohne den Fallback blieb die Prüfung
     // auf STS beschränkt: „IDE+24'" ohne Vorgangsnummer (DE7402) oder ein
     // NAD+MS ohne MP-ID (DE3039) rutschten grün durch (belegt an PID 55658).
-    const deUnbedingt = e => /^[XxM]$/.test(String(e == null ? "" : e).trim());
+    // Unbedingt ist auch ein Ausdruck, dessen Verweise nur Hinweise oder Formate sind
+    // ([500]–[999], Unterbedingungen [UBn]): „X [911]" (Positionsnummer), „X [908][505]"
+    // (Versionsnummer), „X [931]" (Datum in UTC). Bisher galt nur das nackte „X" —
+    // „LIN+'" ohne Positionsnummer oder „RFF+ACW'" ohne Referenz blieben unbemerkt
+    // (Fachaudit 21.12.2026, M-05). Paket- ([nP…]) und echte Bedingungen ([1]–[499]) und
+    // Operatoren bleiben bedingt.
+    const deUnbedingt = e => {
+      const t = String(e == null ? "" : e).trim();
+      const m = /^([XxM])((?:\s*\[(?:\d+|UB\d+)\])*)\s*$/.exec(t);
+      if (!m) return false;
+      return (m[2].match(/\[(\d+)\]/g) || []).every(x => Number(x.slice(1, -1)) >= 500);
+    };
     // Postleitzahl „M [268]": Pflicht, wenn das Land laut Codeliste der europäischen
     // Ländercodes eine PLZ führt (Spalte „PLZ vorhanden") — maschinell entscheidbar
     // (Audit G3, 07.12.2026). Nur wenn die Anschrift (Ort oder Land) angegeben ist.
@@ -941,13 +952,24 @@
     // Prüfung bleibt damit auf die Datenelemente beschränkt, die der DECODER kennt
     // (unverändert seit 12/2026; die Stellen aller DE führt die Meta inzwischen).
     const mehrfach = new Set(inst.des.map(d => d.de).filter((de, k, a) => a.indexOf(de) !== k));
+    // NAD-Anschrift (ab Element 5, C059 Straße …): Pflicht nur, wenn der Anschriftblock
+    // überhaupt genutzt wird (dieselbe Regel wie bisher über den DECODER).
+    const adresseGenutzt = seg.tag === "NAD" && (seg.elemente || []).slice(4).some(e => (e || []).some(Boolean));
+    // Ersatzzuordnung ohne passenden Qualifier (z. B. „CAV+:::7:3" einer Nachricht nach
+    // älterem AHB auf die CAV+Z91-Instanz): nur die bisherige, vorsichtige Prüfung.
+    const sicher = sichereZuordnung(pk, seg, inst);
     for (const deE of inst.des) {
-      const genau = deE.pos != null && (mehrfach.has(deE.de) || seg.tag === "STS");
+      // Stelle bevorzugt aus der Meta (pos/sub laut MIG — inzwischen für ≥ 99 % aller
+      // Datenelemente vorhanden), sonst der DECODER (Fachaudit 21.12.2026, M-05).
+      const genau = sicher && deE.pos != null && !deE.ergaenzt;
       const posPaar = genau ? [deE.pos, deE.sub || 0] : (DECODER[seg.tag] || {})[deE.de];
       if (!posPaar) continue;
-      if (!deUnbedingt(deE.expr)) continue;
+      if (sicher ? !deUnbedingt(deE.expr) : !/^[XxM]$/.test(String(deE.expr == null ? "" : deE.expr).trim())) continue;
       const codeListe = deE.codes || [];
-      if (codeListe.length && !codeListe.some(c => deUnbedingt(c[2]))) continue;
+      // Codestatus bleibt streng: nur ein nacktes „X"/„M" am Code macht das DE zur
+      // Pflicht (Hinweise wie „X [560]" am Code stehen für Auswahlregeln, z. B. die
+      // optionale STS+7-Ergänzung ZW0/ZW2 in 55601).
+      if (codeListe.length && !codeListe.some(c => /^[XxM]$/.test(String(c[2] == null ? "" : c[2]).trim()))) continue;
       // Verlässlichkeitsgrenze des Status bei freien Wert-DE über den
       // DECODER-Fallback: „X"/„M" der AHB-Extraktion heißt beim ADRESSBLOCK
       // des NAD (Straße/Ort/Land, Elemente ab C059) nur „verwendet" bzw.
@@ -961,6 +983,7 @@
       // Positionsgenaue Instanzangaben (pos, STS-Pfad) und codierte DE
       // bleiben unverändert scharf.
       if (!codeListe.length && !genau && posPaar[0] > 3) continue;
+      if (seg.tag === "NAD" && posPaar[0] > 3 && !adresseGenutzt) continue;
       const roh = wert(seg, posPaar[0], posPaar[1]).replace(/\?(.)/g, "$1").trim();
       if (roh) continue;
       if (fehlenErlaubtDurchCode(pk, seg, inst, deE.de)) continue;
