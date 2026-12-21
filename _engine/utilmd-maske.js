@@ -705,7 +705,11 @@
                     ctx.seg.push(`RFF+Z60:${global.AhbFormEngine.edi(String(st.pakete[0].paketId))}'`);
             };
             const ppBlock = ctx => { buildProduktpaketSegments().forEach(s => ctx.seg.push(s)); };
-            if (z13E) Z.zusatzNachPfad[z13E.pfad] = rffZ60;
+            // RFF+Z60 nur, wo der AHB der Prüf-ID es führt (UTILMD Strom: 55002, 55078,
+            // 55602, 55603) — in 55001 steht das Paket allein in SEQ+Z79/ZH0 (Fachaudit
+            // 21.12.2026, M-06).
+            const z60E = sucheInstanz(ip.liste, i => i.seg === 'RFF' && hatCode(i, '1153', 'Z60'));
+            if (z13E && z60E) Z.zusatzNachPfad[z13E.pfad] = rffZ60;
             if (letzte) {
                 const vorher = Z.zusatzNachPfad[letzte.pfad];
                 Z.zusatzNachPfad[letzte.pfad] = ctx => { if (vorher) vorher(ctx); ppBlock(ctx); };

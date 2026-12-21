@@ -3,6 +3,11 @@
 Stand: 02.08.2026 · manuelle Prüfliste, ergänzend zur automatischen Regression
 (`scripts/`, `_engine/tests/`).
 
+> Nachtrag 21.12.2026: RFF+Z60 („Informativ zur Umsetzung geplantes Produktpaket") gehört laut
+> AHB Strom 2.1/2.2 zur Bestätigung 55002, nicht zur Anmeldung 55001. Der Generator erzeugt es in
+> 55001 nicht mehr; der Validator meldet es dort als nicht vorgesehen. Die Beispielnachrichten
+> unten enthalten es noch (Stand 07/2026).
+
 Diese Checkliste prüft den **Import- und Validierungsteil** des Tools (der Generator-Teil
 wurde in `PRUEFUNG_KAP_8.2.md` bereits abgedeckt). Zu öffnen ist `validator.html` (universeller Validator) oder eine Generatorseite mit dem
 Reiter **„Nachricht importieren & validieren"**. `file://` genügt, ein lokaler Webserver

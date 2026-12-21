@@ -346,7 +346,9 @@
   const DTM_FORMATE = ohneProto({ "303": /^\d{12}\+00$/, "304": /^\d{12}(\d{2})?\+00$/, "203": /^\d{12}$/,
                         "102": /^\d{8}$/, "610": /^\d{6}$/, "106": /^\d{4}$/,
                         "104": /^\d{4}-?\d{4}$/, "802": /^\d{1,2}$/, "602": /^\d{4}$/,
-                        "501": /^\d{8}(\+00)?$/,
+                        // 501 = HHMMHHMM laut MIG, gesetzliche deutsche Zeit — ohne Zonenanhang
+                        // (bisher wurde „+00" geduldet; Fachaudit 21.12.2026, M-07)
+                        "501": /^\d{8}$/,
                         // Z01 = ZZRB (Kündigungsfrist, MIG UTILMD): Anzahl + Einheit T/W/M
                         // + Bezugszeitpunkt M/Q/H/J/T/R, z. B. 30TM
                         "Z01": /^\d{2}[TWM][MQHJTR]$/ });
@@ -1056,6 +1058,11 @@
       return zeitTeilFehler(n(8, 10), n(10, 12), fmt === "304" && /^\d{14}/.test(v) ? n(12, 14) : undefined);
     }
     if (fmt === "610") return datumTeilFehler(n(0, 4), n(4, 6));
+    if (fmt === "501") {
+      if (n(0, 2) > 24 || n(4, 6) > 24) return "Stunde über 24";
+      if (n(2, 4) > 59 || n(6, 8) > 59) return "Minute über 59";
+      return null;
+    }
     if (fmt === "106") return datumTeilFehler(undefined, n(0, 2), n(2, 4));
     if (fmt === "104") {
       const z = v.replace("-", "");

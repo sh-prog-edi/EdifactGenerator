@@ -29,6 +29,7 @@ const meta = { instanzen: [
   dtm("164", "303", "SG10"),
   dtm("293", "304", "SG10"),
   dtm("Z36", "610", "SG10"),
+  dtm("Z37", "501", "SG10"),
 ]};
 const ctx = { meta, pruefi: "13002" };
 
@@ -84,6 +85,11 @@ ok(kalender(mitDtm("DTM+137:202610010660?+00:303'")).length === 1, "Minute 60: g
 ok(kalender(mitPosDtm("DTM+293:20261001060060?+00:304'")).length === 1, "Format 304, Sekunde 60: gemeldet");
 ok(kalender(mitPosDtm("DTM+293:20261001060000?+00:304'")).length === 0, "Format 304 mit Sekunden 00: gültig");
 ok(kalender(mitPosDtm("DTM+Z36:202600:610'")).length === 1, "Format 610, Monat 00: gemeldet");
+// Format 501 (HHMMHHMM, gesetzliche deutsche Zeit, Fachaudit M-07)
+const fmt501 = d => meldungen(mitPosDtm(d)).filter(m => /Formatcode 501|kein gültiger Zeitpunkt/.test(m));
+ok(fmt501("DTM+Z37:08001700:501'").length === 0, "Format 501 „08001700“: gültig");
+ok(fmt501("DTM+Z37:08001700?+00:501'").length === 1, "Format 501 mit Zonenanhang „+00“: gemeldet");
+ok(fmt501("DTM+Z37:08002560:501'").length === 1, "Format 501 mit Stunde 25: gemeldet");
 
 console.log("\nREIHENFOLGE/KALENDER: " + (fails ? fails + " FAIL" : "alle OK"));
 process.exit(fails ? 1 : 0);

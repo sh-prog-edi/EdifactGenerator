@@ -3,6 +3,10 @@
 Stand: 02.08.2026 · manuelle Prüfliste, ergänzend zur automatischen Regression
 (`scripts/`, `_engine/tests/`).
 
+> Nachtrag 21.12.2026: RFF+Z60 („Informativ zur Umsetzung geplantes Produktpaket") gehört laut
+> AHB Strom 2.1/2.2 zur Bestätigung 55002, nicht zur Anmeldung 55001. Der Generator erzeugt es in
+> 55001 nicht mehr; der Validator meldet es dort als nicht vorgesehen.
+
 Diese Checkliste führt durch die manuelle Prüfung der Prüf-IDs **55001 / 55002 / 55003**
 im Browser. Zu öffnen ist `202604/Stammdaten/UTILMD/Strom/index.html` — entweder direkt per `file://` oder über einen lokalen
 Webserver (`python3 -m http.server` im Projektordner). Beides funktioniert; die Seiten
@@ -47,22 +51,20 @@ STS+7++E03+ZW4'
 FTX+ACB+++AHB-konforme Marktnachricht'
 LOC+Z16+50052281648'
 RFF+Z13:55001'
-RFF+Z60:1'
 SEQ+Z79+1'
 PIA+5+9991000002008:Z11'
 SEQ+ZH0+1'
 CCI+Z65+++Z01'
-UNT+17+<DAR>'
+UNT+16+<DAR>'
 ```
 
 Prüfpunkte:
 - [ ] **BGM+E01** (Anmeldung), nicht E35
 - [ ] **DTM+92** erscheint als `202608312200?+00` (01.09.2026 Strom = 31.08. 22:00 UTC, Sommerzeit)
 - [ ] **STS+7++E03+ZW4** (Wechsel, verbrauchende MaLo)
-- [ ] **RFF+Z60:1** (informativ geplantes Produktpaket = Paket-ID 1)
 - [ ] Produktpaket-Kette: `SEQ+Z79+1` → `PIA+5+9991000002008:Z11` → `SEQ+ZH0+1` → `CCI+Z65+++Z01`
 - [ ] Kein CCI+Z66/CAV (Bilanzkreis hat keine Produkteigenschaft) – korrekt
-- [ ] **UNT+17** (Segmentzahl UNH…UNT)
+- [ ] **UNT+16** (Segmentzahl UNH…UNT)
 - [ ] **UNB** endet auf `++++++1` (Testflag gesetzt)
 
 ---
@@ -77,7 +79,6 @@ Prüfpunkte:
 
 **Erwartete Ausgabe (Referenz B) – Produktpaket-Teil:**
 ```
-RFF+Z60:7'
 SEQ+Z79+7'
 PIA+5+9991000002008:Z11'
 SEQ+Z79+7'

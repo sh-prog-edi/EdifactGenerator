@@ -973,7 +973,9 @@
     const v = `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}`;
     if (fmt.includes("303") || fmt.includes("304") || !fmt.length) return [`${v}+00`, zeitCode];
     if (fmt.includes("203")) return [v, "203"];
-    if (fmt.includes("501")) return [`${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}2359+00`, "501"];
+    // 501 = HHMMHHMM (Zeitspanne) in gesetzlicher deutscher Zeit ([503]) — ohne
+    // Zonenanhang und ohne UTC-Umrechnung (Fachaudit 21.12.2026, M-07).
+    if (fmt.includes("501")) return [`${m[4]}${m[5]}2359`, "501"];
     if (fmt.includes("102")) return [`${m[3]}${m[2]}${m[1]}`, "102"];
     if (fmt.includes("106")) return [`${m[2]}${m[1]}`, "106"];   // MMDD
     if (fmt.includes("802")) return [m[2], "802"];               // Monat
@@ -1044,7 +1046,7 @@
     let m = roh.match(/^(\d{2})\.(\d{4})$/);
     if (m && fmt.includes("610")) return [`${m[2]}${m[1]}`, "610"];
     m = roh.match(/^(\d{2}):?(\d{2})\s*[-–]\s*(\d{2}):?(\d{2})$/);
-    if (m && fmt.includes("501")) return [`${m[1]}${m[2]}${m[3]}${m[4]}+00`, "501"];
+    if (m && fmt.includes("501")) return [`${m[1]}${m[2]}${m[3]}${m[4]}`, "501"];
     m = roh.match(/^(\d{2})\.(\d{2})\.(\d{4})\s+(\d{2}):(\d{2})$/);
     if (m) return datumMitUhrzeit(m, fmt, zeitCode);
     m = roh.match(/^(\d{2})\.(\d{2})\.(\d{4})$/);

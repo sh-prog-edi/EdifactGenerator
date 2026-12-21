@@ -5,6 +5,12 @@
 //  H-02  Datumsformat 304 (CCYYMMDDHHMMSSZZZ) mit Sekunden: IFTSTA DTM+334,
 //        UTILTS / MSCONS DTM+293.
 //  M-03  CONTRL „Syntaxfehlermeldung in der Nachricht": UCI DE0083 = 4 (AHB CONTRL 1.0).
+//  M-04  Pflicht-Datenelemente, die der Segmentbau bisher wegließ: RFF DE1056 (PARTIN,
+//        QUOTES 15001), FTX DE4441/DE1131 (ORDERS 17133/17211, UTILTS 25010), LOC DE3223
+//        (MSCONS 13005), LIN C212 (INVOIC 31002, QUOTES 15002), UTILMD CCI+Z23 „:LAND:293",
+//        CCI+Z19/Z20 mit DE7037 (55071), FTX DE4441 (55077).
+//  M-06  UTILMD 55001: kein RFF+Z60 (gehört laut AHB zur Bestätigung 55002).
+//  M-07  PARTIN DTM+Z36…Z41 (Format 501 HHMMHHMM): ohne Zonenanhang.
 //
 // Alle Felder werden formatgerecht befüllt (Datum mit Uhrzeit = Tagesbeginn), erzeugt und
 // die Segmentfolge bzw. die Werte geprüft. Ausschließlich synthetische Daten.
@@ -124,6 +130,61 @@ async function erzeugeAlle(page, rel) {
     });
     pruefe(/\+4'$/.test(uci), `CONTRL ${stand} Syntaxfehlermeldung in der Nachricht: UCI DE0083 = 4 (${uci})`);
   }
+
+  // ---- M-04 / M-07: Engine-Seiten (FV2610) ----
+  const seg = (alle, p, re) => ((alle.find(x => x.p === p) || { zeilen: [] }).zeilen).filter(z => re.test(z));
+  const partin = await erzeugeAlle(page, 'Stammdaten/PARTIN/index.html?stand=202610');
+  const agk = partin.flatMap(x => x.zeilen.filter(z => /^RFF\+(AGK|ACW)/.test(z)));
+  pruefe(agk.length > 0 && agk.every(z => /^RFF\+(AGK|ACW):[^:']*:[^:']*:\d+'$/.test(z)), `PARTIN RFF+AGK/ACW mit Versionsnummer DE1056 (${agk[0]})`);
+  const d501 = partin.flatMap(x => x.zeilen.filter(z => /:501'$/.test(z)));
+  pruefe(d501.length > 0 && d501.every(z => /:\d{8}:501'$/.test(z)), `PARTIN Format 501 ohne Zonenanhang (${d501[0]})`);
+  const orders = await erzeugeAlle(page, 'Bestellvorgang/ORDERS/index.html?stand=202610');
+  const afh = seg(orders, '17211', /^FTX\+AFH/)[0] || '';
+  pruefe(/^FTX\+AFH\+\+[^+':]+:E_0100'$/.test(afh), `ORDERS 17211 FTX+AFH mit DE4441 und E_0100 in C107, ohne C108 (${afh})`);
+  const z13 = seg(orders, '17133', /^FTX\+Z13/)[0] || '';
+  pruefe(/^FTX\+Z13\+\+[^+']+\+[^+']+'$/.test(z13), `ORDERS 17133 FTX+Z13 mit Passwort (DE4441) und Link (${z13})`);
+  const utilts = await erzeugeAlle(page, 'Stammdaten/UTILTS/index.html?stand=202610');
+  const acb = seg(utilts, '25010', /^FTX\+ACB/)[0] || '';
+  pruefe(/^FTX\+ACB\+\+[^+']+\+/.test(acb), `UTILTS 25010 FTX+ACB mit Zeitraum-ID (DE4441) (${acb})`);
+  const ms10 = await erzeugeAlle(page, 'Bewegungsdaten/MSCONS/index.html?stand=202610');
+  const l237 = seg(ms10, '13005', /^LOC\+237/)[0] || '';
+  pruefe(/^LOC\+237\+[^+']+\+[^+']+'$/.test(l237), `MSCONS 13005 LOC+237 mit DE3223 (${l237})`);
+  const quotes = await erzeugeAlle(page, 'Bestellvorgang/QUOTES/index.html?stand=202610');
+  const apf = seg(quotes, '15001', /^RFF\+APF/)[0] || '';
+  pruefe(/^RFF\+APF:[^:']+:[^:']+:[^:']+'$/.test(apf), `QUOTES 15001 RFF+APF mit DE1056 (${apf})`);
+  const lin15002 = seg(quotes, '15002', /^LIN\+/)[0] || '';
+  pruefe(/^LIN\+1\+\+[^:']+:Z0[19]'$/.test(lin15002), `QUOTES 15002 LIN mit Artikelangabe C212 (${lin15002})`);
+  const invoic = await erzeugeAlle(page, 'Rechnungsstellung/INVOIC/index.html?stand=202610');
+  const lin31002 = seg(invoic, '31002', /^LIN\+/)[0] || '';
+  pruefe(/^LIN\+1\+\+[^:']+:Z0[19]'$/.test(lin31002), `INVOIC 31002 LIN mit Artikelangabe C212 (${lin31002})`);
+
+  // ---- M-04 / M-06: UTILMD-Masken (FV2610) ----
+  const maske = async (sparte, pid) => {
+    await page.goto('file://' + path.join(ROOT, `Stammdaten/UTILMD/${sparte}/index.html?stand=202610`), { waitUntil: 'load' });
+    return page.evaluate(pid => {
+      document.getElementById('prufId').value = pid; renderForm();
+      document.querySelectorAll('#dynamicForm .form-group').forEach(block => {
+        if (block.style.display === 'none') return;
+        block.querySelectorAll('input[type=text], input[type=number]').forEach(el => {
+          if (el.readOnly || el.value) return;
+          const ph = el.placeholder || '';
+          el.value = (/TT\.MM\.JJJJ/.test(ph) || /^DTM_/.test(el.id)) ? '01.10.2026' : '1234567890123';
+        });
+      });
+      generateEdifact();
+      return document.getElementById('edifactOutput').value.split('\n').filter(Boolean);
+    }, pid);
+  };
+  let z = await maske('Strom', '55001');
+  pruefe(z.some(x => x.startsWith('SEQ+Z79')) && !z.some(x => x.startsWith('RFF+Z60')), 'UTILMD 55001: Produktpaket ohne RFF+Z60');
+  z = await maske('Strom', '55077');
+  const z23 = z.find(x => x.startsWith('CCI+Z23')) || '';
+  pruefe(/^CCI\+Z23\+\+[^:']+:LAND:293'$/.test(z23), `UTILMD 55077 CCI+Z23 mit LAND:293 (${z23})`);
+  const ftx77 = z.find(x => x.startsWith('FTX+Z13')) || '';
+  pruefe(/^FTX\+Z13\+\+[^+']+\+[^+']+'$/.test(ftx77), `UTILMD 55077 FTX+Z13 mit DE4441 (${ftx77})`);
+  z = await maske('Strom', '55071');
+  pruefe(z.some(x => /^CCI\+Z19\+\+[^']+'$/.test(x)) && z.some(x => /^CCI\+Z20\+\+[^']+'$/.test(x)),
+    'UTILMD 55071 CCI+Z19/Z20 mit DE7037 (Bilanzkreis, Bilanzierungsgebiet)');
 
   pruefe(jsFehler.length === 0, 'keine JS-Fehler (' + jsFehler.slice(0, 2).join(' | ') + ')');
   await browser.close();
