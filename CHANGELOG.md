@@ -4,6 +4,26 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **21.12.2026** – **Fachaudit 2: Feldformate, DVGW-Codevergabe, IFTSTA 21025, UTILMD Gas IMD.**
+  Formular: Hinweis und maxlength folgen dem Format des Qualifiers auch bei mehreren
+  zulässigen Qualifiern (gemeinsames Format direkt, sonst je Code genannt) und für STS, PRI,
+  QTY, MOA u. a. (gleiche Zuordnung wie im Validator); z. B. UTILTS STS+Z23 DE9013 n1, ORDERS
+  CCI+Z39 DE7037 an..3, QUOTES CAV+MBW DE7110 n..35.
+  Codevergabe: DVGW-MP-IDs (98…) erhalten in den Formaten mit Gas-Prüf-IDs (MSCONS, INVOIC,
+  REMADV, COMDIS, PRICAT, PARTIN, ORDERS, ORDCHG, ORDRSP, QUOTES, REQOTE, IFTSTA, INSRPT,
+  APERAK) die Codevergabestelle 502 im UNB und 332 im NAD; bisher 500/293.
+  IFTSTA 21025 (202610): DE9013 bietet die Antwortcodes des EBD E_0286 und die AHB-Codes
+  Z74/Z75 an; DE1131 = E_0286 steht nur bei einem EBD-Antwortcode (laut AHB Z74/Z75 nur ohne
+  DE1131). Bisher entstand stets `STS+Z15+Z13+Z74:E_0286`.
+  UTILMD-Masken: Unbedingte Code-Datenelemente ohne Feld erhalten eine Auswahl mit dem ersten
+  Code als Vorgabe — UTILMD Gas 44001/44016 `IMD++Z36+Z12` statt `IMD++Z36`.
+  Feldformate nach einem weiteren DE: PIA nach DE7143 (Z11 → DE7140 n13 bzw. n..13), PRI nach
+  DE5387 (Z01/Z02/Z03 → DE5284 n1); Formular und Validator nutzen sie.
+  Validator: FTX DE4441 wird auf das MIG-Format geprüft.
+  Formular: Datum-/Uhrzeitfelder mit [UB1]/[UB2] nennen die Tagesgrenze (Strom 00:00, Gas
+  06:00 deutscher Zeit).
+  Tests erweitert: `scripts/test_fach_ausgabe.js`, `scripts/test_mig_laenge.js`.
+
 - **21.12.2026** – **Fachliche Korrekturen: Stand-Wahl, Pflicht-Datenelemente, Formate.**
   Stand-Wahl (Validator): Ist der Nachrichtenkopf in mehreren Formatständen gleich, gilt der
   Stand, der am Nachrichtendatum (DTM+137, deutsche Zeit) gültig ist; bisher gewann der Stand

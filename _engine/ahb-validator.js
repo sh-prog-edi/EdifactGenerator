@@ -183,10 +183,13 @@
       if (liste.length) w[tag] = liste;
     }
     // Nur zur Formatprüfung (nicht in den Decoder: dort zählte es für die Muss-Präsenz
-    // ohne sichere Instanzzuordnung): CAV C889 DE1131 (Codeliste/MP-ID, „CAV+Z91:<MP-ID>")
-    (segmente.CAV || []).forEach((ks, e) => ks.forEach((de, k) => {
-      if (de === "1131" && !frei.has("CAV:" + e + ":" + k)) (w.CAV = w.CAV || []).push([de, e, k]);
-    }));
+    // ohne sichere Instanzzuordnung): CAV C889 DE1131 (Codeliste/MP-ID, „CAV+Z91:<MP-ID>"),
+    // FTX C107 DE4441 (Freitextcode, an..17; Fachaudit 2, F2-06).
+    const NUR_FORMAT = { CAV: ["1131"], FTX: ["4441"] };
+    for (const tag in NUR_FORMAT)
+      (segmente[tag] || []).forEach((ks, e) => ks.forEach((de, k) => {
+        if (NUR_FORMAT[tag].indexOf(de) >= 0 && !frei.has(tag + ":" + e + ":" + k)) (w[tag] = w[tag] || []).push([de, e, k]);
+      }));
     return w;
   })());
   if (!Object.keys(MIG_AUFBAU.segmente || {}).length && typeof console !== "undefined")
@@ -635,11 +638,18 @@
 
   // Feldformat laut MIG: zuerst je Qualifier des Segments (felderQ, z. B. LOC+Z16
   // DE3225 n11, LOC+Z18 an11), sonst das je Segment zusammengefasste Format.
+  // DE, dessen Code das MIG-Layout neben dem Qualifier unterscheidet (PIA DE7143,
+  // PRI DE5387); Schlüssel „<Seg> <Qualifier>#<Code> <DE>" (Fachaudit 2, F2-05).
+  const UNTERSCHEIDER = ohneProto({ PIA: [1, 1], PRI: [0, 3] });
   function migFeld(pk, seg, de) {
     const qde = QUAL_DE[seg.tag];
     const q = qde ? deWert(pk, seg, qde) : "";
-    const jeQ = q && pk.mig.felderQ && pk.mig.felderQ[`${seg.tag} ${q} ${de}`];
-    return jeQ || pk.mig.felder[`${seg.tag} ${de}`];
+    const fq = pk.mig.felderQ || {};
+    const u = UNTERSCHEIDER[seg.tag];
+    const uc = u && q ? wert(seg, u[0], u[1]) : "";
+    const jeU = uc && fq[`${seg.tag} ${q}#${uc} ${de}`];
+    const jeQ = q && fq[`${seg.tag} ${q} ${de}`];
+    return jeU || jeQ || pk.mig.felder[`${seg.tag} ${de}`];
   }
 
   function pruefeMig(pk, i, seg) {

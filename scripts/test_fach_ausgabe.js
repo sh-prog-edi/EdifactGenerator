@@ -1,5 +1,11 @@
 // test_fach_ausgabe.js — fachliche Ausgabe-Regeln der Generatorseiten (Fachaudit 21.12.2026).
 //
+//  F2-07 Hinweis Tagesgrenze ([UB1]/[UB2]) an Datum-/Uhrzeitfeldern.
+//  F2-05 Format nach Unterscheider-DE (PIA DE7143, PRI DE5387).
+//  F2-04 UTILMD Gas 44001/44016: IMD+Z36 mit DE7009.
+//  F2-03 IFTSTA 21025: DE1131 E_0286 nur mit EBD-Antwortcode.
+//  F2-01 Formular: Feldformat auch bei mehreren Qualifier-Codes und STS/PRI/QTY …
+//  F2-02 DVGW-MP-ID (98…) mit Codevergabestelle 502/332.
 //  N-01  Formular: qualifierbezogenes MIG-Feldformat (Hinweis + maxlength).
 //  N-02  MSCONS Gas: Beispiel-MP-IDs passend zur Codevergabestelle des UNB (14/502).
 //  H-01  MSCONS: UNS+D steht an seiner AHB-Stelle — direkt nach dem Kopf (SG1/SG2) und VOR
@@ -187,6 +193,10 @@ async function erzeugeAlle(page, rel) {
   z = await maske('Strom', '55071');
   pruefe(z.some(x => /^CCI\+Z19\+\+[^']+'$/.test(x)) && z.some(x => /^CCI\+Z20\+\+[^']+'$/.test(x)),
     'UTILMD 55071 CCI+Z19/Z20 mit DE7037 (Bilanzkreis, Bilanzierungsgebiet)');
+  // F2-04: UTILMD Gas 44001 IMD+Z36 mit Identifikationslogik DE7009
+  z = await maske('Gas', '44001');
+  const imd = z.find(x => x.startsWith('IMD')) || '';
+  pruefe(/^IMD\+\+Z36\+Z1[23]'$/.test(imd), `UTILMD Gas 44001 IMD+Z36 mit DE7009 (${imd})`);
 
   // N-01: Formularhinweis/maxlength nach dem qualifierbezogenen MIG-Format (RFF+Z30 an..35 statt an..70)
   // N-02: MSCONS Gas (UNB nur 14/502) mit DVGW-Beispielnummern 98…, MSCONS Strom wieder 99…
@@ -205,6 +215,58 @@ async function erzeugeAlle(page, rel) {
   pruefe(m.abs === '9900000000001' && m.emp === '9900000000002', `MSCONS 13025 (Strom): Beispiel-MP-IDs 99… (${m.abs}/${m.emp})`);
   await page.evaluate(() => { document.getElementById('absender').value = '9812345678901'; document.getElementById('pruefi').value = '13025'; onPruefi(); });
   pruefe(await page.evaluate(() => document.getElementById('absender').value) === '9812345678901', 'MSCONS: eigene MP-ID bleibt beim Prüf-ID-Wechsel unverändert');
+
+  // F2-02: DVGW-MP-ID (98…) mit Codevergabestelle 502 im UNB und 332 im NAD
+  await page.evaluate(() => { document.getElementById('pruefi').value = '13002'; onPruefi(); });
+  await befuelle(page);
+  await page.evaluate(() => erzeuge());
+  const z13002 = (await page.evaluate(() => document.getElementById('ediOut').value)).split('\n');
+  const unb13002 = z13002.find(z => z.startsWith('UNB')) || '';
+  pruefe(/\+98\d{11}:502\+98\d{11}:502\+/.test(unb13002), `MSCONS 13002 UNB mit 98…:502 (${unb13002.slice(0, 60)})`);
+  pruefe(z13002.some(z => /^NAD\+MS\+98\d{11}::332'/.test(z)), 'MSCONS 13002 NAD+MS mit 98…::332');
+
+  // F2-01: Feldformat je Qualifier auch bei mehreren Qualifier-Codes und für STS
+  const hinweis = async (rel, pid, de) => {
+    await page.goto('file://' + path.join(ROOT, rel), { waitUntil: 'load' });
+    return page.evaluate(([p, d]) => {
+      document.getElementById('pruefi').value = p; onPruefi();
+      return [...document.querySelectorAll('.field')].filter(f => f.textContent.includes('DE' + d + ':'))
+        .map(f => ({ t: f.textContent.replace(/\s+/g, ' '), max: (f.querySelector('input') || {}).maxLength }));
+    }, [pid, de]);
+  };
+  let h = await hinweis('Stammdaten/UTILTS/index.html?stand=202610', '25001', '9013');
+  pruefe(h.some(f => /MIG: n1 /.test(f.t) && f.max === 1), 'UTILTS 25001 STS+Z23 DE9013: MIG n1');
+  h = await hinweis('Bestellvorgang/ORDERS/index.html?stand=202610', '17118', '7037');
+  pruefe(h.some(f => /MIG: an\.\.3 /.test(f.t) && f.max === 3), 'ORDERS 17118 CCI+Z39 DE7037: MIG an..3 (Codes Z39|Z41)');
+  h = await hinweis('Bestellvorgang/QUOTES/index.html?stand=202610', '15001', '7110');
+  pruefe(h.some(f => /MIG: n\.\.35 /.test(f.t)), 'QUOTES 15001 CAV MBW/MIW/MPW/MUW DE7110: MIG n..35');
+  // F2-05: Format nach dem Unterscheider-DE (PRI DE5387 Z01/Z02/Z03 → DE5284 n1)
+  h = await hinweis('Bestellvorgang/QUOTES/index.html?stand=202610', '15003', '5284');
+  pruefe(h.length > 0 && h.every(f => /MIG: n1 /.test(f.t)), 'QUOTES 15003 PRI+CAL DE5284: MIG n1');
+  // F2-07: Hinweis auf die Tagesgrenze an Datum-/Uhrzeitfeldern mit [UB2]/[UB1]
+  await page.goto('file://' + path.join(ROOT, 'Bewegungsdaten/MSCONS/index.html?stand=202610'), { waitUntil: 'load' });
+  const ubText = async pid => page.evaluate(p => {
+    document.getElementById('pruefi').value = p; onPruefi();
+    return [...document.querySelectorAll('.dtm-ub')].map(x => x.textContent);
+  }, pid);
+  pruefe((await ubText('13002')).some(t => /06:00/.test(t)), 'MSCONS 13002 (Gas): Hinweis Tagesgrenze 06:00');
+  pruefe((await ubText('13025')).every(t => !/06:00/.test(t)), 'MSCONS 13025 (Strom): kein Gas-Hinweis');
+
+  // F2-03: IFTSTA 21025 (202610) — mit DE1131 E_0286 ein EBD-Antwortcode, Z74/Z75 nur ohne DE1131
+  await page.goto('file://' + path.join(ROOT, 'Berichte/IFTSTA/index.html?stand=202610'), { waitUntil: 'load' });
+  await page.evaluate(() => { document.getElementById('pruefi').value = '21025'; onPruefi(); });
+  await befuelle(page);
+  const sts21025 = async wahl => page.evaluate(w => {
+    const f = [...document.querySelectorAll('.field')].find(x => /DE9013/.test(x.textContent));
+    const sel = f && f.querySelector('select');
+    if (sel && w) sel.value = w;
+    erzeuge();
+    return (document.getElementById('ediOut').value.split('\n').find(z => z.startsWith('STS+Z15')) || '');
+  }, wahl);
+  let st = await sts21025('');
+  pruefe(/^STS\+Z15\+Z13\+A0[1-3]:E_0286'$|^STS\+Z15\+Z13\+A99:E_0286'$/.test(st), `IFTSTA 21025 Vorgabe: EBD-Antwortcode mit E_0286 (${st})`);
+  st = await sts21025('Z74');
+  pruefe(st === "STS+Z15+Z13+Z74'", `IFTSTA 21025 Z74: ohne DE1131 (${st})`);
 
   pruefe(jsFehler.length === 0, 'keine JS-Fehler (' + jsFehler.slice(0, 2).join(' | ') + ')');
   await browser.close();

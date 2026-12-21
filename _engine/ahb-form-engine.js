@@ -148,8 +148,13 @@
     return MIG_CACHE;
   }
   // Qualifier-DE je Segment für das qualifierbezogene Feldformat (felderQ)
-  const QUALIFIER_DE = { DTM: "2005", NAD: "3035", LOC: "3227", RFF: "1153", CCI: "7059", CAV: "7111",
-                         FTX: "4451", PIA: "4347", QTY: "6063", MOA: "5025", SEQ: "1229", IMD: "7081" };
+  // (gleiche Zuordnung wie im Validator, QUAL_DE)
+  const QUALIFIER_DE = { DTM: "2005", NAD: "3035", LOC: "3227", RFF: "1153", STS: "9015",
+    SEQ: "1229", CCI: "7059", CTA: "3139", QTY: "6063", MEA: "6311", MOA: "5025",
+    PYT: "4279", PCD: "5245", ALC: "5463", IMD: "7081", GEI: "9649", DOC: "1001",
+    AJT: "4465", CUX: "6347", PRI: "5125", GIN: "7405", RNG: "6167", CAV: "7111",
+    FII: "3035", PGI: "5379", EQD: "8053", EFI: "7008", TAX: "5283", FTX: "4451",
+    LIN: "1229", IDE: "7495", PIA: "4347", DLI: "1073", ERC: "9321", UNS: "0081" };
   let MIG_Q_CACHE = {};
   // Feldformat laut MIG: zuerst je Qualifier der Instanz (felderQ, z. B. RFF+AUU DE1154 an17,
   // CCI+Z37 DE7037 n13), sonst je Segment und DE. Bisher galt im Formular nur das allgemeine
@@ -158,14 +163,41 @@
     const felder = migFelder();
     const qDe = QUALIFIER_DE[seg];
     const qInst = inst && qDe ? (inst.des || []).find(d => d.de === qDe) : null;
-    const q = qInst && (qInst.codes || []).length === 1 ? qInst.codes[0][0] : "";
-    const fq = q && MIG_Q_CACHE[`${seg} ${q} ${de}`];
-    const f = (fq && fq.fmt) ? fq : (felder && felder[`${seg} ${de}`]);
-    const m = f && f.fmt && /^(an|a|n)(\.\.)?(\d+)$/.exec(f.fmt);
-    if (!m) return null;
-    const art = { a: "alphabetisch", an: "alphanumerisch", n: "numerisch" }[m[1]];
-    return { fmt: f.fmt, laenge: Number(m[3]), variabel: !!m[2],
-             text: `${f.fmt} · ${art}, ${m[2] ? "max." : "genau"} ${m[3]} Zeichen` };
+    const allgemein = felder && felder[`${seg} ${de}`];
+    // Format je Qualifier-Code der Instanz. Lässt die Instanz mehrere Qualifier zu
+    // (ORDERS RFF Z18|Z20|Z59, QUOTES CAV MBW|MIW|MPW|MUW), gilt ein gemeinsames Format
+    // direkt; bei unterschiedlichen Formaten nennt der Hinweis jedes Format mit seinen
+    // Codes, maxlength ist die größte Länge (Fachaudit 21.12.2026, Nachprüfung zu N-01).
+    // Unterscheider (PIA DE7143, PRI DE5387): Format je Code dieses DE (F2-05)
+    const uDe = { PIA: "7143", PRI: "5387" }[seg];
+    const uInst = uDe && inst ? (inst.des || []).find(d => d.de === uDe) : null;
+    const uCodes = ((uInst && uInst.codes) || []).map(c => c[0]);
+    const je = [];
+    ((qInst && qInst.codes) || []).forEach(c => {
+      (uCodes.length ? uCodes : [""]).forEach(u => {
+        const fu = u && MIG_Q_CACHE[`${seg} ${c[0]}#${u} ${de}`];
+        const fq = MIG_Q_CACHE[`${seg} ${c[0]} ${de}`];
+        const f = (fu && fu.fmt) ? fu : ((fq && fq.fmt) ? fq : allgemein);
+        if (!f || !f.fmt) return;
+        const code = u && fu && fu.fmt ? u : c[0];
+        const vorh = je.find(x => x.fmt === f.fmt);
+        if (vorh) { if (vorh.codes.indexOf(code) < 0) vorh.codes.push(code); } else je.push({ fmt: f.fmt, codes: [code] });
+      });
+    });
+    const zerlege = fmt => /^(an|a|n)(\.\.)?(\d+)$/.exec(fmt || "");
+    const art = m => ({ a: "alphabetisch", an: "alphanumerisch", n: "numerisch" })[m[1]];
+    const einzeln = fmt => {
+      const m = zerlege(fmt);
+      return m ? { fmt, laenge: Number(m[3]), variabel: !!m[2],
+                   text: `${fmt} · ${art(m)}, ${m[2] ? "max." : "genau"} ${m[3]} Zeichen` } : null;
+    };
+    if (je.length === 1) return einzeln(je[0].fmt);
+    if (je.length > 1 && je.every(x => zerlege(x.fmt))) {
+      const laenge = Math.max(...je.map(x => Number(zerlege(x.fmt)[3])));
+      return { fmt: je.map(x => x.fmt).join(" / "), laenge, variabel: true,
+               text: je.map(x => `${x.fmt} bei ${x.codes.join(", ")}`).join(" · ") };
+    }
+    return einzeln(allgemein && allgemein.fmt);
   }
 
   function edi(s) {
@@ -236,7 +268,17 @@
   // Auswahlfeld der EBD-Antwortcodes für ein STS-Statussegment. Liefert "" (kein
   // eigenes Feld), wenn die Prüf-ID kein EBD nennt oder die Codes nicht vorliegen —
   // dann bleibt es beim freien Eingabefeld.
-  function antwortcodeFeld(id, inst, deE, pflicht) {
+  // STS mit eigener Codeliste in DE9013 UND einem bedingten EBD-Verweis in DE1131
+  // (IFTSTA 21025: Z74/Z75 „X [103]" = nur ohne DE1131; mit DE1131 = E_0286 der
+  // Antwortcode aus dem EBD, „X [153] ∧ [538]"). Liefert den EBD-Code, wenn DE1131
+  // genau einen EBD nennt und nicht unbedingt ist (Fachaudit 2, F2-03).
+  function bedingterEbd(inst) {
+    const d = (inst.des || []).find(x => x.de === "1131");
+    if (!d || (d.codes || []).length !== 1 || !/^(E|S|G|GS)_\d{3,4}$/.test(d.codes[0][0])) return "";
+    return /^\s*(S|K|Soll|Kann)\b/.test(d.expr || "") ? d.codes[0][0] : "";
+  }
+
+  function antwortcodeFeld(id, inst, deE, pflicht, zusatzCodes) {
     const AC = global.EdiAntwortcodes || (typeof EdiAntwortcodes !== "undefined" ? EdiAntwortcodes : null);
     if (!AC) return "";
     const ebds = (inst.des.find(d => d.de === "1131") || { codes: [] }).codes.map(c => c[0])
@@ -263,7 +305,8 @@
     const a = AC.auswahl(ebds, cluster, vorgabeCode, "", ebdKontext());
     if (!a.optionen.length) return "";
     const opts = (pflicht ? "" : `<option value="">– keine Angabe –</option>`) +
-      a.optionen.map(o => `<option value="${escHtml(o.code)}" data-ebd="${escHtml(o.ebd)}"${o.v === a.vorgabe ? " selected" : ""}>${escHtml(o.t)}</option>`).join("");
+      a.optionen.map(o => `<option value="${escHtml(o.code)}" data-ebd="${escHtml(o.ebd)}"${o.v === a.vorgabe ? " selected" : ""}>${escHtml(o.t)}</option>`).join("") +
+      (zusatzCodes || []).map(([c, n]) => `<option value="${escHtml(c)}">${escHtml(c)}${n ? " – " + escHtml(n.slice(0, 60)) : ""} (ohne EBD-Verweis)</option>`).join("");
     return `<div class="field"><label>DE${escHtml(deE.de)}: ${escHtml(deE.name || "Antwortcode")}${bedingungsSpan(deE)}</label>`
          + `<select id="${id}">${opts}</select><div class="mighint">${escHtml(a.hinweis)}</div></div>`;
   }
@@ -298,8 +341,14 @@
     // (Format 303: CCYYMMDDHHMM+00). Ein Termin „zum 01.09.2026" ist damit das
     // Tagesende des 31.08.2026 — in der Nachricht steht 202608312200+00 (MESZ).
     // Ohne diesen Hinweis wirkt die Ausgabe wie ein anderer Tag als die Eingabe.
+    // Tagesgrenze laut AHB ([UB1] Strom 00:00, [UB2] Gas 06:00 deutscher Zeit): Bei
+    // Datum mit Uhrzeit bestimmt die Eingabe die Uhrzeit — der Hinweis nennt die
+    // erwartete Tagesgrenze (Fachaudit 2, F2-07).
+    const ub = /\[UB2\]/.test(deE.expr || "") ? "Gastag: Tagesgrenze 06:00 Uhr deutscher Zeit [UB2]"
+      : (/\[UB1\]/.test(deE.expr || "") ? "Stromtag: Tagesgrenze 00:00 Uhr deutscher Zeit [UB1]" : "");
+    const ubHinweis = ub && /HH:MM$/.test(ph) ? `<div class="mighint dtm-ub">${escHtml(ub)}</div>` : "";
     return `<div class="field"><label>${escHtml(deE.name || "Datum/Zeit")}${pflicht ? "" : " (optional)"}${bedingungsSpan(deE)}</label>${eingabe}`
-         + `<div class="mighint dtm-utc" id="${id}_utc"></div></div>`;
+         + ubHinweis + `<div class="mighint dtm-utc" id="${id}_utc"></div></div>`;
   }
 
   function feldHtml(pfad, inst, deE) {
@@ -319,6 +368,10 @@
     // AHB-Bedingung nennt ([360] Zustimmung / [359] Ablehnung).
     if (inst.seg === "STS" && deE.de === "9013" && !codes.length) {
         const feld = antwortcodeFeld(id, inst, deE, pflicht);
+        if (feld) return feld;
+    }
+    if (inst.seg === "STS" && deE.de === "9013" && codes.length && (deE.pos || 0) < 3 && bedingterEbd(inst)) {
+        const feld = antwortcodeFeld(id, inst, deE, pflicht, codes);
         if (feld) return feld;
     }
     if (inst.seg === "STS" && deE.de === "9013" && (deE.pos || 0) >= 3 && codes.length) {
@@ -1446,9 +1499,16 @@
         gruppe[s] = v;
       };
       let hat9013 = false, hat4405 = false;
+      // Bedingter EBD-Verweis (F2-03): DE1131 nur, wenn in DE9013 ein Antwortcode des
+      // EBD gewählt ist — nicht bei den eigenen Codes des AHB (Z74/Z75 „nur ohne DE1131").
+      const ebdBedingt = bedingterEbd(inst);
+      const k9013 = inst.des.findIndex(d => d.de === "9013" && (d.pos || 0) < 3);
+      const wahl9013 = k9013 >= 0 ? String(deWertIdx(inst, pfad, k9013) || "") : "";
+      const eigene9013 = k9013 >= 0 ? (inst.des[k9013].codes || []).map(c => c[0]) : [];
       inst.des.forEach((deE, k) => {
         const stelle = (typeof deE.pos === "number") ? [deE.pos, deE.sub || 0] : STELLE[deE.de];
         if (!stelle) return;
+        if (ebdBedingt && deE.de === "1131" && (!wahl9013 || eigene9013.indexOf(wahl9013) >= 0)) return;
         let v = deWertIdx(inst, pfad, k);
         if (Array.isArray(v)) v = v.filter(Boolean)[0] || "";     // Altbestand: Mehrfachauswahl
         if (!v) return;

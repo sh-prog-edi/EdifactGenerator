@@ -530,6 +530,8 @@
         html += baueStilleVorbelegungen(prufId, regeln, meta, ip, pm, dar);
         // ---- Pflichtgruppen ohne kuratierte Felder ---------------------------
         html += bauePflichtgruppen(prufId, ip);
+        // ---- Pflicht-Codes ohne Feld in genutzten Segmenten ------------------
+        html += bauePflichtCodes(prufId, ip);
 
         container.innerHTML = html;
 
@@ -850,6 +852,40 @@
             + `<div class="hint">Diese Segmentgruppen führt der AHB der Prüf-ID ${esc(prufId)} als „Muss". `
             + `Ohne die Angaben ist die Nachricht unvollständig; Speichern ist erst danach möglich.</div>`
             + html + `</div>`;
+    }
+    // Unbedingte Code-Datenelemente mit Auswahl (mehrere Codes) in Segmenten, die die
+    // Nachricht ohnehin enthält, aber ohne kuratiertes Feld: Auswahlfeld mit dem ersten
+    // Code als Vorgabe. Bisher entstand z. B. in UTILMD Gas 44001/44016 „IMD++Z36'" ohne
+    // die Identifikationslogik DE7009 (Z12/Z13, laut AHB „X") — Fachaudit 2, F2-04.
+    function bauePflichtCodes(prufId, ip) {
+        let html = '';
+        const still = new Set(Z.stille.map(x => x.pfadKey));
+        ip.liste.forEach(e => {
+            const inst = e.inst;
+            if (Z.pflichtPfade.has(e.pfad) || inst.seg === 'STS') return;
+            const genutzt = Z.benutztePfade.has(e.pfad)
+                || (hartesMuss(inst.expr) && (!inst.sg || inst.sg === 'SG4') && !(inst.schalter && inst.schalter.length));
+            if (!genutzt) return;
+            (inst.des || []).forEach((d, k) => {
+                if (k === 0 || (d.codes || []).length < 2) return;   // Qualifier bleibt beim Segment
+                if (deStatus(d.expr) !== 'pflicht') return;
+                if (feldBelegt(e.pfad, k) || still.has(`${e.pfad}_${k}`)) return;
+                if ((d.codes || []).some(c => deStatus(c[2]) !== 'pflicht')) return;   // bedingte Codes: Auswahl bleibt beim Bearbeiter
+                const domId = `pc_${e.pfad}_${k}`;
+                const q = qualifierVon(inst);
+                const eintrag = {
+                    regel: { id: domId, name: `${inst.sg ? inst.sg + ' ' : ''}${inst.seg}${q ? '+' + q : ''}: ${d.name}`, status: 'Muss' },
+                    e, k, domId, typ: 'select', pflichtgruppe: true,
+                };
+                const erster = Array.isArray(d.codes[0]) ? d.codes[0][0] : d.codes[0];
+                eintrag.optHtml = optionenAusMeta(inst, k, erster, false);
+                html += `<div class="form-group status-Muss">` + feldHtml(eintrag, domId, '') + `</div>`;
+                Z.felder.push(eintrag);
+                Z.benutztePfade.add(e.pfad);
+            });
+        });
+        if (!html) return '';
+        return `<div class="pflichtgruppen"><h3>Weitere Pflichtcodes laut AHB</h3>` + html + `</div>`;
     }
     // Gibt es für Instanz-Pfad + Datenelement-Index schon ein Feld (kuratiert)?
     function feldBelegt(pfad, k) {

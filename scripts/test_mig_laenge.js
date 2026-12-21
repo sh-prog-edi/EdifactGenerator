@@ -5,7 +5,8 @@
 //    (PARTIN SG4 NAD: ein Layout für SU, DDM, DEB …; NAD+DEB DE3036 an..35 statt an..70).
 //  - Formatprüfung jeder Wiederholung einer Datenelementgruppe (C059 DE3042 ×4,
 //    C080 DE3036 ×5, FTX C108 DE4440 ×5, FII C078 DE3192 ×2), nicht nur der ersten.
-//  - CAV C889 DE1131 (MP-ID) nach Format, ohne Einfluss auf die Muss-Präsenz.
+//  - CAV C889 DE1131 (MP-ID) und FTX C107 DE4441 nach Format, ohne Einfluss auf die
+//    Muss-Präsenz (FTX DE4441: Fachaudit 2, F2-06).
 // Prüfgrundlage: die MIG-Feldformate des Repos (PARTIN, INVOIC, UTILMD Strom 202610).
 const fs = require("fs");
 const path = require("path");
@@ -50,6 +51,19 @@ const U = "UTILMD:D:11A:UN:S2.2";
 ok(laenge("UTILMD_STROM", U, [`CAV+Z91:${X(18)}'`], "1131").length === 1, "UTILMD CAV+Z91 MP-ID 18 Zeichen: gemeldet");
 ok(meldungen("UTILMD_STROM", U, ["CAV+:::7:3'"]).every(m => !/DE1131/.test(m)),
    "CAV ohne DE1131: keine Meldung zu DE1131");
+
+// FTX C107 DE4441 (an..17), Fachaudit 2, F2-06
+const O = "ORDERS:D:09B:UN:1.4c";
+ok(laenge("ORDERS", O, [`FTX+AAI++${X(18)}'`], "4441").length === 1, "ORDERS FTX DE4441 18 Zeichen: gemeldet");
+ok(laenge("ORDERS", O, [`FTX+AAI++${X(17)}'`], "4441").length === 0, "ORDERS FTX DE4441 17 Zeichen: zulässig");
+
+// Unterscheider (Fachaudit 2, F2-05): PIA DE7143 und PRI DE5387 bestimmen das Format
+const Q = "QUOTES:D:10A:UN:1.3c";
+const fehlerDe = (fmt, typ, segs, de) => meldungen(fmt, typ, segs).filter(m => new RegExp(`DE${de} `).test(m));
+ok(fehlerDe("QUOTES", Q, ["PIA+5+ABCDEFGHIJKLM:Z11'"], "7140").length === 1, "QUOTES PIA+5 mit Z11: DE7140 nicht numerisch gemeldet (n13)");
+ok(fehlerDe("QUOTES", Q, ["PIA+5+1234567890123:Z11'"], "7140").length === 0, "QUOTES PIA+5 mit Z11: 13 Ziffern zulässig");
+ok(fehlerDe("QUOTES", Q, ["PRI+CAL:5.12::Z01:12:H87'"], "5284").length === 1, "QUOTES PRI+CAL mit Z01: DE5284 zweistellig gemeldet (n1)");
+ok(fehlerDe("QUOTES", Q, ["PRI+CAL:5.12:::12:H87'"], "5284").length === 0, "QUOTES PRI+CAL ohne DE5387: DE5284 n..9");
 
 console.log("\nMIG-LÄNGE: " + (fails ? fails + " FAIL" : "alle OK"));
 process.exit(fails ? 1 : 0);
