@@ -372,8 +372,11 @@ if __name__ == "__main__":
         schritte = sum(len(k["schritte"]) for k in ketten.values())
         felder = sum(len(s["felder"]) for k in ketten.values() for s in k["schritte"])
         print(f"{stand}: {len(ketten)} Ketten, {schritte} Folgenachrichten, {felder} Feldzuordnungen")
-    k = alles["202604"].get("55001")
+    # Beispielausgabe einer Kette nur auf Wunsch: python baue_prozessketten.py 55001
+    beispiel = sys.argv[1] if len(sys.argv) > 1 else None
+    juengster = max(alles)
+    k = alles[juengster].get(beispiel) if beispiel else None
     if k:
-        print("\n55001 (202604):", k["seq"])
+        print(f"\n{beispiel} ({juengster}):", k["seq"])
         for s in k["schritte"]:
             print(f"   {s['pid']} {s['label'][:36]:38s} {s['von']}->{s['an']:6s} Felder: {len(s['felder'])}")

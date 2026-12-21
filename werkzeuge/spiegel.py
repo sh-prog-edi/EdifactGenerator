@@ -33,8 +33,6 @@ STAENDE = {e["stand"]: e["fv"] for e in _FORMATSTAENDE["staende"]}
 UEBERSICHT_VERSION = {e["stand"]: e["uebersicht"] for e in _FORMATSTAENDE["staende"]}
 #: Kuratierte UTILMD-Ziele (Golden, Regeldateien) je Formatstand: [(stand, "stand/Pfad"), …]
 UTILMD_ZIELE = [(st, f"{st}/{z}") for st in STAENDE for z in _FORMATSTAENDE["utilmdZiele"]]
-#: Der jüngste Formatstand (Vorgabe für Werkzeuge mit einem Stand)
-JUENGSTER = max(STAENDE)
 
 
 def ahbdaten(stand: str) -> Path:

@@ -35,7 +35,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from spiegel import ARBEITSORDNER, REPO, SPIEGEL, STAENDE, file_id  # noqa: E402
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 import jsdaten  # noqa: E402  (gemeinsames Lesen/Schreiben der Daten-Dateien)
 
 DATEN = REPO / "_engine" / "daten"

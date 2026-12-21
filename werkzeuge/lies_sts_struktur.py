@@ -210,7 +210,9 @@ def main() -> None:
                 continue
             datei = waehle_docx(ordner, muster)
             if not datei:
-                datei = waehle_docx(SPIEGEL / "FV2604", muster)      # gilt formatstandübergreifend
+                # Die MIG gilt formatstandübergreifend: Fassung eines anderen Stands nehmen
+                datei = next((d for d in (waehle_docx(SPIEGEL / anderer, muster)
+                                          for anderer in sorted(STAENDE.values()) if anderer != fv) if d), None)
             if not datei:
                 print(f"{stand} {nachricht}: keine MIG im Spiegel")
                 continue

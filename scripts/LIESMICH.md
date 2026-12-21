@@ -39,6 +39,11 @@ Skripte liegen.
 
 ## Manuell (Doku und Auswertung)
 
+Duplikatsmessung: `npx jscpd --config .jscpd.json .` im Projektordner. Die Konfiguration
+nimmt die aus `_vorlagen/` erzeugten Seiten und die erzeugten Daten aus — sie sind keine
+Kopien im Sinne der Pflege, gemessen wird die Vorlage. Ohne die Konfiguration zählt jscpd
+jede erzeugte Seite als Duplikat ihrer Vorlage und die Quote ist nicht aussagekräftig.
+
 | Datei | Aufgabe |
 |---|---|
 | `baue_befundkennungen.js` | Erzeugt `docs/BEFUNDKENNUNGEN.md` aus dem Befundkatalog; `--pruefen` läuft in `test_befund_ids.js`. |
