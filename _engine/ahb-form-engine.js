@@ -293,11 +293,13 @@
     return code < 0 ? null : { code, ebd, status: status === code ? -1 : status };
   }
 
-  function antwortcodeFeld(id, inst, deE, pflicht, zusatzCodes, status) {
+  function antwortcodeFeld(id, inst, deE, pflicht, zusatzCodes, status, sicht) {
     const AC = global.EdiAntwortcodes || (typeof EdiAntwortcodes !== "undefined" ? EdiAntwortcodes : null);
     const stelle = antwortStelle(inst);
     if (!AC || !stelle || inst.des[stelle.code] !== deE) return "";
-    const ebds = inst.des[stelle.ebd].codes.map(c => c[0]).filter(c => EBD_NR.test(c));
+    // Von mehreren EBD nur die, die der Nachrichteninhalt zulässt (Sparte, BGM, IMD, Transaktionsgrund)
+    const alleEbds = inst.des[stelle.ebd].codes.map(c => c[0]).filter(c => EBD_NR.test(c));
+    const ebds = passendeEbds(inst, stelle, sicht);
     // Cluster: bevorzugt aus der AHB-Bedingung am Datenelement, ersatzweise aus der
     // Prozess-Meta der Seite (Bestätigung/Ablehnung).
     let cluster = AC.clusterAusBedingungen(deE.expr, inst.bedingungen || "");
@@ -333,7 +335,128 @@
     const opts = (pflicht ? "" : `<option value="">– keine Angabe –</option>`) + liste +
       (zusatzCodes || []).map(([c, n]) => `<option value="${escHtml(c)}">${escHtml(c)}${n ? " – " + escHtml(n.slice(0, 60)) : ""} (ohne EBD-Verweis)</option>`).join("");
     return `<div class="field"><label>DE${escHtml(deE.de)}: ${escHtml(deE.name || "Antwortcode")}${bedingungsSpan(deE)}</label>`
-         + `<select id="${id}">${opts}</select><div class="mighint">${escHtml(a.hinweis)}</div></div>`;
+         + `<select id="${id}">${opts}</select><div class="mighint">${escHtml(a.hinweis)}${ebds.length < alleEbds.length
+           ? escHtml(` · ${alleEbds.length - ebds.length} EBD passen nicht zum Nachrichteninhalt und sind ausgeblendet`) : ""}</div></div>`;
+  }
+
+  // ---- Mehrere EBD: was passt zur Nachricht, was zum Prozessschritt? --------
+  // sicht: siehe EdiAntwortcodes.verweisGilt; ohne sie (Formular entsteht erst) bleibt alles stehen.
+  function passendeEbds(inst, stelle, sicht) {
+    const AC = global.EdiAntwortcodes;
+    const verweise = inst.des[stelle.ebd].codes.filter(c => EBD_NR.test(c[0]));
+    const alle = verweise.map(c => c[0]);
+    if (!sicht || verweise.length < 2) return alle;
+    const passend = verweise.filter(c => AC.verweisGilt(c[2], sicht, global.EdiBedingungen, global.EdiPakete).wert !== false).map(c => c[0]);
+    return passend.length ? passend : alle;
+  }
+
+  // Merkmale der Nachricht aus dem Formular; `pfad`: Stelle, deren Vorgang (Position) zählt.
+  function formularSicht(pfad) {
+    const sicht = { sparte: "", bgm: "", imd: [], grund: [] };
+    const empfaenger = $('empfaenger');
+    if (empfaenger && /^\d{13}$/.test(empfaenger.value.trim()))
+      sicht.sparte = { "293": "Strom", "332": "Gas" }[codevergabe(empfaenger.value).nad] || "";
+    const position = /^p\d+_/.exec(pfad || "");
+    alleInstanzPfade(aktuelleMeta).forEach(([inst, p]) => {
+      if (/^p\d+_/.test(p) && position && !p.startsWith(position[0])) return;
+      const wertVon = pruefe => {
+        const k = inst.des.findIndex(pruefe), v = k < 0 ? "" : deWertIdx(inst, p, k);
+        return String((Array.isArray(v) ? v[0] : v) || "");
+      };
+      if (inst.seg === "BGM") sicht.bgm = sicht.bgm || wertVon(d => d.de === "1001");
+      else if (inst.seg === "IMD") { const v = wertVon(d => d.de === "7081"); if (v) sicht.imd.push(v); }
+      else if (inst.seg === "STS" && ((inst.des[0].codes || [])[0] || [])[0] === "7") {
+        const a = wertVon(d => d.de === "9013" && d.pos === 2), b = wertVon(d => d.de === "9013" && d.pos === 3);
+        if (a && b) sicht.grund.push(`${a}+${b}`);
+      }
+    });
+    return sicht;
+  }
+
+  // Auswahl „Prozessschritt" unter der Prüf-ID (Daten: ebd-schritte.js aus der Anwendungsübersicht).
+  // Sie stellt das dort genannte EBD ein. Ausgeschlossen wird damit nichts — die Übersicht nennt
+  // nicht alle im AHB erlaubten Verweise.
+  const SCHRITT_HINWEIS = "Stellt das EBD ein, das die Anwendungsübersicht zum Schritt nennt.";
+  function schritteDerPruefi() {
+    const liste = ((global.ebdSchritte || {})[aktiverStand()] || {})[aktuellePruefi];
+    return Array.isArray(liste) && liste.length > 1 ? liste : [];
+  }
+  function baueSchrittAuswahl() {
+    const alt = $('prozessschrittFeld');
+    if (alt) alt.remove();
+    const pruefi = $('pruefi'), schritte = SICHT ? [] : schritteDerPruefi();
+    const nach = pruefi && pruefi.closest && pruefi.closest('.field');
+    if (!schritte.length || !nach) return;
+    const gruppen = [...new Set(schritte.map(s => s[0]))];
+    const feld = document.createElement('div');
+    feld.className = 'field'; feld.id = 'prozessschrittFeld';
+    feld.innerHTML = `<label for="prozessschritt">Prozessschritt (optional)</label>`
+      + `<select id="prozessschritt" aria-describedby="prozessschrittHinweis"><option value="">– nicht festgelegt –</option>`
+      + gruppen.map(g => `<optgroup label="${escHtml(g)}">` + schritte.map((s, n) => s[0] !== g ? "" :
+          `<option value="${n}">Schritt ${escHtml(s[1])}: ${escHtml(s[3])} → ${escHtml(s[4])}, ${escHtml(s[2])} (${escHtml(s[5].join(", "))})</option>`).join("")
+        + `</optgroup>`).join("")
+      + `</select><div class="mighint" id="prozessschrittHinweis" aria-live="polite">${SCHRITT_HINWEIS}</div>`;
+    nach.insertAdjacentElement('afterend', feld);
+    $('prozessschritt').addEventListener('change', wendeSchrittAn);
+  }
+  function gewaehlterSchritt() {
+    const el = $('prozessschritt');
+    return el && el.value !== "" ? schritteDerPruefi()[Number(el.value)] || null : null;
+  }
+  function antwortstellen() {
+    return alleInstanzPfade(aktuelleMeta).map(([inst, pfad]) => ({ inst, pfad, st: antwortStelle(inst) }))
+      .filter(x => x.st && !(x.inst.des[x.st.code].codes || []).length);
+  }
+  // Verweise des Schritts an dieser Stelle; ein EBD ohne eigene Codes („Es ist das EBD E_0528 zu
+  // nutzen", E_0535) steht für das genannte.
+  function verweiseDesSchritts(s, inst, st) {
+    const daten = ((global.ebdAntwortcodes || {})[aktiverStand()] || {}).ebds || {};
+    const erlaubt = inst.des[st.ebd].codes.map(c => c[0]);
+    return [...new Set(s[5].filter(c => erlaubt.includes(c)).map(c => {
+      const ziel = (daten[c] || {}).verweistAuf;
+      return ziel && erlaubt.includes(ziel) ? ziel : c;
+    }))];
+  }
+  function wendeSchrittAn() {
+    const s = gewaehlterSchritt(), hinweis = $('prozessschrittHinweis');
+    if (!hinweis) return;
+    if (!s) { hinweis.textContent = SCHRITT_HINWEIS; return; }
+    const gesetzt = new Set(), gesperrt = new Map();     // gesperrt: Verweis -> nicht erfüllte Bedingungen
+    antwortstellen().forEach(({ inst, pfad, st }) => {
+      const verweise = verweiseDesSchritts(s, inst, st);
+      const quelle = $(`f_${pfad}_${st.code}`);
+      if (!verweise.length || !quelle || !quelle.options) return;
+      const option = verweise.map(v => Array.from(quelle.options).find(o => o.getAttribute("data-ebd") === v)).find(Boolean);
+      if (!option) {
+        const sicht = formularSicht(pfad);
+        verweise.forEach(v => gesperrt.set(v, global.EdiAntwortcodes.verweisGilt(
+          inst.des[st.ebd].codes.find(c => c[0] === v)[2], sicht, global.EdiBedingungen, global.EdiPakete)
+          .falsch.map(f => `[${f[0]}] ${f[1]}`).join("; ")));
+        return;
+      }
+      const ebd = option.getAttribute("data-ebd");
+      if (gewaehltesEbd(quelle) !== ebd && !waehleAntwort(quelle, quelle.value, ebd)) waehleAntwort(quelle, option.value, ebd);
+      gesetzt.add(ebd);
+    });
+    synchronisiereEbd();
+    const sperre = [...gesperrt].map(([v, grund]) => grund
+      ? `${v} gilt laut AHB nur: ${grund}. Bitte die Angaben im Formular anpassen.`
+      : `${v} hat beim gewählten Status keinen zulässigen Code.`).join(" ");
+    hinweis.textContent = `${s[0]}, Schritt ${s[1]}: ` + (gesetzt.size
+      ? `${[...gesetzt].join(", ")} eingestellt, alle anderen bleiben wählbar.${sperre ? " " + sperre : ""}`
+      : sperre || `Diese Nachricht führt ${s[5].join(", ")} an keiner Stelle.`);
+  }
+  // Von Hand ein EBD gewählt, das nicht zum Schritt gehört: Schritt zurücknehmen.
+  function pruefeSchritt(geaendert) {
+    const s = gewaehlterSchritt();
+    if (!s) return;
+    const fremd = antwortstellen().some(({ inst, pfad, st }) => {
+      if (geaendert !== $(`f_${pfad}_${st.code}`) && geaendert !== $(`f_${pfad}_${st.ebd}`)) return false;
+      const verweise = verweiseDesSchritts(s, inst, st);
+      const ebd = gewaehltesEbd($(`f_${pfad}_${st.code}`));
+      return ebd && verweise.length && !verweise.includes(ebd);
+    });
+    if (fremd) { $('prozessschritt').value = ""; $('prozessschrittHinweis').textContent = "Zurückgesetzt: Das gewählte EBD gehört nicht zu diesem Schritt."; }
   }
 
   // Eingabefeld für Datum/Zeit/Frist: Platzhalter nach dem Formatcode (DE2379), Kalender
@@ -635,6 +758,8 @@
       if (el && !el.value) el.value = vorgangsNummer(aktuelleRef || nachrichtRef(), i);
     });
     if (zg) setzeZeitraumId(`p${i}_${zg.von}`, pos[zg.von], 1);
+    // Weitere Position: Antwortcodes und Prozessschritt auch dort anwenden
+    if (i > 1) aktualisiereAntwortcodes();
   }
   function removePos(i) { const el = $(`pos${i}`); if (el) el.remove(); }
 
@@ -724,6 +849,7 @@
     const mpId = w => typeof w === "string" && /^\d{13}$/.test(w);
     if (mpId(v.absender) && $('absender')) $('absender').value = v.absender;
     if (mpId(v.empfaenger) && $('empfaenger')) $('empfaenger').value = v.empfaenger;
+    aktualisiereAntwortcodes();      // Sparte des Empfängers: welche EBD gelten
     // Marktpartner, deren Rolle die Quellnachricht nicht führt (etwa der alte
     // Lieferant bei einer Anmeldung des neuen), bleiben leer und werden als
     // Ergänzungsbedarf gekennzeichnet — geraten wird hier nichts.
@@ -831,6 +957,7 @@
       }
     }
     aktuellePruefi = pruefi; aktuelleMeta = meta;
+    baueSchrittAuswahl();
     const { kopf, pos, schluss } = teile(meta);
     let html = "";
     kopf.forEach((inst, j) => { html += instanzHtml(`k_${j}`, inst); });
@@ -860,8 +987,15 @@
       wurzel.addEventListener("input", aktualisiereZeitanzeige);
       wurzel.addEventListener("change", aktualisiereZeitanzeige);
       wurzel.addEventListener("change", e => synchronisiereEbd(e.target));
+      wurzel.addEventListener("change", e => pruefeSchritt(e.target));
       wurzel.addEventListener("change", () => aktualisiereAntwortcodes());
     });
+    // Die Sparte des Empfängers entscheidet mit, welche EBD gelten
+    const empfaenger = $('empfaenger');
+    if (empfaenger && empfaenger.dataset && !empfaenger.dataset.ebdAktiv) {
+      empfaenger.dataset.ebdAktiv = "1";
+      empfaenger.addEventListener("change", () => aktualisiereAntwortcodes());
+    }
     aktualisiereZeitanzeige();
     // Die Antwortcode-Listen entstehen erst, wenn das Formular im Dokument steht:
     // Welche Codes ein Entscheidungsbaum erreichen kann, hängt an den Feldwerten
@@ -871,6 +1005,7 @@
     synchronisiereEbd();
     if (VORB && !vorbAngewendet && (!VORB.pruefi || VORB.pruefi === pruefi))
       wendeVorbelegungAn(meta);
+    aktualisiereAntwortcodes();
     if (global.EdiCodeauswahl) global.EdiCodeauswahl.aktualisiere();
   }
 
@@ -915,25 +1050,36 @@
       const st = antwortStelle(inst);
       if (!st || (inst.des[st.code].codes || []).length) return;
       const status = st.status >= 0 ? String(deWertIdx(inst, pfad, st.status) || "") : "";
-      stellen.push({ inst, pfad, k: st.code, status });
+      const sicht = formularSicht(pfad);
+      stellen.push({ inst, pfad, st, k: st.code, status, sicht, ebds: passendeEbds(inst, st, sicht) });
     });
-    const kennung = JSON.stringify([kontext, stellen.map(x => x.pfad + ":" + x.status)]);
+    const kennung = JSON.stringify([kontext, stellen.map(x => [x.pfad, x.status, x.ebds])]);
     if (!erzwingen && kennung === letzterKontext) return;
     letzterKontext = kennung;
-    stellen.forEach(({ inst, pfad, k, status }) => {
+    stellen.forEach(({ inst, pfad, st, k, status, sicht, ebds }) => {
+      const ebdFeld = $(`f_${pfad}_${st.ebd}`);
+      Array.from((ebdFeld && ebdFeld.options) || []).forEach(o => {
+        if (EBD_NR.test(o.value)) o.hidden = o.disabled = !ebds.includes(o.value);
+      });
       const id = `f_${pfad}_${k}`, el = $(id);
       if (!el || !el.options) return;
       const alt = el.value, altEbd = gewaehltesEbd(el);
       // feldHtml bildet die Feld-Kennung als `f_<pfad>_<index>` — beim Neuaufbau
       // muss sie erhalten bleiben, sonst findet die Erzeugung das Feld nicht mehr.
-      const html = antwortcodeFeld(id, inst, inst.des[k], false, undefined, status);
+      const html = antwortcodeFeld(id, inst, inst.des[k], false, undefined, status, sicht);
       if (!html) return;
       const behaelter = el.parentNode;                         // das umgebende .field
       if (!behaelter || !behaelter.parentNode) return;
       behaelter.outerHTML = html;
-      waehleAntwort($(id), alt, altEbd);
+      // Code nicht mehr zulässig: beim gewählten EBD bleiben, solange es passt
+      const neu = $(id);
+      if (alt && !waehleAntwort(neu, alt, altEbd) && altEbd) {
+        const erster = Array.from(neu.options).find(o => o.getAttribute("data-ebd") === altEbd);
+        if (erster) waehleAntwort(neu, erster.value, altEbd);
+      }
     });
     synchronisiereEbd();
+    wendeSchrittAn();
   }
 
   function gewaehltesEbd(feld) {

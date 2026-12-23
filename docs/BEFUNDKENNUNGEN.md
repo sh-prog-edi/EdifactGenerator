@@ -60,6 +60,7 @@ Maschinell erzeugt aus `BEFUND_KATALOG` in `_engine/ahb-validator.js`
 | `EG-S04` | Antwortcode nicht im EBD |
 | `EG-S05` | Antwortcode falscher Cluster |
 | `EG-S06` | Antwortcode laut AHB-Bedingung nicht zulässig |
+| `EG-S07` | EBD-Verweis passt nicht zum Nachrichteninhalt |
 
 ## C — Codelisten
 
