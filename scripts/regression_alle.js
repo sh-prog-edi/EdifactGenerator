@@ -149,6 +149,7 @@ const BROWSER_TESTS = [
     'scripts/test_abhaengige_segmente.js',
     'scripts/test_antwortcodes.js',
     'scripts/test_antwortregeln.js',
+    'scripts/test_ebd_schritte.js',
     'scripts/test_antwortketten.js',
     'scripts/test_bedingung_hilfe.js',
     'scripts/test_ebd_abhaengigkeiten.js',

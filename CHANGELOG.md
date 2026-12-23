@@ -4,6 +4,24 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **23.12.2026** – **Mehrere EBD an einer Stelle: passend zu Nachricht und Prozessschritt.**
+  In 60 Prüf-IDs nennt das AHB an einer Stelle mehrere EBD oder Codelisten (REMADV 33002: 27); das
+  Formular nahm das erste.
+  Formular: EBD, deren Bedingung der Nachrichteninhalt nicht erfüllt, sind ausgeblendet — nach
+  Sparte des Empfängers (Codevergabestelle der MP-ID), BGM, IMD und Transaktionsgrundergänzung;
+  auch über Paketverweise (`[8P0..1]`). Ändert sich die Angabe, folgt die Liste.
+  Neu ist das Auswahlfeld „Prozessschritt“ (202610, Prüf-IDs mit mehreren Schritten): Es stellt das
+  EBD ein, das die Anwendungsübersicht zum Schritt mit seinen Marktrollen nennt. Es schließt nichts
+  aus, denn die Übersicht nennt nicht alle im AHB erlaubten Verweise (33004 E_0406). Passt das EBD
+  nicht zum Nachrichteninhalt, nennt das Feld die Bedingung.
+  Validator: `EG-S07`, wenn der Nachrichteninhalt den Verweis ausschließt (Strom-EBD an einen
+  Gas-Empfänger). Marktrollen und GS1-Nummern sagen nichts über die Sparte bzw. Rolle — dazu gibt
+  es keine Meldung.
+  Paketdefinitionen werden im Validator je AHB geladen; bisher mischten sich die Nummern
+  verschiedener Formate (Bedingungs-Hilfe).
+  Neu: `werkzeuge/baue_ebd_schritte.py` (Schritt `ebd_schritte`), `_engine/daten/ebd-schritte.js`,
+  `scripts/test_ebd_schritte.js`.
+
 - **23.12.2026** – **Antwortcodes: AJT, Status und Bedingungen (202604 und 202610).**
   Formular: Der Code des Prüfschritts im AJT (DE4465; ORDRSP, REMADV, COMDIS) ist eine Auswahl aus
   den Codes des EBD bzw. der Codeliste in DE1082, ebenso IFTSTA 21003/21004 STS+Z04 (DE4405) und

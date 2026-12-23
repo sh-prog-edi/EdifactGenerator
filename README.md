@@ -206,6 +206,7 @@ EdifactGenerator/
 │   │   ├── nad-aufbau.js          Qualifierabhängiger NAD-Aufbau laut MIG-Segmentlayout
 │   │   ├── codelisten.js          Codelisten
 │   │   ├── erlaubte-codes.js      Zulässige Codes der Codelisten je Prüf-ID, mit Klartext (AHB-Bedingungen)
+│   │   ├── ebd-schritte.js        Prozessschritte je Prüf-ID mit ihrem EBD (Anwendungsübersicht)
 │   │   ├── ebd-antwortcodes.js    EBD-Antwortcodes mit Cluster (EBD 4.2/4.3)
 │   │   ├── ebd-pfade.js           Prüfschritte der Entscheidungsbäume und zwingende Antworten
 │   │   ├── prozessketten.js       Geschäftsprozesse für die Folgenachrichten
@@ -331,6 +332,7 @@ node scripts/test_ebd_abhaengigkeiten.js  # Antwortcodes: nur, was der Entscheid
 node scripts/test_version_zustaendigkeit.js  # Kalender-Zuständigkeit der Formatstände
 node scripts/test_zeitscheiben.js      # Verwendungszeiträume (SG6 RFF + DTM+Z25/Z26)
 node scripts/test_antwortregeln.js     # Antwortcodes nach Status und AHB-Bedingung
+node scripts/test_ebd_schritte.js      # mehrere EBD: Nachrichteninhalt und Prozessschritt
 node scripts/test_codeauswahl.js       # Auswahl der zulässigen Codes im Formular
 node scripts/test_layout_kalender.js   # Eingabemaske und Kalender bleiben im Fenster sichtbar
 node scripts/test_nachricht_speichern.js  # Übertragungsdatei: Name und Inhalt marktkonform

@@ -472,6 +472,7 @@
     ["S04", /^Antwortcode .* nicht vorgesehen/,                "Antwortcode nicht im EBD"],
     ["S05", /^Antwortcode .* gehört (?:im EBD|in der Codeliste)/, "Antwortcode falscher Cluster"],
     ["S06", /^Antwortcode .* passt hier nicht — laut AHB/,     "Antwortcode laut AHB-Bedingung nicht zulässig"],
+    ["S07", /^EBD-Verweis .* passt nicht zum Inhalt/,          "EBD-Verweis passt nicht zum Nachrichteninhalt"],
     ["C01", /^NAD DE3207/,                                     "Ländercode unbekannt"],
     ["C02", /^DE7140 fehlt/,                                   "DE7140 fehlt"],
     ["C03", /OBIS-Kennzahl nicht in der Codeliste/,            "OBIS-Kennzahl unbekannt"],
@@ -888,6 +889,7 @@
     const lies = de => { const d = des.find(x => x.de === de && (x.pos || 0) < 3); return (d && deWertE(pk, seg, d)) || deWert(pk, seg, de); };
     const eRef = lies(seg.tag === "AJT" ? "1082" : "1131");
     if (!eRef || !/^(?:E|S|G|GS)_\d{3,4}$/.test(eRef)) return;
+    pruefeEbdVerweis(pk, i, seg, des.find(d => (d.codes || []).some(c => c[0] === eRef)), eRef);
     let e = pk.ctx.ebd[eRef];
     for (let n = 0; e && (e.alias || e.verweistAuf) && n < 3; n++) e = pk.ctx.ebd[e.alias || e.verweistAuf];
     if (!e || !Object.keys(e.codes || {}).length) return;
@@ -926,6 +928,40 @@
          + `die Nachricht ist eine ${pk.ctx.cluster === "Zustimmung" ? "Bestätigung" : "Ablehnung"}. `
          + `Zulässig: ${passend.join(", ") || "—"}.`);
     }
+  }
+
+  // Nennt das AHB mehrere EBD, gilt jedes nur unter seiner Bedingung (REMADV 33002: 27 Verweise nach
+  // Sparte des Empfängers, UTILMD 55608 nach Transaktionsgrundergänzung). Gemeldet wird nur, was der
+  // Nachrichteninhalt sicher ausschließt; Marktrollen stehen nicht in der Nachricht und bleiben offen.
+  function pruefeEbdVerweis(pk, i, seg, deE, eRef) {
+    const verweise = ((deE && deE.codes) || []).filter(c => /^(?:E|S|G|GS)_\d{3,4}$/.test(c[0]));
+    if (!Antwort || !Antwort.verweisGilt || verweise.length < 2) return;
+    const texte = pk.ctx.bedingungen || {};
+    const pakete = pk.ctx.pakete || texte.pakete || global.EdiPakete || {};
+    const sicht = nachrichtenSicht(pk, i);
+    const pruefe = c => Antwort.verweisGilt(c[2], sicht, texte, pakete);
+    const befund = pruefe(verweise.find(c => c[0] === eRef));
+    if (befund.wert !== false) return;
+    const passend = verweise.filter(c => pruefe(c).wert !== false).map(c => c[0]);
+    pk.F(i, `EBD-Verweis "${eRef}" passt nicht zum Inhalt der Nachricht — laut AHB nur `
+      + befund.falsch.map(f => `[${f[0]}] ${f[1]}`).join("; ") + ". "
+      + `Danach möglich: ${passend.join(", ") || "keiner der genannten Verweise"}.`);
+  }
+  function nachrichtenSicht(pk, i) {
+    const finde = (tag, von, bis) => { const l = []; for (let k = von; k <= bis; k++) if (pk.segs[k].tag === tag) l.push(pk.segs[k]); return l; };
+    // Transaktionsgrund: STS+7 desselben Vorgangs (ab dem vorigen IDE)
+    let von = i, bis = i;
+    while (von > pk.a && pk.segs[von].tag !== "IDE") von--;
+    while (bis < pk.b && pk.segs[bis + 1].tag !== "IDE") bis++;
+    const nadMr = finde("NAD", pk.a, pk.b).find(s => qualWert(pk, s) === "MR");
+    const bgm = finde("BGM", pk.a, pk.b)[0];
+    return {
+      sparte: nadMr ? { "293": "Strom", "332": "Gas" }[wert(nadMr, 1, 2)] || "" : "",
+      bgm: bgm ? deWert(pk, bgm, "1001") || "" : "",
+      imd: finde("IMD", pk.a, pk.b).filter(s => !wert(s, 0, 0)).map(s => wert(s, 1, 0)).filter(Boolean),
+      grund: finde("STS", von, bis).filter(s => wert(s, 0, 0) === "7")
+        .map(s => [wert(s, 2, 0), wert(s, 3, 0)]).filter(g => g[0] && g[1]).map(g => g.join("+"))
+    };
   }
 
     // ---- aus validiereNachricht() gehoben (Code-Qualitäts-Audit N-04): gemeinsamer Zustand in `pk` ----

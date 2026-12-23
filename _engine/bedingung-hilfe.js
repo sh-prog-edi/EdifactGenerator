@@ -56,7 +56,7 @@
         + " anzugeben.";
       // Paketdefinition aus der Pakettabelle des AHB (window.EdiPakete, je Ordner in
       // _bedingungen.js); ohne sie bleibt der Verweis auf das Dokument.
-      var def = (global.EdiPakete || {})[p[1]];
+      var def = ((global.EdiBedingungen || {}).pakete || global.EdiPakete || {})[p[1]];
       if (def && (def.voraussetzung || def.text)) {
         return { art: "paket", text: menge
           + (def.voraussetzung ? " Paketvoraussetzung: " + def.voraussetzung + "." : "")

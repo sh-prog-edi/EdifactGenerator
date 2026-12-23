@@ -115,6 +115,66 @@
                 .filter((x, i, a) => a.indexOf(x) === i).join(" bzw. ") };
     }
 
+    // ---- Welches EBD gehört zur Nachricht? -----------------------------------
+    // Nennt das AHB an einer Stelle mehrere EBD oder Codelisten, steht an jedem Verweis, wann er
+    // gilt („X [492]", „X [10] ∧ ([15] ⊻ [4])", „X [8P0..1]"). Aus der Nachricht ablesbar sind die
+    // Sparte des Empfängers, BGM, IMD und die Transaktionsgrundergänzung. Die Marktrolle steht nicht
+    // darin — solche Bedingungen bleiben offen (null).
+    //   sicht: { sparte: "Strom"|"Gas"|"", bgm: "Z12", imd: ["Z01"], grund: ["E03+ZW8"] }
+    function merkmal(text, sicht) {
+        const t = String(text || "").replace(/\s+/g, " ").trim();
+        const enthaelt = (liste, wert) => (liste && liste.length ? liste.includes(wert) : null);
+        let m = /^Wenn MP-ID in (?:SG\d+ )?NAD\+MR\b.* aus Sparte (Strom|Gas)$/i.exec(t);
+        if (m) return sicht.sparte ? sicht.sparte.toLowerCase() === m[1].toLowerCase() : null;
+        m = /^Wenn BGM\+(\w+)(?: \([^)]*\))? vorhanden$/i.exec(t);
+        if (m) return enthaelt(sicht.bgm ? [sicht.bgm] : [], m[1]);
+        m = /^Wenn IMD\+\+(\w+) vorhanden$/i.exec(t);
+        if (m) return enthaelt(sicht.imd, m[1]);
+        m = /^Wenn SG4 STS\+7\+\+(\w+\+\w+)(?: \([^)]*\))? vorhanden$/i.exec(t);
+        if (m) return enthaelt(sicht.grund, m[1]);
+        return null;
+    }
+
+    // Ausdruck am Verweis dreiwertig auswerten: { wert: true|false|null, falsch: [[nr, text], …] },
+    // `falsch` sind die nicht erfüllten Bedingungen. ⊻ wie ∨: Eine erfüllte Alternative genügt.
+    function verweisGilt(ausdruck, sicht, texte, pakete) {
+        const falsch = [];
+        const bedingung = nr => {
+            const b = (texte || {})[nr], text = String((b && b.text) || "").replace(/\s+/g, " ").trim();
+            const w = merkmal(text, sicht);
+            if (w === false && !falsch.some(f => f[0] === nr)) falsch.push([nr, text]);
+            return w;
+        };
+        const werte = (quelle, tiefe) => {
+            const z = String(quelle || "").match(/\[\s*\d+\s*\]|\[\s*\d+P[^\]]*\]|[()∧∨⊻]/g) || [];
+            let i = 0;
+            const und = (a, b) => a === false || b === false ? false : (a === null || b === null ? null : true);
+            const oder = (a, b) => a === true || b === true ? true : (a === null || b === null ? null : false);
+            const atom = () => {
+                const t = z[i++];
+                if (t === "(") { const w = alternativen(); if (z[i] === ")") i++; return w; }
+                if (!t || t[0] !== "[") return null;
+                const nr = t.replace(/^\[\s*(\d+).*$/, "$1");
+                if (!/\dP/.test(t)) return bedingung(nr);
+                const p = (pakete || {})[nr];
+                if (!p || tiefe > 2) return null;
+                return /\[/.test(p.voraussetzung || "") ? werte(p.voraussetzung, tiefe + 1) : true;
+            };
+            const glied = () => {
+                let w = atom();
+                while (i < z.length && (z[i] === "∧" || z[i] === "(" || z[i][0] === "[")) { if (z[i] === "∧") i++; w = und(w, atom()); }
+                return w;
+            };
+            const alternativen = () => {
+                let w = glied();
+                while (z[i] === "∨" || z[i] === "⊻") { i++; w = oder(w, glied()); }
+                return w;
+            };
+            return z.length ? alternativen() : true;
+        };
+        return { wert: werte(ausdruck, 0), falsch: falsch };
+    }
+
     // ---- Abhängigkeiten der Antwortcodes vom Geschäftsvorfall ---------------
     // Ein Entscheidungsbaum führt über Prüfschritte zu seinen Antwortcodes. Manche
     // dieser Schritte fragen nach etwas, das in der Nachricht selbst steht — dann ist
@@ -301,7 +361,7 @@
         return { optionen: optionen, vorgabe: vorgabe.v, hinweis: hinweis };
     }
 
-    const api = { ebdDaten, auswahl, clusterAusBedingungen, regelnAus, clusterDesCodes, verstoss, standAusPfad, codeErreichbar, erwarteteAntwort };
+    const api = { ebdDaten, auswahl, clusterAusBedingungen, regelnAus, clusterDesCodes, verstoss, verweisGilt, standAusPfad, codeErreichbar, erwarteteAntwort };
     global.EdiAntwortcodes = api;
     // Auch am echten globalen Objekt hinterlegen: In der Testumgebung (VM-Sandbox des
     // Harness) ist `window` ein eigenes Objekt, und Skripte sehen dort nur, was im

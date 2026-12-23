@@ -59,13 +59,18 @@
     var pfad = String(metaPfad).replace(/[^/]*$/, "_bedingungen.js");
     pruefeRegistryPfad(pfad);
     if (pfad in bedCache) return Promise.resolve(bedCache[pfad]);
-    var vorher = global.EdiBedingungen;
+    var vorher = global.EdiBedingungen, paketeVorher = global.EdiPakete;
     global.EdiBedingungen = {};
+    global.EdiPakete = {};
     return ladeSkript(pfad).then(
       function () { bedCache[pfad] = global.EdiBedingungen || {}; },
       function () { bedCache[pfad] = {}; }
     ).then(function () {
+      // Paketdefinitionen [nP] desselben AHB mitführen (nicht aufzählbar): Die Nummern
+      // wiederholen sich je Format, die globale Liste mischte sie bis 23.12.2026.
+      Object.defineProperty(bedCache[pfad], "pakete", { value: global.EdiPakete || {}, configurable: true });
       global.EdiBedingungen = vorher || {};
+      global.EdiPakete = paketeVorher || {};
       return bedCache[pfad];
     });
   }
