@@ -4,6 +4,26 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **23.12.2026** – **Antwortcodes: AJT, Status und Bedingungen (202604 und 202610).**
+  Formular: Der Code des Prüfschritts im AJT (DE4465; ORDRSP, REMADV, COMDIS) ist eine Auswahl aus
+  den Codes des EBD bzw. der Codeliste in DE1082, ebenso IFTSTA 21003/21004 STS+Z04 (DE4405) und
+  ORDERS 17211 FTX (DE4441). Bisher waren es Textfelder; ohne Eingabe stand die EBD-Nummer an der
+  Stelle des Codes (`AJT+E_0210'` statt `AJT+A01+E_0210'`).
+  Angeboten werden nur Codes, die die Bedingungen des AHB zulassen: Cluster je Status (z. B.
+  IFTSTA [45], [48]; auch Abweisung, gescheitert, erfolgreich, Änderung und keine Änderung der
+  Daten), Kopf-, Positions- und Summenebene (REMADV [14]–[16]), einzelne Codes (ORDRSP [38], [39])
+  und ausgenommene (UTILMD [366], [368]). Die Vorgabe passt damit zum Status; bei neun IFTSTA-
+  Prüf-IDs und UTILMD 55003 (A30) tat sie das nicht. Ändert sich der Status, folgt die Liste.
+  Mehrere EBD: Auswahl nach EBD gegliedert; wird die EBD-Nummer gewählt, folgt der Code.
+  Validator: Antwortcodes auch im AJT, im FTX, in DE4405 und zu den Codelisten G_, S_ und GS_
+  (`EG-S04`, bisher nur E_ im STS). Neu `EG-S06`: Code passt laut AHB-Bedingung nicht (Status,
+  Ebene, ausgenommener Code).
+  Daten 202604: In 14 Codelisten fehlten Codes, vor allem die rein numerischen (5, 9, 14, 28, 53),
+  S_0108 und G_0079 ganz; S_0109 führte Codes aus der Bedingungsspalte. Alle Codelisten S_/G_/GS_
+  aus dem PDF 4.2 neu übernommen, dabei 94 Texte bereinigt.
+  Neu: `scripts/test_antwortregeln.js`; `test_antwortketten.js` prüft die erzeugten Codes jetzt
+  unverändert (bisher setzte der Test selbst passende ein).
+
 - **23.12.2026** – **Formular: Auswahl der zulässigen Codes mit Klartext (202610).**
   Felder, deren Codes das AHB über eine Codeliste vorgibt (Artikelnummer, Artikel-ID, Messprodukt,
   Produkt-Code, OBIS-Kennzahl, Verwendungszweck), waren leere Textfelder. Der Knopf „Auswahl“ öffnet

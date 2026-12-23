@@ -21,6 +21,8 @@
   // Zerlegung über die gemeinsame Grundfunktion (_engine/grundlagen.js), damit Validator,
   // Umbau, Speichern und Folgenachrichten an denselben Stellen trennen.
   const Grund = global.EdiGrund || (typeof require === "function" ? require("./grundlagen.js") : null);
+  // Einschränkungen der Antwortcodes (gemeinsam mit der Auswahl im Formular)
+  const Antwort = global.EdiAntwortcodes || (typeof require === "function" ? require("./antwortcode-auswahl.js") : null);
 
   function parse(text) {
     const fehler = [];
@@ -468,7 +470,8 @@
     ["S02", /^STS\+.*steht in Element \d+, gehört laut MIG/,   "STS-Code im falschen Element"],
     ["S03", /^STS\+.*ist in Element \d+ .*nicht vorgesehen/,   "STS-Code nicht vorgesehen"],
     ["S04", /^Antwortcode .* nicht vorgesehen/,                "Antwortcode nicht im EBD"],
-    ["S05", /^Antwortcode .* gehört im EBD/,                   "Antwortcode falscher Cluster"],
+    ["S05", /^Antwortcode .* gehört (?:im EBD|in der Codeliste)/, "Antwortcode falscher Cluster"],
+    ["S06", /^Antwortcode .* passt hier nicht — laut AHB/,     "Antwortcode laut AHB-Bedingung nicht zulässig"],
     ["C01", /^NAD DE3207/,                                     "Ländercode unbekannt"],
     ["C02", /^DE7140 fehlt/,                                   "DE7140 fehlt"],
     ["C03", /OBIS-Kennzahl nicht in der Codeliste/,            "OBIS-Kennzahl unbekannt"],
@@ -876,27 +879,50 @@
   }
 
   function pruefeEbd(pk, i, seg, inst) {
-    // STS/AJT: Antwortcode gegen den im Segment referenzierten EBD (DE1131 E_xxxx)
-    if (!pk.ctx.ebd) return;
-    const eRef = deWert(pk, seg, "1131");
-    if (!eRef || !/^E_\d{4}$/.test(eRef)) return;
+    // Antwortcode gegen das im Segment genannte EBD bzw. die Codeliste (E_, S_, G_, GS_):
+    // STS DE9013 (ohne DE9013: DE4405) und FTX DE4441 mit DE1131, AJT DE4465 mit DE1082.
+    // Bis 23.12.2026 nur E_ in DE1131 — AJT und die Codelisten blieben ungeprüft.
+    if (!pk.ctx.ebd || !["STS", "AJT", "FTX"].includes(seg.tag)) return;
+    const des = (inst && inst.des) || [];
+    // Stelle laut AHB-Instanz, sonst die übliche des Segments
+    const lies = de => { const d = des.find(x => x.de === de && (x.pos || 0) < 3); return (d && deWertE(pk, seg, d)) || deWert(pk, seg, de); };
+    const eRef = lies(seg.tag === "AJT" ? "1082" : "1131");
+    if (!eRef || !/^(?:E|S|G|GS)_\d{3,4}$/.test(eRef)) return;
     let e = pk.ctx.ebd[eRef];
-    if (e && e.alias) e = pk.ctx.ebd[e.alias];
-    if (!e || !Object.keys(e.codes).length) return;
-    const antwort = seg.tag === "STS" ? deWert(pk, seg, "9013") : deWert(pk, seg, "4465");
+    for (let n = 0; e && (e.alias || e.verweistAuf) && n < 3; n++) e = pk.ctx.ebd[e.alias || e.verweistAuf];
+    if (!e || !Object.keys(e.codes || {}).length) return;
+    const codeDe = seg.tag === "AJT" ? "4465" : seg.tag === "FTX" ? "4441"
+      : des.length && !des.some(d => d.de === "9013") ? "4405" : "9013";
+    const antwort = lies(codeDe);
     if (!antwort) return;
-    if (!(antwort in e.codes) && !("A**" in e.codes)) {
-      pk.F(i, `Antwortcode "${antwort}" ist im EBD ${eRef} (${e.titel || ""}) nicht vorgesehen. Zulässig: ${Object.keys(e.codes).join(", ")}.`);
+    const dokument = /^E_/.test(eRef) ? "im EBD" : "in der Codeliste";
+    if (!Object.prototype.hasOwnProperty.call(e.codes, antwort) && !("A**" in e.codes)) {
+      pk.F(i, `Antwortcode "${antwort}" ist ${dokument} ${eRef} (${e.titel || ""}) nicht vorgesehen. Zulässig: ${Object.keys(e.codes).join(", ")}.`);
       return;
+    }
+    const eintrag = e.codes[antwort];
+    // Bedingungen des AHB am Datenelement: Cluster je Status, Kopf-/Positions-/Summenebene,
+    // einzelne Codes ([45], [18], [14], [366] …; antwortcode-auswahl.js)
+    const deE = des.find(d => d.de === codeDe && (d.pos || 0) < 3);
+    const regeln = deE && Antwort ? Antwort.regelnAus(deE.expr, pk.ctx.bedingungen) : [];
+    if (regeln.length && eintrag) {
+      const stelle = { kategorie: seg.tag === "STS" ? deWert(pk, seg, "9015") : "", status: seg.tag === "STS" ? deWert(pk, seg, "4405") : "", ebd: eRef };
+      const v = Antwort.verstoss(regeln, antwort, eintrag, stelle);
+      if (v) {
+        const passend = Object.keys(e.codes).filter(c => !Antwort.verstoss(regeln, c, e.codes[c], stelle));
+        pk.F(i, `Antwortcode "${antwort}"${v.ist ? ` (${dokument} ${eRef}: Cluster ${v.ist})` : ""} passt hier nicht — laut AHB ${v.nr} ${v.soll}. `
+           + `Zulässig: ${passend.join(", ") || "kein Code aus " + eRef}.`);
+        return;
+      }
+      if (regeln.some(r => r.cluster)) return;
     }
     // Cluster abgleichen: Eine Bestätigung darf keinen Ablehnungscode tragen und
     // umgekehrt. Das Cluster steht im EBD am Code, die Art der Nachricht im AHB
     // bzw. in der Prozess-Meta (ctx.cluster: „Zustimmung" / „Ablehnung").
-    const eintrag = e.codes[antwort];
     const clusterCode = eintrag && eintrag.cluster;
     if (pk.ctx.cluster && clusterCode && clusterCode !== pk.ctx.cluster) {
       const passend = Object.keys(e.codes).filter(c => (e.codes[c] || {}).cluster === pk.ctx.cluster);
-      pk.F(i, `Antwortcode "${antwort}" gehört im EBD ${eRef} zum Cluster ${clusterCode}, `
+      pk.F(i, `Antwortcode "${antwort}" gehört ${dokument} ${eRef} zum Cluster ${clusterCode}, `
          + `die Nachricht ist eine ${pk.ctx.cluster === "Zustimmung" ? "Bestätigung" : "Ablehnung"}. `
          + `Zulässig: ${passend.join(", ") || "—"}.`);
     }

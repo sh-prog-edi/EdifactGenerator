@@ -50,6 +50,7 @@ const BEISPIELE = {
   S03: 'STS+7: Code "ZZ9" ist in Element 4 (Transaktionsgrundergänzung) nicht vorgesehen.',
   S04: 'Antwortcode "A99" ist im EBD E_0401 (Prüfen) nicht vorgesehen. Zulässig: A01, A02.',
   S05: 'Antwortcode "A01" gehört im EBD E_0401 zum Cluster Ablehnung, die Prüf-ID ist eine Zustimmung.',
+  S06: 'Antwortcode "A01" (im EBD E_0233: Cluster Ablehnung) passt hier nicht — laut AHB [48] nur Cluster Zustimmung. Zulässig: A03.',
   C01: 'NAD DE3207 "XX": kein Code der Codeliste europäischer Ländercodes.',
   C02: 'DE7140 fehlt, obwohl DE7143 "SRW" (OBIS-Kennzahl) angegeben ist.',
   C03: 'DE7140 "1-1:9.9.9": OBIS-Kennzahl nicht in der Codeliste 2.5c (ggf. gerätespezifisch zulässig).',

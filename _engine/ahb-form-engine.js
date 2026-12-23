@@ -278,12 +278,26 @@
     return /^\s*(S|K|Soll|Kann)\b/.test(d.expr || "") ? d.codes[0][0] : "";
   }
 
-  function antwortcodeFeld(id, inst, deE, pflicht, zusatzCodes) {
+  // Wo ein Segment Antwortcode und EBD-Nummer führt: { code, ebd, status } als Stellen in
+  // inst.des, sonst null. STS: DE9013 (ohne DE9013 der Status DE4405, IFTSTA STS+Z04) mit
+  // DE1131; AJT (ORDRSP, REMADV, COMDIS): DE4465 mit DE1082; FTX (ORDERS 17211): DE4441 mit DE1131.
+  const EBD_NR = /^(E|S|G|GS)_\d{3,4}$/;
+  function antwortStelle(inst) {
+    const des = inst.des || [];
+    const ebd = des.findIndex(d => (d.de === "1131" || d.de === "1082") && (d.codes || []).some(c => EBD_NR.test(c[0])));
+    if (ebd < 0) return null;
+    const suche = de => des.findIndex(d => d.de === de && (d.pos || 0) < 3);
+    const status = suche("4405");
+    const code = inst.seg === "AJT" ? suche("4465") : inst.seg === "FTX" ? suche("4441")
+      : inst.seg === "STS" ? (suche("9013") >= 0 ? suche("9013") : status) : -1;
+    return code < 0 ? null : { code, ebd, status: status === code ? -1 : status };
+  }
+
+  function antwortcodeFeld(id, inst, deE, pflicht, zusatzCodes, status) {
     const AC = global.EdiAntwortcodes || (typeof EdiAntwortcodes !== "undefined" ? EdiAntwortcodes : null);
-    if (!AC) return "";
-    const ebds = (inst.des.find(d => d.de === "1131") || { codes: [] }).codes.map(c => c[0])
-      .filter(c => /^(E|S|G|GS)_\d{3,4}$/.test(c));
-    if (!ebds.length) return "";
+    const stelle = antwortStelle(inst);
+    if (!AC || !stelle || inst.des[stelle.code] !== deE) return "";
+    const ebds = inst.des[stelle.ebd].codes.map(c => c[0]).filter(c => EBD_NR.test(c));
     // Cluster: bevorzugt aus der AHB-Bedingung am Datenelement, ersatzweise aus der
     // Prozess-Meta der Seite (Bestätigung/Ablehnung).
     let cluster = AC.clusterAusBedingungen(deE.expr, inst.bedingungen || "");
@@ -302,10 +316,21 @@
     }
     const pm = global.prozessMeta || (typeof prozessMeta !== "undefined" ? prozessMeta : null);
     const vorgabeCode = (pm && aktuellePruefi && pm[aktuellePruefi] || {}).antwortcode || "";
-    const a = AC.auswahl(ebds, cluster, vorgabeCode, "", ebdKontext());
+    const a = AC.auswahl(ebds, cluster, vorgabeCode, "", ebdKontext(), {
+      regeln: AC.regelnAus(deE.expr, global.EdiBedingungen),
+      kategorie: (((inst.des.find(d => d.de === "9015") || {}).codes || [])[0] || [])[0] || "",
+      // Beim Aufbau steht das Statusfeld auf seinem ersten Code
+      status: status !== undefined ? status : (((inst.des[stelle.status] || {}).codes || [])[0] || [])[0] || ""
+    });
     if (!a.optionen.length) return "";
-    const opts = (pflicht ? "" : `<option value="">– keine Angabe –</option>`) +
-      a.optionen.map(o => `<option value="${escHtml(o.code)}" data-ebd="${escHtml(o.ebd)}"${o.v === a.vorgabe ? " selected" : ""}>${escHtml(o.t)}</option>`).join("") +
+    const option = o => `<option value="${escHtml(o.code)}" data-ebd="${escHtml(o.ebd)}"${o.v === a.vorgabe ? " selected" : ""}>${escHtml(o.t)}</option>`;
+    // Mehrere EBD: nach EBD gegliedert, mit dessen Titel (REMADV 33002 nennt 27)
+    const gruppen = [...new Set(a.optionen.map(o => o.ebd))];
+    const liste = gruppen.length < 2 ? a.optionen.map(option).join("") : gruppen.map(g => {
+      const teil = a.optionen.filter(o => o.ebd === g);
+      return `<optgroup label="${escHtml(`${g} – ${teil[0].titel}`)}">${teil.map(option).join("")}</optgroup>`;
+    }).join("");
+    const opts = (pflicht ? "" : `<option value="">– keine Angabe –</option>`) + liste +
       (zusatzCodes || []).map(([c, n]) => `<option value="${escHtml(c)}">${escHtml(c)}${n ? " – " + escHtml(n.slice(0, 60)) : ""} (ohne EBD-Verweis)</option>`).join("");
     return `<div class="field"><label>DE${escHtml(deE.de)}: ${escHtml(deE.name || "Antwortcode")}${bedingungsSpan(deE)}</label>`
          + `<select id="${id}">${opts}</select><div class="mighint">${escHtml(a.hinweis)}</div></div>`;
@@ -375,7 +400,9 @@
     // Der AHB führt hier keine Codeliste, sondern verweist über DE 1131 auf das EBD.
     // Die wählbaren Codes stehen im EBD selbst — gefiltert nach dem Cluster, das die
     // AHB-Bedingung nennt ([360] Zustimmung / [359] Ablehnung).
-    if (inst.seg === "STS" && deE.de === "9013" && !codes.length) {
+    // Ebenso AJT DE4465 (EBD in DE1082), IFTSTA STS+Z04 DE4405 und ORDERS 17211 FTX DE4441 —
+    // bis 23.12.2026 leere Textfelder.
+    if (!codes.length) {
         const feld = antwortcodeFeld(id, inst, deE, pflicht);
         if (feld) return feld;
     }
@@ -683,6 +710,10 @@
     }
     if (el.tagName === "SELECT" && !Array.from(el.options).some(o => o.value === f.wert)) return false;
     el.value = f.wert;
+    // Antwortcode, Status und EBD-Nummer hängen zusammen: Liste bzw. Code nachführen
+    const st = antwortStelle(inst);
+    if (st && k === st.status) aktualisiereAntwortcodes();
+    else if (st && (k === st.ebd || k === st.code)) synchronisiereEbd(el);
     return true;
   }
   function wendeVorbelegungAn(meta) {
@@ -828,7 +859,7 @@
       wurzel.dataset.zeitanzeigeAktiv = "1";
       wurzel.addEventListener("input", aktualisiereZeitanzeige);
       wurzel.addEventListener("change", aktualisiereZeitanzeige);
-      wurzel.addEventListener("change", synchronisiereEbd);
+      wurzel.addEventListener("change", e => synchronisiereEbd(e.target));
       wurzel.addEventListener("change", () => aktualisiereAntwortcodes());
     });
     aktualisiereZeitanzeige();
@@ -879,44 +910,61 @@
     const meta = aktuelleMeta;
     if (!meta || SICHT) return;   // kuratierte Sicht: das Profil-Modul führt die Auswahl nach
     const kontext = ebdKontext();
-    const kennung = JSON.stringify(kontext);
+    const stellen = [];
+    alleInstanzPfade(meta).forEach(([inst, pfad]) => {
+      const st = antwortStelle(inst);
+      if (!st || (inst.des[st.code].codes || []).length) return;
+      const status = st.status >= 0 ? String(deWertIdx(inst, pfad, st.status) || "") : "";
+      stellen.push({ inst, pfad, k: st.code, status });
+    });
+    const kennung = JSON.stringify([kontext, stellen.map(x => x.pfad + ":" + x.status)]);
     if (!erzwingen && kennung === letzterKontext) return;
     letzterKontext = kennung;
-    alleInstanzPfade(meta).forEach(([inst, pfad]) => {
-      if (inst.seg !== "STS") return;
-      inst.des.forEach((deE, k) => {
-        if (deE.de !== "9013" || (deE.codes || []).length) return;
-        const el = $(`f_${pfad}_${k}`);
-        if (!el || !el.options) return;
-        const alt = el.value;
-        // feldHtml bildet die Feld-Kennung als `f_<pfad>_<index>` — beim Neuaufbau
-        // muss sie erhalten bleiben, sonst findet die Erzeugung das Feld nicht mehr.
-        const html = antwortcodeFeld(`f_${pfad}_${k}`, inst, deE, false);
-        if (!html) return;
-        const behaelter = el.parentNode;                       // das umgebende .field
-        if (!behaelter || !behaelter.parentNode) return;
-        behaelter.outerHTML = html;
-        const neu = $(`f_${pfad}_${k}`);
-        if (neu && alt && Array.from(neu.options || []).some(o => o.value === alt)) neu.value = alt;
-      });
+    stellen.forEach(({ inst, pfad, k, status }) => {
+      const id = `f_${pfad}_${k}`, el = $(id);
+      if (!el || !el.options) return;
+      const alt = el.value, altEbd = gewaehltesEbd(el);
+      // feldHtml bildet die Feld-Kennung als `f_<pfad>_<index>` — beim Neuaufbau
+      // muss sie erhalten bleiben, sonst findet die Erzeugung das Feld nicht mehr.
+      const html = antwortcodeFeld(id, inst, inst.des[k], false, undefined, status);
+      if (!html) return;
+      const behaelter = el.parentNode;                         // das umgebende .field
+      if (!behaelter || !behaelter.parentNode) return;
+      behaelter.outerHTML = html;
+      waehleAntwort($(id), alt, altEbd);
     });
     synchronisiereEbd();
   }
 
-  // Führt der AHB einer Prüf-ID mehrere EBD (DE 1131), gehört zum gewählten
-  // Antwortcode genau eines davon — die EBD-Nummer wird deshalb nachgezogen.
-  function synchronisiereEbd() {
+  function gewaehltesEbd(feld) {
+    const opt = feld && feld.selectedOptions && feld.selectedOptions[0];
+    return (opt && opt.getAttribute && opt.getAttribute("data-ebd")) || "";
+  }
+  // Code (und EBD) im Auswahlfeld einstellen; ohne Treffer bleibt die Vorgabe stehen.
+  function waehleAntwort(feld, code, ebd) {
+    if (!feld || !code) return false;
+    const alle = Array.from(feld.options || []);
+    const treffer = alle.find(o => o.value === code && (!ebd || o.getAttribute("data-ebd") === ebd));
+    if (treffer) feld.selectedIndex = alle.indexOf(treffer);
+    return !!treffer;
+  }
+
+  // Führt der AHB einer Prüf-ID mehrere EBD (DE 1131, AJT: DE 1082), gehört zum gewählten
+  // Antwortcode genau eines davon — die EBD-Nummer wird deshalb nachgezogen. Wählt jemand
+  // umgekehrt die EBD-Nummer (`geaendert`), folgt der Code: derselbe, sonst der erste des EBD.
+  function synchronisiereEbd(geaendert) {
     const meta = aktuelleMeta;
     if (!meta || SICHT) return;   // kuratierte Sicht: EBD-Nummer kommt aus deren Auswahlfeld
     alleInstanzPfade(meta).forEach(([inst, pfad]) => {
-      if (inst.seg !== "STS") return;
-      const k9013 = inst.des.findIndex(d => d.de === "9013" && !(d.codes || []).length);
-      const k1131 = inst.des.findIndex(d => d.de === "1131");
-      if (k9013 < 0 || k1131 < 0) return;
-      const quelle = $(`f_${pfad}_${k9013}`), ziel = $(`f_${pfad}_${k1131}`);
+      const st = antwortStelle(inst);
+      if (!st || (inst.des[st.code].codes || []).length) return;
+      const quelle = $(`f_${pfad}_${st.code}`), ziel = $(`f_${pfad}_${st.ebd}`);
       if (!quelle || !ziel || !quelle.selectedOptions || !ziel.options) return;
-      const opt = quelle.selectedOptions[0];
-      const ebd = opt && opt.getAttribute ? opt.getAttribute("data-ebd") : "";
+      if (geaendert === ziel && ziel.value) {
+        const erster = Array.from(quelle.options).find(o => o.getAttribute("data-ebd") === ziel.value);
+        if (!waehleAntwort(quelle, quelle.value, ziel.value) && erster) waehleAntwort(quelle, erster.value, ziel.value);
+      }
+      const ebd = gewaehltesEbd(quelle);
       if (ebd && Array.from(ziel.options).some(o => o.value === ebd)) ziel.value = ebd;
     });
   }
@@ -1649,8 +1697,9 @@
       const { g, out, errors, pflicht } = k;
       // Ablehnungsgrund (ORDRSP): DE4465 Grund-Code, DE1082 Positionsbezug/EBD-Code
       const grund = g("4465"), pos1082 = g("1082");
-      if (!grund && !pos1082) { if (pflicht) errors.push("AJT: Ablehnungsgrund wählen."); return; }
-      out.push(`AJT+${edi(grund || pos1082)}${grund && pos1082 ? "+" + edi(pos1082) : ""}'`); return;
+      // Ohne Code kein Segment: Bis 23.12.2026 rückte dann die EBD-Nummer an seine Stelle (AJT+E_0210').
+      if (!grund) { if (pflicht) errors.push("AJT: Code des Prüfschritts (DE4465) wählen."); return; }
+      out.push(`AJT+${edi(grund)}${pos1082 ? "+" + edi(pos1082) : ""}'`); return;
     },
     CUX(k) {
       const { g, out } = k;
