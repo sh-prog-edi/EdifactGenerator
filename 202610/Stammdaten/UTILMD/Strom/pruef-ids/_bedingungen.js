@@ -778,10 +778,9 @@ if (typeof window !== 'undefined') {
     window.EdiBedingungen = window.EdiBedingungen || {};
     var _aktualisierung = {
         "51": "Wenn die Marktlokations-ID im SG8 RFF+Z18 derselben SG8 SEQ+Z98 (Informative Daten der Marktlokation) mit derselben Zeitraum-ID im DE1050 nicht auf ein SG8 SEQ+Z78 (Referenz auf die Lokationsbündelstruktur) verweist, welches im SG8 RFF+Z31 (Referenz auf die Lokationsbündelstruktur) den Code der Lokationsbündelstruktur mit der ID 9992 00000 001 8 (Verbrauch ohne Messlokation (Pauschal)) vorhanden ist",
-        "67": "Wenn in keinem SG8 SEQ+Z79 (Bestandteil eine Produktpakets) CCI+Z66/CAV+ZH9 (Produkteigenschaft/ Code der Produkteigenschaft) der Code 9991000002933 (Marktlokation soll als ruhende Marktlokation zu einer Marktlokation „Kundenanlage“ nach §20 Abs. 1d EnWG (welche in diesem Fall neu auszuprägen ist), hinzugefügt werden (Bildung) vorhanden ist.",
+        "67": "Wenn in keinem SG8 SEQ+Z79 (Bestandteil eine Produktpakets) CCI+Z66/CAV+ZH9 (Produkteigenschaft/Code der Produkteigenschaft) der Code 9991000002933 (Marktlokation soll als ruhende Marktlokation zu einer Marktlokation „Kundenanlage“ nach §20 Abs. 1d EnWG (welche in diesem Fall neu auszuprägen ist), hinzugefügt werden (Bildung) vorhanden ist.",
         "77": "Wenn SG8 SEQ+Z03 (Zähleinrichtungsdaten) CAV+Z30 (Identifikation/Nummer des Gerätes) nicht vorhanden",
         "78": "Wenn SG4 STS+7++E02 (Transaktionsgrund: Einzug in Neuanlage) nicht vorhanden",
-        "151": "Wenn bei der Bestellung ein Messprodukt der Codeliste der Konfigurationen aus dem Kapitel 4.4 mit dem Ü̈bertragungsweg \"aus dem SMGW\" bestellt wurde. Der Empfänger der Werte kann dadurch seine Firewall genau Konfigurieren",
         "198": "Wenn SG4 STS+7++E03(Transaktionsgrund: Wechsel) vorhanden",
         "209": "Wenn im selben Segment im DE2379 der Code 303 vorhanden ist",
         "272": "Wenn im selben Segment im DE2379 der Code 106 vorhanden ist",
