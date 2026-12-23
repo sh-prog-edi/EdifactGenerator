@@ -180,6 +180,7 @@ if (typeof window !== 'undefined') {
     window.EdiBedingungen = window.EdiBedingungen || {};
     var _aktualisierung = {
         "155": "Wenn dieser Anwendungsfall im Rahmen des Use-Cases \"Messlokationsänderung vom NB an MSB\" oder \"Messlokationsänderung vom LF an MSB\" der Anwendungshilfe \"Prozesse zur Änderung der Technik an Lokationen\" oder der WiM verwendet wird.",
+        "538": "Hinweis: An dieser Stelle wird der Code aus dem EBD übermittelt",
     };
     Object.keys(_aktualisierung).forEach(function (nr) {
         var alt = window.EdiBedingungen[nr] || {};
