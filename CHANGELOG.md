@@ -4,6 +4,22 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **23.12.2026** – **Formular: Auswahl der zulässigen Codes mit Klartext (202610).**
+  Felder, deren Codes das AHB über eine Codeliste vorgibt (Artikelnummer, Artikel-ID, Messprodukt,
+  Produkt-Code, OBIS-Kennzahl, Verwendungszweck), waren leere Textfelder. Der Knopf „Auswahl“ öffnet
+  jetzt die bei der Prüf-ID zulässigen Codes mit Klartext, nach Kapiteln gegliedert und mit Suche
+  (Code, auch gegliedert geschrieben, oder Klartext) — 254 Felder in 94 Prüf-IDs, in den
+  Generatorseiten und den UTILMD-Vollformularen.
+  Unter dem Feld steht der Klartext des eingegebenen Codes, seine Befristung oder dass er bei der
+  Prüf-ID nicht zulässig ist. Freie Eingabe bleibt möglich.
+  Bildungsvorschriften (`1-08-1-AGS-KG`, `1-b:1.8.e`): Der Platzhalter wird markiert, die Zeile
+  darunter nennt seine Bedeutung. Lässt DE7143 nur Artikelnummern (Z01) oder nur Artikel-ID (Z09)
+  zu, enthält die Auswahl nur diese; sonst stellt die Wahl DE7143 passend ein.
+  Validator: Ein stehengebliebener Platzhalter gilt nicht mehr als zulässiger Code. MSCONS 13003:
+  `1-1:2.29.0` ohne Hinweis — die Codeliste 2.5c schreibt in Kap. 3.2 „1-1:2:29.0“.
+  Neu: `_engine/codeauswahl.js`, `scripts/test_codeauswahl.js`; Muster der Platzhalter in
+  `_engine/grundlagen.js`.
+
 - **23.12.2026** – **Validator: zulässige Codes je Prüf-ID (202610).**
   Bedingungen wie INVOIC [40] „nur die Artikelnummern …, die in der Codeliste … mit dem
   entsprechenden Prüfidentifikator versehen sind“ werden geprüft: Artikelnummern und

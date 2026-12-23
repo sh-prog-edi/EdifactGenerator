@@ -195,6 +195,7 @@ EdifactGenerator/
 │   ├── kapitel-sort.js            Kapitelreihenfolge des AHB für Auswahllisten
 │   ├── edigen.css / theme.js      Gemeinsames Design, globales Theme (hell/dunkel)
 │   ├── kalender.js                Kalenderblatt der Datumsfelder (selbst positioniert)
+│   ├── codeauswahl.js             Auswahl der zulässigen Codes je Prüf-ID mit Klartext und Suche
 │   ├── layout.js                  Spaltenhöhe an den sichtbaren Bildschirm binden
 │   ├── nachricht-speichern.js     Übertragungsdatei nach den Allgemeinen Festlegungen 2.12
 │   ├── daten/                     Formatübergreifende Datenbasis:
@@ -204,7 +205,7 @@ EdifactGenerator/
 │   │   ├── sts-struktur.js        Aufbau des STS-Segments je Nachricht (Gruppen C601/C555/C556)
 │   │   ├── nad-aufbau.js          Qualifierabhängiger NAD-Aufbau laut MIG-Segmentlayout
 │   │   ├── codelisten.js          Codelisten
-│   │   ├── erlaubte-codes.js      Zulässige Codes der Codelisten je Prüf-ID (AHB-Bedingungen)
+│   │   ├── erlaubte-codes.js      Zulässige Codes der Codelisten je Prüf-ID, mit Klartext (AHB-Bedingungen)
 │   │   ├── ebd-antwortcodes.js    EBD-Antwortcodes mit Cluster (EBD 4.2/4.3)
 │   │   ├── ebd-pfade.js           Prüfschritte der Entscheidungsbäume und zwingende Antworten
 │   │   ├── prozessketten.js       Geschäftsprozesse für die Folgenachrichten
@@ -329,6 +330,7 @@ node scripts/test_bedingung_hilfe.js   # Klartext zu jeder angezeigten AHB-Bedin
 node scripts/test_ebd_abhaengigkeiten.js  # Antwortcodes: nur, was der Entscheidungsbaum erreicht
 node scripts/test_version_zustaendigkeit.js  # Kalender-Zuständigkeit der Formatstände
 node scripts/test_zeitscheiben.js      # Verwendungszeiträume (SG6 RFF + DTM+Z25/Z26)
+node scripts/test_codeauswahl.js       # Auswahl der zulässigen Codes im Formular
 node scripts/test_layout_kalender.js   # Eingabemaske und Kalender bleiben im Fenster sichtbar
 node scripts/test_nachricht_speichern.js  # Übertragungsdatei: Name und Inhalt marktkonform
 node scripts/test_umbau.js             # Produktivnachricht -> Testnachricht (umbau.html)

@@ -687,35 +687,8 @@
   }
 
   // ---- Zulässige Codes je Prüf-ID (erlaubte-codes.js) ----------------------
-  // Platzhalter der Codelisten als Muster: OBIS „7-b:99.84.ee", „1-b:1.8.e", Artikel-ID
-  // „1-08-1-AGS-KG-Z" (Gemeindeschlüssel 8-stellig, Kundengruppe 01–03, Zone),
-  // „Messprodukt-Code-01" (Code der Codeliste der Konfigurationen + Merkmal),
-  // „Produkt-Code-PD" (Preisdifferenzierung).
-  const CODE_MUSTER = new Map();
-  function codeMuster(eintrag) {
-    if (CODE_MUSTER.has(eintrag)) return CODE_MUSTER.get(eintrag);
-    let re = null;
-    if (/^\d-(?:\d+|b):/.test(eintrag) && /[a-z]/.test(eintrag))
-      re = new RegExp("^" + eintrag.replace(/\./g, "\\.").replace(/-b:/, "-\\d{1,2}:")
-        .replace(/ee|e\d?/g, "\\d{1,3}") + "$");
-    else if (/-AGS/.test(eintrag))
-      re = new RegExp("^" + eintrag.replace("AGS", "\\d{8}").replace("-KG", "-0[1-3]").replace(/-Z$/, "-\\d{1,2}") + "$");
-    else if (/^(?:Mess|Konfigurations)produkt-Code-\d\d$/.test(eintrag))
-      re = new RegExp("^9991\\d{9}" + eintrag.slice(-3) + "$");
-    else if (eintrag === "Produkt-Code-PD") re = /^9991\d{9}-\d{2,4}$/;
-    CODE_MUSTER.set(eintrag, re);
-    return re;
-  }
-  function codeErlaubt(v, menge) {
-    return menge.includes(v) || menge.some(c => { const re = codeMuster(c); return !!re && re.test(v); });
-  }
-  // „9990001 00005 3": In den Codelisten sind die Nummern der Lesbarkeit halber gegliedert,
-  // in der Nachricht stehen sie ohne Leerzeichen (z. B. 9990001000053).
-  const NUMMER_RE = /^(?:99[79]\d{10}(?:-\d{2,4})?|\d-\d{2}-\d(?:-\d{3})?)$/;
-  function ohneLeerzeichen(v) {
-    const k = String(v).replace(/\s+/g, "");
-    return k !== v && NUMMER_RE.test(k) ? k : null;
-  }
+  // Platzhalter und Schreibweise der Codelisten: gemeinsam mit der Codeauswahl (grundlagen.js)
+  const { codeErlaubt, ohneLeerzeichen } = Grund;
 
   // Letzter Tag des Zeitraums (JJJJMMTT) einer Position: DTM+156 (Abrechnung) bzw. DTM+164
   // (Messperiode) bis zur nächsten Position, sonst der Zeitraum der Nachricht. Das Ende ist
