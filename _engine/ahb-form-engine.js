@@ -351,6 +351,15 @@
          + ubHinweis + `<div class="mighint dtm-utc" id="${id}_utc"></div></div>`;
   }
 
+  // Textfeld mit Auswahlblatt (codeauswahl.js) — "" ohne Angaben zum Formatstand oder Feld.
+  function codeauswahlFeld(pfad, id, inst, deE, attribute) {
+    const A = global.EdiCodeauswahl;
+    const angaben = A && A.angaben(aktiverStand(), aktuellePruefi, inst, deE);
+    if (!angaben) return "";
+    const art = inst.seg === "LIN" ? inst.des.findIndex(d => d.de === "7143") : -1;
+    return A.feldHtml(id, angaben, art >= 0 ? feldId(pfad.replace(/_\d+$/, ""), art) : "", attribute);
+  }
+
   function feldHtml(pfad, inst, deE) {
     const id = `f_${pfad}`;
     const codes = deE.codes || [];
@@ -398,6 +407,10 @@
            + `<div class="mighint">MIG: zwei Merkmalswerte DE7110 (je n..35), in der Nachricht CAV+:::8:3</div></div>`;
     const maxAttr = mig ? ` maxlength="${mig.laenge}"` : "";
     const hinweis = mig ? `<div class="mighint">MIG: ${escHtml(mig.text)}</div>` : "";
+    // Verweist das AHB der Prüf-ID auf eine Codeliste: Auswahl der zulässigen Codes mit Klartext
+    const auswahl = codeauswahlFeld(pfad, id, inst, deE, maxAttr);
+    if (auswahl)
+      return `<div class="field"><label for="${id}">DE${escHtml(deE.de)}: ${escHtml(deE.name || "")}${pflicht ? "" : " (optional)"}${bedingungsSpan(deE)}</label>${auswahl}${hinweis}</div>`;
     return `<div class="field"><label>DE${escHtml(deE.de)}: ${escHtml(deE.name || "")}${pflicht ? "" : " (optional)"}${bedingungsSpan(deE)}</label><input id="${id}"${maxAttr}>${hinweis}</div>`;
   }
 
@@ -827,6 +840,7 @@
     synchronisiereEbd();
     if (VORB && !vorbAngewendet && (!VORB.pruefi || VORB.pruefi === pruefi))
       wendeVorbelegungAn(meta);
+    if (global.EdiCodeauswahl) global.EdiCodeauswahl.aktualisiere();
   }
 
   // Merkmale des Geschäftsvorfalls, die die Entscheidungsbäume abfragen. Bisher
@@ -1109,12 +1123,16 @@
     return [`${j2}${p(mo)}${p(d)}${p(h)}${p(jetzt.getMinutes())}+00`, zeitCode];
   }
 
+  function aktiverStand() {
+    return (CFG.formatConfig || {}).stand || (global.EdiStand && global.EdiStand.aktiv());
+  }
+
   // Beispiel-Artikelnummer (bzw. Artikel-ID) für eine Position ohne Eingabe: die erste laut AHB und Codeliste
   // bei der Prüf-ID zulässige, nicht befristete (erlaubte-codes.js); sonst „Leistung".
   // Bis 23.12.2026 stets 9990001000053 — bei QUOTES 15001 oder INVOIC 31001 unzulässig.
   function beispielArtikel(pruefi, inst) {
     const alle = global.erlaubteCodes || {};
-    const stand = (CFG.formatConfig || {}).stand || (global.EdiStand && global.EdiStand.aktiv());
+    const stand = aktiverStand();
     // ohne Angaben zum Formatstand die des jüngsten (die Codeliste gilt standübergreifend)
     const daten = alle[stand] || alle[Object.keys(alle).sort().pop()];
     const d = (inst.des || []).find(x => x.de === "7140");

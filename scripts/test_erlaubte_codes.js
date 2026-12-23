@@ -82,12 +82,14 @@ const obis = c => [`LIN+1'`, `PIA+5+${c.replace(':', '?:')}:SRW'`];
 ok(H('13017', obis('1-1:99.99.99')).length + F('13017', obis('1-1:99.99.99')).length === 1 && F('13017', obis('1-1:99.99.99')).length === 0,
    'MSCONS 13017: OBIS-Kennzahl außerhalb der Liste — nur Hinweis');
 ok(H('13017', obis('1-1:1.8.1')).length === 0, 'MSCONS 13017: Platzhalter „1-b:1.8.e“ passt auf 1-1:1.8.1');
+ok(H('13003', obis('1-1:2.29.0')).length === 0, 'MSCONS 13003: 1-1:2.29.0 zulässig (Codeliste schreibt „1-1:2:29.0“)');
+ok(F('31002', lin('1-08-1-AGS-KG')).length === 1, 'stehengebliebener Platzhalter der Codeliste: Fehler');
 ok(F('31001', ["LIN+1++:Z01'"]).length === 0, 'ohne Code keine Meldung (C02 meldet das Fehlen)');
 
 // ---- Generator: Beispiel-Artikelnummer ist bei der Prüf-ID zulässig -------
 {
   const quelle = require('fs').readFileSync(path.join(__dirname, '../_engine/ahb-form-engine.js'), 'utf8');
-  const text = /  function beispielArtikel\(pruefi, inst\) \{[\s\S]*?\n  \}\n/.exec(quelle)[0];
+  const text = ['aktiverStand', 'beispielArtikel'].map(f => new RegExp(`  function ${f}\\([\\s\\S]*?\\n  \\}\\n`).exec(quelle)[0]).join('');
   const beispiel = stand => new Function('CFG', 'global', `${text}; return beispielArtikel;`)({ formatConfig: { stand } }, { erlaubteCodes: E });
   const bei = (p, stand) => beispiel(stand)(p, meta[p].instanzen.find(i => i.seg === 'LIN' && i.des.some(d => d.de === '7140')));
   // Nur wo DE7143 unbedingt verlangt ist, setzt der Generator eine Beispielnummer ein

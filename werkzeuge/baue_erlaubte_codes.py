@@ -14,7 +14,9 @@ Datenelements aus und schreibt je Prüf-ID die zulässigen Codes nach
       "listen":  [{ "name": "Codeliste der Artikelnummern und Artikel-ID", "version": "5.6", … }],
       "mengen":  [["9990001000053", …], …],
       "pruefis": { "31002": [{ "seg": "LIN", "de": "7140", "expr": "X ([50] ∧ …", "menge": 0,
-                               "hart": true, "beleg": [[67, 0, "2"], …], "befristet": {…} }] } } };
+                               "hart": true, "beleg": [[67, 0, "2"], …], "befristet": {…} }] },
+      "gruppen": [["2", "Codeliste der Artikelnummern"], …],
+      "texte":   { "9990001000053": ["Leistung", 0], … } } };
 
 Auswertung als Mengen: ∧ = Schnitt, ∨ und ⊻ = Vereinigung; eine Bedingung ohne Codeliste
 schränkt nicht ein. Das Ergebnis ist stets die Obermenge des Zulässigen — ein Code außerhalb
@@ -25,6 +27,9 @@ ist unter keiner Annahme über die übrigen Bedingungen erlaubt.
   Validator meldet dann nur einen Hinweis.
 - `befristet`: Codes, die laut Codeliste nur für Leistungszeiträume bis zu einem Datum
   anzuwenden sind (`bis`, JJJJMMTT), ggf. nur in einem Prozess (`nur`: GPKE = Strom, WiM).
+
+- `texte`: Klartext und Kapitel (Nummer in `gruppen`) je Code, für die Auswahl im Formular; aus
+  `codebezeichnungen` der Zwischendaten. Fehlt das Feld dort, bleiben die bisherigen Texte stehen.
 
 Formatstände ohne `erlaubte_codes` in den Zwischendaten bleiben unverändert.
 
@@ -54,7 +59,13 @@ NACHSATZ = "if (typeof module !== 'undefined') module.exports = erlaubteCodes;\n
 AUFGELOEST = {"bildungsvorschrift"}
 RE_BEFRISTET = re.compile(r"\bbis einschließlich\s+(\d{2})\.(\d{2})\.(\d{4})")
 RE_NUR = re.compile(r"\bNur (GPKE|WiM|GeLi Gas):")
+#: Schreibfehler der Codeliste: OBIS-Kennzahl „1-1:2:29.0“ statt „1-1:2.29.0“ (Kap. 3.2, Mengenbilanzierung)
+RE_OBIS_DOPPELPUNKT = re.compile(r"^(\d+-\w+:\w+):(\w+\.\w+)$")
 RE_TOKEN = re.compile(r"\[(\d+)\]|\[[^\]]*\]|([()∧∨⊻])|(Muss|Soll|Kann|X|M|S|K|O)\b|(\S)")
+
+
+def bereinigt(code: str) -> str:
+    return RE_OBIS_DOPPELPUNKT.sub(r"\1.\2", code)
 
 
 class AusdruckFehler(ValueError):
@@ -149,7 +160,7 @@ def regeln_der_pruefi(daten: dict, liste_nr) -> list[dict]:
     for e in daten.get("erlaubte_codes") or []:
         if e["bedeutung"] == "erlaubte_codes":
             je_bedingung.setdefault(e["bedingung"], []).append(e)
-    mengen = {nr: frozenset(c for e in liste for c in e["codes"]) for nr, liste in je_bedingung.items()
+    mengen = {nr: frozenset(bereinigt(c) for e in liste for c in e["codes"]) for nr, liste in je_bedingung.items()
               if all(e["codes"] is not None for e in liste)}
     regeln: dict[tuple, dict] = {}
     for z in sorted({i for liste in je_bedingung.values() for e in liste for i in e["zeilen"]}):
@@ -166,7 +177,7 @@ def regeln_der_pruefi(daten: dict, liste_nr) -> list[dict]:
         quellen = [e for nr in sorted(beteiligt) for e in je_bedingung[nr]]
         offen = {o for e in quellen for o in e["offen"]} - AUFGELOEST
         befristet = {c: b for e in quellen for g in e["einschraenkungen"] if (b := befristung(g["text"]))
-                     for c in g["codes"] if c in menge}
+                     for c in map(bereinigt, g["codes"]) if c in menge}
         regel = {"seg": schluessel[0], "de": schluessel[1], "expr": ausdruck, "menge": sorted(menge), "hart": not offen,
                  "beleg": [[e["bedingung"], liste_nr(e["codeliste"]), ", ".join(e["kapitel"])] for e in quellen]}
         if befristet:
@@ -175,8 +186,23 @@ def regeln_der_pruefi(daten: dict, liste_nr) -> list[dict]:
     return list(regeln.values())
 
 
-def baue_stand(ordner: Path) -> dict | None:
-    """Regeln eines Formatstands aus den Zwischendaten; None ohne Angaben zu erlaubten Codes."""
+def _kapitel(nummer: str) -> tuple:
+    return tuple(int(t) if t.isdigit() else 0 for t in nummer.split("."))
+
+
+def texte_und_gruppen(namen: dict[str, dict], listen: list[dict]) -> dict:
+    """{"gruppen": [[Kapitel, Titel], …], "texte": {Code: [Klartext, Gruppe]}}, Gruppen je Codeliste nach Kapitel."""
+    rang = {l["name"]: i for i, l in enumerate(listen)}
+    schluessel = lambda b: (rang.get(b["liste"], len(rang)), _kapitel(b["kapitel"]), b["kapitel"], b["titel"])
+    gruppen = sorted({schluessel(b) for b in namen.values()})
+    return {"gruppen": [[g[2], g[3]] for g in gruppen],
+            "texte": {c: [b["text"], gruppen.index(schluessel(b))] for c, b in sorted(namen.items())}}
+
+
+def baue_stand(ordner: Path, bisher: dict | None = None) -> dict | None:
+    """Regeln eines Formatstands aus den Zwischendaten; None ohne Angaben zu erlaubten Codes.
+    Klartexte ohne `codebezeichnungen` in den Zwischendaten aus dem bisherigen Stand."""
+    namen: dict[str, dict] = {}
     listen: list[dict] = []
     nummern: dict[str, int] = {}
     mengen: dict[tuple, int] = {}
@@ -199,15 +225,22 @@ def baue_stand(ordner: Path) -> dict | None:
             r["menge"] = mengen.setdefault(tuple(r["menge"]), len(mengen))
         if regeln:
             pruefis[datei.stem] = regeln
+        for c, b in (daten.get("codebezeichnungen") or {}).items():
+            namen.setdefault(bereinigt(c), {**b, "liste": quellen[b["codeliste"]]["titel"]})
     if not pruefis:
         return None
-    return {"listen": listen, "mengen": [list(m) for m in mengen], "pruefis": pruefis}
+    benutzt = {c for m in mengen for c in m}
+    if namen:
+        texte = texte_und_gruppen({c: b for c, b in namen.items() if c in benutzt}, listen)
+    else:
+        texte = {k: v for k, v in (bisher or {}).items() if k in ("gruppen", "texte")}
+    return {"listen": listen, "mengen": [list(m) for m in mengen], "pruefis": pruefis} | texte
 
 
 def main() -> int:
     ergebnis = lies_daten(ZIEL, leer={}, name=VARIABLE)
     for stand, fv in STAENDE.items():
-        neu = baue_stand(ARBEITSORDNER / "ahbdaten" / fv)
+        neu = baue_stand(ARBEITSORDNER / "ahbdaten" / fv, ergebnis.get(stand))
         if neu is None:
             print(f"{stand}: keine Angaben zu erlaubten Codes in ahbdaten/{fv} — unverändert")
             continue
@@ -215,6 +248,9 @@ def main() -> int:
         alle = [r for liste in neu["pruefis"].values() for r in liste]
         print(f"{stand}: {len(neu['pruefis'])} Prüf-IDs, {len(alle)} Regeln ({sum(r['hart'] for r in alle)} verbindlich), "
               f"{len(neu['mengen'])} Codemengen, {len(neu['listen'])} Codelisten")
+        codes = {c for m in neu["mengen"] for c in m}
+        ohne = sorted(codes - set(neu.get("texte", {})))
+        print(f"  Klartext zu {len(codes) - len(ohne)} von {len(codes)} Codes" + (f", ohne: {', '.join(ohne[:8])}" if ohne else ""))
     if not ergebnis:
         return 0
     geaendert = schreibe(ZIEL, VARIABLE, dict(sorted(ergebnis.items())), KOPF, NACHSATZ, tiefe=3)

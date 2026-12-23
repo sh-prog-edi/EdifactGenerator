@@ -97,8 +97,41 @@
     return ersatz || BDEW;
   }
 
+  // ---- Codes der Codelisten ------------------------------------------------
+  // Platzhalter als Muster: OBIS „7-b:99.84.ee", „1-b:1.8.e", Artikel-ID „1-08-1-AGS-KG-Z"
+  // (Gemeindeschlüssel 8-stellig, Kundengruppe 01–03, Zone), „Messprodukt-Code-01" (Code der
+  // Codeliste der Konfigurationen + Merkmal), „Produkt-Code-PD" (Preisdifferenzierung).
+  // null: der Eintrag ist ein fertiger Code.
+  var CODE_MUSTER = {};
+  function codeMuster(eintrag) {
+    if (Object.prototype.hasOwnProperty.call(CODE_MUSTER, eintrag)) return CODE_MUSTER[eintrag];
+    var re = null;
+    if (/^\d-(?:\d+|b):/.test(eintrag) && /[a-z]/.test(eintrag))
+      re = new RegExp("^" + eintrag.replace(/\./g, "\\.").replace(/-b:/, "-\\d{1,2}:")
+        .replace(/ee|e\d?/g, "\\d{1,3}") + "$");
+    else if (/-AGS/.test(eintrag))
+      re = new RegExp("^" + eintrag.replace("AGS", "\\d{8}").replace("-KG", "-0[1-3]").replace(/-Z$/, "-\\d{1,2}") + "$");
+    else if (/^(?:Mess|Konfigurations)produkt-Code-\d\d$/.test(eintrag))
+      re = new RegExp("^9991\\d{9}" + eintrag.slice(-3) + "$");
+    else if (eintrag === "Produkt-Code-PD") re = /^9991\d{9}-\d{2,4}$/;
+    CODE_MUSTER[eintrag] = re;
+    return re;
+  }
+  // Ein stehengebliebener Platzhalter („1-08-1-AGS-KG") ist kein zulässiger Code.
+  function codeErlaubt(v, menge) {
+    return menge.some(function (c) { var re = codeMuster(c); return re ? re.test(v) : c === v; });
+  }
+  // „9990001 00005 3": In den Codelisten sind die Nummern der Lesbarkeit halber gegliedert,
+  // in der Nachricht stehen sie ohne Leerzeichen (z. B. 9990001000053).
+  var NUMMER_RE = /^(?:99[79]\d{10}(?:-\d{2,4})?|\d-\d{2}-\d(?:-\d{3})?)$/;
+  function ohneLeerzeichen(v) {
+    var k = String(v).replace(/\s+/g, "");
+    return k !== v && NUMMER_RE.test(k) ? k : null;
+  }
+
   var api = { STANDARD: STANDARD, servicezeichen: servicezeichen, teile: teile, zerlege: zerlege,
-    genauEinEnde: genauEinEnde, esc: esc, codevergabe: codevergabe };
+    genauEinEnde: genauEinEnde, esc: esc, codevergabe: codevergabe,
+    codeMuster: codeMuster, codeErlaubt: codeErlaubt, ohneLeerzeichen: ohneLeerzeichen };
   global.EdiGrund = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
