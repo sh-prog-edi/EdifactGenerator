@@ -204,6 +204,7 @@ EdifactGenerator/
 │   │   ├── sts-struktur.js        Aufbau des STS-Segments je Nachricht (Gruppen C601/C555/C556)
 │   │   ├── nad-aufbau.js          Qualifierabhängiger NAD-Aufbau laut MIG-Segmentlayout
 │   │   ├── codelisten.js          Codelisten
+│   │   ├── erlaubte-codes.js      Zulässige Codes der Codelisten je Prüf-ID (AHB-Bedingungen)
 │   │   ├── ebd-antwortcodes.js    EBD-Antwortcodes mit Cluster (EBD 4.2/4.3)
 │   │   ├── ebd-pfade.js           Prüfschritte der Entscheidungsbäume und zwingende Antworten
 │   │   ├── prozessketten.js       Geschäftsprozesse für die Folgenachrichten

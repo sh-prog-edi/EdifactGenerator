@@ -53,6 +53,9 @@ oder Code mit `ahb_expression`, `conditions`, `data_element`, `index`, `name`,
   `spiegel.behalte_vorrang`). Ohne Stellenangabe setzt `ahb_form_meta` die Stellen
   aus `_engine/daten/mig-aufbau.js`; `scripts/test_stellenquote.js` verlangt ≥ 99 %.
 - Fehlt die Anwendungsübersicht, behält `baue_form_meta` die bisherigen Bezeichnungen.
+- `erlaubte_codes` (optional) — je Bedingung die Codes der Codeliste, auf die sie verweist
+  („nur die Artikelnummern …, die mit dem entsprechenden Prüfidentifikator versehen sind“),
+  mit Kapitel, offenen Punkten und Einschränkungen; Grundlage für `baue_erlaubte_codes`.
 - `bedingungen` / `pakete` (optional) — Bedingungs- und Pakettexte des Dokuments.
 - `ahbdaten/mig/<FV>/<FORMAT>.json` (optional) — der Segmentaufbau des Formats: je
   Segment Kennzeichen, Status, Wiederholbarkeit, Beispiel, Gruppenpfad und die Elemente
@@ -165,6 +168,7 @@ für Sonderfälle.
 | `lies_sts_struktur.py` | Liest den Aufbau des STS-Segments aus den MIG-DOCX → `sts-struktur.js`. |
 | `baue_seiten.py` | Erzeugt die Generatorseiten (IFTSTA … UTILTS) und die UTILMD-Vollformulare aus `_vorlagen/generator.vorlage` bzw. `_vorlagen/vollformular.vorlage` mit den Angaben aus `_vorlagen/generatorseiten.json`; `--pruefen` meldet Abweichungen (Regression: `test_seiten_vorlage.js`). |
 | `baue_mig_aufbau.py` | Segmentaufbau aller Formate (Element → Datenelementfolge, ungenutzte Stellen, Codes späterer Vorkommen) aus `ahbdaten/mig` → `_engine/daten/mig-aufbau.js`; Grundlage für den Decoder des Validators, `ahb_form_meta` und `baue_contrl_regeln`. |
+| `baue_erlaubte_codes.py` | Zulässige Codes der Codelisten je Prüf-ID und Datenelement (Artikelnummern, Artikel-ID, Konfigurationen, Verwendungszwecke, OBIS) aus `erlaubte_codes` der Zwischendaten → `_engine/daten/erlaubte-codes.js`. Wertet den AHB-Ausdruck als Menge aus (∧ Schnitt, ⊻/∨ Vereinigung); Prüfung im Validator (EG-C07, EG-C08). |
 | `lies_nad_aufbau.py` | Liest den qualifierabhängigen NAD-Aufbau (benutzte Gruppen, Wiederholungen je DE3035-Qualifier) aus den MIG-Segmentlayouts → `nad-aufbau.js`. |
 | `lies_contrl_fehlercodes.py` | Liest die CONTRL-Codelisten DE0083/DE0085 **je Segment** (UCI/UCM/UCS/UCD) aus dem MIG CONTRL → `uci-fehlercodes.js`. Ersetzt die frühere handgepflegte Teilliste (Protokoll Abschnitt 74). |
 | `baue_aperak_regeln.py` | Baut die Prüfgrundlagen der APERAK (`_form-meta.js`, `APERAK_Anerkennungsmeldung.js`, `APERAK_Fehlermeldung.js`) je Formatstand aus dem AHB APERAK — die Statusspalten Fehlermeldung/Anerkennungsmeldung getrennt, mit Gruppenstatus (z. B. SG2 RFF+TN „Soll [16]“). Läuft vor `lies_aperak_ahb.py`. |

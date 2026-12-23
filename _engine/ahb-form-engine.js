@@ -1109,6 +1109,23 @@
     return [`${j2}${p(mo)}${p(d)}${p(h)}${p(jetzt.getMinutes())}+00`, zeitCode];
   }
 
+  // Beispiel-Artikelnummer (bzw. Artikel-ID) für eine Position ohne Eingabe: die erste laut AHB und Codeliste
+  // bei der Prüf-ID zulässige, nicht befristete (erlaubte-codes.js); sonst „Leistung".
+  // Bis 23.12.2026 stets 9990001000053 — bei QUOTES 15001 oder INVOIC 31001 unzulässig.
+  function beispielArtikel(pruefi, inst) {
+    const alle = global.erlaubteCodes || {};
+    const stand = (CFG.formatConfig || {}).stand || (global.EdiStand && global.EdiStand.aktiv());
+    // ohne Angaben zum Formatstand die des jüngsten (die Codeliste gilt standübergreifend)
+    const daten = alle[stand] || alle[Object.keys(alle).sort().pop()];
+    const d = (inst.des || []).find(x => x.de === "7140");
+    const regeln = (daten && daten.pruefis[pruefi] || []).filter(x => x.seg === "LIN" && x.de === "7140");
+    const r = regeln.find(x => d && x.expr === d.expr) || (alle[stand] ? null : regeln[0]);
+    const moeglich = r ? daten.mengen[r.menge].filter(c => !(r.befristet || {})[c]) : [];
+    // Artikelnummer, sonst (PRICAT 27003) eine vollständige Artikel-ID
+    const nr = moeglich.find(c => /^\d{13}$/.test(c)) || moeglich.find(c => /^\d-\d{2}-\d-\d{3}$/.test(c));
+    return nr || "9990001000053";
+  }
+
   // Datum/Uhrzeit eines DTM im Format des AHB. Code 304 ist laut MIG CCYYMMDDHHMMSSZZZ:
   // die Sekunden (immer 00) werden ergänzt — bis 21.12.2026 entstand mit Code 304 ein Wert
   // ohne Sekunden (Fachaudit H-02: IFTSTA DTM+334, UTILTS/MSCONS DTM+293).
@@ -1441,8 +1458,7 @@
       // Artikel-Identifikation (C212): Wo der AHB der Prüf-ID DE7143 als
       // unbedingtes Muss führt (INVOIC/QUOTES: Artikelnummer, Code Z01),
       // gehört sie in die Positionszeile — Wert aus dem Formularfeld (DE7140),
-      // sonst eine gültige BDEW-Artikelnummer als Beispielangabe (Codeliste
-      // Artikelnummern, siehe _engine/daten/codelisten.js).
+      // sonst eine bei dieser Prüf-ID zulässige Artikelnummer als Beispielangabe.
       const e7143 = inst.des.find(d => d.de === "7143");
       const brauchtArtikel = e7143 && /^[XxM]$/.test(String(e7143.expr || "").trim())
         && (e7143.codes || []).some(c => /^[XxM]$/.test(String(c[2] || "").trim()));
@@ -1458,7 +1474,7 @@
         artikel = `${aktion ? "" : "+"}+${edi(eingabe7140)}:${edi(code)}`;
       }
       if (brauchtArtikel) {
-        const nr = g("7140") || "9990001000053";
+        const nr = g("7140") || beispielArtikel(ctx.pruefi, inst);
         const code = (((e7143.codes || [])[0] || [])[0]) || "Z01";
         artikel = `${aktion ? "" : "+"}+${edi(nr)}:${code}`;
       }

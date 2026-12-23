@@ -69,6 +69,8 @@ SCHRITTE: list[tuple[str, list[str]]] = [
     ("baue_prozessketten",       ["werkzeuge/baue_prozessketten.py"]),
     # Codelisten (PDF der Formatwache -> pdftotext -layout -> codelisten.js)
     ("codelisten",               ["scripts/codelisten_extractor.py"]),
+    # Zulässige Codes je Prüf-ID (ahbdaten -> erlaubte-codes.js), für den Validator
+    ("erlaubte_codes",           ["werkzeuge/baue_erlaubte_codes.py"]),
     # Servicenachrichten und abgeleitete Daten (jüngste Fassung je Formatstand);
     # die Validator-Registry wird am Ende des Laufs neu gebaut (siehe main).
     # APERAK-Prüfgrundlagen spaltengetreu (Fehlermeldung/Anerkennungsmeldung) aus dem AHB;
@@ -104,6 +106,7 @@ EINGABEN: dict[str, list[str]] = {
     "baue_prozessketten":      [f"{REGELWERK}/Anwendungsuebersicht_*.xlsx"],
     "codelisten":              [f"{REGELWERK}/codelisten/*.pdf", f"{REGELWERK}/codelisten/*.txt",
                                 "regelwerk/codelisten/*.pdf", "regelwerk/codelisten/*.txt"],
+    "erlaubte_codes":          ["ahbdaten/FV*/*.json"],
     "aperak_ahb":              [f"{SPIEGEL}/AHB_APERAK*.docx"],
     "contrl_ahb":              [f"{SPIEGEL}/AHB_CONTRL*.docx"],
     "contrl_fehlercodes":      [f"{SPIEGEL}/AHB_CONTRL*.docx"],

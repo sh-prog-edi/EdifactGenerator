@@ -70,6 +70,9 @@ Maschinell erzeugt aus `BEFUND_KATALOG` in `_engine/ahb-validator.js`
 | `EG-C04` | Code nicht in Codelisten |
 | `EG-C05` | Artikel-ID unbekannt |
 | `EG-C06` | Verwendungszweck unbekannt |
+| `EG-C07` | Code bei dieser Prüf-ID nicht zulässig |
+| `EG-C08` | Code laut Codeliste befristet |
+| `EG-C09` | Code mit Leerzeichen |
 
 ## A — AHB (Segmente, Codes, Pflichtangaben)
 
