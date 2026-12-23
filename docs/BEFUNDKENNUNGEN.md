@@ -59,6 +59,7 @@ Maschinell erzeugt aus `BEFUND_KATALOG` in `_engine/ahb-validator.js`
 | `EG-S03` | STS-Code nicht vorgesehen |
 | `EG-S04` | Antwortcode nicht im EBD |
 | `EG-S05` | Antwortcode falscher Cluster |
+| `EG-S06` | Antwortcode laut AHB-Bedingung nicht zulässig |
 
 ## C — Codelisten
 

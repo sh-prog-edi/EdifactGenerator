@@ -3,7 +3,7 @@
 //
 // Grundlage ist `_engine/daten/ebd-antwortcodes.js` (maschinell mit ebdamame aus der
 // DOCX-Fassung des BDEW-Dokuments gelesen). Welche EBD für eine Prüf-ID gelten, sagt
-// der AHB im STS+E01 DE1131; ob eine Bestätigung oder eine Ablehnung vorliegt, sagen
+// der AHB im STS DE1131 bzw. im AJT DE1082; ob eine Bestätigung oder eine Ablehnung vorliegt, sagen
 // die AHB-Bedingungen am Antwortcode:
 //
 //     [359] Es sind nur Antwortcodes aus dem Cluster Ablehnung erlaubt
@@ -42,6 +42,77 @@
             if (t) return t[1][0].toUpperCase() + t[1].slice(1).toLowerCase();
         }
         return "";
+    }
+
+    // ---- Einschränkungen der Antwortcodes durch AHB-Bedingungen --------------
+    // Welche Codes eines EBD an einer Stelle stehen dürfen, sagt die Bedingung am
+    // Datenelement (STS DE9013/4405, AJT DE4465) — oft abhängig vom Status daneben:
+    //
+    //     [359] Es sind nur Antwortcodes aus dem Cluster Ablehnung erlaubt
+    //     [45]  Wenn STS+Z03+Z07 vorhanden, dann sind nur Codes aus dem EBD-Cluster "Zustimmung" möglich.
+    //     [18]  Der hier angegebene Code des Prüfschritts muss im EBD dem Cluster Ablehnung zugeordnet sein
+    //     [14]  A-Code aus Cluster Ablehnung auf Kopfebene
+    //     [366] Bis auf den Code A30 sind alle Codes aus EBD E_0624 im Cluster Ablehnung erlaubt
+    //     [99]  Wenn in diesem STS DE1131 = E_0487, dann ist nur der Code A01 möglich.
+    //     [38]  Möglicher Wert: ZB4 oder ZB5
+    //
+    // Bis 23.12.2026 wurde nur die erste Form ausgewertet, und nur im Formular.
+    const CLUSTER = "keine Änderung der Daten|Änderung der Daten|Zustimmung|Ablehnung|Abweisung|gescheitert|erfolgreich";
+    const FORMEN = [
+        [new RegExp(`Bis auf den Code (\\w+) sind alle Codes aus EBD (\\w+) im Cluster (${CLUSTER}) erlaubt`, "i"),
+            m => ({ ausser: m[1], cluster: m[3] })],
+        [/DE1131 = (\w+), dann ist nur der Code (\w+) möglich/i, m => ({ ebd: m[1], codes: [m[2]] })],
+        [/Möglicher Wert:\s*(\w+(?:(?:,| oder)\s*\w+)*)/i, m => ({ codes: m[1].split(/,\s*|\s+oder\s+/) })],
+        [new RegExp(`(?:Wenn STS\\+(\\w+)\\+(\\w+) vorhanden, dann sind )?nur (?:Antwortc|C)odes aus dem (?:EBD-)?Cluster "?(${CLUSTER})`, "i"),
+            m => ({ kategorie: m[1] || "", status: m[2] || "", cluster: m[3] })],
+        [new RegExp(`muss im EBD dem Cluster (${CLUSTER}) zugeordnet sein`, "i"), m => ({ cluster: m[1] })],
+        [new RegExp(`Code aus Cluster (${CLUSTER}) auf (Kopf|Positions|Summen)ebene`, "i"), m => ({ cluster: m[1], ebene: m[2] })],
+    ];
+
+    // Regeln eines AHB-Ausdrucks. `texte`: Bedingungstexte { "45": { text } | "…" } (EdiBedingungen).
+    function regelnAus(ausdruck, texte) {
+        const nummern = [...new Set((String(ausdruck || "").match(/\[\s*\d{1,4}\s*\]/g) || []).map(n => n.replace(/\D/g, "")))];
+        return nummern.map(nr => {
+            const b = (texte || {})[nr];
+            const text = String((b && b.text) || (typeof b === "string" ? b : "")).replace(/[„“”]/g, '"').replace(/\s+/g, " ");
+            for (const [muster, regel] of FORMEN) {
+                const m = muster.exec(text);
+                if (m) return Object.assign({ nr: nr }, regel(m));
+            }
+            return null;
+        }).filter(Boolean);
+    }
+
+    // Cluster und Ebene eines Codes: das Feld `cluster` (Zustimmung/Ablehnung), sonst der Beginn des
+    // Hinweistexts („Cluster: gescheitert …"); Rechnungsprüfungen nennen dahinter die Ebene.
+    function clusterDesCodes(eintrag) {
+        const text = String((eintrag && eintrag.text) || "");
+        const m = new RegExp(`^Cluster\\s*:?\\s*(${CLUSTER})`, "i").exec(text);
+        const e = /^(?:Cluster\s*:?\s*\S+\s+)?auf (Kopf|Positions|Summen)ebene/i.exec(text);
+        return { cluster: (eintrag && eintrag.cluster) || (m ? m[1] : ""), ebene: e ? e[1] : "" };
+    }
+
+    // Verstößt der Code gegen die Regeln? stelle: { kategorie, status, ebd } des Segments.
+    // Ergebnis: null oder { nr, soll }. Nennt der Ausdruck mehrere Regeln ([14] ⊻ [16]), genügt eine;
+    // Regeln zu einem anderen Status gelten nicht, eine Regel eigens zum EBD geht vor. Nennt das EBD
+    // zum Code kein Cluster, ist nichts entscheidbar.
+    function verstoss(regeln, code, eintrag, stelle) {
+        let gueltig = (regeln || []).filter(r => (!r.ebd || r.ebd === stelle.ebd)
+            && (!r.status || (r.kategorie === stelle.kategorie && r.status === stelle.status)));
+        if (gueltig.some(r => r.ebd)) gueltig = gueltig.filter(r => r.ebd);
+        if (!gueltig.length) return null;
+        const ist = clusterDesCodes(eintrag);
+        const passt = r => {
+            if (r.codes) return r.codes.includes(code);
+            if (r.ausser === code) return false;
+            if (ist.cluster && ist.cluster.toLowerCase() !== r.cluster.toLowerCase()) return false;
+            return !r.ebene || !ist.ebene || ist.ebene === r.ebene;
+        };
+        if (gueltig.some(passt)) return null;
+        return { nr: gueltig.map(r => `[${r.nr}]`).join(", "), ist: ist.cluster,
+            soll: gueltig.map(r => r.codes ? `nur ${r.codes.join(" oder ")}`
+                : `nur Cluster ${r.cluster}${r.ebene ? ` auf ${r.ebene}ebene` : ""}${r.ausser ? ` ohne ${r.ausser}` : ""}`)
+                .filter((x, i, a) => a.indexOf(x) === i).join(" bzw. ") };
     }
 
     // ---- Abhängigkeiten der Antwortcodes vom Geschäftsvorfall ---------------
@@ -157,7 +228,9 @@
     //   vorgabeCode bevorzugter Code (aus der Prozess-Meta), optional
     // Ergebnis: { optionen: [{v, t, ebd, code}], vorgabe, hinweis }
     //   kontext     Merkmale des Geschäftsvorfalls, z. B. { lokationsart: "verbrauchend" }
-    function auswahl(schluessel, cluster, vorgabeCode, stand, kontext) {
+    //   pruefung    { regeln, kategorie, status }: AHB-Bedingungen am Datenelement (regelnAus) und
+    //               die Werte des Segments, von denen sie abhängen; sie gehen dem cluster vor
+    function auswahl(schluessel, cluster, vorgabeCode, stand, kontext, pruefung) {
         const leer = { optionen: [], vorgabe: "", hinweis: "" };
         const daten = ebdDaten(stand);
         const pfade = pfadDaten(stand);
@@ -165,7 +238,10 @@
         if (!keys.length || !Object.keys(daten).length) return leer;
 
         const optionen = [];
-        let ausserhalb = 0, unerreichbar = 0, beispiel = "";
+        const regeln = (pruefung && pruefung.regeln) || [];
+        const nachRegel = regeln.some(r => r.cluster);
+        const gruende = [];
+        let ausserhalb = 0, unerreichbar = 0, beispiel = "", unpassend = 0;
         keys.forEach(k => {
             // Verweis-EBD auflösen („Es ist das EBD E_0527 zu nutzen.")
             let e = daten[k], gefolgt = k, tiefe = 0;
@@ -174,7 +250,15 @@
             const baum = pfade ? pfade[gefolgt] : null;
             Object.keys(e.codes).sort().forEach(code => {
                 const c = e.codes[code];
-                if (cluster && c.cluster && c.cluster !== cluster) { ausserhalb++; return; }
+                if (!nachRegel && cluster && c.cluster && c.cluster !== cluster) { ausserhalb++; return; }
+                const v = regeln.length && verstoss(regeln, code, c,
+                    { kategorie: pruefung.kategorie, status: pruefung.status, ebd: gefolgt });
+                if (v) {
+                    unpassend++;
+                    const g = `${v.nr} ${v.soll}`;
+                    if (gruende.indexOf(g) < 0) gruende.push(g);
+                    return;
+                }
                 const text = (c.text || c.cluster || "").replace(/\s+/g, " ").trim();
                 // Prüfschritte des Entscheidungsbaums: Codes, die der Baum bei diesem
                 // Geschäftsvorfall nicht erreichen kann, gehören nicht zur Auswahl.
@@ -184,7 +268,7 @@
                     if (!beispiel) beispiel = grund(baum, code, kontext);
                 }
                 optionen.push({
-                    v: `${code}:${gefolgt}`, code: code, ebd: gefolgt, erreichbar: erreichbar,
+                    v: `${code}:${gefolgt}`, code: code, ebd: gefolgt, erreichbar: erreichbar, titel: e.titel || "",
                     t: `${code} – ${text.slice(0, 90) || cluster || "ohne Hinweis"}`
                        + (keys.length > 1 ? ` (${gefolgt})` : ""),
                 });
@@ -209,13 +293,15 @@
         const vorgabe = optionen.find(o => o.code === vorgabeCode)
                      || optionen.find(o => o.code !== "A**") || optionen[0];
         const hinweis = `Antwortcodes aus ${keys.join(", ")}`
-            + (cluster ? `, Cluster ${cluster}` : "")
+            + (cluster && !nachRegel ? `, Cluster ${cluster}` : "")
+            + (gruende.length ? `; laut AHB ${gruende.join("; ")}` : "")
             + (ausserhalb ? ` (${ausserhalb} Code(s) des anderen Clusters ausgeblendet)` : "")
+            + (unpassend ? ` (${unpassend} Code(s) ausgeblendet)` : "")
             + filterHinweis;
         return { optionen: optionen, vorgabe: vorgabe.v, hinweis: hinweis };
     }
 
-    const api = { ebdDaten, auswahl, clusterAusBedingungen, standAusPfad, codeErreichbar, erwarteteAntwort };
+    const api = { ebdDaten, auswahl, clusterAusBedingungen, regelnAus, clusterDesCodes, verstoss, standAusPfad, codeErreichbar, erwarteteAntwort };
     global.EdiAntwortcodes = api;
     // Auch am echten globalen Objekt hinterlegen: In der Testumgebung (VM-Sandbox des
     // Harness) ist `window` ein eigenes Objekt, und Skripte sehen dort nur, was im

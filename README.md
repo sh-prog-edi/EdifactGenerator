@@ -330,6 +330,7 @@ node scripts/test_bedingung_hilfe.js   # Klartext zu jeder angezeigten AHB-Bedin
 node scripts/test_ebd_abhaengigkeiten.js  # Antwortcodes: nur, was der Entscheidungsbaum erreicht
 node scripts/test_version_zustaendigkeit.js  # Kalender-Zuständigkeit der Formatstände
 node scripts/test_zeitscheiben.js      # Verwendungszeiträume (SG6 RFF + DTM+Z25/Z26)
+node scripts/test_antwortregeln.js     # Antwortcodes nach Status und AHB-Bedingung
 node scripts/test_codeauswahl.js       # Auswahl der zulässigen Codes im Formular
 node scripts/test_layout_kalender.js   # Eingabemaske und Kalender bleiben im Fenster sichtbar
 node scripts/test_nachricht_speichern.js  # Übertragungsdatei: Name und Inhalt marktkonform

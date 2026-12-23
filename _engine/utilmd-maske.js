@@ -318,7 +318,11 @@
         // sonst den ERSTEN Stand der Daten) — im Browser richtig, aber nur zufällig.
         const stand = standAktuell();
         const kontext = global.AhbFormEngine.ebdKontext();
-        const a = A.auswahl(ebds, cluster, meta.antwortcode, stand, kontext);
+        const d9013 = (e.inst.des || []).find(d => d.de === '9013' && (d.pos || 0) < 3);
+        const a = A.auswahl(ebds, cluster, meta.antwortcode, stand, kontext, {
+            regeln: A.regelnAus(d9013 && d9013.expr, global.EdiBedingungen),
+            kategorie: deCodes(e.inst, '9015')[0] || '', status: ''
+        });
         return (a && a.optionen.length) ? a : null;
     }
 

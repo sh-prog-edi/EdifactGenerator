@@ -5,18 +5,6 @@ const { chromium } = require('playwright');
 const path = require('path');
 
 const ROOT = require('path').join(__dirname, '..');
-const ebdDaten = require(path.join(ROOT, '_engine/daten/ebd-antwortcodes.js'));
-function ebdCode(stand, e) {
-  let x = ebdDaten[stand].ebds[e];
-  if (x && x.alias) x = ebdDaten[stand].ebds[x.alias];
-  const codes = x ? Object.keys(x.codes) : [];
-  return codes.find(c => /^A\d\d$/.test(c)) || codes[0] || 'A01';
-}
-function fixeAntwortcodes(edi, stand) {
-  return edi
-    .replace(/(STS\+[^']*?\+)([A-Za-z0-9]*):(E_\d{4})/g, (m, pre, code, e) => pre + ebdCode(stand, e) + ':' + e)
-    .replace(/AJT\+([A-Za-z0-9]+)\+(E_\d{4})/g, (m, code, e) => 'AJT+' + ebdCode(stand, e) + '+' + e);
-}
 
 async function befuelle(page) {
   await page.evaluate(() => {
@@ -36,7 +24,6 @@ async function befuelle(page) {
       if (/TT\.MM\.JJJJ HH:MM/.test(p)) return '15.06.2026 00:00';
       if (/TT\.MM\.JJJJ/.test(p)) return '15.06.2026';
       if (/DE3207/.test(p)) return 'DE';
-      if (/DE9013|DE4465/.test(p)) return 'A01';
       if (/HH:MM-HH:MM/.test(ph || '')) return '08:00-17:00';
       if (/ZZRB/.test(ph || '')) return '30TM';
       if (/^ *JJJJ *$/.test(ph || '')) return '2026';
@@ -120,7 +107,6 @@ async function befuelle(page) {
     await befuelle(gen);
     await gen.evaluate(() => erzeuge());
     let quelle = await gen.evaluate(() => document.getElementById('ediOut').value);
-    quelle = fixeAntwortcodes(quelle, stand);
     if (!quelle) { gesamt++; fehler.push(`${label}: keine Quellnachricht`); return; }
     // 2) validieren -> Antwort-Link (linkWahl: Index oder RegExp auf den Linktext)
     const r = await validiere(quelle, `${label} (Quelle)`);
@@ -153,7 +139,6 @@ async function befuelle(page) {
       fehler.push(`${label}: Antwort nicht erzeugt: ${err.slice(0, 160)}`);
       return;
     }
-    antwort = fixeAntwortcodes(antwort, stand);
     await validiere(antwort, `${label} (Antwort)`);
     return { quelle, antwort };
   }
@@ -239,7 +224,7 @@ async function befuelle(page) {
       document.querySelectorAll('#kopfFelder input, #kopfFelder select').length > 0, null, { timeout: 15000 });
     await befuelle(gen);
     await gen.evaluate(() => erzeuge());
-    const quelle = fixeAntwortcodes(await gen.evaluate(() => document.getElementById('ediOut').value), stand);
+    const quelle = await gen.evaluate(() => document.getElementById('ediOut').value);
     const r = await validiere(quelle, `${label} (Quelle)`);
     const link = r.links.find(l => linkRe.test(l.text));
     gesamt++;
@@ -267,7 +252,7 @@ async function befuelle(page) {
       document.querySelectorAll('#kopfFelder input, #kopfFelder select').length > 0, null, { timeout: 15000 });
     await befuelle(gen);
     await gen.evaluate(() => erzeuge());
-    return fixeAntwortcodes(await gen.evaluate(() => document.getElementById('ediOut').value), '202604');
+    return await gen.evaluate(() => document.getElementById('ediOut').value);
   }
   {
     const quelle = await quotesQuelle();
