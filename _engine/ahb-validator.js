@@ -7,6 +7,7 @@
 //   migFormat   _engine/daten/mig-formate.js[stand][format]  (Feldformate/-Status)
 //   ebd         _engine/daten/ebd-antwortcodes.js[stand].ebds (Antwortcodes)
 //   codelisten  _engine/daten/codelisten.js                   (OBIS, Artikel, Länder …)
+//   erlaubteCodes  _engine/daten/erlaubte-codes.js[stand]     (zulässige Codes je Prüf-ID)
 //   afRegeln    _engine/daten/af-regeln.js                    (Allg. Festlegungen)
 //
 // Ablauf: AhbValidator.parse(text) -> AhbValidator.erkenne(parsed, registry)
@@ -473,6 +474,9 @@
     ["C03", /OBIS-Kennzahl nicht in der Codeliste/,            "OBIS-Kennzahl unbekannt"],
     ["C04", /^DE7140 ".*": nicht in den hinterlegten/,         "Code nicht in Codelisten"],
     ["C05", /Artikel-ID nicht in der Codeliste/,               "Artikel-ID unbekannt"],
+    ["C07", /^DE\d+ ".*": bei Prüf-ID \d+ nicht zulässig/,      "Code bei dieser Prüf-ID nicht zulässig"],
+    ["C08", /^DE\d+ ".*": laut Codeliste befristet/,          "Code laut Codeliste befristet"],
+    ["C09", /^DE\d+ ".*": enthält Leerzeichen/,               "Code mit Leerzeichen"],
     ["C06", /Codeliste der Verwendungszwecke/,                 "Verwendungszweck unbekannt"],
     ["A01", /nicht in der Prüf-ID-Tabelle, belegt durch/,      "AHB-Ergänzung (Hinweis)"],
     ["A02", /sieht der AHB der Prüf-ID .* dieses Segment nicht vor/, "Segment unter falscher SEQ"],
@@ -682,15 +686,122 @@
     }
   }
 
+  // ---- Zulässige Codes je Prüf-ID (erlaubte-codes.js) ----------------------
+  // Platzhalter der Codelisten als Muster: OBIS „7-b:99.84.ee", „1-b:1.8.e", Artikel-ID
+  // „1-08-1-AGS-KG-Z" (Gemeindeschlüssel 8-stellig, Kundengruppe 01–03, Zone),
+  // „Messprodukt-Code-01" (Code der Codeliste der Konfigurationen + Merkmal),
+  // „Produkt-Code-PD" (Preisdifferenzierung).
+  const CODE_MUSTER = new Map();
+  function codeMuster(eintrag) {
+    if (CODE_MUSTER.has(eintrag)) return CODE_MUSTER.get(eintrag);
+    let re = null;
+    if (/^\d-(?:\d+|b):/.test(eintrag) && /[a-z]/.test(eintrag))
+      re = new RegExp("^" + eintrag.replace(/\./g, "\\.").replace(/-b:/, "-\\d{1,2}:")
+        .replace(/ee|e\d?/g, "\\d{1,3}") + "$");
+    else if (/-AGS/.test(eintrag))
+      re = new RegExp("^" + eintrag.replace("AGS", "\\d{8}").replace("-KG", "-0[1-3]").replace(/-Z$/, "-\\d{1,2}") + "$");
+    else if (/^(?:Mess|Konfigurations)produkt-Code-\d\d$/.test(eintrag))
+      re = new RegExp("^9991\\d{9}" + eintrag.slice(-3) + "$");
+    else if (eintrag === "Produkt-Code-PD") re = /^9991\d{9}-\d{2,4}$/;
+    CODE_MUSTER.set(eintrag, re);
+    return re;
+  }
+  function codeErlaubt(v, menge) {
+    return menge.includes(v) || menge.some(c => { const re = codeMuster(c); return !!re && re.test(v); });
+  }
+  // „9990001 00005 3": In den Codelisten sind die Nummern der Lesbarkeit halber gegliedert,
+  // in der Nachricht stehen sie ohne Leerzeichen (z. B. 9990001000053).
+  const NUMMER_RE = /^(?:99[79]\d{10}(?:-\d{2,4})?|\d-\d{2}-\d(?:-\d{3})?)$/;
+  function ohneLeerzeichen(v) {
+    const k = String(v).replace(/\s+/g, "");
+    return k !== v && NUMMER_RE.test(k) ? k : null;
+  }
+
+  // Letzter Tag des Zeitraums (JJJJMMTT) einer Position: DTM+156 (Abrechnung) bzw. DTM+164
+  // (Messperiode) bis zur nächsten Position, sonst der Zeitraum der Nachricht. Das Ende ist
+  // als Zeitpunkt 00:00 bzw. 06:00 Uhr deutscher Zeit des Folgetags angegeben.
+  function zeitraumEnde(pk, i) {
+    const lies = (von, bis) => {
+      for (let k = von; k <= bis; k++) {
+        const s = pk.segs[k];
+        if (k > von && s.tag === pk.segs[i].tag && von === i) return null;
+        if (s.tag !== "DTM" || !["156", "164"].includes(wert(s, 0, 0))) continue;
+        const m = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})/.exec(wert(s, 0, 1));
+        if (!m) continue;
+        // 6 Stunden zurück: der letzte Tag, unabhängig von Sommerzeit und Gastag
+        const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4] - 6, +m[5]) - 60000);
+        return d.toISOString().slice(0, 10).replace(/-/g, "");
+      }
+      return null;
+    };
+    return lies(i, pk.b) || lies(pk.a, i);
+  }
+
+  // Codes, die das AHB der Prüf-ID am Datenelement zulässt (z. B. INVOIC LIN DE7140 „X [40]").
+  // Die Regel gilt je Ausdruck. Kommen mehrere Instanzen in Frage (ORDERS 17128: PIA+5 je
+  // Produktart mit gleichem Qualifier), genügt eine, die den Code zulässt; hat eine davon keine
+  // Regel, ist nichts entscheidbar. Ergebnis: Datenelemente, für die eine Regel galt.
+  function pruefeErlaubteCodes(pk, i, seg, inst, kand) {
+    const geprueft = new Set();
+    const daten = pk.ctx.erlaubteCodes || (global.erlaubteCodes || {})[pk.ctx.stand];
+    const regeln = daten && pk.ctx.pruefi && Object.prototype.hasOwnProperty.call(daten.pruefis, pk.ctx.pruefi)
+      ? daten.pruefis[pk.ctx.pruefi].filter(r => r.seg === seg.tag) : [];
+    if (!regeln.length) return geprueft;
+    const regelVon = (instanz, deE) => {
+      const d = (instanz.des || []).find(x => x.de === deE.de && x.pos === deE.pos && x.sub === deE.sub);
+      return d && regeln.find(r => r.de === d.de && r.expr === d.expr);
+    };
+    for (const deE of inst.des) {
+      const roh = deWertE(pk, seg, deE);
+      if (!roh || !regelVon(inst, deE)) continue;
+      const jeInstanz = kand.map(k => regelVon(pk.instanzen[k], deE));
+      if (jeInstanz.some(r => !r)) continue;
+      const alle = [...new Set(jeInstanz)];
+      const v = ohneLeerzeichen(roh) || roh;
+      geprueft.add(deE.de);
+      const passend = alle.filter(r => codeErlaubt(v, daten.mengen[r.menge]));
+      if (!passend.length) {
+        const beleg = [...new Set(alle.flatMap(r => r.beleg.map(b => {
+          const l = daten.listen[b[1]];
+          return `[${b[0]}] ${l.name} ${l.version}${b[2] ? ", Kap. " + b[2] : ""}`;
+        })))];
+        const muster = [...new Set(alle.flatMap(r => daten.mengen[r.menge]))];
+        const text = `DE${deE.de} "${v}": bei Prüf-ID ${pk.ctx.pruefi} nicht zulässig — laut AHB `
+          + `${beleg.slice(0, 3).join("; ")}${beleg.length > 3 ? "; …" : ""}. `
+          + (muster.length ? `Zulässig: ${muster.slice(0, 6).join(", ")}${muster.length > 6 ? `, … (${muster.length} Codes)` : ""}.`
+                           : "Derzeit ist dort kein Code vorhanden.");
+        if (alle.every(r => r.hart)) pk.F(i, text);
+        else pk.H(i, text + " Bitte fachlich prüfen: Die Bedingung ist nur zum Teil auswertbar.");
+        continue;
+      }
+      const frist = passend.every(r => r.befristet && r.befristet[v]) ? passend[0].befristet[v] : null;
+      // „Nur GPKE" betrifft allein die Sparte Strom
+      if (frist && !(frist.nur === "GPKE" && pk.sparteEmpfaenger === "Gas")) {
+        const ende = zeitraumEnde(pk, i);
+        if (!ende || ende > frist.bis)
+          pk.H(i, `DE${deE.de} "${v}": laut Codeliste befristet — ${frist.nur ? "in der " + frist.nur + " " : ""}`
+            + `nur für Zeiträume bis einschließlich ${frist.bis.slice(6)}.${frist.bis.slice(4, 6)}.${frist.bis.slice(0, 4)} `
+            + `anzuwenden${ende ? `, der Zeitraum endet am ${ende.slice(6)}.${ende.slice(4, 6)}.${ende.slice(0, 4)}` : ""}.`);
+      }
+    }
+    return geprueft;
+  }
+
   // inst: die zugeordnete AHB-Instanz (falls bekannt) — Regeln, die nur gelten, wo das
-  // AHB das Datenelement überhaupt führt, fragen sie ab.
-  function pruefeCodelisten(pk, i, seg, inst) {
+  // AHB das Datenelement überhaupt führt, fragen sie ab. erlaubt: Datenelemente, die
+  // pruefeErlaubteCodes schon je Prüf-ID geprüft hat (genauer als die ganze Codeliste).
+  function pruefeCodelisten(pk, i, seg, inst, erlaubt) {
     const land = seg.tag === "NAD" ? deWert(pk, seg, "3207") : "";
     if (land && pk.cl.laendercodes && !(land in pk.cl.laendercodes.codes))
       pk.F(i, `NAD DE3207 "${land}": kein Code der Codeliste europäischer Ländercodes.`);
     if (seg.tag === "PIA" || seg.tag === "LIN") {
-      const v = deWert(pk, seg, "7140");
+      let v = deWert(pk, seg, "7140");
       const liste = deWert(pk, seg, "7143");
+      const kompakt = v ? ohneLeerzeichen(v) : null;
+      if (kompakt) {
+        pk.F(i, `DE7140 "${v}": enthält Leerzeichen — in der Nachricht steht der Code zusammengeschrieben: ${kompakt}.`);
+        v = kompakt;
+      }
       // C212 ist eine Wertepaar-Gruppe: DE7143 benennt NUR die Art der Kennzahl
       // (z. B. "SRW" = OBIS-Kennzahl, Standardqualifier dieses Generators für
       // PIA+5, siehe ahb-form-engine.js) — ohne DE7140 fehlt die Kennzahl selbst.
@@ -705,7 +816,7 @@
         pk.F(i, `DE7140 fehlt, obwohl DE7143 "${liste}"${liste === "SRW" ? " (OBIS-Kennzahl)" : ""} `
           + `eine Kennzahlart angibt — die Kennzahl/Artikelnummer selbst (C212) ist Bestandteil `
           + `derselben Gruppe und muss mit angegeben werden.`);
-      if (v) {
+      if (v && !(erlaubt && erlaubt.has("7140"))) {
         if (OBIS_RE.test(v)) {
           if (pk.cl.obis && !obisBekannt(v, pk.cl.obis.codes))
             pk.H(i, `DE7140 "${v}": OBIS-Kennzahl nicht in der Codeliste 2.5c (ggf. gerätespezifisch zulässig).`);
@@ -1260,7 +1371,7 @@
     pruefeDtm(pk, i, seg, inst);
     pruefeNadIdentitaet(pk, i, seg);
     pruefeMig(pk, i, seg);
-    pruefeCodelisten(pk, i, seg, inst);
+    pruefeCodelisten(pk, i, seg, inst, pruefeErlaubteCodes(pk, i, seg, inst, kand));
     if (seg.tag === "STS") pruefeSts(pk, i, seg);
     pruefeEbd(pk, i, seg, inst);
   }

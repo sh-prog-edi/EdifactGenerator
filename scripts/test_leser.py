@@ -306,5 +306,33 @@ ok(not spiegel.behalte_vorrang(spiegel.herkunft({"quelle": neuer}), bisher), "Fo
 ok(not spiegel.behalte_vorrang(spiegel.herkunft({"quelle": strukt, "vorrang": True}), bisher),
    "Formular-Meta: neue Zwischendaten gelten")
 
+print("T12 Zulässige Codes: AHB-Ausdruck als Menge")
+import baue_erlaubte_codes as ec  # noqa: E402
+
+M = {nr: frozenset(codes) for nr, codes in {40: "AB", 41: "BC", 42: "D"}.items()}
+
+
+def menge(ausdruck):
+    codes, _ = ec.menge_des_ausdrucks(ausdruck, M)
+    return None if codes is None else "".join(sorted(codes))
+
+
+for ausdruck, soll in [("X [40]", "AB"), ("X [941] ∧ [40]", "AB"), ("X [40] ∧ [41]", "B"), ("X [40] [41]", "B"),
+                       ("X [40] ⊻ [42]", "ABD"), ("X [40] ∨ [99]", None), ("X", None), ("X [1P0..1]", None),
+                       ("X [42] ∧ ([40] ⊻ [41])", ""), ("X ([6] ∧ [40]) ⊻ ([7] ∧ [41])", "ABC"),
+                       ("X ([942] [42] ∧ ([67] ⊻ [68])) ⊻ [40]", "ABD"), ("M [40] S [42]", "ABD"),
+                       ("X [UB1] ∧ [40]", "AB")]:
+    ok(menge(ausdruck) == soll, f"{ausdruck}: {soll if soll is not None else 'keine Einschränkung'}")
+for falsch in ("X ([40]", "X [40] ∧", "X [40] ? [41]"):
+    try:
+        ec.menge_des_ausdrucks(falsch, M)
+        ok(False, f"{falsch}: Fehler erwartet")
+    except ec.AusdruckFehler:
+        ok(True, f"{falsch}: als fehlerhaft erkannt")
+ok(ec.befristung("auslaufend – Nur GPKE: Nur anzuwenden für Leistungszeiträume bis einschließlich 31.12.2022")
+   == {"bis": "20221231", "nur": "GPKE"}, "Befristung mit Prozess")
+ok(ec.befristung("nur für Zeiträume (Messperiode) bis einschließlich 01.01.2024, 00:00 Uhr anwendbar.") == {"bis": "20240101"}
+   and ec.befristung("Wirkleistung") is None, "Befristung ohne Prozess, Text ohne Frist")
+
 print(f"LESER: {gesamt - fehler}/{gesamt} OK" if not fehler else f"LESER: {fehler}/{gesamt} FEHLER")
 sys.exit(1 if fehler else 0)

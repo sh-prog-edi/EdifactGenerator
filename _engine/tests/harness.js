@@ -91,6 +91,7 @@ function ladeGenerator(engineDir, dataDir, opts = {}){
         // Prüflogik: dieselbe wie in Masken und universellem Validator
         path.join(engineDir, 'daten', 'af-regeln.js'),
         path.join(engineDir, 'daten', 'ahb-ergaenzungen.js'),
+        path.join(engineDir, 'daten', 'erlaubte-codes.js'),   // zulässige Codes je Prüf-ID
         path.join(engineDir, 'daten', 'bedingung-eval.js'),
         path.join(engineDir, 'ahb-validator.js'),
     ].filter(fs.existsSync);
@@ -228,6 +229,7 @@ function ladeGenerator(engineDir, dataDir, opts = {}){
             codelisten: sandbox.codelisten || {}, afRegeln: sandbox.afRegeln || null,
             gs1Pruefziffer: sandbox.gs1Pruefziffer || null,
             ergaenzungen: sandbox.ahbErgaenzungen || [],
+            erlaubteCodes: (sandbox.erlaubteCodes || {})[stand] || null,
             cluster: (() => {
                 const m = (sandbox.prozessMeta || {})[pid];
                 if (!m || !m.antwortcluster) return '';

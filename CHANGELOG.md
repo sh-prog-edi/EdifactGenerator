@@ -4,6 +4,25 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **23.12.2026** – **Validator: zulässige Codes je Prüf-ID (202610).**
+  Bedingungen wie INVOIC [40] „nur die Artikelnummern …, die in der Codeliste … mit dem
+  entsprechenden Prüfidentifikator versehen sind“ werden geprüft: Artikelnummern und
+  Artikel-ID (INVOIC, PRICAT, QUOTES, UTILMD), Konfigurationen, Verwendungszwecke und
+  OBIS-Kennzahlen — 94 Prüf-IDs, 254 Datenelemente. Bisher zählte nur, ob ein Code überhaupt
+  in einer Codeliste steht.
+  `EG-C07`: Code bei dieser Prüf-ID nicht zulässig, mit Bedingung, Codeliste und Kapitel. Ist
+  die Bedingung nur zum Teil auswertbar (Bezug auf ein anderes Segment, Marktrolle) oder geht es
+  um OBIS-Kennzahlen, erscheint ein Hinweis statt eines Fehlers.
+  `EG-C08`: Code laut Codeliste nur bis zu einem Datum anzuwenden (z. B. GPKE-Artikelnummern bis
+  31.12.2022), wenn der Zeitraum der Position danach endet; „nur GPKE“ gilt nicht für Gas.
+  `EG-C09`: Artikelnummer oder Artikel-ID mit Leerzeichen („9990001 00005 3“ aus der
+  Codeliste übernommen) — die Meldung nennt die richtige Schreibweise.
+  Generator: Positionen ohne Artikelnummer erhalten als Beispiel eine bei der Prüf-ID
+  zulässige; bisher stand dort immer 9990001000053, die z. B. bei QUOTES 15001 und INVOIC
+  31001 nicht zulässig ist.
+  Neu: `werkzeuge/baue_erlaubte_codes.py` (Pipeline-Schritt `erlaubte_codes`),
+  `_engine/daten/erlaubte-codes.js`, `scripts/test_erlaubte_codes.js`.
+
 - **21.12.2026** – **Fachaudit 2: Feldformate, DVGW-Codevergabe, IFTSTA 21025, UTILMD Gas IMD.**
   Formular: Hinweis und maxlength folgen dem Format des Qualifiers auch bei mehreren
   zulässigen Qualifiern (gemeinsames Format direkt, sonst je Code genannt) und für STS, PRI,

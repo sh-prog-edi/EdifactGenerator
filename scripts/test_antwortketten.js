@@ -20,6 +20,13 @@ function fixeAntwortcodes(edi, stand) {
 
 async function befuelle(page) {
   await page.evaluate(() => {
+    // Artikelnummer, die das AHB der gewählten Prüf-ID zulässt (EG-C07)
+    const artikel = () => {
+      const pruefi = (document.getElementById('pruefi') || {}).value;
+      const d = (typeof erlaubteCodes !== 'undefined' ? erlaubteCodes : {})['202610'];
+      const r = d && (d.pruefis[pruefi] || []).find(x => x.seg === 'LIN' && x.de === '7140');
+      return (r && d.mengen[r.menge].find(c => /^\d{13}$/.test(c) && !(r.befristet || {})[c])) || '9990001000053';
+    };
     const wert = (ph, label) => {
       const p = (ph || '') + ' ' + (label || '');
       if (/MM\.JJJJ/.test(p) && !/TT/.test(p)) return '06.2026';
@@ -39,7 +46,7 @@ async function befuelle(page) {
       // LOC+Z15 MaBiS-Zählpunkt an33) — der Validator prüft das je Qualifier.
       if (/DE3225/.test(p) && /Marktlokation/.test(p)) return '51238696781';
       if (/DE3225|Objekt-ID/.test(p)) return 'DE00014545768S0000000000000003054';
-      if (/DE7140/.test(p)) return /OBIS/i.test(p) ? '1-1:1.9.0' : '9990001000053';
+      if (/DE7140/.test(p)) return /OBIS/i.test(p) ? '1-1:1.9.0' : artikel();
       if (/DE7111|DE7037|DE7081|DE7009/.test(p)) return 'Z01';
       if (/IBAN/i.test(p)) return 'DE89370400440532013000';
       if (/BIC/i.test(p)) return 'MARKDEF1100';
