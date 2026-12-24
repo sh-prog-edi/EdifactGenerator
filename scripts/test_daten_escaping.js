@@ -147,12 +147,13 @@ const ok = (b, t) => { console.log((b ? '  OK  ' : ' FAIL ') + t); if (!b) fails
   await page.waitForSelector('#inhalt td');
   await page.check('#redaktionell');
   let zeigtText = false;
-  for (const a of ['uebersicht', 'pruefi', 'aenderungen', 'bedingungen', 'schritte', 'ebd']) {
+  for (const a of ['uebersicht', 'pruefi', 'aenderungen', 'bedingungen', 'schritte', 'mig', 'codelisten', 'ebd']) {
     await page.click(`[data-ansicht=${a}]`);
     zeigtText = zeigtText || /<img src=x/.test(await page.textContent('#inhalt'));
   }
   ok(zeigtText && await treffer() === 0, 'Versionsvergleich: Nutzlast steht als Text da, keine Skriptausführung');
   const [bericht] = await Promise.all([page.waitForEvent('download'), page.click('#speichern')]);
+  // „ebd“ ist die letzte Ansicht; der Bericht über das Format enthält alle übrigen
   const berichtDatei = path.join(KOPIE, 'bericht.html');
   await bericht.saveAs(berichtDatei);
   await page.goto('file://' + berichtDatei);

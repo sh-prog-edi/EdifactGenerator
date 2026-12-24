@@ -21,11 +21,19 @@ Ein Segment, das in mehreren Prüf-IDs gleich ist, steht einmal in `segmente`. F
 Codes, steht der Status am Code. Prozessschritt: Sequenzdiagramm, Schritt, Aktion, von, an, Sparte,
 Reaktion auf, Zuordnungsobjekt, Zuordnung Geschäftsvorfall, erweiterte Zuordnung, Objekteigenschaft.
 
-Dazu `<Stand>_EBD.js` (Prüfschritte, Antwortcodes und Codelisten des EBD-Dokuments) und
-`verzeichnis.js` (vorhandene Stände, Formate und Prüf-IDs).
+Dazu je Formatstand:
+- `<Stand>_MIG_<Format>.js`: das MIG, auch APERAK und CONTRL. Ein Segment ist aufgebaut wie oben, danach
+  folgen Wiederholung der Gruppe, Seite, Bemerkung, Beispiel, Name der Gruppe und ob es aus den
+  Allgemeinen Festlegungen stammt; Feld 6 ist der Status der Norm. Datenelemente und Datenelementgruppen:
+  [DE, Stelle, Name, Status, Format, [[Code, Name, Erläuterung], …], Status Norm, Format Norm, Anwendung].
+- `<Stand>_EBD.js`: Prüfschritte, Antwortcodes und Codelisten des EBD-Dokuments.
+- `<Stand>_CODELISTEN.js`: die eigenständigen Codelisten (Artikelnummern, Konfigurationen, OBIS …):
+  Kapiteltexte und Tabellen; der Text einer Fußnote steht in der Zelle, die auf sie verweist.
+- `verzeichnis.js`: vorhandene Stände, Formate und Prüf-IDs.
 
-Quelle: `ahbdaten/<FV>/<Prüfi>.json` und `ahbdaten/ebd/<FV>.json`, beide aus den PDF gelesen
-(`meta.layout: "pdf"`). Formatstände ohne solche Zwischendaten bleiben unverändert.
+Quelle: `ahbdaten/<FV>/<Prüfi>.json` (`meta.layout: "pdf"`), `ahbdaten/mig_dokument/<FV>/<Format>.json`,
+`ahbdaten/ebd/<FV>.json` und `ahbdaten/codelisten/<FV>.json`, alle aus den PDF gelesen. Was fehlt, bleibt
+unverändert.
 
 Aufruf (Arbeitsordner mit `ahbdaten/` über EDIGEN_ARBEITSORDNER):
     python3 werkzeuge/baue_vergleichsdaten.py
@@ -52,7 +60,10 @@ ZUORDNUNG = ("zuordnung_objekt", "zuordnung_geschaeftsvorfall", "erweiterte_zuor
 
 
 def text(wert) -> str:
-    return " ".join(str(wert or "").split())
+    """Leerraum zusammengefasst. HTML-Muster und Internetadressen kommen nicht in die Datendateien
+    (``scripts/pruefe_daten_html.js``): „<Leerzeichen>“ → „‹Leerzeichen›“, „https?://…“ → „https?:∕∕…“ (U+2215)."""
+    t = re.sub(r"<([A-Za-z!/?][^<>]*)>", r"‹\1›", " ".join(str(wert or "").split()))
+    return re.sub(r"/{2,}", lambda m: "∕" * len(m[0]), t)
 
 
 def formatname(quelle: dict) -> str:
@@ -126,6 +137,45 @@ def baue_stand(ordner: Path) -> dict[str, dict]:
     return formate
 
 
+def baue_mig(ordner: Path) -> dict[str, dict]:
+    def element(e: dict) -> list:
+        return [e["id"], ".".join(map(str, e["stelle"])), text(e["name"]), e["status"], e.get("format", ""),
+                [[c, text(n), text(b)] for c, n, b in e.get("codes", [])], e["status_std"], e.get("format_std", ""),
+                text(e.get("anwendung"))]
+
+    formate = {}
+    for datei in sorted(ordner.glob("*.json")):
+        d = json.loads(datei.read_text(encoding="utf-8"))
+        zeilen = []
+        for s in d["segmente"]:
+            g = s["gruppenkopf"] or {"name": "", "status": "", "max_wdh": 0}
+            zeilen.append([s["gruppe"], s["segment"], s["nr"], text(s["name"]), g["status"], s["status"], s["status_std"], s["max_wdh"],
+                           [element(x) for e in s["elemente"] for x in [e, *e.get("komponenten", [])]],
+                           g["max_wdh"], s["seite"], text(s["bemerkung"]), "\n".join(text(b) for b in s["beispiel"]), text(g["name"]),
+                           int(s["quelle"] == "af")])
+        formate[datei.stem] = {"quellen": {"mig": d["quelle"], "umschlag": d["quelle_umschlag"]}, "segmente": zeilen}
+    return formate
+
+
+def baue_codelisten(datei: Path) -> dict | None:
+    if not datei.exists():
+        return None
+
+    def mit_noten(wert: str, noten: list[str]) -> str:
+        return "\n".join([text(wert), *(f"Fußnote: {text(n)}" for n in noten)])
+
+    listen = {}
+    for name, c in json.loads(datei.read_text(encoding="utf-8"))["codelisten"].items():
+        tabellen = []
+        for t in c["tabellen"]:
+            zeilen = [[z["seite"], *(mit_noten(w, z.get("fussnoten", {}).get(s, [])) for s, w in zip(t["spalten"], z["werte"]))]
+                      for z in t["zeilen"]]
+            tabellen.append([t["kapitel"], text(t["titel"]), [mit_noten(s, t["fussnoten"].get(s, [])) for s in t["spalten"]], zeilen])
+        listen[name] = [f"{c['version']} Stand {c['stand']}",
+                        [[k["nummer"], text(k["titel"]), k["seite"], "\n".join(text(x) for x in k["text"])] for k in c["kapitel"]], tabellen]
+    return {"quellen": {}, "codelisten": listen}
+
+
 def baue_ebd(datei: Path) -> dict | None:
     if not datei.exists():
         return None
@@ -174,10 +224,20 @@ def main() -> int:
             eintrag["ebd"] = ebd["quellen"]["ebd"]
         elif "ebd" in verzeichnis.get(stand, {}):
             eintrag["ebd"] = verzeichnis[stand]["ebd"]
+        mig = baue_mig(ARBEITSORDNER / "ahbdaten" / "mig_dokument" / fv)
+        for name, daten in mig.items():
+            sichere(stand, f"MIG_{name}", daten["quellen"]["mig"], daten)
+        eintrag["mig"] = {n: d["quellen"]["mig"] for n, d in mig.items()} or verzeichnis.get(stand, {}).get("mig", {})
+        codelisten = baue_codelisten(ARBEITSORDNER / "ahbdaten" / "codelisten" / f"{fv}.json")
+        if codelisten:
+            sichere(stand, "CODELISTEN", "eigenständige Codelisten", codelisten)
+        eintrag["codelisten"] = ({n: c[0] for n, c in codelisten["codelisten"].items()} if codelisten
+                                 else verzeichnis.get(stand, {}).get("codelisten", {}))
         verzeichnis[stand] = eintrag
         print(f"{stand}: {len(formate)} Formate, {sum(len(d['pruefis']) for d in formate.values())} Prüf-IDs, "
               f"{sum(len(d['segmente']) for d in formate.values())} verschiedene Segmente"
-              + (f", {len(ebd['ebd'])} EBD, {len(ebd['codelisten'])} Codelisten" if ebd else ", ohne EBD"))
+              + (f", {len(ebd['ebd'])} EBD, {len(ebd['codelisten'])} Codelisten im EBD-Dokument" if ebd else ", ohne EBD")
+              + f", {len(mig)} MIG, {len(codelisten['codelisten']) if codelisten else 0} eigenständige Codelisten")
     if verzeichnis:
         geaendert += schreibe(ZIEL / "verzeichnis.js", VERZEICHNIS, dict(sorted(verzeichnis.items())),
                               KOPF.format(datei="verzeichnis.js", inhalt="vorhandene Stände, Formate, Prüf-IDs"),

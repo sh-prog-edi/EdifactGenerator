@@ -1,6 +1,7 @@
 // _engine/versionsvergleich.js
 // ---------------------------------------------------------------------------
-// Vergleich zweier Formatstände: AHB je Prüf-ID, Bedingungen und Pakete, Prozessschritte, EBD.
+// Vergleich zweier Formatstände: AHB je Prüf-ID, Bedingungen und Pakete, Prozessschritte, MIG, EBD,
+// eigenständige Codelisten.
 // Reine Rechenlogik ohne DOM; die Anzeige liegt in versionsvergleich-ansicht.js.
 //
 // Eingabe sind die Dateien aus _engine/daten/vergleich/ (Aufbau: werkzeuge/baue_vergleichsdaten.py).
@@ -25,13 +26,15 @@
 
   // Fachliche Änderungen; alles andere ist redaktionell (Bezeichnung, Nummer, Reihenfolge)
   var FACHLICH = { segment_neu: 1, segment_entfallen: 1, de_neu: 1, de_entfallen: 1, code_neu: 1,
-                   code_entfallen: 1, status: 1, text: 1, format: 1, wiederholung: 1 };
+                   code_entfallen: 1, status: 1, text: 1, format: 1, wiederholung: 1, bemerkung: 1, anwendung: 1 };
   var ARTEN = {
     segment_neu: "Segment neu", segment_entfallen: "Segment entfallen", de_neu: "Datenelement neu",
     de_entfallen: "Datenelement entfallen", code_neu: "Code neu", code_entfallen: "Code entfallen",
     status: "Status geändert", text: "Bedingungstext geändert", wortlaut: "Bedingungstext: nur Schreibweise", format: "Format geändert",
     wiederholung: "Wiederholbarkeit geändert", nummer: "nur Schreibweise der Bedingung geändert", paket: "gleiche Bedingung, jetzt als Paket",
-    name: "Bezeichnung geändert", verschoben: "Reihenfolge geändert", version: "Nachrichtenversion",
+    name: "Bezeichnung geändert", verschoben: "Reihenfolge geändert",
+    bemerkung: "Bemerkung geändert", anwendung: "Erläuterung geändert", schreibweise: "nur Schreibweise des Textes",
+    norm: "Angabe der Norm geändert", beispiel: "Beispiel geändert", version: "Nachrichtenversion",
   };
 
   // Für den Vergleich zählen Leerraum und die Form der Anführungszeichen nicht: Beides
@@ -424,6 +427,173 @@
     return erg;
   }
 
+  // ---- MIG ------------------------------------------------------------------------
+  // Segment: wie im AHB, danach [Wiederholung der Gruppe, Seite, Bemerkung, Beispiel, Name der Gruppe,
+  // aus den Allgemeinen Festlegungen]; Status und Format stehen je für BDEW und Norm.
+  var G_WDH = 9, SEITE = 10, BEMERKUNG = 11, BEISPIEL = 12, G_NAME = 13;
+
+  function textart(a, b, art) { return gleich(a, b) ? "" : lose(a) === lose(b) ? "schreibweise" : art; }
+
+  function migPaar(a, b) {
+    var kopf = { art: "segment", alt: a, neu: b, aend: [] }, zeilen = [kopf];
+    var dazu = function (z, art) { if (art && z.aend.indexOf(art) < 0) z.aend.push(art); };
+    dazu(kopf, a[STATUS] !== b[STATUS] || a[SG_STATUS] !== b[SG_STATUS] ? "status" : "");
+    dazu(kopf, a[WDH] !== b[WDH] || a[G_WDH] !== b[G_WDH] ? "wiederholung" : "");
+    dazu(kopf, a[MIG] !== b[MIG] ? "norm" : "");
+    dazu(kopf, gleich(a[ABSCHNITT], b[ABSCHNITT]) && gleich(a[G_NAME], b[G_NAME]) ? "" : "name");
+    dazu(kopf, textart(a[BEMERKUNG], b[BEMERKUNG], "bemerkung"));
+    dazu(kopf, gleich(a[BEISPIEL], b[BEISPIEL]) ? "" : "beispiel");
+    paareDes(a[DES], b[DES]).forEach(function (p) {
+      var x = p[0], y = p[1], z = { art: "de", alt: x, neu: y, aend: [] };
+      zeilen.push(z);
+      if (!x || !y) dazu(z, x ? "de_entfallen" : "de_neu");
+      else {
+        dazu(z, x[3] !== y[3] ? "status" : "");
+        dazu(z, x[4] !== y[4] ? "format" : "");
+        dazu(z, x[6] !== y[6] || x[7] !== y[7] ? "norm" : "");
+        dazu(z, gleich(x[2], y[2]) ? "" : "name");
+        dazu(z, textart(x[8], y[8], "anwendung"));
+      }
+      var de = (x || y)[0], ca = x ? x[5] : [], cb = y ? y[5] : [];
+      if (x && y && a[SEG] === "UNH" && de === "0057" && ca.length === 1 && cb.length === 1) {
+        zeilen.push({ art: "code", de: de, alt: ca[0], neu: cb[0], aend: ca[0][0] === cb[0][0] ? [] : ["version"] });
+        return;
+      }
+      nachSchluessel(ca, cb, function (c) { return c[0]; }, function (c, e) { return gleich(c.join("|"), e.join("|")); }).forEach(function (c) {
+        var k = { art: "code", de: de, alt: c.alt, neu: c.neu, aend: [] };
+        zeilen.push(k);
+        if (!c.alt) dazu(k, x ? "code_neu" : "");
+        else if (!c.neu) dazu(k, y ? "code_entfallen" : "");
+        else { dazu(k, gleich(c.alt[1], c.neu[1]) ? "" : "name"); dazu(k, textart(c.alt[2], c.neu[2], "anwendung")); }
+      });
+    });
+    return zeilen;
+  }
+
+  function migAllein(s, seite) {
+    var zeilen = [];
+    var dazu = function (art, x, de) { var z = { art: art, de: de, alt: null, neu: null, aend: [] }; z[seite] = x; zeilen.push(z); };
+    dazu("segment", s);
+    zeilen[0].aend.push(seite === "neu" ? "segment_neu" : "segment_entfallen");
+    s[DES].forEach(function (d) { dazu("de", d); d[5].forEach(function (c) { dazu("code", c, d[0]); }); });
+    return zeilen;
+  }
+
+  function vergleicheMig(alt, neu) {
+    var la = alt.segmente, lb = neu.segmente, erg = { segmente: [], zahl: {} };
+    var wert = [];
+    ordneZu(la, lb, zusammenhang(la), zusammenhang(lb), function (x, y) {
+      var k = x * lb.length + y;
+      return wert[k] === undefined ? (wert[k] = naehe(la[x], lb[y])) : wert[k];
+    }).forEach(function (p) {
+      var a = la[p[0]], b = lb[p[1]], s = { verschoben: !!p[2], alt: a || null, neu: b || null, seiteAlt: a ? a[SEITE] : null, seiteNeu: b ? b[SEITE] : null };
+      s.zeilen = a && b ? migPaar(a, b) : migAllein(a || b, a ? "alt" : "neu");
+      s.art = !a ? "neu" : !b ? "entfallen" : s.zeilen.some(function (z) { return z.aend.length; }) ? "geaendert" : "gleich";
+      zaehle(s.zeilen, erg.zahl);
+      if (s.verschoben) erg.zahl.verschoben = (erg.zahl.verschoben || 0) + 1;
+      erg.segmente.push(s);
+    });
+    erg.fachlich = summe(erg.zahl, true);
+    erg.redaktionell = summe(erg.zahl, false);
+    return erg;
+  }
+
+  // ---- eigenständige Codelisten -----------------------------------------------------
+  // Liste: [Fassung, [[Kapitel, Titel, Seite, Text]], [[Kapitel, Titel, Spalten, [[Seite, Zelle, …]]]]]
+  // Trennstriche und Leerzeichen im Spaltenkopf („Pro-dukt-Code“) hängen am Umbruch
+  function spaltenname(s) { return lose(s.split("\n")[0]); }
+
+  // Spalte, die eine Zeile am besten kennzeichnet: die mit den meisten verschiedenen Werten;
+  // bei Gleichstand die mit „Code“, „ID“ oder „nummer“ im Namen
+  function schluesselspalte(t) {
+    var beste = 0, wert = -1;
+    t[2].forEach(function (s, i) {
+      if (i > 4) return;
+      var werte = Object.create(null);
+      t[3].forEach(function (z) { if (z[i + 1]) werte[z[i + 1]] = true; });
+      var w = Object.keys(werte).length + (/(^|[\s-])(code|id)$|nummer$/i.test(s.split("\n")[0]) ? 0.5 : 0) + (/BDEW/.test(s) ? 0.2 : 0);
+      if (w > wert) { wert = w; beste = i; }
+    });
+    return beste;
+  }
+
+  function vergleicheZeilen(ta, tb) {
+    var k = schluesselspalte(tb), name = spaltenname(tb[2][k]), ka = ta[2].map(spaltenname).indexOf(name);
+    if (ka < 0) { ka = 0; k = 0; }
+    var paare = tb[2].map(function (s, i) { return [ta[2].map(spaltenname).indexOf(spaltenname(s)), i]; });
+    var felder = function (x, y) {
+      return paare.filter(function (p) { return p[0] >= 0 && !gleich(x[p[0] + 1], y[p[1] + 1]); })
+        .map(function (p) { return { spalte: tb[2][p[1]].split("\n")[0], alt: x[p[0] + 1], neu: y[p[1] + 1] }; });
+    };
+    var schluessel = function (z, i) { return norm(z[i + 1].split("\n")[0]); };
+    var a = ta[3].map(function (z) { return { z: z, k: schluessel(z, ka) }; }), b = tb[3].map(function (z) { return { z: z, k: schluessel(z, k) }; });
+    return nachSchluessel(a, b, function (x) { return x.k; }, function (x, y) { return !felder(x.z, y.z).length; }).map(function (e) {
+      var z = { art: e.art, alt: e.alt && e.alt.z, neu: e.neu && e.neu.z, felder: e.art === "geaendert" ? felder(e.alt.z, e.neu.z) : [], name: (e.neu ? e.neu.z[k + 1] : e.alt.z[ka + 1]).split("\n")[0] };
+      if (z.felder.length && z.felder.every(function (f) { return lose(f.alt) === lose(f.neu); })) z.wortlaut = true;
+      return z;
+    });
+  }
+
+  function paareTabellen(a, b) {
+    var frei = b.slice(), erg = [];
+    var regeln = [function (x, y) { return lose(x[1]) === lose(y[1]) && x[2].map(spaltenname).join() === y[2].map(spaltenname).join(); },
+                  function (x, y) { return lose(x[1]) === lose(y[1]) && spaltenname(x[2][0]) === spaltenname(y[2][0]); },
+                  function (x, y) { return x[0] === y[0] && spaltenname(x[2][0]) === spaltenname(y[2][0]); }];
+    var ziel = a.map(function () { return null; });
+    regeln.forEach(function (r) {
+      a.forEach(function (x, i) {
+        if (ziel[i]) return;
+        var y = frei.filter(function (q) { return q && r(x, q); })[0];
+        if (y) { ziel[i] = y; frei[frei.indexOf(y)] = null; }
+      });
+    });
+    a.forEach(function (x, i) { erg.push([x, ziel[i]]); });
+    frei.forEach(function (y) { if (y) erg.push([null, y]); });
+    return erg;
+  }
+
+  function vergleicheCodelisten(alt, neu) {
+    var namen = Object.keys(Object.assign({}, alt.codelisten, neu.codelisten)).sort();
+    return namen.map(function (n) {
+      var a = alt.codelisten[n], b = neu.codelisten[n], e = { name: n, art: !a ? "neu" : !b ? "entfallen" : "", alt: a ? a[0] : null, neu: b ? b[0] : null, texte: [], tabellen: [] };
+      e.dasselbe = !!a && !!b && a[0] === b[0];
+      paareTabellen(a ? a[2] : [], b ? b[2] : []).forEach(function (p) {
+        var x = p[0], y = p[1], leer = function (t) { return [t[0], t[1], t[2], []]; };
+        var t = { titel: (y || x)[1], kapitelAlt: x && x[0], kapitelNeu: y && y[0], spalten: (y || x)[2], spaltenAlt: (x || y)[2], art: !x ? "neu" : !y ? "entfallen" : "", kopf: [],
+                  zeilen: vergleicheZeilen(x || leer(y), y || leer(x)) };
+        if (x && y) {
+          var na = x[2].map(spaltenname), nb = y[2].map(spaltenname);
+          t.kopf = y[2].filter(function (s, i) { return na.indexOf(nb[i]) < 0; }).map(function (s) { return ["neu", s.split("\n")[0]]; })
+            .concat(x[2].filter(function (s, i) { return nb.indexOf(na[i]) < 0; }).map(function (s) { return ["entfallen", s.split("\n")[0]]; }));
+        }
+        e.tabellen.push(t);
+      });
+      // Zeile aus einer Tabelle verschwunden und in einer anderen neu: umgezogen
+      var weg = Object.create(null);
+      e.tabellen.forEach(function (t) { t.zeilen.forEach(function (z) { if (z.art === "entfallen" && /\d/.test(z.name)) weg[norm(z.name)] = { t: t, z: z }; }); });
+      if (!e.art) e.tabellen.forEach(function (t) {
+        t.zeilen.forEach(function (z) {
+          var w = z.art === "neu" ? weg[norm(z.name)] : null;
+          if (!w || w.t === t) return;
+          var v = vergleicheZeilen([0, "", w.t.spaltenAlt, [w.z.alt]], [0, "", t.spalten, [z.neu]])[0];
+          z.art = "umgezogen"; z.von = w.t.kapitelAlt; z.alt = w.z.alt; z.felder = v.felder;
+          w.t.zeilen.splice(w.t.zeilen.indexOf(w.z), 1);
+          delete weg[norm(z.name)];
+        });
+      });
+      nachSchluessel(a ? a[1] : [], b ? b[1] : [], function (k) { return lose(k[1]); }, function (x, y) { return gleich(x[3], y[3]); }).forEach(function (k) {
+        if (k.art && !e.art && ((k.alt && k.alt[3]) || (k.neu && k.neu[3])))
+          e.texte.push({ art: k.art === "geaendert" && lose(k.alt[3]) === lose(k.neu[3]) ? "wortlaut" : k.art, titel: (k.neu || k.alt)[1], nummer: (k.neu || k.alt)[0], alt: k.alt && k.alt[3], neu: k.neu && k.neu[3] });
+      });
+      var zeilen = [].concat.apply([], e.tabellen.map(function (t) { return t.zeilen; })).filter(function (z) { return z.art; });
+      e.fachlich = zeilen.filter(function (z) { return !z.wortlaut; }).length + e.texte.filter(function (t) { return t.art !== "wortlaut"; }).length
+        + e.tabellen.reduce(function (s, t) { return s + t.kopf.length; }, 0);
+      e.redaktionell = zeilen.filter(function (z) { return z.wortlaut; }).length + e.texte.filter(function (t) { return t.art === "wortlaut"; }).length;
+      if (!e.art && (e.fachlich || e.redaktionell)) e.art = "geaendert";
+      return e;
+    });
+  }
+
   // ---- EBD ------------------------------------------------------------------------
   function vergleicheEbd(alt, neu) {
     var erg = [];
@@ -477,21 +647,31 @@
       function (x, y) { return gleich(x[1], y[1]) && gleich(ergebnisText(x), ergebnisText(y)); });
   }
 
-  // ---- Wortvergleich zweier Texte: [["=", Text], ["-", Text], ["+", Text]] -----------
+  // ---- Wortvergleich zweier Texte: [["=", Text neu, Text alt], ["-", Text], ["+", Text]] -----------
+  // Unterschiede nur in der Schreibweise („Pro-dukt-Code“) bleiben unmarkiert, solange es andere gibt
   function wortDiff(a, b) {
+    var d = wortDiffNach(a, b, lose);
+    return d.some(function (x) { return x[0] !== "="; }) ? d : wortDiffNach(a, b, norm);
+  }
+  function wortDiffNach(a, b, form) {
     var x = String(a || "").match(/\S+\s*/g) || [], y = String(b || "").match(/\S+\s*/g) || [];
     var n = x.length, m = y.length, i, j;
     if (n * m > 4e6) return [["-", a], ["+", b]];
-    var kx = x.map(norm), ky = y.map(norm);
+    var kx = x.map(form), ky = y.map(form);
     var T = [];
     for (i = 0; i <= n; i++) T.push(new Uint32Array(m + 1));
     for (i = n - 1; i >= 0; i--) for (j = m - 1; j >= 0; j--)
       T[i][j] = kx[i] === ky[j] ? T[i + 1][j + 1] + 1 : Math.max(T[i + 1][j], T[i][j + 1]);
     var erg = [];
-    var dazu = function (art, t) { var l = erg[erg.length - 1]; if (l && l[0] === art) l[1] += t; else erg.push([art, t]); };
+    var dazu = function (art, t, bisher) {
+      var l = erg[erg.length - 1];
+      if (!l || l[0] !== art) erg.push(l = art === "=" ? [art, "", ""] : [art, ""]);
+      l[1] += t;
+      if (art === "=") l[2] += bisher;
+    };
     i = 0; j = 0;
     while (i < n || j < m) {
-      if (i < n && j < m && kx[i] === ky[j]) { dazu("=", y[j]); i++; j++; }
+      if (i < n && j < m && kx[i] === ky[j]) { dazu("=", y[j++], x[i++]); }
       else if (j >= m || (i < n && T[i + 1][j] >= T[i][j + 1])) dazu("-", x[i++]);
       else dazu("+", y[j++]);
     }
@@ -501,6 +681,7 @@
   var api = { ARTEN: ARTEN, FACHLICH: FACHLICH, norm: norm, gleich: gleich, verweise: verweise,
               vergleicheAusdruck: vergleicheAusdruck, vergleichePruefi: vergleichePruefi, bedingungenZu: bedingungenZu,
               vergleicheSchritte: vergleicheSchritte, vergleicheTexte: vergleicheTexte, vergleicheEbd: vergleicheEbd,
+              vergleicheMig: vergleicheMig, vergleicheCodelisten: vergleicheCodelisten,
               pruefisVon: pruefisVon, buendle: buendle, kurz: kurz, qualifier: qualifier, wortDiff: wortDiff };
   global.EdiVersionsvergleich = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

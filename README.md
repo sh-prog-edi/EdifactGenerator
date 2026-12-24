@@ -62,8 +62,8 @@ GitHub-Action („Formatwache") hält sie bei Fehlerkorrekturen des BDEW automat
   je Formatstand mit den Fehlercodes aus MIG/AHB CONTRL und AHB APERAK. Zuerst wird
   geprüft, ob die Antwort überhaupt zur Datei gehört.
 - **Versionsvergleich** (`versionsvergleich.html`): zwei Formatstände nebeneinander — Segmente,
-  Status, Codes und Bedingungstexte je Prüf-ID, dazu Prozessschritte und EBD, mit den Seiten der
-  veröffentlichten PDF. Fachliche und redaktionelle Änderungen sind getrennt; eine Änderung,
+  Status, Codes und Bedingungstexte je Prüf-ID, dazu Prozessschritte, MIG (auch APERAK und CONTRL),
+  EBD und Codelisten, mit den Seiten der veröffentlichten PDF. Fachliche und redaktionelle Änderungen sind getrennt; eine Änderung,
   die viele Prüf-IDs betrifft, steht einmal. Der Bericht lässt sich als HTML-Datei speichern.
 - **Umbau Produktivnachricht → Testnachricht** (`umbau.html`): Segmente als editierbare
   Felder; der Umbau setzt Test-Kennzeichen, aktuellen Zeitpunkt, neue Referenzen und die
@@ -184,7 +184,7 @@ EdifactGenerator/
 ├── validator.html                 Universeller Import/Validator + Antwort-Panel
 ├── umbau.html                     Produktivnachricht -> Testnachricht (generischer Umbau)
 ├── ablehnung-abgleich.html        Eigene Nachricht gegen die Ablehnung (neg. CONTRL / APERAK)
-├── versionsvergleich.html        Vergleich zweier Formatstände (AHB je Prüf-ID, Bedingungen, Prozessschritte, EBD)
+├── versionsvergleich.html        Vergleich zweier Formatstände (AHB je Prüf-ID, Bedingungen, Prozessschritte, MIG, EBD, Codelisten)
 ├── github_status.bat             Stand der GitHub-Workflows abfragen (werkzeuge/github_status.ps1)
 ├── _vorlagen/                     Vorlagen der Generatorseiten und UTILMD-Vollformulare (werkzeuge/baue_seiten.py)
 ├── _engine/                       ZENTRALE Engine (formatübergreifend, einmal gepflegt)
@@ -215,7 +215,7 @@ EdifactGenerator/
 │   │   ├── codelisten.js          Codelisten
 │   │   ├── erlaubte-codes.js      Zulässige Codes der Codelisten je Prüf-ID, mit Klartext (AHB-Bedingungen)
 │   │   ├── ebd-schritte.js        Prozessschritte je Prüf-ID mit ihrem EBD und den Nachrichten, auf die sie antworten
-│   │   ├── vergleich/             Inhalt der AHB und EBD je Formatstand für den Versionsvergleich
+│   │   ├── vergleich/             Inhalt der AHB, MIG, EBD und Codelisten je Formatstand für den Versionsvergleich
 │   │   ├── ebd-antwortcodes.js    EBD-Antwortcodes mit Cluster (EBD 4.2/4.3)
 │   │   ├── ebd-pfade.js           Prüfschritte der Entscheidungsbäume und zwingende Antworten
 │   │   ├── prozessketten.js       Geschäftsprozesse für die Folgenachrichten

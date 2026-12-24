@@ -61,6 +61,10 @@ oder Code mit `ahb_expression`, `conditions`, `data_element`, `index`, `name`,
   nächsten Fassung, sofern Schritt und EBD dort dieselben sind; `ebd_aus` nennt sie dann.
 - `ahbdaten/ebd/<FV>.json` (optional) — Prüfschritte, Antwortcodes und Codelisten des EBD-Dokuments;
   Grundlage für `baue_vergleichsdaten`.
+- `ahbdaten/mig_dokument/<FV>/<FORMAT>.json` (optional) — das MIG, wie es im Dokument steht, mit
+  Bemerkungen, Beispielen und Erläuterungen, samt UNA/UNB/UNZ aus den Allgemeinen Festlegungen, und
+  `ahbdaten/codelisten/<FV>.json` (optional) — Tabellen und Kapiteltexte der eigenständigen
+  Codelisten; beide nur für `baue_vergleichsdaten`.
 - `bedingungen` / `pakete` (optional) — Bedingungs- und Pakettexte des Dokuments.
 - `ahbdaten/mig/<FV>/<FORMAT>.json` (optional) — der Segmentaufbau des Formats: je
   Segment Kennzeichen, Status, Wiederholbarkeit, Beispiel, Gruppenpfad und die Elemente
@@ -175,7 +179,7 @@ für Sonderfälle.
 | `baue_mig_aufbau.py` | Segmentaufbau aller Formate (Element → Datenelementfolge, ungenutzte Stellen, Codes späterer Vorkommen) aus `ahbdaten/mig` → `_engine/daten/mig-aufbau.js`; Grundlage für den Decoder des Validators, `ahb_form_meta` und `baue_contrl_regeln`. |
 | `baue_erlaubte_codes.py` | Zulässige Codes der Codelisten je Prüf-ID und Datenelement (Artikelnummern, Artikel-ID, Konfigurationen, Verwendungszwecke, OBIS) aus `erlaubte_codes` der Zwischendaten → `_engine/daten/erlaubte-codes.js`. Wertet den AHB-Ausdruck als Menge aus (∧ Schnitt, ⊻/∨ Vereinigung); Prüfung im Validator (EG-C07, EG-C08). Klartexte aus `codebezeichnungen` der Zwischendaten für die Auswahl im Formular; fehlen sie dort, bleiben die bisherigen stehen. |
 | `baue_ebd_schritte.py` | Prozessschritte (Sequenzdiagramm, Schritt, Rollen) mit ihrem EBD je Prüf-ID, aus `prozessschritte` der Zwischendaten nach `_engine/daten/ebd-schritte.js`; für das Auswahlfeld „Prozessschritt“ im Formular. Dazu, auf welche Prüf-ID welcher Schritt antwortet (`ebdAntwortAuf`), für die Vorwahl bei Antworten. |
-| `baue_vergleichsdaten.py` | Inhalt der AHB (Segmente, Status, Codes, Bedingungen, Pakete, Seiten), Prozessschritte und EBD je Formatstand nach `_engine/daten/vergleich/`, Grundlage von `versionsvergleich.html`. Nur aus Zwischendaten der PDF (`meta.layout: "pdf"`, `ahbdaten/ebd/<FV>.json`); sonst bleiben die Dateien unverändert. |
+| `baue_vergleichsdaten.py` | Inhalt der AHB (Segmente, Status, Codes, Bedingungen, Pakete, Seiten), Prozessschritte, MIG, EBD und eigenständige Codelisten je Formatstand nach `_engine/daten/vergleich/`, Grundlage von `versionsvergleich.html`. Nur aus Zwischendaten der PDF (`meta.layout: "pdf"`, `ahbdaten/ebd`, `mig_dokument`, `codelisten`); sonst bleiben die Dateien unverändert. |
 | `lies_nad_aufbau.py` | Liest den qualifierabhängigen NAD-Aufbau (benutzte Gruppen, Wiederholungen je DE3035-Qualifier) aus den MIG-Segmentlayouts → `nad-aufbau.js`. |
 | `lies_contrl_fehlercodes.py` | Liest die CONTRL-Codelisten DE0083/DE0085 **je Segment** (UCI/UCM/UCS/UCD) aus dem MIG CONTRL → `uci-fehlercodes.js`. Ersetzt die frühere handgepflegte Teilliste (Protokoll Abschnitt 74). |
 | `baue_aperak_regeln.py` | Baut die Prüfgrundlagen der APERAK (`_form-meta.js`, `APERAK_Anerkennungsmeldung.js`, `APERAK_Fehlermeldung.js`) je Formatstand aus dem AHB APERAK — die Statusspalten Fehlermeldung/Anerkennungsmeldung getrennt, mit Gruppenstatus (z. B. SG2 RFF+TN „Soll [16]“). Läuft vor `lies_aperak_ahb.py`. |
