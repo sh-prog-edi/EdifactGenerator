@@ -3,7 +3,7 @@
 //  - Angaben: Klartext zu jedem Code; jeder fertige Code, den das Formular anbietet, ist auch für
 //    den Validator zulässig; Artikelnummer und Artikel-ID getrennt nach DE7143.
 //  - Oberfläche: Suche, Tastatur, Klartextzeile, Platzhalter, Art der Nummer, erzeugte Nachricht;
-//    Vollformular; Formatstand ohne Angaben behält das einfache Textfeld.
+//    Vollformular; beide Formatstände.
 'use strict';
 const path = require('path');
 const { chromium } = require('playwright');
@@ -16,20 +16,23 @@ const A = require('../_engine/codeauswahl.js');
 
 let fails = 0;
 const ok = (b, t) => { console.log((b ? '  OK  ' : ' FAIL ') + t); if (!b) fails++; };
-const STAND = '202610', D = E[STAND];
-const meta = {};
+const STAND = '202610';
+let meta, felder;
+
+// ---- Angaben -------------------------------------------------------------
+for (const [STAND, mindestens, vorgaben] of [['202604', 120, 10], ['202610', 250, 20]]) {
+const D = E[STAND];
+meta = {};
 REG.filter(r => r.stand === STAND).forEach(r => {
   const m = require(path.join('..', r.metaPfad));
   r.pruefis.forEach(p => { meta[p] = m[p]; });
 });
-
-// ---- Angaben -------------------------------------------------------------
-const felder = [];
+felder = [];
 for (const p of Object.keys(D.pruefis)) for (const inst of meta[p].instanzen) for (const d of inst.des) {
   const a = A.angaben(STAND, p, inst, d);
   if (a) felder.push({ p, inst, d, a });
 }
-ok(felder.length > 250, `${felder.length} Felder mit Auswahl in ${new Set(felder.map(f => f.p)).size} Prüf-IDs`);
+ok(felder.length > mindestens, `${STAND}: ${felder.length} Felder mit Auswahl in ${new Set(felder.map(f => f.p)).size} Prüf-IDs`);
 ok(!felder.some(f => (f.d.codes || []).length), 'nur Felder, zu denen das AHB selbst keine Codes nennt');
 const alle = felder.flatMap(f => f.a.eintraege.map(e => ({ ...e, f })));
 ok(alle.every(e => e.text && e.f.a.gruppen[e.gruppe]), 'jeder Code mit Klartext und Kapitel');
@@ -37,8 +40,9 @@ const regelMenge = f => D.mengen[D.pruefis[f.p].find(r => r.seg === f.inst.seg &
 ok(alle.filter(e => !e.vorlage).every(e => Grund.codeErlaubt(e.code, regelMenge(e.f)) && A.urteil(e.f.a, e.code).art === 'ok'),
    'jeder angebotene fertige Code ist laut Validator zulässig');
 const vorlagen = [...new Set(alle.filter(e => e.vorlage).map(e => e.code))];
-ok(vorlagen.length > 20 && vorlagen.every(c => A.platzhalter(c).length && !Grund.codeErlaubt(c, [c])),
+ok(vorlagen.length > vorgaben && vorlagen.every(c => A.platzhalter(c).length && !Grund.codeErlaubt(c, [c])),
    `${vorlagen.length} Bildungsvorschriften: Platzhalter erkannt, unausgefüllt nicht zulässig`);
+}
 
 const lin = p => felder.find(f => f.p === p && f.inst.seg === 'LIN').a;
 ok(lin('31001').eintraege.every(e => /^\d{13}$/.test(e.code)), 'INVOIC 31001 (nur Z01): keine Artikel-ID in der Auswahl');
@@ -50,7 +54,7 @@ ok(A.urteil(r, '9990001000764').art === 'warnung' && A.urteil(r, '9990001 00061 
    'Klartextzeile: unzulässiger Code und Schreibweise mit Leerzeichen');
 ok(A.urteil(r, '1-08-1-AGS-KG').art === 'offen' && A.urteil(r, '1-08-1-09162000-03').art === 'ok', 'Klartextzeile: Platzhalter offen bzw. ersetzt');
 ok(/nur bis 31\.12\.2022/.test(A.urteil(r, '9990001000417').text), 'Klartextzeile nennt die Befristung');
-ok(A.angaben('202604', '31002', meta['31002'].instanzen[0], {}) === null, 'ohne Angaben zum Formatstand keine Auswahl');
+ok(A.angaben('209904', '31002', meta['31002'].instanzen[0], {}) === null, 'ohne Angaben zum Formatstand keine Auswahl');
 
 // ---- Oberfläche ----------------------------------------------------------
 (async () => {
@@ -119,8 +123,11 @@ ok(A.angaben('202604', '31002', meta['31002'].instanzen[0], {}) === null, 'ohne 
   await page.close();
 
   page = await oeffne('Rechnungsstellung/INVOIC/index.html', '202604', '31002');
-  ok(await page.locator('[data-code-knopf]').count() === 0 && await page.locator('#posListe input').count() > 0,
-     'Formatstand 202604: Textfeld wie bisher');
+  id = await feld(page);
+  await knopf(page).click();
+  await page.locator('.edi-code-eintrag').nth(0).click();
+  ok(/^9990001\d{6}$/.test(await page.inputValue(id)), 'Formatstand 202604, INVOIC 31002: Auswahl mit der Maus');
+  await page.close();
   await browser.close();
   ok(!fehler.length, 'keine Skriptfehler' + (fehler.length ? ': ' + fehler.join('; ') : ''));
   console.log(fails ? `CODEAUSWAHL: ${fails} FEHLER` : 'CODEAUSWAHL: ALLE TESTS OK');

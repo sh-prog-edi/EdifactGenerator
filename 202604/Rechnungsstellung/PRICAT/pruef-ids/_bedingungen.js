@@ -123,6 +123,19 @@ if (typeof window !== 'undefined') {
         if (!window.EdiBedingungen[nr]) window.EdiBedingungen[nr] = _nachtrag[nr];
     });
 }
+// --- Paketdefinitionen aus der AHB-Pakettabelle (maschinell, nicht von Hand pflegen) ---
+// Quelle: Pakettabelle im AHB PRICAT 2.0f. Je Paket die Voraussetzung (Ausdruck)
+// und die Texte der darin verwendeten Bedingungen.
+if (typeof window !== 'undefined') {
+    window.EdiPakete = Object.assign(window.EdiPakete || {}, {
+        "1": {
+            "voraussetzung": "",
+            "text": "Hinweis: Das ist das Standardpaket, wenn keine Bedingung zum Tragen kommt, z. B. im COM-Segment."
+        }
+    });
+}
+// --- Ende Paketdefinitionen ---
+
 // --- Aktualisierung aus der AHB-Extraktion (maschinell, nicht von Hand pflegen) ---
 // Wortlaut dieser Bedingungen weicht in der aktuellen AHB-Fassung ab (Fehlerkorrektur
 // oder Lesefehler der früheren Extraktion); die Texte stammen aus der AHB-Extraktion
@@ -130,6 +143,7 @@ if (typeof window !== 'undefined') {
 if (typeof window !== 'undefined') {
     window.EdiBedingungen = window.EdiBedingungen || {};
     var _aktualisierung = {
+        "2": "Wenn in dieser SG36 LIN in DE7140 9990001000813 vorhanden",
         "4": "Wenn SG36 IMD+C in diesem IMD vorhanden",
         "10": "Wenn eine weitere SG36 vorhanden ist, bei der sich der Inhalt von LIN DE7140 von LIN DE7140 dieser SG36 nur in der Ziffer nach dem letzten \"-\" unterscheidet und die Ziffer dort größer ist als in dieser SG36 (also eine Artikel-ID zur selben Gruppenartikel-ID vorhanden ist)",
         "31": "wenn BGM DE1001 = Z32 (Preisblatt Messstellenbetrieb)",
@@ -153,16 +167,3 @@ if (typeof window !== 'undefined') {
     });
 }
 // --- Ende Aktualisierung ---
-
-// --- Paketdefinitionen aus der AHB-Pakettabelle (maschinell, nicht von Hand pflegen) ---
-// Quelle: Pakettabelle im AHB PRICAT 2.0f. Je Paket die Voraussetzung (Ausdruck)
-// und die Texte der darin verwendeten Bedingungen.
-if (typeof window !== 'undefined') {
-    window.EdiPakete = Object.assign(window.EdiPakete || {}, {
-        "1": {
-            "voraussetzung": "",
-            "text": "Hinweis: Das ist das Standardpaket, wenn keine Bedingung zum Tragen kommt, z. B. im COM-Segment."
-        }
-    });
-}
-// --- Ende Paketdefinitionen ---

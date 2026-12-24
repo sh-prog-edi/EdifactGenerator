@@ -56,6 +56,9 @@ oder Code mit `ahb_expression`, `conditions`, `data_element`, `index`, `name`,
 - `erlaubte_codes` (optional) — je Bedingung die Codes der Codeliste, auf die sie verweist
   („nur die Artikelnummern …, die mit dem entsprechenden Prüfidentifikator versehen sind“),
   mit Kapitel, offenen Punkten und Einschränkungen; Grundlage für `baue_erlaubte_codes`.
+- `prozessschritte` (optional) — Schritte der Anwendungsübersicht mit ihrem EBD; Grundlage für
+  `baue_ebd_schritte`. Führt die Übersicht keine EBD-Spalte (3.3), stammt das EBD aus der
+  nächsten Fassung, sofern Schritt und EBD dort dieselben sind; `ebd_aus` nennt sie dann.
 - `bedingungen` / `pakete` (optional) — Bedingungs- und Pakettexte des Dokuments.
 - `ahbdaten/mig/<FV>/<FORMAT>.json` (optional) — der Segmentaufbau des Formats: je
   Segment Kennzeichen, Status, Wiederholbarkeit, Beispiel, Gruppenpfad und die Elemente

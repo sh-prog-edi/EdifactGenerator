@@ -3,7 +3,7 @@
 //  - Bedingungen am Verweis (STS DE1131, AJT DE1082): Sparte des Empfängers, BGM, IMD und
 //    Transaktionsgrundergänzung ausgewertet, Marktrollen offen gelassen; Paketverweise aufgelöst;
 //  - Validator (EG-S07): nur, was der Nachrichteninhalt sicher ausschließt;
-//  - Formular: jeder Prozessschritt jeder Prüf-ID stellt sein EBD ein oder nennt den Grund;
+//  - Daten und Formular in beiden Formatständen: jeder Prozessschritt jeder Prüf-ID stellt sein EBD ein oder nennt den Grund;
 //  - Antwort auf eine Nachricht: Schritt vorgewählt, wenn nur ein EBD in Frage kommt, sonst
 //    stehen die möglichen Schritte vorn und nichts ist gewählt.
 'use strict';
@@ -12,7 +12,8 @@ const { chromium } = require('playwright');
 const ROOT = path.join(__dirname, '..');
 const A = require('../_engine/antwortcode-auswahl.js');
 const S = require('../_engine/daten/ebd-schritte.js');
-const EBD = require('../_engine/daten/ebd-antwortcodes.js')['202610'].ebds;
+const EBDS = require('../_engine/daten/ebd-antwortcodes.js');
+const STAENDE = ['202604', '202610'];
 const REG = require('../_engine/daten/validator-registry.js');
 const { ladeGenerator } = require('../_engine/tests/harness.js');
 
@@ -32,16 +33,19 @@ ok(gilt('X') === true && gilt('X [1P0..1]') === true && gilt('X [7P0..1]', { spa
 
 // ---- Daten ----------------------------------------------------------------
 const meta = {};
-REG.filter(r => r.stand === '202610').forEach(r => { const m = require(path.join('..', r.metaPfad)); r.pruefis.forEach(p => { meta[p] = m[p]; }); });
-const verweise = p => new Set(meta[p].instanzen.flatMap(i => i.des.filter(d => ['1131', '1082'].includes(d.de)).flatMap(d => d.codes.map(c => c[0]).filter(c => NR.test(c)))));
-const D = S['202610'];
-ok(Object.keys(D).length >= 60 && Object.entries(D).every(([p, l]) => l.every(s => s.length === 6 && s[5].length && s[5].every(e => verweise(p).has(e)))),
-   `${Object.keys(D).length} Prüf-IDs, ${Object.values(D).flat().length} Prozessschritte, jeder Verweis steht im AHB`);
+REG.forEach(r => { const m = require(path.join('..', r.metaPfad)); r.pruefis.forEach(p => { (meta[r.stand] = meta[r.stand] || {})[p] = m[p]; }); });
+const verweise = (p, stand = '202610') => new Set(meta[stand][p].instanzen.flatMap(i => i.des.filter(d => ['1131', '1082'].includes(d.de)).flatMap(d => d.codes.map(c => c[0]).filter(c => NR.test(c)))));
+const paareJe = {};
+for (const stand of STAENDE) {
+const D = S[stand];
+ok(Object.keys(D).length >= 60 && Object.entries(D).every(([p, l]) => l.every(s => s.length === 6 && s[5].length && s[5].every(e => verweise(p, stand).has(e)))),
+   `${stand}: ${Object.keys(D).length} Prüf-IDs, ${Object.values(D).flat().length} Prozessschritte, jeder Verweis steht im AHB`);
 
-const AUF = S.antwortAuf['202610'];
-const paare = Object.entries(AUF).flatMap(([z, q]) => Object.entries(q).map(([p, l]) => [p, z, l]));
+const paare = paareJe[stand] = Object.entries(S.antwortAuf[stand]).flatMap(([z, q]) => Object.entries(q).map(([p, l]) => [p, z, l]));
 ok(paare.length >= 130 && paare.every(([p, z, l]) => /^\d{5}$/.test(p) && l.every(([sp, wo]) => /^(S|G|SG)$/.test(sp) && (typeof wo === 'string' || D[z][wo]))),
-   `${paare.length} Paare Ausgangsnachricht/Antwort verweisen auf vorhandene Schritte`);
+   `${stand}: ${paare.length} Paare Ausgangsnachricht/Antwort verweisen auf vorhandene Schritte`);
+}
+const D = S['202610'], AUF = S.antwortAuf['202610'];
 ok(JSON.stringify(AUF['33002']['31001'].map(([sp, n]) => [sp, D['33002'][n][5]])) === '[["G",["G_0081"]]]' && AUF['19011']['17008'].length === 1
   && AUF['33002']['31005'].some(x => typeof x[1] === 'string'), 'INVOIC 31001 → 33002 nur Gas; ORDERS 17008 → 19011 ein Schritt; 31005 mit Schritt ohne EBD');
 const seg = t => t.split("'").filter(Boolean).map(s => { const [tag, ...e] = s.split('+'); return { tag, elemente: e.map(x => x.split(':')) }; });
@@ -89,21 +93,24 @@ verweise('19009').forEach(v => keiner('19009', [STROM, `AJT+A01+${v}'`], `ORDRSP
     return { code: g.value, ebd: g.dataset.ebd || '', nummer: nr ? nr.value : '', frei: nr ? [...nr.options].filter(o => !o.disabled && o.value).map(o => o.value) : [] };
   }));
   const hinweis = () => page.textContent('#prozessschrittHinweis');
+  for (const stand of STAENDE) {
+  const D = S[stand], EBD = EBDS[stand].ebds;
   let n = 0, gesperrt = 0;
   for (const [pruefi, liste] of Object.entries(D)) {
-    await zeige(pruefi, '202610');
+    await zeige(pruefi, stand);
     if (liste.length < 2) { if (await page.locator('#prozessschritt').count()) probleme.push(`${pruefi}: Auswahl trotz nur eines Schritts`); continue; }
     for (let i = 0; i < liste.length; i++) {
       await page.selectOption('#prozessschritt', String(i));
       n++;
       const st = await stellen(), h = await hinweis(), da = st.filter(x => liste[i][5].some(v => x.ebd === v || x.ebd === (EBD[v] || {}).verweistAuf));
-      if (st.some(x => x.nummer && x.ebd !== x.nummer)) probleme.push(`${pruefi} Schritt ${i}: Code und EBD-Nummer verschieden`);
+      if (st.some(x => x.nummer && x.ebd !== x.nummer)) probleme.push(`${stand} ${pruefi} Schritt ${i}: Code und EBD-Nummer verschieden`);
       if (/eingestellt/.test(h) ? !da.length : !/gilt laut AHB nur: \[\d+\]|beim gewählten Status keinen/.test(h)) probleme.push(`${pruefi} Schritt ${i} (${liste[i][5]}): ${h}`);
       if (!/eingestellt/.test(h)) gesperrt++;
     }
   }
-  ok(n > 250 && !probleme.length, `${n} Prozessschritte gewählt: EBD eingestellt (${n - gesperrt}) oder Grund genannt (${gesperrt})`
+  ok(n > 250 && !probleme.length, `${stand}: ${n} Prozessschritte gewählt: EBD eingestellt (${n - gesperrt}) oder Grund genannt (${gesperrt})`
     + (probleme.length ? '\n   ' + probleme.slice(0, 12).join('\n   ') : ''));
+  }
 
   const schritt = t => page.$$eval('#prozessschritt option', (o, t) => o.find(x => x.textContent.includes(t)).value, t);
   await zeige('33002', '202610');
@@ -127,7 +134,7 @@ verweise('19009').forEach(v => keiner('19009', [STROM, `AJT+A01+${v}'`], `ORDRSP
   await page.selectOption('#prozessschritt', await schritt('E_0535'));
   ok((await stellen())[0].ebd === 'E_0528', 'IFTSTA 21043: E_0535 verweist im EBD-Dokument auf E_0528 — dieses wird eingestellt');
   await zeige('33002', '202604');
-  ok(await page.locator('#prozessschritt').count() === 0 && (await stellen())[0].frei.every(e => !/^G_/.test(e)), 'Formatstand 202604: ohne Prozessschritte, Sparte wirkt trotzdem');
+  ok((await stellen())[0].frei.every(e => !/^G_/.test(e)), 'Formatstand 202604, REMADV 33002, Empfänger Strom: keine Gas-Codelisten wählbar');
 
   // Antwort auf eine Nachricht (#antwort= mit `quelle`)
   const antworte = async (quelle, ziel, sparte, mehr = {}, stand = '202610') => {
@@ -137,20 +144,23 @@ verweise('19009').forEach(v => keiner('19009', [STROM, `AJT+A01+${v}'`], `ORDRSP
     await page.evaluate(h => { history.replaceState(null, '', location.pathname + location.search); location.hash = h; }, 'antwort=' + encodeURIComponent(JSON.stringify(v)));
     await page.waitForFunction(([z, q]) => document.getElementById('pruefi').value === z
       && (!document.getElementById('prozessschrittHinweis') || document.getElementById('prozessschrittHinweis').textContent.includes(q)), [ziel, quelle]);
-    if (stand === '202604') return null;
+    if (!await page.locator('#prozessschritt').count()) return null;
     return page.evaluate(() => ({ wahl: prozessschritt.value, gruppe: prozessschritt.querySelector('optgroup').label, vorn: [...prozessschritt.querySelector('optgroup').children].map(o => +o.value), hinweis: prozessschrittHinweis.textContent }));
   };
+  for (const stand of STAENDE) {
+  const D = S[stand], paare = paareJe[stand];
   let vor = 0, ein = 0, rest = 0;
   const falsch = [];
   // Paare mit derselben Antwort und denselben Schritten (IFTSTA 21047: 45) einmal
   const verschieden = [...new Map(paare.map(x => [x[1] + JSON.stringify(x[2]), x])).values()];
   for (const [q, z, l] of verschieden) for (const sp of ['S', 'G']) {
-    const r = await antworte(q, z, sp), nummern = l.map(x => x[1]);
+    const r = await antworte(q, z, sp, {}, stand), nummern = l.map(x => x[1]);
     if (r.wahl !== '') { vor++; if (!nummern.includes(+r.wahl) || !/^Vorgewählt als Antwort auf \d{5}.*eingestellt/.test(r.hinweis)) falsch.push(`${q}→${z} ${sp}: ${r.hinweis}`); }
     else if (/Bitte wählen/.test(r.hinweis)) { ein++; if (r.gruppe !== `Antwort auf ${q}` || !r.vorn.every(n => nummern.includes(n)) || new Set(r.vorn.map(n => String(D[z][n][5]))).size < 2 && !/weiteren? Prozess/.test(r.hinweis)) falsch.push(`${q}→${z} ${sp}: ${r.gruppe} ${r.vorn}`); }
     else { rest++; if (!/kein passendes EBD|nur in der Sparte/.test(r.hinweis)) falsch.push(`${q}→${z} ${sp}: ${r.hinweis}`); }
   }
-  ok(vor > 50 && ein > 50 && !falsch.length, `${verschieden.length} Paare in beiden Sparten: ${vor} vorgewählt, ${ein} eingegrenzt, ${rest} ohne passenden Schritt` + (falsch.length ? '\n   ' + falsch.slice(0, 12).join('\n   ') : ''));
+  ok(vor > 50 && ein > 50 && !falsch.length, `${stand}: ${verschieden.length} Paare in beiden Sparten: ${vor} vorgewählt, ${ein} eingegrenzt, ${rest} ohne passenden Schritt` + (falsch.length ? '\n   ' + falsch.slice(0, 12).join('\n   ') : ''));
+  }
   const wird = async (t, ebd, ...a) => { const r = await antworte(...a), st = await stellen(); ok(r.wahl !== '' && st[0].ebd === ebd && (!st[0].nummer || st[0].nummer === ebd), `${t}: ${ebd}`); };
   await wird('INVOIC 31001 Gas → REMADV 33002', 'G_0081', '31001', '33002', 'G');
   await wird('INVOIC 31001 Strom → REMADV 33003', 'E_0406', '31001', '33003', 'S');
@@ -177,8 +187,10 @@ verweise('19009').forEach(v => keiner('19009', [STROM, `AJT+A01+${v}'`], `ORDRSP
   await page.fill('#empfaenger', '9800000000002');
   await page.locator('#empfaenger').blur();
   ok(await page.inputValue('#prozessschritt') === '', 'von Hand abgewählt: bleibt so');
-  await antworte('31001', '33002', 'G', {}, '202604');
-  ok(await page.locator('#prozessschritt').count() === 0, 'Formatstand 202604: Antwort ohne Prozessschritte wie bisher');
+  await wird('202604: INVOIC 31001 Gas → REMADV 33002', 'G_0081', '31001', '33002', 'G', {}, '202604');
+  await wird('202604: INVOIC 31001 Strom → REMADV 33003', 'E_0406', '31001', '33003', 'S', {}, '202604');
+  await wird('202604: ORDERS 17008 mit IMD++Z02 → ORDRSP 19011', 'E_0254', '17008', '19011', 'S', { imd: 'Z02' }, '202604');
+  ok(await antworte('17001', '19001', 'G', {}, '202604') === null && (await stellen())[0].ebd === 'G_0061', '202604: ORDRSP 19001 mit nur einem Schritt: kein Auswahlfeld, EBD nach Sparte');
   await browser.close();
   ok(!skript.length, 'keine Skriptfehler' + (skript.length ? ': ' + [...new Set(skript)].slice(0, 3).join('; ') : ''));
   console.log(fails ? `EBD-SCHRITTE: ${fails} FEHLER` : 'EBD-SCHRITTE: ALLE TESTS OK');
