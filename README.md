@@ -71,7 +71,8 @@ GitHub-Action („Formatwache") hält sie bei Fehlerkorrekturen des BDEW automat
 - **Formatwache** (GitHub-Action, täglich): vergleicht das BDEW-MaKo-Portal mit dem
   eingefrorenen Quellenstand (`werkzeuge/quellen.lock.json`, AHB, MIG, EBD,
   Anwendungsübersicht, Codelisten, Allgemeine Festlegungen). Eine **Fehlerkorrektur** wird
-  vollautomatisch übernommen — Dokumente laden, gesamte Datenbasis neu erzeugen,
+  vollautomatisch übernommen — Dokumente laden, PDF mit dem
+  [BDEW_Reader](https://github.com/sh-prog-edi/BDEW_Reader) lesen, gesamte Datenbasis neu erzeugen,
   Regression, Pull Request mit Änderungsübersicht je Prüf-ID. Eine **neue Formatversion**
   meldet sie als Issue. Einzelheiten:
   [`docs/AUTOMATISCHE_AKTUALISIERUNG.md`](docs/AUTOMATISCHE_AKTUALISIERUNG.md).

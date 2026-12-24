@@ -771,48 +771,52 @@ if (typeof window !== 'undefined') {
     });
 }
 // --- Aktualisierung aus der AHB-Extraktion (maschinell, nicht von Hand pflegen) ---
-// Wortlaut dieser Bedingungen weicht in der aktuellen AHB-Fassung ab (Fehlerkorrektur
-// oder Lesefehler der früheren Extraktion); die Texte stammen aus der AHB-Extraktion
-// desselben Formatstands und ersetzen den Text oben. Art und Prüflogik bleiben.
+// Texte aus der AHB-Extraktion desselben Formatstands. _ahbNachtrag: Bedingungen, die ein Formular
+// nennt, die oben aber fehlen. _ahbAktualisierung: Bedingungen, deren Wortlaut von oben abweicht;
+// ersetzt nur den Text, Art und Prüflogik bleiben.
+var _ahbNachtrag = {};
+var _ahbAktualisierung = {
+  "51": "Wenn die Marktlokations-ID im SG8 RFF+Z18 derselben SG8 SEQ+Z98 (Informative Daten der Marktlokation) mit derselben Zeitraum-ID im DE1050 nicht auf ein SG8 SEQ+Z78 (Referenz auf die Lokationsbündelstruktur) verweist, welches im SG8 RFF+Z31 (Referenz auf die Lokationsbündelstruktur) den Code der Lokationsbündelstruktur mit der ID 9992 00000 001 8 (Verbrauch ohne Messlokation (Pauschal)) vorhanden ist",
+  "67": "Wenn in keinem SG8 SEQ+Z79 (Bestandteil eine Produktpakets) CCI+Z66/CAV+ZH9 (Produkteigenschaft/Code der Produkteigenschaft) der Code 9991000002933 (Marktlokation soll als ruhende Marktlokation zu einer Marktlokation „Kundenanlage“ nach §20 Abs. 1d EnWG (welche in diesem Fall neu auszuprägen ist), hinzugefügt werden (Bildung) vorhanden ist.",
+  "77": "Wenn SG8 SEQ+Z03 (Zähleinrichtungsdaten) CAV+Z30 (Identifikation/Nummer des Gerätes) nicht vorhanden",
+  "78": "Wenn SG4 STS+7++E02 (Transaktionsgrund: Einzug in Neuanlage) nicht vorhanden",
+  "198": "Wenn SG4 STS+7++E03(Transaktionsgrund: Wechsel) vorhanden",
+  "209": "Wenn im selben Segment im DE2379 der Code 303 vorhanden ist",
+  "272": "Wenn im selben Segment im DE2379 der Code 106 vorhanden ist",
+  "276": "Zulässig sind ausschließlich Codes aus der Spalte „Code“ der Codeliste der Verwendungszwecke (Kapitel 2), sofern in derselben Zeile sowohl in der Spalte „Lokation/Tranche“ als auch in der Spalte „Verwendbar für Marktrolle/ÜNB“ jeweils ein „X“ gesetzt ist und die Aussagen der Spalte „Erläuterung“ zur im DE7140 genannten Produkt-Code desselben PIA passen",
+  "292": "Es sind nur die Produkt-Codes erlaubt, die in der Codeliste der Konfigurationen im Kapitel 6.1 \"Produkte zur Anmeldung einer Zuordnung des LFN (UTILMD)\", durch Nennung des Prüfidentifikators für diesen Anwendungsfall gekennzeichnet sind",
+  "328": "Wenn die Marktlokation stillgelegt wird",
+  "346": "Wenn SG10 CCI+++E13 (Zählertyp) CAV+MME (moderne Messeinrichtung nach MsbG) in dieser SG8 vorhanden",
+  "356": "Wenn SG4 STS+E01++A50 (Status der Antwort) vorhanden",
+  "363": "Wenn SG4 STS+E01++A50 (Status der Antwort) vorhanden",
+  "367": "Wenn SG4 STS+E01++A05/ A14 (Status der Antwort) vorhanden",
+  "402": "Wenn in derselben SG8 (OBIS-Daten der Zähleinrichtung / Smartmeter-Gateway) eine OBIS-Kennzahl der Werteart \"Zählerstand\" im PIA+5 vorhanden",
+  "471": "Wenn im selben SG6 RFF+Z49/ Z53 (Verwendungszeitraum der Daten: Gültige Daten/ Keine Daten) im DE1156 (Zeitraum-ID) eine Zeitraum ID genannt ist, die kleiner ist als in einem anderen SG6 RFF+Z49/ Z53 (Verwendungszeitraum der Daten: Gültige Daten/ Keine Daten) DE1156 (Zeitraum-ID)",
+  "516": "Hinweis: Es ist der Änderungszeitpunkt anzugeben an dem das Zuordnungsende des NBA und der Zuordnungsbeginn des NBN zu einer Marktlokation fallen",
+  "560": "Hinweis: Dies entspricht dem Geschäftsvorfall A",
+  "561": "Hinweis: Dies entspricht dem Geschäftsvorfall B",
+  "572": "Hinweis: Kundenname aus Anmeldung Lieferant neu",
+  "618": "Hinweis: Bisheriges Datum des MSBA. Sollte der MSBN ein abweichendes Datum verwenden wollen, so teilt er das neue Datum mit einer Stammdatenänderung mit",
+  "640": "Hinweis: Wenn Antwort auf Aktivierung",
+  "686": "Hinweis: Zu verwenden bei der Abmeldung der Übergangsversorgung.",
+  "695": "Hinweis: Verwendung, wenn Rolle LF einem Unternehmen NB zugeordnet ist",
+  "715": "Hinweis: Dieser Transaktionsgrund darf für die betroffene Lokation nur angewendet werden, wenn zuvor vom LF eine Anfrage Abr.-Daten BK-Abr. in die Vergangenheit erfolgte oder eine Korrektur zuvor mit dem LF bilateral abgestimmt wurde (darunter fällt auch eine vom LF bestätigte rückwirkende E/G)",
+  "2001": "Segmentgruppe ist mindestens zweimal je SG4 IDE+24 (Vorgang) anzugeben",
+  "2006": "Segmentgruppe ist genau einmal für jede SG8 SEQ+Z01 (Daten der Marktlokation) anzugeben, bei der die Bedingung [199] an der Segmentgruppe erfüllt ist. Dabei ist die selbe Zeitraum-ID im nachfolgenden SEQ DE1050 anzugeben",
+  "2007": "Segmentgruppe ist genau einmal für jede SG8 SEQ+Z01 (Daten der Marktlokation) anzugeben, bei der die Bedingungen [199] an der Segmentgruppe erfüllt ist. Dabei ist die selbe Zeitraum-ID im nachfolgenden SEQ DE1050 anzugeben",
+  "2008": "Segmentgruppe ist genau einmal für jede SG8 SEQ+Z01 (Daten der Marktlokation) anzugeben, bei der die Bedingung [89] an der Segmentgruppe erfüllt ist. Dabei ist die selbe Zeitraum-ID im nachfolgenden SEQ DE1050 anzugeben",
+  "2009": "Segmentgruppe ist genau einmal für jede SG8 SEQ+Z01 (Daten der Marktlokation) anzugeben, bei der die Bedingungen [89] an der Segmentgruppe erfüllt ist. Dabei ist die selbe Zeitraum-ID im nachfolgenden SEQ DE1050 anzugeben",
+  "2018": "Segmentgruppe ist genau einmal für jede SG8 SEQ+Z01 (Daten der Marktlokation) anzugeben, bei der die Bedingungen [266] an der Segmentgruppe erfüllt ist. Dabei ist die selbe Zeitraum-ID im nachfolgenden SEQ DE1050 anzugeben"
+};
 if (typeof window !== 'undefined') {
     window.EdiBedingungen = window.EdiBedingungen || {};
-    var _aktualisierung = {
-        "51": "Wenn die Marktlokations-ID im SG8 RFF+Z18 derselben SG8 SEQ+Z98 (Informative Daten der Marktlokation) mit derselben Zeitraum-ID im DE1050 nicht auf ein SG8 SEQ+Z78 (Referenz auf die Lokationsbündelstruktur) verweist, welches im SG8 RFF+Z31 (Referenz auf die Lokationsbündelstruktur) den Code der Lokationsbündelstruktur mit der ID 9992 00000 001 8 (Verbrauch ohne Messlokation (Pauschal)) vorhanden ist",
-        "67": "Wenn in keinem SG8 SEQ+Z79 (Bestandteil eine Produktpakets) CCI+Z66/CAV+ZH9 (Produkteigenschaft/Code der Produkteigenschaft) der Code 9991000002933 (Marktlokation soll als ruhende Marktlokation zu einer Marktlokation „Kundenanlage“ nach §20 Abs. 1d EnWG (welche in diesem Fall neu auszuprägen ist), hinzugefügt werden (Bildung) vorhanden ist.",
-        "77": "Wenn SG8 SEQ+Z03 (Zähleinrichtungsdaten) CAV+Z30 (Identifikation/Nummer des Gerätes) nicht vorhanden",
-        "78": "Wenn SG4 STS+7++E02 (Transaktionsgrund: Einzug in Neuanlage) nicht vorhanden",
-        "198": "Wenn SG4 STS+7++E03(Transaktionsgrund: Wechsel) vorhanden",
-        "209": "Wenn im selben Segment im DE2379 der Code 303 vorhanden ist",
-        "272": "Wenn im selben Segment im DE2379 der Code 106 vorhanden ist",
-        "276": "Zulässig sind ausschließlich Codes aus der Spalte „Code“ der Codeliste der Verwendungszwecke (Kapitel 2), sofern in derselben Zeile sowohl in der Spalte „Lokation/Tranche“ als auch in der Spalte „Verwendbar für Marktrolle/ÜNB“ jeweils ein „X“ gesetzt ist und die Aussagen der Spalte „Erläuterung“ zur im DE7140 genannten Produkt-Code desselben PIA passen",
-        "292": "Es sind nur die Produkt-Codes erlaubt, die in der Codeliste der Konfigurationen im Kapitel 6.1 \"Produkte zur Anmeldung einer Zuordnung des LFN (UTILMD)\", durch Nennung des Prüfidentifikators für diesen Anwendungsfall gekennzeichnet sind",
-        "328": "Wenn die Marktlokation stillgelegt wird",
-        "346": "Wenn SG10 CCI+++E13 (Zählertyp) CAV+MME (moderne Messeinrichtung nach MsbG) in dieser SG8 vorhanden",
-        "356": "Wenn SG4 STS+E01++A50 (Status der Antwort) vorhanden",
-        "363": "Wenn SG4 STS+E01++A50 (Status der Antwort) vorhanden",
-        "367": "Wenn SG4 STS+E01++A05/ A14 (Status der Antwort) vorhanden",
-        "402": "Wenn in derselben SG8 (OBIS-Daten der Zähleinrichtung / Smartmeter-Gateway) eine OBIS-Kennzahl der Werteart \"Zählerstand\" im PIA+5 vorhanden",
-        "471": "Wenn im selben SG6 RFF+Z49/ Z53 (Verwendungszeitraum der Daten: Gültige Daten/ Keine Daten) im DE1156 (Zeitraum-ID) eine Zeitraum ID genannt ist, die kleiner ist als in einem anderen SG6 RFF+Z49/ Z53 (Verwendungszeitraum der Daten: Gültige Daten/ Keine Daten) DE1156 (Zeitraum-ID)",
-        "516": "Hinweis: Es ist der Änderungszeitpunkt anzugeben an dem das Zuordnungsende des NBA und der Zuordnungsbeginn des NBN zu einer Marktlokation fallen",
-        "560": "Hinweis: Dies entspricht dem Geschäftsvorfall A",
-        "561": "Hinweis: Dies entspricht dem Geschäftsvorfall B",
-        "572": "Hinweis: Kundenname aus Anmeldung Lieferant neu",
-        "618": "Hinweis: Bisheriges Datum des MSBA. Sollte der MSBN ein abweichendes Datum verwenden wollen, so teilt er das neue Datum mit einer Stammdatenänderung mit",
-        "640": "Hinweis: Wenn Antwort auf Aktivierung",
-        "686": "Hinweis: Zu verwenden bei der Abmeldung der Übergangsversorgung.",
-        "695": "Hinweis: Verwendung, wenn Rolle LF einem Unternehmen NB zugeordnet ist",
-        "715": "Hinweis: Dieser Transaktionsgrund darf für die betroffene Lokation nur angewendet werden, wenn zuvor vom LF eine Anfrage Abr.-Daten BK-Abr. in die Vergangenheit erfolgte oder eine Korrektur zuvor mit dem LF bilateral abgestimmt wurde (darunter fällt auch eine vom LF bestätigte rückwirkende E/G)",
-        "2001": "Segmentgruppe ist mindestens zweimal je SG4 IDE+24 (Vorgang) anzugeben",
-        "2006": "Segmentgruppe ist genau einmal für jede SG8 SEQ+Z01 (Daten der Marktlokation) anzugeben, bei der die Bedingung [199] an der Segmentgruppe erfüllt ist. Dabei ist die selbe Zeitraum-ID im nachfolgenden SEQ DE1050 anzugeben",
-        "2007": "Segmentgruppe ist genau einmal für jede SG8 SEQ+Z01 (Daten der Marktlokation) anzugeben, bei der die Bedingungen [199] an der Segmentgruppe erfüllt ist. Dabei ist die selbe Zeitraum-ID im nachfolgenden SEQ DE1050 anzugeben",
-        "2008": "Segmentgruppe ist genau einmal für jede SG8 SEQ+Z01 (Daten der Marktlokation) anzugeben, bei der die Bedingung [89] an der Segmentgruppe erfüllt ist. Dabei ist die selbe Zeitraum-ID im nachfolgenden SEQ DE1050 anzugeben",
-        "2009": "Segmentgruppe ist genau einmal für jede SG8 SEQ+Z01 (Daten der Marktlokation) anzugeben, bei der die Bedingungen [89] an der Segmentgruppe erfüllt ist. Dabei ist die selbe Zeitraum-ID im nachfolgenden SEQ DE1050 anzugeben",
-        "2018": "Segmentgruppe ist genau einmal für jede SG8 SEQ+Z01 (Daten der Marktlokation) anzugeben, bei der die Bedingungen [266] an der Segmentgruppe erfüllt ist. Dabei ist die selbe Zeitraum-ID im nachfolgenden SEQ DE1050 anzugeben",
-    };
-    Object.keys(_aktualisierung).forEach(function (nr) {
+    Object.keys(_ahbNachtrag).forEach(function (nr) {
+        if (!window.EdiBedingungen[nr]) window.EdiBedingungen[nr] = _ahbNachtrag[nr];
+    });
+    Object.keys(_ahbAktualisierung).forEach(function (nr) {
         var alt = window.EdiBedingungen[nr] || {};
         var neu = {}; Object.keys(alt).forEach(function (k) { neu[k] = alt[k]; });
-        neu.text = _aktualisierung[nr];
+        neu.text = _ahbAktualisierung[nr];
         window.EdiBedingungen[nr] = neu;
     });
 }
@@ -821,80 +825,79 @@ if (typeof window !== 'undefined') {
 // --- Paketdefinitionen aus der AHB-Pakettabelle (maschinell, nicht von Hand pflegen) ---
 // Quelle: Pakettabelle im AHB UTILMD S2.2. Je Paket die Voraussetzung (Ausdruck)
 // und die Texte der darin verwendeten Bedingungen.
-if (typeof window !== 'undefined') {
-    window.EdiPakete = Object.assign(window.EdiPakete || {}, {
-        "1": {
-            "voraussetzung": "",
-            "text": "Hinweis: Das ist das Standardpaket, wenn keine Bedingung zum Tragen kommt, z. B. im COM-Segment."
-        },
-        "2": {
-            "voraussetzung": "[301] ⊻ [315]",
-            "text": "[301] Wenn BGM+E03 (Änderungsmeldung) vorhanden\n[315] Wenn BGM+Z88 (Datenclearing) vorhanden"
-        },
-        "3": {
-            "voraussetzung": "[315]",
-            "text": "[315] Wenn BGM+Z88 (Datenclearing) vorhanden"
-        },
-        "4": {
-            "voraussetzung": "[315] ∧ [2014]",
-            "text": "[315] Wenn BGM+Z88 (Datenclearing) vorhanden\n[2014] Mindesten einmal anzugeben, wenn kein SG6 RFF+Z47 (Verwendungszeitraum der Daten: Im System vorhandene Daten) vorhanden"
-        },
-        "5": {
-            "voraussetzung": "[315] ∧ [2013]",
-            "text": "[315] Wenn BGM+Z88 (Datenclearing) vorhanden\n[2013] Mindesten einmal anzugeben, wenn kein SG6 RFF+Z54 (Verwendungszeitraum der Daten: Im System keine Daten vorhanden) vorhanden"
-        },
-        "6": {
-            "voraussetzung": "[243]",
-            "text": "[243] Wenn SG10 CCI+6++ZA8 (Aggreg.verantw. NB) in dieser SG8 vorhanden"
-        },
-        "7": {
-            "voraussetzung": "[244]",
-            "text": "[244] Wenn SG10 CCI+6++ZA9 (Aggreg.verantw. ÜNB) in dieser SG8 vorhanden"
-        },
-        "8": {
-            "voraussetzung": "[517]",
-            "text": "[517] Hinweis: Anzuwenden, wenn einer Marktlokation eine Paket-ID zugeordnet wurde und diese wieder gelöscht werden soll, da sie nicht unter den genannten NB-Wechsel fällt"
-        },
-        "9": {
-            "voraussetzung": "[37]",
-            "text": "[37] Wenn Anmeldung/ Änderung befristet"
-        },
-        "10": {
-            "voraussetzung": "[66]",
-            "text": "[66] Wenn SG8 SEQ+ZH0 (Priorisierung erforderliches Produktpaket) mehr als einmal vorhanden"
-        },
-        "11": {
-            "voraussetzung": "[68]",
-            "text": "[68] Wenn SG8 SEQ+ ZH0 (Priorisierung erforderliches Produktpaket) mehr als zweimal vorhanden"
-        },
-        "12": {
-            "voraussetzung": "[69]",
-            "text": "[69] Wenn SG8 SEQ+ ZH0 (Priorisierung erforderliches Produktpaket) mehr als dreimal vorhanden"
-        },
-        "13": {
-            "voraussetzung": "[70]",
-            "text": "[70] Wenn SG8 SEQ+ ZH0 (Priorisierung erforderliches Produktpaket) fünfmal vorhanden"
-        },
-        "14": {
-            "voraussetzung": "([243] ⊻ [244]) ∧ [479]",
-            "text": "[243] Wenn SG10 CCI+6++ZA8 (Aggreg.verantw. NB) in dieser SG8 vorhanden\n[244] Wenn SG10 CCI+6++ZA9 (Aggreg.verantw. ÜNB) in dieser SG8 vorhanden\n[479] Wenn SG4 STS+7++xxx+ZW3 (Transaktionsgrundergänzung Erzeugende Marktlokation) vorhanden"
-        },
-        "15": {
-            "voraussetzung": "[481]",
-            "text": "[481] Wenn SG4 STS+7++xxx+ZW5 (Transaktionsgrundergänzung Tranche) vorhanden"
-        },
-        "16": {
-            "voraussetzung": "[243] ∧ [479]",
-            "text": "[243] Wenn SG10 CCI+6++ZA8 (Aggreg.verantw. NB) in dieser SG8 vorhanden\n[479] Wenn SG4 STS+7++xxx+ZW3 (Transaktionsgrundergänzung Erzeugende Marktlokation) vorhanden"
-        },
-        "17": {
-            "voraussetzung": "[79]",
-            "text": "[79] Wenn SG4 STS+7++Z33 (Auszug wegen Stilllegung) vorhanden"
-        },
-        "18": {
-            "voraussetzung": "[480]",
-            "text": "[480] Wenn SG4 STS+7++xxx+ZW4 (Transaktionsgrundergänzung Verbrauchende Marktlokation) vorhanden"
-        }
-    });
-}
+var _ahbPakete = {
+  "1": {
+    "voraussetzung": "",
+    "text": "Hinweis: Das ist das Standardpaket, wenn keine Bedingung zum Tragen kommt, z. B. im COM-Segment."
+  },
+  "2": {
+    "voraussetzung": "[301] ⊻ [315]",
+    "text": "[301] Wenn BGM+E03 (Änderungsmeldung) vorhanden\n[315] Wenn BGM+Z88 (Datenclearing) vorhanden"
+  },
+  "3": {
+    "voraussetzung": "[315]",
+    "text": "[315] Wenn BGM+Z88 (Datenclearing) vorhanden"
+  },
+  "4": {
+    "voraussetzung": "[315] ∧ [2014]",
+    "text": "[315] Wenn BGM+Z88 (Datenclearing) vorhanden\n[2014] Mindesten einmal anzugeben, wenn kein SG6 RFF+Z47 (Verwendungszeitraum der Daten: Im System vorhandene Daten) vorhanden"
+  },
+  "5": {
+    "voraussetzung": "[315] ∧ [2013]",
+    "text": "[315] Wenn BGM+Z88 (Datenclearing) vorhanden\n[2013] Mindesten einmal anzugeben, wenn kein SG6 RFF+Z54 (Verwendungszeitraum der Daten: Im System keine Daten vorhanden) vorhanden"
+  },
+  "6": {
+    "voraussetzung": "[243]",
+    "text": "[243] Wenn SG10 CCI+6++ZA8 (Aggreg.verantw. NB) in dieser SG8 vorhanden"
+  },
+  "7": {
+    "voraussetzung": "[244]",
+    "text": "[244] Wenn SG10 CCI+6++ZA9 (Aggreg.verantw. ÜNB) in dieser SG8 vorhanden"
+  },
+  "8": {
+    "voraussetzung": "[517]",
+    "text": "[517] Hinweis: Anzuwenden, wenn einer Marktlokation eine Paket-ID zugeordnet wurde und diese wieder gelöscht werden soll, da sie nicht unter den genannten NB-Wechsel fällt"
+  },
+  "9": {
+    "voraussetzung": "[37]",
+    "text": "[37] Wenn Anmeldung/ Änderung befristet"
+  },
+  "10": {
+    "voraussetzung": "[66]",
+    "text": "[66] Wenn SG8 SEQ+ZH0 (Priorisierung erforderliches Produktpaket) mehr als einmal vorhanden"
+  },
+  "11": {
+    "voraussetzung": "[68]",
+    "text": "[68] Wenn SG8 SEQ+ ZH0 (Priorisierung erforderliches Produktpaket) mehr als zweimal vorhanden"
+  },
+  "12": {
+    "voraussetzung": "[69]",
+    "text": "[69] Wenn SG8 SEQ+ ZH0 (Priorisierung erforderliches Produktpaket) mehr als dreimal vorhanden"
+  },
+  "13": {
+    "voraussetzung": "[70]",
+    "text": "[70] Wenn SG8 SEQ+ ZH0 (Priorisierung erforderliches Produktpaket) fünfmal vorhanden"
+  },
+  "14": {
+    "voraussetzung": "([243] ⊻ [244]) ∧ [479]",
+    "text": "[243] Wenn SG10 CCI+6++ZA8 (Aggreg.verantw. NB) in dieser SG8 vorhanden\n[244] Wenn SG10 CCI+6++ZA9 (Aggreg.verantw. ÜNB) in dieser SG8 vorhanden\n[479] Wenn SG4 STS+7++xxx+ZW3 (Transaktionsgrundergänzung Erzeugende Marktlokation) vorhanden"
+  },
+  "15": {
+    "voraussetzung": "[481]",
+    "text": "[481] Wenn SG4 STS+7++xxx+ZW5 (Transaktionsgrundergänzung Tranche) vorhanden"
+  },
+  "16": {
+    "voraussetzung": "[243] ∧ [479]",
+    "text": "[243] Wenn SG10 CCI+6++ZA8 (Aggreg.verantw. NB) in dieser SG8 vorhanden\n[479] Wenn SG4 STS+7++xxx+ZW3 (Transaktionsgrundergänzung Erzeugende Marktlokation) vorhanden"
+  },
+  "17": {
+    "voraussetzung": "[79]",
+    "text": "[79] Wenn SG4 STS+7++Z33 (Auszug wegen Stilllegung) vorhanden"
+  },
+  "18": {
+    "voraussetzung": "[480]",
+    "text": "[480] Wenn SG4 STS+7++xxx+ZW4 (Transaktionsgrundergänzung Verbrauchende Marktlokation) vorhanden"
+  }
+};
+if (typeof window !== 'undefined') window.EdiPakete = Object.assign(window.EdiPakete || {}, _ahbPakete);
 // --- Ende Paketdefinitionen ---

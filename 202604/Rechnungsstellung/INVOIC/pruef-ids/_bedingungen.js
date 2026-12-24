@@ -147,24 +147,42 @@ if (typeof window !== 'undefined') {
         if (!window.EdiBedingungen[nr]) window.EdiBedingungen[nr] = _nachtrag[nr];
     });
 }
+// --- Aktualisierung aus der AHB-Extraktion (maschinell, nicht von Hand pflegen) ---
+// Texte aus der AHB-Extraktion desselben Formatstands. _ahbNachtrag: Bedingungen, die ein Formular
+// nennt, die oben aber fehlen. _ahbAktualisierung: Bedingungen, deren Wortlaut von oben abweicht;
+// ersetzt nur den Text, Art und Prüflogik bleiben.
+var _ahbNachtrag = {};
+var _ahbAktualisierung = {};
+if (typeof window !== 'undefined') {
+    window.EdiBedingungen = window.EdiBedingungen || {};
+    Object.keys(_ahbNachtrag).forEach(function (nr) {
+        if (!window.EdiBedingungen[nr]) window.EdiBedingungen[nr] = _ahbNachtrag[nr];
+    });
+    Object.keys(_ahbAktualisierung).forEach(function (nr) {
+        var alt = window.EdiBedingungen[nr] || {};
+        var neu = {}; Object.keys(alt).forEach(function (k) { neu[k] = alt[k]; });
+        neu.text = _ahbAktualisierung[nr];
+        window.EdiBedingungen[nr] = neu;
+    });
+}
+// --- Ende Aktualisierung ---
 
 // --- Paketdefinitionen aus der AHB-Pakettabelle (maschinell, nicht von Hand pflegen) ---
 // Quelle: Pakettabelle im AHB INVOIC 1.0a. Je Paket die Voraussetzung (Ausdruck)
 // und die Texte der darin verwendeten Bedingungen.
-if (typeof window !== 'undefined') {
-    window.EdiPakete = Object.assign(window.EdiPakete || {}, {
-        "1": {
-            "voraussetzung": "",
-            "text": "Hinweis: Das ist das Standardpaket, wenn keine Bedingung zum Tragen kommt, z. B. im COM-Segment."
-        },
-        "2": {
-            "voraussetzung": "[492]",
-            "text": "[492] Wenn MP-ID in NAD+MR (Nachrichtenempfänger) aus Sparte Strom"
-        },
-        "3": {
-            "voraussetzung": "[493]",
-            "text": "[493] Wenn MP-ID in NAD+MR (Nachrichtenempfänger) aus Sparte Gas"
-        }
-    });
-}
+var _ahbPakete = {
+  "1": {
+    "voraussetzung": "",
+    "text": "Hinweis: Das ist das Standardpaket, wenn keine Bedingung zum Tragen kommt, z. B. im COM-Segment."
+  },
+  "2": {
+    "voraussetzung": "[492]",
+    "text": "[492] Wenn MP-ID in NAD+MR (Nachrichtenempfänger) aus Sparte Strom"
+  },
+  "3": {
+    "voraussetzung": "[493]",
+    "text": "[493] Wenn MP-ID in NAD+MR (Nachrichtenempfänger) aus Sparte Gas"
+  }
+};
+if (typeof window !== 'undefined') window.EdiPakete = Object.assign(window.EdiPakete || {}, _ahbPakete);
 // --- Ende Paketdefinitionen ---

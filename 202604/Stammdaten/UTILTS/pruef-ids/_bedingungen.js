@@ -139,25 +139,29 @@ if (typeof window !== 'undefined') {
     });
 }
 // --- Aktualisierung aus der AHB-Extraktion (maschinell, nicht von Hand pflegen) ---
-// Wortlaut dieser Bedingungen weicht in der aktuellen AHB-Fassung ab (Fehlerkorrektur
-// oder Lesefehler der früheren Extraktion); die Texte stammen aus der AHB-Extraktion
-// desselben Formatstands und ersetzen den Text oben. Art und Prüflogik bleiben.
+// Texte aus der AHB-Extraktion desselben Formatstands. _ahbNachtrag: Bedingungen, die ein Formular
+// nennt, die oben aber fehlen. _ahbAktualisierung: Bedingungen, deren Wortlaut von oben abweicht;
+// ersetzt nur den Text, Art und Prüflogik bleiben.
+var _ahbNachtrag = {};
+var _ahbAktualisierung = {
+  "6": "Wenn das SG8 RFF+Z23 (Referenz auf Rechenschritt) in derselben SG8 SEQ+Z37 nicht vorhanden",
+  "30": "Der Wert von CCYY in diesem DE muss genau um eins höher sein, als der Wert CCYY des SG5 DTM+Z34 (Gültigkeitsbeginn) DE2380",
+  "37": "Wenn ein Gültigkeitsende bereits angegeben werden kann.",
+  "47": "Wenn in SG8 SEQ+Z73 DTM+Z44 (Schaltzeitänderungszeitpunkt) im DE2379 der Code 401 vorhanden",
+  "55": "Es ist der Wert einzutragen, der sich aus der Wiederholungshäufigkeit des SG6 RFF+Z49/ Z53 (Verwendungszeitraum der Daten: Gültige Daten/ Keine Daten) ergibt. Bedeutet: Das erste SG6 RFF+Z49/ Z53 hat somit die „1“, das zweite die „2“, das dritte die „3“ usw.",
+  "58": "Wenn im selben SG6 RFF+Z49/ Z53 (Verwendungszeitraum der Daten: Gültige Daten/ Keine Daten) im DE1156 (Zeitraum-ID) eine Zeitraum ID genannt ist, die kleiner ist als in einem anderen SG6 RFF+Z49/ Z53 (Verwendungszeitraum der Daten: Gültige Daten/ Keine Daten) DE1156 (Zeitraum-ID)",
+  "61": "Wenn in einem STS+E01 im DE9013 (Status der Antwort) ein Antwortcode aus dem Cluster Ablehnung vorhanden ist",
+  "2005": "Segment ist genau einmal für jede Zeitraum-ID aus dem DE9012 der SG5 STS+E01 (\"Status der Antwort\") anzugeben, wenn im selben SG5 STS+E01 im DE9013 der Code A99 (\"Sonstiges\") enthalten ist"
+};
 if (typeof window !== 'undefined') {
     window.EdiBedingungen = window.EdiBedingungen || {};
-    var _aktualisierung = {
-        "6": "Wenn das SG8 RFF+Z23 (Referenz auf Rechenschritt) in derselben SG8 SEQ+Z37 nicht vorhanden",
-        "30": "Der Wert von CCYY in diesem DE muss genau um eins höher sein, als der Wert CCYY des SG5 DTM+Z34 (Gültigkeitsbeginn) DE2380",
-        "37": "Wenn ein Gültigkeitsende bereits angegeben werden kann.",
-        "47": "Wenn in SG8 SEQ+Z73 DTM+Z44 (Schaltzeitänderungszeitpunkt) im DE2379 der Code 401 vorhanden",
-        "55": "Es ist der Wert einzutragen, der sich aus der Wiederholungshäufigkeit des SG6 RFF+Z49/ Z53 (Verwendungszeitraum der Daten: Gültige Daten/ Keine Daten) ergibt. Bedeutet: Das erste SG6 RFF+Z49/ Z53 hat somit die „1“, das zweite die „2“, das dritte die „3“ usw.",
-        "58": "Wenn im selben SG6 RFF+Z49/ Z53 (Verwendungszeitraum der Daten: Gültige Daten/ Keine Daten) im DE1156 (Zeitraum-ID) eine Zeitraum ID genannt ist, die kleiner ist als in einem anderen SG6 RFF+Z49/ Z53 (Verwendungszeitraum der Daten: Gültige Daten/ Keine Daten) DE1156 (Zeitraum-ID)",
-        "61": "Wenn in einem STS+E01 im DE9013 (Status der Antwort) ein Antwortcode aus dem Cluster Ablehnung vorhanden ist",
-        "2005": "Segment ist genau einmal für jede Zeitraum-ID aus dem DE9012 der SG5 STS+E01 (\"Status der Antwort\") anzugeben, wenn im selben SG5 STS+E01 im DE9013 der Code A99 (\"Sonstiges\") enthalten ist",
-    };
-    Object.keys(_aktualisierung).forEach(function (nr) {
+    Object.keys(_ahbNachtrag).forEach(function (nr) {
+        if (!window.EdiBedingungen[nr]) window.EdiBedingungen[nr] = _ahbNachtrag[nr];
+    });
+    Object.keys(_ahbAktualisierung).forEach(function (nr) {
         var alt = window.EdiBedingungen[nr] || {};
         var neu = {}; Object.keys(alt).forEach(function (k) { neu[k] = alt[k]; });
-        neu.text = _aktualisierung[nr];
+        neu.text = _ahbAktualisierung[nr];
         window.EdiBedingungen[nr] = neu;
     });
 }
@@ -166,20 +170,19 @@ if (typeof window !== 'undefined') {
 // --- Paketdefinitionen aus der AHB-Pakettabelle (maschinell, nicht von Hand pflegen) ---
 // Quelle: Pakettabelle im AHB UTILTS 1.0. Je Paket die Voraussetzung (Ausdruck)
 // und die Texte der darin verwendeten Bedingungen.
-if (typeof window !== 'undefined') {
-    window.EdiPakete = Object.assign(window.EdiPakete || {}, {
-        "1": {
-            "voraussetzung": "",
-            "text": "Hinweis: Das ist das Standardpaket, wenn keine Bedingung zum Tragen kommt, z. B. im COM-Segment."
-        },
-        "2": {
-            "voraussetzung": "[25] ⊻ [62] ⊻ [63]",
-            "text": "[25] Wenn MP-ID in SG2 NAD+MR (Nachrichtenempfänger) in der Rolle LF\n[62] Wenn MP-ID in SG2 NAD+MR (Nachrichtenempfänger) in der Rolle MSB\n[63] Wenn MP-ID in SG2 NAD+MR (Nachrichtenempfänger) in der Rolle NB"
-        },
-        "3": {
-            "voraussetzung": "[25] ⊻ [63]",
-            "text": "[25] Wenn MP-ID in SG2 NAD+MR (Nachrichtenempfänger) in der Rolle LF\n[63] Wenn MP-ID in SG2 NAD+MR (Nachrichtenempfänger) in der Rolle NB"
-        }
-    });
-}
+var _ahbPakete = {
+  "1": {
+    "voraussetzung": "",
+    "text": "Hinweis: Das ist das Standardpaket, wenn keine Bedingung zum Tragen kommt, z. B. im COM-Segment."
+  },
+  "2": {
+    "voraussetzung": "[25] ⊻ [62] ⊻ [63]",
+    "text": "[25] Wenn MP-ID in SG2 NAD+MR (Nachrichtenempfänger) in der Rolle LF\n[62] Wenn MP-ID in SG2 NAD+MR (Nachrichtenempfänger) in der Rolle MSB\n[63] Wenn MP-ID in SG2 NAD+MR (Nachrichtenempfänger) in der Rolle NB"
+  },
+  "3": {
+    "voraussetzung": "[25] ⊻ [63]",
+    "text": "[25] Wenn MP-ID in SG2 NAD+MR (Nachrichtenempfänger) in der Rolle LF\n[63] Wenn MP-ID in SG2 NAD+MR (Nachrichtenempfänger) in der Rolle NB"
+  }
+};
+if (typeof window !== 'undefined') window.EdiPakete = Object.assign(window.EdiPakete || {}, _ahbPakete);
 // --- Ende Paketdefinitionen ---

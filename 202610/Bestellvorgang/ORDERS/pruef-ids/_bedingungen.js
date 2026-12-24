@@ -287,24 +287,28 @@ if (typeof window !== 'undefined') {
     });
 }
 // --- Aktualisierung aus der AHB-Extraktion (maschinell, nicht von Hand pflegen) ---
-// Wortlaut dieser Bedingungen weicht in der aktuellen AHB-Fassung ab (Fehlerkorrektur
-// oder Lesefehler der früheren Extraktion); die Texte stammen aus der AHB-Extraktion
-// desselben Formatstands und ersetzen den Text oben. Art und Prüflogik bleiben.
+// Texte aus der AHB-Extraktion desselben Formatstands. _ahbNachtrag: Bedingungen, die ein Formular
+// nennt, die oben aber fehlen. _ahbAktualisierung: Bedingungen, deren Wortlaut von oben abweicht;
+// ersetzt nur den Text, Art und Prüflogik bleiben.
+var _ahbNachtrag = {};
+var _ahbAktualisierung = {
+  "60": "MP-ID nur aus Sparte Gas",
+  "163": "Wenn innerhalb der Nachricht in einem PIA+5 (Erforderliches Produkt der Marktlokation / Erforderliches Produkt der Tranche) das DE7143 des 4. C212 mit einem Code ungleich V15 \"Keine Datenlieferung an Marktrolle\" vorhanden ist.",
+  "184": "Wenn es sich in der Position (SG34 RFF+Z03 DE1154) die innerhalb dieser SG29 LIN bestellt wird, um die Bestellung des Geräteübernahmeangebotes eines Smartmeter-Gateways handelt.",
+  "185": "Wenn FTX+Z29 (Endpunkt-Adresse (IP:Port)) vorhanden",
+  "593": "Hinweis: Daten des MSBN",
+  "594": "Hinweis: Wenn die Aufteilung der Tranche prozentual erfolgt.",
+  "595": "Hinweis: Wenn die Aufteilung auf Basis eines Aufteilungsfaktors wie z.B. der installierten Leistung auf Basis der Technischen Ressourcen erfolgt. Da die Berechnungsformel (UTILTS) derzeit nur für eine Marktlokation und nicht für eine Tranche ausgetauscht werden kann, ist ein bilateraler Austausch der Berechnungsformel initiiert vom NB an den MSB, notwendig."
+};
 if (typeof window !== 'undefined') {
     window.EdiBedingungen = window.EdiBedingungen || {};
-    var _aktualisierung = {
-        "60": "MP-ID nur aus Sparte Gas",
-        "163": "Wenn innerhalb der Nachricht in einem PIA+5 (Erforderliches Produkt der Marktlokation / Erforderliches Produkt der Tranche) das DE7143 des 4. C212 mit einem Code ungleich V15 \"Keine Datenlieferung an Marktrolle\" vorhanden ist.",
-        "184": "Wenn es sich in der Position (SG34 RFF+Z03 DE1154) die innerhalb dieser SG29 LIN bestellt wird, um die Bestellung des Geräteübernahmeangebotes eines Smartmeter-Gateways handelt.",
-        "185": "Wenn FTX+Z29 (Endpunkt-Adresse (IP:Port)) vorhanden",
-        "593": "Hinweis: Daten des MSBN",
-        "594": "Hinweis: Wenn die Aufteilung der Tranche prozentual erfolgt.",
-        "595": "Hinweis: Wenn die Aufteilung auf Basis eines Aufteilungsfaktors wie z.B. der installierten Leistung auf Basis der Technischen Ressourcen erfolgt. Da die Berechnungsformel (UTILTS) derzeit nur für eine Marktlokation und nicht für eine Tranche ausgetauscht werden kann, ist ein bilateraler Austausch der Berechnungsformel initiiert vom NB an den MSB, notwendig.",
-    };
-    Object.keys(_aktualisierung).forEach(function (nr) {
+    Object.keys(_ahbNachtrag).forEach(function (nr) {
+        if (!window.EdiBedingungen[nr]) window.EdiBedingungen[nr] = _ahbNachtrag[nr];
+    });
+    Object.keys(_ahbAktualisierung).forEach(function (nr) {
         var alt = window.EdiBedingungen[nr] || {};
         var neu = {}; Object.keys(alt).forEach(function (k) { neu[k] = alt[k]; });
-        neu.text = _aktualisierung[nr];
+        neu.text = _ahbAktualisierung[nr];
         window.EdiBedingungen[nr] = neu;
     });
 }
@@ -313,20 +317,19 @@ if (typeof window !== 'undefined') {
 // --- Paketdefinitionen aus der AHB-Pakettabelle (maschinell, nicht von Hand pflegen) ---
 // Quelle: Pakettabelle im AHB ORDERS 1.1b. Je Paket die Voraussetzung (Ausdruck)
 // und die Texte der darin verwendeten Bedingungen.
-if (typeof window !== 'undefined') {
-    window.EdiPakete = Object.assign(window.EdiPakete || {}, {
-        "1": {
-            "voraussetzung": "",
-            "text": "Hinweis: Das ist das Standardpaket, wenn keine Bedingung zum Tragen kommt, z. B. im COM-Segment."
-        },
-        "2": {
-            "voraussetzung": "[28]",
-            "text": "[28] Wenn MP-ID in SG2 NAD+MR aus Sparte Strom"
-        },
-        "3": {
-            "voraussetzung": "[29]",
-            "text": "[29] Wenn MP-ID in SG2 NAD+MR aus Sparte Gas"
-        }
-    });
-}
+var _ahbPakete = {
+  "1": {
+    "voraussetzung": "",
+    "text": "Hinweis: Das ist das Standardpaket, wenn keine Bedingung zum Tragen kommt, z. B. im COM-Segment."
+  },
+  "2": {
+    "voraussetzung": "[28]",
+    "text": "[28] Wenn MP-ID in SG2 NAD+MR aus Sparte Strom"
+  },
+  "3": {
+    "voraussetzung": "[29]",
+    "text": "[29] Wenn MP-ID in SG2 NAD+MR aus Sparte Gas"
+  }
+};
+if (typeof window !== 'undefined') window.EdiPakete = Object.assign(window.EdiPakete || {}, _ahbPakete);
 // --- Ende Paketdefinitionen ---

@@ -173,19 +173,23 @@ if (typeof window !== 'undefined') {
     });
 }
 // --- Aktualisierung aus der AHB-Extraktion (maschinell, nicht von Hand pflegen) ---
-// Wortlaut dieser Bedingungen weicht in der aktuellen AHB-Fassung ab (Fehlerkorrektur
-// oder Lesefehler der früheren Extraktion); die Texte stammen aus der AHB-Extraktion
-// desselben Formatstands und ersetzen den Text oben. Art und Prüflogik bleiben.
+// Texte aus der AHB-Extraktion desselben Formatstands. _ahbNachtrag: Bedingungen, die ein Formular
+// nennt, die oben aber fehlen. _ahbAktualisierung: Bedingungen, deren Wortlaut von oben abweicht;
+// ersetzt nur den Text, Art und Prüflogik bleiben.
+var _ahbNachtrag = {};
+var _ahbAktualisierung = {
+  "155": "Wenn dieser Anwendungsfall im Rahmen des Use-Cases \"Messlokationsänderung vom NB an MSB\" oder \"Messlokationsänderung vom LF an MSB\" der Anwendungshilfe \"Prozesse zur Änderung der Technik an Lokationen\" oder der WiM verwendet wird.",
+  "538": "Hinweis: An dieser Stelle wird der Code aus dem EBD übermittelt"
+};
 if (typeof window !== 'undefined') {
     window.EdiBedingungen = window.EdiBedingungen || {};
-    var _aktualisierung = {
-        "155": "Wenn dieser Anwendungsfall im Rahmen des Use-Cases \"Messlokationsänderung vom NB an MSB\" oder \"Messlokationsänderung vom LF an MSB\" der Anwendungshilfe \"Prozesse zur Änderung der Technik an Lokationen\" oder der WiM verwendet wird.",
-        "538": "Hinweis: An dieser Stelle wird der Code aus dem EBD übermittelt",
-    };
-    Object.keys(_aktualisierung).forEach(function (nr) {
+    Object.keys(_ahbNachtrag).forEach(function (nr) {
+        if (!window.EdiBedingungen[nr]) window.EdiBedingungen[nr] = _ahbNachtrag[nr];
+    });
+    Object.keys(_ahbAktualisierung).forEach(function (nr) {
         var alt = window.EdiBedingungen[nr] || {};
         var neu = {}; Object.keys(alt).forEach(function (k) { neu[k] = alt[k]; });
-        neu.text = _aktualisierung[nr];
+        neu.text = _ahbAktualisierung[nr];
         window.EdiBedingungen[nr] = neu;
     });
 }
@@ -194,12 +198,11 @@ if (typeof window !== 'undefined') {
 // --- Paketdefinitionen aus der AHB-Pakettabelle (maschinell, nicht von Hand pflegen) ---
 // Quelle: Pakettabelle im AHB IFTSTA 2.1. Je Paket die Voraussetzung (Ausdruck)
 // und die Texte der darin verwendeten Bedingungen.
-if (typeof window !== 'undefined') {
-    window.EdiPakete = Object.assign(window.EdiPakete || {}, {
-        "1": {
-            "voraussetzung": "",
-            "text": "Hinweis: Das ist das Standardpaket, wenn keine Bedingung zum Tragen kommt, z. B. im COM-Segment."
-        }
-    });
-}
+var _ahbPakete = {
+  "1": {
+    "voraussetzung": "",
+    "text": "Hinweis: Das ist das Standardpaket, wenn keine Bedingung zum Tragen kommt, z. B. im COM-Segment."
+  }
+};
+if (typeof window !== 'undefined') window.EdiPakete = Object.assign(window.EdiPakete || {}, _ahbPakete);
 // --- Ende Paketdefinitionen ---

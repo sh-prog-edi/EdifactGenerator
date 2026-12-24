@@ -60,6 +60,41 @@ def juengste_fassung(stand: str, muster: str) -> Path | None:
     return max(kandidaten, key=lambda p: (file_id(p), p.name))
 
 
+#: Namensschema der Dokumente in den Formatstand-Ordnern (mako_wache.Dokument.dateiname)
+_NAME_RE = re.compile(r"^(?P<linie>.+?)_(?P<version>[SG]?\d+\.\d+[a-z]?|NV)_\d{8}_\d{8}_(?P<stand>\d{8})_"
+                      r"(?P<kennung>[ox]{4})_(?P<id>\d+)\.(?P<endung>docx|xlsx|pdf)$", re.I)
+
+
+def merkmale(name: str) -> dict | None:
+    """Linie (Dokument ohne Version, UTILMD mit Sparte), Version, Stand, Korrektur und fileId aus dem Dateinamen."""
+    m = _NAME_RE.match(name)
+    if not m:
+        return None
+    v = m["version"]
+    sparte = {"S": "_Strom", "G": "_Gas"}.get(v[0], "") if m["linie"].startswith(("AHB_", "MIG_")) else ""
+    return {"linie": m["linie"] + sparte, "familie": f"{m['linie']}_{v}", "version": v, "stand": m["stand"],
+            "fehlerkorrektur": m["kennung"][0] == "x", "ausserordentlich": m["kennung"][1] == "x",
+            "fileId": int(m["id"]), "endung": m["endung"].lower()}
+
+
+def rang(m: dict) -> tuple:
+    """Sortierschlüssel der Fassungen einer Linie: Version, dann Fehlerkorrektur/außerordentliche
+    Fassung vor der Ausgangsfassung, dann die höchste fileId. Die fileId allein genügt bei den PDF
+    nicht: Die Ausgangsfassung der Standardlastprofile (9092) hat eine höhere als ihre Korrektur (9089)."""
+    v = re.fullmatch(r"[SG]?(\d+)\.(\d+)([a-z]?)", m["version"])
+    return ((int(v[1]), int(v[2]), v[3]) if v else (0, 0, ""), m["fehlerkorrektur"] or m["ausserordentlich"], m["fileId"])
+
+
+def aktuelle_dokumente(stand: str, endung: str) -> dict[str, Path]:
+    """Je Linie die maßgebliche Fassung im Ordner des Formatstands (z. B. „AHB_UTILMD_Strom“ → Pfad)."""
+    beste: dict[str, tuple[tuple, Path]] = {}
+    for p in sorted((SPIEGEL / STAENDE.get(stand, stand)).glob(f"*.{endung}")):
+        m = merkmale(p.name)
+        if m and (m["linie"] not in beste or rang(m) > beste[m["linie"]][0]):
+            beste[m["linie"]] = (rang(m), p)
+    return {linie: p for linie, (_, p) in sorted(beste.items())}
+
+
 #: MIG-Dateimuster je Nachrichtenformat (Schlüssel wie in mig-formate.js / sts-struktur.js)
 MIG_MUSTER = {
     "APERAK": "MIG_APERAK_*.docx",

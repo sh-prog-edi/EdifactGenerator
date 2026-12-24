@@ -26,7 +26,10 @@ Befehle:
     pruefen            Plattform gegen Lock: neue Fassungen erkennen und einordnen
                        (Fehlerkorrektur / neue Version = Formatwechsel / unbeachtet).
                        Exit 0 = nichts zu tun, 10 = Fehlerkorrektur, 20 = Formatwechsel.
-    spiegel            Den Lock-Bestand in den Arbeitsordner laden (SHA-256 geprüft).
+    spiegel            Den Lock-Bestand in den Arbeitsordner laden (SHA-256 geprüft);
+                       mit --nur-pdf nur die PDF.
+    lock-pdf           Je behandeltem Formatstand die gültigen PDF laden und ins Lock
+                       aufnehmen (einmalig, danach bei jedem neuen Formatstand).
     uebernehmen        Fehlerkorrekturen herunterladen, in den Spiegel legen, ins Lock
                        aufnehmen, Änderungshistorie (Änd-IDs) je Dokument auslesen,
                        dokumentenstand.js (hoechsteMakoFileId) nachführen.
@@ -57,6 +60,9 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from spiegel import STAENDE, merkmale, rang  # noqa: E402
+
 BASIS = "https://bdew-mako.de/api"
 MAX_DOWNLOAD = 200 << 20   # 200 MB je Abruf (NSEC-08)
 REPO = Path(__file__).resolve().parents[1]
@@ -79,11 +85,13 @@ DATEITYPEN = {
 }
 #: Nur diese Dateiarten verarbeitet die Pipeline (PDF ist Lesefassung, XML kostenpflichtig).
 AUSWERTBAR = {"docx", "xlsx", "pdf"}
-# PDF werden nur für Familien beobachtet, die das Lock als PDF führt (Codelisten,
-# Allgemeine Festlegungen — ihre Leser arbeiten mit `pdftotext -layout`). Eine
-# Fassung zählt nur, wenn Familie UND Dateiart zum Lock passen; sonst würde jede
-# AHB-PDF neben der beobachteten DOCX als zweite „Korrektur" gemeldet.
-PDF_ORDNER = ("regelwerk/codelisten", "regelwerk/af")
+# Die PDF sind das maßgebliche Dokument: Aus ihnen liest BDEW_Reader AHB, MIG, EBD,
+# Codelisten, Anwendungsübersicht und Allgemeine Festlegungen (werkzeuge/lies_bdew_pdf.py).
+# Sie liegen je Formatstand vollständig in eem/edi_energy_de/<FV>/. Codelisten und AF
+# stehen zusätzlich unter regelwerk/, dort liest sie der ältere Weg mit `pdftotext`.
+PDF_ORDNER = ("regelwerk/codelisten", "regelwerk/af", *(f"{SPIEGEL_REL}/{fv}" for fv in STAENDE.values()))
+#: Anfang der Linie (Dokument.ersatzname) der Dokumente, die nur als PDF gelesen werden
+PDF_LINIEN = ("codeliste", "allgemeinefestlegungen", "anwendungsbersicht")
 
 RE_MIG = re.compile(r".*\b[A-Z]{6}\sMIG\b.*")
 RE_AHB = re.compile(r".*\bAHB\b.*")
@@ -356,10 +364,17 @@ def einordnen(lock: dict, docs: dict[int, Dokument], heute: date | None = None) 
     familien, linien = set(), set()
     for e in lock["dateien"]:
         d = docs.get(e["fileId"])
+        endung = Path(e["datei"]).suffix.lstrip(".").lower() or (d.endung if d else "")
         if d:
-            endung = Path(e["datei"]).suffix.lstrip(".").lower() or d.endung
             familien.add((d.familie, endung))
             linien.add((d.linie, endung))
+        elif m := merkmale(e["datei"]):
+            # Von der Plattform genommen und unter neuer fileId erneut veröffentlicht (APERAK AHB 1.1:
+            # 12148 → 12372) — ohne den Dateinamen gälte die neue Datei als neue Version.
+            familien.add((m["familie"], endung))
+            linien.add((m["linie"], endung))
+    # Das PDF gehört zum beobachteten Dokument, auch wenn das Lock bisher nur DOCX/XLSX führt
+    familien |= {(f, "pdf") for f, _ in familien}
 
     befund = {"hoechsteGesperrt": hoechste, "korrekturen": [], "formatwechsel": [],
               "konsultation": [], "abgelaufen": [], "unbeachtet": 0}
@@ -531,29 +546,101 @@ def cmd_zip_pruefen(_: argparse.Namespace) -> int:
     return 1 if fehler else 0
 
 
-def cmd_spiegel(_: argparse.Namespace) -> int:
+def cmd_spiegel(a: argparse.Namespace) -> int:
     lock = lies_lock()
-    fehler = 0
-    for e in lock["dateien"]:
+    eintraege = [e for e in lock["dateien"] if not a.nur_pdf or e["datei"].endswith(".pdf")]
+    fehler, zurueckgezogen = 0, 0
+    docs: dict[int, Dokument] | None = None
+    for e in eintraege:
         try:
             lade(e["fileId"], ARBEITSORDNER / e["ordner"] / e["datei"], e["sha256"])
         except Exception as ex:  # noqa: BLE001
+            docs = plattform() if docs is None else docs
+            nachfolger = ersetzt_durch(e, docs)
+            if nachfolger:
+                print(f"Hinweis: {e['datei']} gibt es auf der Plattform nicht mehr, ersetzt durch fileId "
+                      f"{nachfolger} — übernimmt der Schritt „uebernehmen“")
+                zurueckgezogen += 1
+                continue
             print("FEHLER:", ex)
             fehler += 1
-    print(f"Spiegel: {len(lock['dateien']) - fehler}/{len(lock['dateien'])} Dateien unter {ARBEITSORDNER}")
+    print(f"Spiegel: {len(eintraege) - fehler - zurueckgezogen}/{len(eintraege)} Dateien unter {ARBEITSORDNER}"
+          + (f", {zurueckgezogen} zurückgezogen" if zurueckgezogen else ""))
     return 1 if fehler else 0
+
+
+def ersetzt_durch(eintrag: dict, docs: dict[int, Dokument]) -> int | None:
+    """Höhere fileId derselben Familie und Dateiart, wenn die Plattform den Lock-Eintrag nicht mehr führt.
+    Steht der Eintrag noch in der Liste, ist ein Ladefehler ein Fehler (z. B. abweichende Prüfsumme)."""
+    m = merkmale(eintrag["datei"])
+    if eintrag["fileId"] in docs or not m:
+        return None
+    return max((f for f, d in docs.items() if d.familie == m["familie"] and d.endung == m["endung"]
+                and f > eintrag["fileId"]), default=None)
+
+
+def pdf_bestand(lock: dict, docs: dict[int, Dokument]) -> list[tuple[str, Dokument]]:
+    """(Formatstand, Dokument) — je Formatstand die maßgeblichen PDF der beobachteten Dokumente."""
+    familien = {docs[e["fileId"]].familie for e in lock["dateien"] if e["fileId"] in docs}
+    familien |= {m["familie"] for e in lock["dateien"] if (m := merkmale(e["datei"]))}
+    linien = {docs[e["fileId"]].linie for e in lock["dateien"] if e["fileId"] in docs}
+    beste: dict[tuple[str, str], tuple[tuple, Dokument]] = {}
+    for d in docs.values():
+        if d.endung != "pdf" or not d.isFree or d.ist_konsultation:
+            continue
+        # Codelisten, AF, EBD: eine beobachtete Linie genügt (ältere Version im älteren Formatstand)
+        if d.familie not in familien and not (
+                d.linie in linien and (d.art == "EBD" or d.ersatzname.startswith(PDF_LINIEN))):
+            continue
+        m = merkmale(d.dateiname())
+        for fv in d.formatstaende(set(STAENDE.values())):
+            schluessel = (fv, m["linie"])
+            if schluessel not in beste or rang(m) > beste[schluessel][0]:
+                beste[schluessel] = (rang(m), d)
+    return [(fv, d) for (fv, _), (_, d) in sorted(beste.items(), key=lambda x: x[0])]
+
+
+def cmd_lock_pdf(_: argparse.Namespace) -> int:
+    """Je behandeltem Formatstand die gültigen PDF laden und ins Lock aufnehmen (einmalig bzw. nach
+    einem Formatwechsel; laufende Korrekturen übernimmt „uebernehmen“)."""
+    lock, docs = lies_lock(), plattform()
+    vorhanden = {(e["ordner"], e["fileId"]) for e in lock["dateien"]}
+    neu = 0
+    for fv, d in pdf_bestand(lock, docs):
+        ordner, name = f"{SPIEGEL_REL}/{fv}", d.dateiname()
+        if (ordner, d.fileId) in vorhanden:
+            continue
+        if not LOCK_ORDNER.fullmatch(ordner) or not LOCK_DATEI.fullmatch(name):
+            raise RuntimeError(f"Ablageort nicht erlaubt: {ordner!r} / {name!r} (fileId {d.fileId})")
+        lock["dateien"].append({"ordner": ordner, "datei": name, "fileId": d.fileId,
+                                "sha256": lade(d.fileId, ARBEITSORDNER / ordner / name)})
+        print(f"{fv}  {name}")
+        neu += 1
+    schreibe_lock(lock)
+    print(f"{neu} PDF ins Lock aufgenommen")
+    return 0
 
 
 # --------------------------------------------------------------------------- Übernehmen
 
 def zielorte(d: Dokument, lock: dict, docs: dict[int, Dokument]) -> list[tuple[str, str]]:
     """(Ordner, Dateiname) je Ablage — dort, wo die Pipeline die Familie schon sucht."""
+    if d.endung == "pdf":
+        # für BDEW_Reader in jeden Formatstand, in dem die Fassung gilt …
+        orte = [(f"{SPIEGEL_REL}/{fv}", d.dateiname()) for fv in d.formatstaende(set(STAENDE.values()))]
+        if d.art not in ("AHB", "MIG", "EBD") and not d.ersatzname.startswith("anwendungs"):
+            orte += _neben_bisheriger(d, lock, docs)      # … Codelisten und AF auch unter regelwerk/
+        return orte
     if d.art in ("AHB", "MIG", "EBD"):
         return [(f"{SPIEGEL_REL}/{fv}", d.dateiname()) for fv in d.formatstaende(behandelte_staende(lock))]
-    # übrige (Anwendungsübersicht, Codelisten): neben die bisherige Fassung derselben Familie
+    return _neben_bisheriger(d, lock, docs)
+
+
+def _neben_bisheriger(d: Dokument, lock: dict, docs: dict[int, Dokument]) -> list[tuple[str, str]]:
+    """Anwendungsübersicht, Codelisten, AF: neben die bisherige Fassung derselben Familie unter regelwerk/."""
     for e in lock["dateien"]:
         alt = docs.get(e["fileId"])
-        if alt and alt.familie == d.familie:
+        if alt and alt.familie == d.familie and not e["ordner"].startswith(SPIEGEL_REL):
             if alt.ersatzname.startswith("anwendungs"):
                 return [(e["ordner"], f"Anwendungsuebersicht_{d.version}_LF_{d.fileId}.{d.endung}")]
             # Bisheriges Schema fortführen („CL_Konfigurationen_1.4_12342.pdf",
@@ -741,8 +828,8 @@ def selbsttest() -> int:
     if [e["fileId"] for e in b["korrekturen"]] != [12370] or [e["fileId"] for e in b["formatwechsel"]] != [12400]:
         print("FEHLER Einordnung:", json.dumps(b, ensure_ascii=False))
         fehler += 1
-    # Codelisten/AF als PDF: nur die PDF derselben Familie zählt, nicht die DOCX-Lesefassung
-    # und nicht die PDF eines AHB, dessen DOCX beobachtet wird.
+    # PDF: zählen für Codelisten (im Lock als PDF; ihre DOCX-Lesefassung nicht) und für jedes
+    # Dokument, dessen DOCX beobachtet wird — die Leser arbeiten mit dem PDF.
     pdf = "application/pdf"
     lock_pdf = {"dateien": [
         {"ordner": f"{REGELWERK_REL}/codelisten", "datei": "CL_Konfigurationen_1.4_12342.pdf",
@@ -761,12 +848,44 @@ def selbsttest() -> int:
                12502: api(12502, pdf, "UTILMD AHB Strom 2.2 - konsolidierte Lesefassung mit Fehlerkorrekturen "
                                       "Stand: 01.02.2027")}
     b = einordnen(lock_pdf, neu_pdf, heute=date(2027, 2, 2))
-    if [e["fileId"] for e in b["korrekturen"]] != [12500] or b["formatwechsel"]:
+    if [e["fileId"] for e in b["korrekturen"]] != [12500, 12502] or b["formatwechsel"]:
         print("FEHLER Einordnung PDF-Familien:", json.dumps(b, ensure_ascii=False))
         fehler += 1
-    if zielorte(neu_pdf[12500], lock_pdf, neu_pdf) != [(f"{REGELWERK_REL}/codelisten",
-                                                        "CL_Konfigurationen_1.4_12500.pdf")]:
+    if zielorte(neu_pdf[12500], lock_pdf, neu_pdf) != [
+            (f"{SPIEGEL_REL}/FV2610", "codelistederkonfigurationen_1.4_20261119_99991231_20270201_xoxo_12500.pdf"),
+            (f"{REGELWERK_REL}/codelisten", "CL_Konfigurationen_1.4_12500.pdf")]:
         print("FEHLER Ablagename Codeliste:", zielorte(neu_pdf[12500], lock_pdf, neu_pdf))
+        fehler += 1
+    if zielorte(neu_pdf[12502], lock_pdf, neu_pdf) != [
+            (f"{SPIEGEL_REL}/FV2610", "AHB_UTILMD_S2.2_20261119_99991231_20270201_xoxo_12502.pdf")]:
+        print("FEHLER Ablage AHB-PDF:", zielorte(neu_pdf[12502], lock_pdf, neu_pdf))
+        fehler += 1
+    # Zurückgezogene Datei, unter neuer fileId erneut veröffentlicht (APERAK AHB 1.1, 12148 → 12372):
+    # keine neue Version, und der Spiegel meldet sie als ersetzt statt als Fehler.
+    aperak = {"ordner": f"{SPIEGEL_REL}/FV2610", "datei": "AHB_APERAK_1.1_20261001_99991231_20261001_ooox_12148.docx",
+              "fileId": 12148, "sha256": "0" * 64}
+    neu_ap = {12371: api(12371, pdf, "APERAK AHB 1.1"), 12372: api(12372, docx, "APERAK AHB 1.1 - informatorische Lesefassung"),
+              12373: api(12373, docx, "APERAK AHB 1.2 - informatorische Lesefassung")}
+    b = einordnen({"dateien": [aperak]}, neu_ap, heute=date(2026, 12, 24))
+    if ([e["fileId"] for e in b["korrekturen"]], [e["fileId"] for e in b["formatwechsel"]]) != ([12371, 12372], [12373]) \
+            or ersetzt_durch(aperak, neu_ap) != 12372 or ersetzt_durch(aperak, {**neu_ap, 12148: neu_ap[12372]}) is not None:
+        print("FEHLER: zurückgezogene und erneut veröffentlichte Datei:", json.dumps(b, ensure_ascii=False))
+        fehler += 1
+    # Maßgebliche PDF je Formatstand: Korrektur vor Ausgangsfassung (auch bei kleinerer fileId),
+    # jede Version in ihrem Zeitraum, nur beobachtete Dokumente
+    def api_pdf(fid, titel, ab, bis=None):
+        return Dokument.aus_api({"fileId": fid, "isFree": True, "fileType": pdf, "title": titel, "validFrom": ab, "validTo": bis})
+    slp = "Codeliste der Standardlastprofile nach TU München-Verfahren 1.1"
+    bestand = {d.fileId: d for d in (
+        api_pdf(9092, slp, "2015-10-01T00:00:00"),
+        api_pdf(9089, slp + " - konsolidierte Lesefassung mit Fehlerkorrekturen Stand: 22.05.2015", "2015-10-01T00:00:00"),
+        api_pdf(12001, "Codeliste der Konfigurationen 1.3c", "2025-12-11T00:00:00", "2026-09-30T00:00:00"),
+        api_pdf(12342, "Codeliste der Konfigurationen 1.4", "2026-11-19T00:00:00"),
+        api_pdf(11563, "Regelungen zum Verzeichnisdienst 1.1", "2025-10-01T00:00:00"))}
+    im_lock = {"dateien": [{**aperak, "datei": f"x_{f}.pdf", "fileId": f} for f in (9089, 12342)]}
+    if [(fv, d.fileId) for fv, d in pdf_bestand(im_lock, bestand)] != [
+            ("FV2604", 12001), ("FV2604", 9089), ("FV2610", 12342), ("FV2610", 9089)]:
+        print("FEHLER PDF-Bestand:", [(fv, d.fileId) for fv, d in pdf_bestand(im_lock, bestand)])
         fehler += 1
     kaputt = Dokument.aus_api({"fileId": 10442, "isFree": True, "fileType": docx, "title": "UTILMD AHB 4.0",
                                "validFrom": "2024-10-23T00:00:00", "validTo": "2024-10-23T00:00:00"})
@@ -838,7 +957,8 @@ def selbsttest() -> int:
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description="Formatwache der BDEW-MaKo-Plattform")
     p.add_argument("befehl", nargs="?", choices=["lock-aus-spiegel", "pruefen", "spiegel", "uebernehmen",
-                                                   "golden-bericht", "zip-pruefen"])
+                                                   "golden-bericht", "zip-pruefen", "lock-pdf"])
+    p.add_argument("--nur-pdf", action="store_true", help="bei „spiegel“: nur die PDF laden")
     p.add_argument("--selbsttest", action="store_true")
     a = p.parse_args()
     if a.selbsttest:
@@ -847,4 +967,5 @@ if __name__ == "__main__":
         p.error("Befehl angeben")
     raise SystemExit({"lock-aus-spiegel": cmd_lock_aus_spiegel, "pruefen": cmd_pruefen,
                       "spiegel": cmd_spiegel, "uebernehmen": cmd_uebernehmen,
-                      "golden-bericht": cmd_golden_bericht, "zip-pruefen": cmd_zip_pruefen}[a.befehl](a))
+                      "golden-bericht": cmd_golden_bericht, "zip-pruefen": cmd_zip_pruefen,
+                      "lock-pdf": cmd_lock_pdf}[a.befehl](a))

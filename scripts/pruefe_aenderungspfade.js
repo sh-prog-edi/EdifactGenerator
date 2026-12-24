@@ -4,6 +4,7 @@
 // einem Leser beliebige Dateien (Engine-Code, Workflows) in den Pull Request bringen.
 //
 // Erlaubt:  _engine/daten/*.js                       (abgeleitete Daten, dokumentenstand.js)
+//           _engine/daten/vergleich/*.js             (Inhalt der Dokumente, Versionsvergleich)
 //           <Formatstand>/**/pruef-ids/*.js          (Formular-Meta, Bedingungen, …)
 //           <Formatstand>/**/golden/messages.json    (Golden-Snapshots)
 //           werkzeuge/quellen.lock.json               (Quellenstand)
@@ -16,7 +17,7 @@ const { execFileSync } = require('child_process');
 const fs = require('fs');
 
 const ERLAUBT = [
-  /^_engine\/daten\/[^/]+\.js$/,
+  /^_engine\/daten\/(?:vergleich\/)?[^/]+\.js$/,
   /^20\d{4}\/(?:[^/]+\/)+pruef-ids\/[^/]+\.js$/,
   /^20\d{4}\/(?:[^/]+\/)+golden\/messages\.json$/,
   /^werkzeuge\/quellen\.lock\.json$/,
