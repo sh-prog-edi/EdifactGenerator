@@ -1,6 +1,7 @@
 // antwort-mappings.js - Kuratierte Zuordnung: eingehende Nachricht -> mögliche
 // Antwortnachrichten (vorbefülltes Generator-Formular). Belege je Zuordnung:
-// die Ziel-Prüf-IDs führen RFF+AAG (Angebotsnummer) bzw. DOC/MOA/RFF+ACW.
+// die Ziel-Prüf-IDs führen RFF+AAG (Angebotsnummer) bzw. DOC/MOA/DTM. RFF+ACW der REMADV
+// verweist auf eine abgelehnte COMDIS ([510]), nicht auf die Rechnung — sie bleibt leer.
 //
 // Feldadressierung Ziel: seg + optional qualDe/qual (Qualifier-DE und -Code der
 // Ziel-Instanz) + de (zu setzendes DE). bereich: kopf | pos | schluss.
@@ -56,7 +57,6 @@ var antwortMappings = [
               quelle: { seg: "MOA", qual: "9", de: "5004" } },
             { seg: "DTM", qualDe: "2005", qual: "137", de: "2380",
               quelle: { seg: "DTM", qual: "137", de: "2380", konv: "datum303" } },
-            { seg: "RFF", qualDe: "1153", qual: "ACW", de: "1154", quelle: { unh: true } },
           ],
         },
       },
@@ -65,7 +65,7 @@ var antwortMappings = [
         zielFormat: "REMADV",
         pruefiFest: "33002",
         tauscheRichtung: true,
-        hinweis: "Antwortcode (AJT, EBD) im Formular wählen.",
+        hinweis: "Antwortcode (AJT) im Formular wählen.",
         felder: [
           { seg: "BGM", de: "1001", bereich: "kopf", wertFest: "239" },
           { seg: "MOA", qualDe: "5025", qual: "12", de: "5004", bereich: "schluss",
@@ -81,7 +81,56 @@ var antwortMappings = [
             { seg: "MOA", qualDe: "5025", qual: "12", de: "5004", wertFest: "0" },
             { seg: "DTM", qualDe: "2005", qual: "137", de: "2380",
               quelle: { seg: "DTM", qual: "137", de: "2380", konv: "datum303" } },
-            { seg: "RFF", qualDe: "1153", qual: "ACW", de: "1154", quelle: { unh: true } },
+          ],
+        },
+      },
+      {
+        label: "Abweisung Strom, Kopf und Summe (REMADV 33003) erzeugen",
+        zielFormat: "REMADV",
+        // Rechnungen, auf die laut Anwendungsübersicht 33003 antwortet
+        pruefiMap: { "31001": "33003", "31002": "33003", "31003": "33003", "31009": "33003" },
+        tauscheRichtung: true,
+        hinweis: "Antwortcode (AJT) im Formular wählen.",
+        felder: [
+          { seg: "BGM", de: "1001", bereich: "kopf", wertFest: "239" },
+          { seg: "MOA", qualDe: "5025", qual: "12", de: "5004", bereich: "schluss",
+            wertFest: "0" },
+        ],
+        positionen: {
+          einzeln: true,
+          felder: [
+            { seg: "DOC", qualDe: "1001", de: "1001", quelle: { seg: "BGM", de: "1001" } },
+            { seg: "DOC", de: "1004", quelle: { seg: "BGM", de: "1004" } },
+            { seg: "MOA", qualDe: "5025", qual: "9", de: "5004",
+              quelle: { seg: "MOA", qual: "9", de: "5004" } },
+            { seg: "MOA", qualDe: "5025", qual: "12", de: "5004", wertFest: "0" },
+            { seg: "DTM", qualDe: "2005", qual: "137", de: "2380",
+              quelle: { seg: "DTM", qual: "137", de: "2380", konv: "datum303" } },
+          ],
+        },
+      },
+      {
+        label: "Abweisung Strom, Position (REMADV 33004) erzeugen",
+        zielFormat: "REMADV",
+        // Rechnungen, auf die laut Anwendungsübersicht 33004 antwortet
+        pruefiMap: { "31001": "33004", "31002": "33004", "31003": "33004", "31009": "33004" },
+        tauscheRichtung: true,
+        hinweis: "Antwortcode (AJT) im Formular wählen.",
+        felder: [
+          { seg: "BGM", de: "1001", bereich: "kopf", wertFest: "239" },
+          { seg: "MOA", qualDe: "5025", qual: "12", de: "5004", bereich: "schluss",
+            wertFest: "0" },
+        ],
+        positionen: {
+          einzeln: true,
+          felder: [
+            { seg: "DOC", qualDe: "1001", de: "1001", quelle: { seg: "BGM", de: "1001" } },
+            { seg: "DOC", de: "1004", quelle: { seg: "BGM", de: "1004" } },
+            { seg: "MOA", qualDe: "5025", qual: "9", de: "5004",
+              quelle: { seg: "MOA", qual: "9", de: "5004" } },
+            { seg: "MOA", qualDe: "5025", qual: "12", de: "5004", wertFest: "0" },
+            { seg: "DTM", qualDe: "2005", qual: "137", de: "2380",
+              quelle: { seg: "DTM", qual: "137", de: "2380", konv: "datum303" } },
           ],
         },
       },

@@ -361,7 +361,27 @@
         return { optionen: optionen, vorgabe: vorgabe.v, hinweis: hinweis };
     }
 
-    const api = { ebdDaten, auswahl, clusterAusBedingungen, regelnAus, clusterDesCodes, verstoss, verweisGilt, standAusPfad, codeErreichbar, erwarteteAntwort };
+    // Was eine Antwort von ihrer Ausgangsnachricht wissen muss (Vorbelegung `quelle`): Prüf-ID, genannte
+    // EBD/Codelisten, BGM- und IMD-Code sowie je Vorgang die Codes des Transaktionsgrunds (STS+7).
+    function ausgangsnachricht(segmente, pruefi) {
+        const q = { pruefi: String(pruefi || ""), ebd: [], bgm: "", imd: "", grund: [] };
+        const wert = (s, e) => String(((s.elemente || [])[e] || [])[0] || "").trim();
+        (segmente || []).forEach(s => {
+            if (s.tag === "BGM") q.bgm = q.bgm || wert(s, 0);
+            else if (s.tag === "IMD") q.imd = q.imd || (wert(s, 0) ? "" : wert(s, 1));
+            else if (s.tag === "IDE") q.grund.push([]);
+            else if (s.tag === "STS" && wert(s, 0) === "7") {
+                if (!q.grund.length) q.grund.push([]);
+                q.grund[q.grund.length - 1] = s.elemente.slice(2).map(e => String((e || [])[0] || "").trim());
+            }
+            if (/^(AJT|STS|FTX)$/.test(s.tag)) [].concat(...(s.elemente || [])).forEach(k => {
+                if (/^(E|S|G|GS)_\d{3,4}$/.test(k) && !q.ebd.includes(k)) q.ebd.push(k);
+            });
+        });
+        return q;
+    }
+
+    const api = { ebdDaten, ausgangsnachricht, auswahl, clusterAusBedingungen, regelnAus, clusterDesCodes, verstoss, verweisGilt, standAusPfad, codeErreichbar, erwarteteAntwort };
     global.EdiAntwortcodes = api;
     // Auch am echten globalen Objekt hinterlegen: In der Testumgebung (VM-Sandbox des
     // Harness) ist `window` ein eigenes Objekt, und Skripte sehen dort nur, was im

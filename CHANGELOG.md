@@ -4,6 +4,24 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **24.12.2026** – **Antwort aus einer Nachricht: Prozessschritt und EBD vorgewählt (202610).**
+  Entsteht eine Antwort aus einer Nachricht (Validator „Antwort erzeugen“, Folgenachrichten im
+  Generator), stellt das Formular den Prozessschritt ein, der laut Anwendungsübersicht auf diese
+  Nachricht antwortet, und damit das EBD bzw. die Codeliste. Eingegrenzt wird nach der Sparte des
+  Empfängers, dem EBD der Ausgangsnachricht (REMADV → COMDIS) und den AHB-Bedingungen am Verweis.
+  Bleiben Schritte mit verschiedenen EBD, ist keiner vorgewählt; sie stehen in der Auswahl vorn
+  unter „Antwort auf …“. Eine Wahl von Hand bleibt stehen.
+  Aus der Ausgangsnachricht übernommen werden jetzt auch BGM- und IMD-Code sowie Transaktionsgrund
+  und Ergänzung (STS+7) je Vorgang, soweit das AHB der Antwort sie führt.
+  Validator: zu INVOIC 31001, 31002, 31003 und 31009 auch die Abweisungen Strom REMADV 33003 und
+  33004; bisher nur 33002, das die Anwendungsübersicht für diese Rechnungen nur für Gas bzw. (31009)
+  gar nicht vorsieht.
+  Behoben: Die Abweisung einer INVOIC trug in RFF+ACW die Referenz der Rechnung. Das Segment
+  verweist auf eine abgelehnte COMDIS (Bedingung [510]) und bleibt jetzt leer.
+  Behoben: Zu REMADV 33002, Mehr-/Mindermengenabrechnung zwischen NB und LF (Strom), fehlte der
+  Prozessschritt mit der Codeliste GS_002.
+  Daten: `ebdAntwortAuf` in `_engine/daten/ebd-schritte.js` (`werkzeuge/baue_ebd_schritte.py`).
+
 - **23.12.2026** – **Mehrere EBD an einer Stelle: passend zu Nachricht und Prozessschritt.**
   In 60 Prüf-IDs nennt das AHB an einer Stelle mehrere EBD oder Codelisten (REMADV 33002: 27); das
   Formular nahm das erste.

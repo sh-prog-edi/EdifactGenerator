@@ -53,7 +53,9 @@ GitHub-Action („Formatwache") hält sie bei Fehlerkorrekturen des BDEW automat
   vorbefüllen (z. B. UTILMD 55016 → 55017) sowie CONTRL/APERAK erzeugen; Folgenachrichten
   über Use-Case-Grenzen (GPKE Teil 2: Kündigung → Anmeldung → Abrechnungsdaten →
   Stammdatenänderungen) mit Übernahme von Marktpartnern, Marktlokation, Terminen und
-  Zeitscheiben.
+  Zeitscheiben. Nennt das AHB der Antwort mehrere EBD, stellt das Formular den Prozessschritt
+  ein, der laut Anwendungsübersicht auf die Ausgangsnachricht antwortet; bleiben mehrere
+  möglich, stehen sie in der Auswahl vorn (202610).
 - **Ablehnungs-Abgleich** (`ablehnung-abgleich.html`): eigene Nachricht und Ablehnung des
   Marktpartners nebeneinander. Negative CONTRL: Zeiger (UCS/UCD) auf Segment, Datenelement
   und Zeichen zurückgerechnet; negative APERAK: Ortsangabe (FTX+Z02) im Rohtext gefunden —
@@ -206,7 +208,7 @@ EdifactGenerator/
 │   │   ├── nad-aufbau.js          Qualifierabhängiger NAD-Aufbau laut MIG-Segmentlayout
 │   │   ├── codelisten.js          Codelisten
 │   │   ├── erlaubte-codes.js      Zulässige Codes der Codelisten je Prüf-ID, mit Klartext (AHB-Bedingungen)
-│   │   ├── ebd-schritte.js        Prozessschritte je Prüf-ID mit ihrem EBD (Anwendungsübersicht)
+│   │   ├── ebd-schritte.js        Prozessschritte je Prüf-ID mit ihrem EBD und den Nachrichten, auf die sie antworten
 │   │   ├── ebd-antwortcodes.js    EBD-Antwortcodes mit Cluster (EBD 4.2/4.3)
 │   │   ├── ebd-pfade.js           Prüfschritte der Entscheidungsbäume und zwingende Antworten
 │   │   ├── prozessketten.js       Geschäftsprozesse für die Folgenachrichten
