@@ -3,7 +3,8 @@
 #
 #   pruefen        täglich: Plattform gegen werkzeuge/quellen.lock.json abgleichen
 #   aufbereiten    bei Fehlerkorrektur: Spiegel im Runner nachbauen, neue Fassung
-#                  übernehmen, Pipeline + Golden-Update + Smoke — OHNE Schreibrechte
+#                  übernehmen, PDF lesen (BDEW_Reader), Pipeline + Golden-Update + Smoke —
+#                  OHNE Schreibrechte
 #                  und ohne Secrets; Ergebnis ist ein Patch (Artefakt „vorschlag“)
 #   vorschlagen    Patch prüfen und daraus den Pull Request anlegen — einziger Job mit
 #                  Schreibrechten. Wächter (Stand main): nur erlaubte Pfade, nur
@@ -15,7 +16,9 @@
 # Sicherheit (Sicherheitsaudit SEC-02/SEC-04, 08.12.2026): Die fremden BDEW-Dokumente
 # werden nur in Jobs ohne Schreib-Token verarbeitet (persist-credentials: false).
 # Actions sind auf Commit-SHA gepinnt, Python-Pakete mit Hashes
-# (werkzeuge/requirements-formatwache.txt).
+# (werkzeuge/requirements-formatwache.txt). Der BDEW_Reader (eigenes Repository) kommt mit
+# festem Commit; seine einzige Abhängigkeit pdfplumber steht in derselben Liste.
+# Neuer Stand des BDEW_Reader: im Job „aufbereiten“ ref und Kommentar ändern, danach Nulllauf.
 # Sicherheitsaudit 2 (NSEC-01/02/07): Der Schreib-Job vertraut keinem Ergebnis des Jobs
 # „aufbereiten“ außer dem Patch selbst, und den prüft er strukturell
 # (scripts/pruefe_datenstruktur.js). Zweig, Golden-Signal und Dateiliste ermittelt er
@@ -145,7 +148,7 @@ jobs:
     needs: pruefen
     if: needs.pruefen.outputs.korrektur == 'true' || inputs.nulllauf
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 150   # allein das Lesen der rund 80 PDF dauert 15 bis 30 Minuten
     permissions:
       contents: read
     outputs:
@@ -183,6 +186,15 @@ jobs:
           node-version: 22
           package-manager-cache: false   # kein automatischer Cache (Audit 5, CSEC-08)
 
+      - name: BDEW_Reader holen (fester Commit)
+        if: steps.offen.outputs.weiter == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          repository: sh-prog-edi/BDEW_Reader
+          ref: 7b816365dc636df258edb78dd5cef36356ea8ac5  # v0.19.0
+          path: bdew-reader
+          persist-credentials: false
+
       - name: Werkzeuge und Arbeitsordner
         if: steps.offen.outputs.weiter == 'true'
         run: |
@@ -196,6 +208,9 @@ jobs:
           mkdir -p "$ARBEIT/edigen"
           ln -s "$GITHUB_WORKSPACE" "$ARBEIT/edigen/EdifactGenerator"
           echo "EDIGEN_ARBEITSORDNER=$ARBEIT" >> "$GITHUB_ENV"
+          # aus dem Arbeitsbaum heraus: „git add -A“ weiter unten soll ihn nicht erfassen
+          mv bdew-reader "$RUNNER_TEMP/bdew-reader"
+          echo "BDEW_READER=$RUNNER_TEMP/bdew-reader" >> "$GITHUB_ENV"
 
       - name: Spiegel aus dem Lock nachbauen
         if: steps.offen.outputs.weiter == 'true'
@@ -211,13 +226,17 @@ jobs:
             python3 werkzeuge/mako_wache.py uebernehmen
           fi
 
+      - name: PDF lesen (BDEW_Reader)
+        if: steps.offen.outputs.weiter == 'true'
+        # Eigener Schritt, damit Dauer und Ausgabe sichtbar sind; die Pipeline erkennt danach,
+        # dass die PDF schon gelesen sind.
+        run: |
+          python3 werkzeuge/lies_bdew_pdf.py
+          test -s ausgabe/wache/pdf.md
+
       - name: Pipeline
         if: steps.offen.outputs.weiter == 'true'
-        run: |
-          # Vorstufe für teile_sts_positionen (ahbdaten/sts_struktur.json)
-          (cd "$EDIGEN_ARBEITSORDNER" && python3 edigen/EdifactGenerator/werkzeuge/lies_sts_struktur.py \
-              --ziel edigen/EdifactGenerator/_engine/daten/sts-struktur.js)
-          python3 werkzeuge/pipeline.py --ohne-regression
+        run: python3 werkzeuge/pipeline.py --ohne-regression
 
       - name: Golden aktualisieren und Abweichungen je Prüf-ID auflisten
         if: steps.offen.outputs.weiter == 'true'
@@ -237,12 +256,15 @@ jobs:
             echo "Automatisch erzeugt von der Formatwache (\`.github/workflows/format-wache.yml\`)."
             echo
             cat ausgabe/wache/uebernahme.md
+            cat ausgabe/wache/pdf.md
+            echo
             cat ausgabe/wache/golden.md
             echo
             echo "## Review-Checkliste"
             echo
             echo "- [ ] Jede Golden-Abweichung lässt sich einer Änd-ID oben zuordnen"
             echo "      (sonst Leser-/Pipeline-Effekt, vgl. Protokoll 84.1 — z. B. Layoutwechsel tabs ↔ nested)."
+            echo "- [ ] Aus den PDF gelesen: keine Befunde (sonst Stelle im PDF ansehen, ggf. BDEW_Reader nachbessern)."
             echo "- [ ] Bedingungen mit Prüflogik-Overlay geprüft (werden nie automatisch nachgezogen)."
             echo "- [ ] EBD-Korrektur? Bäume und Codelisten laufen in der Pipeline — Änderungen an ebd-antwortcodes.js im Diff prüfen."
             echo "- [ ] Neue Codelisten-Version (nicht nur Korrektur)? Präfix in scripts/codelisten_extractor.py nachziehen."
