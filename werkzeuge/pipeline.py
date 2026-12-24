@@ -73,6 +73,8 @@ SCHRITTE: list[tuple[str, list[str]]] = [
     ("erlaubte_codes",           ["werkzeuge/baue_erlaubte_codes.py"]),
     # Prozessschritte mit EBD je Prüf-ID (ahbdaten -> ebd-schritte.js), für das Formular
     ("ebd_schritte",             ["werkzeuge/baue_ebd_schritte.py"]),
+    # Inhalt der AHB und EBD je Formatstand (ahbdaten -> _engine/daten/vergleich), Versionsvergleich
+    ("vergleichsdaten",          ["werkzeuge/baue_vergleichsdaten.py"]),
     # Servicenachrichten und abgeleitete Daten (jüngste Fassung je Formatstand);
     # die Validator-Registry wird am Ende des Laufs neu gebaut (siehe main).
     # APERAK-Prüfgrundlagen spaltengetreu (Fehlermeldung/Anerkennungsmeldung) aus dem AHB;
@@ -110,6 +112,7 @@ EINGABEN: dict[str, list[str]] = {
                                 "regelwerk/codelisten/*.pdf", "regelwerk/codelisten/*.txt"],
     "erlaubte_codes":          ["ahbdaten/FV*/*.json"],
     "ebd_schritte":            ["ahbdaten/FV*/*.json"],
+    "vergleichsdaten":         ["ahbdaten/FV*/*.json"],
     "aperak_ahb":              [f"{SPIEGEL}/AHB_APERAK*.docx"],
     "contrl_ahb":              [f"{SPIEGEL}/AHB_CONTRL*.docx"],
     "contrl_fehlercodes":      [f"{SPIEGEL}/AHB_CONTRL*.docx"],

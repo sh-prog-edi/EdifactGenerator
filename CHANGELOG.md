@@ -4,6 +4,25 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **24.12.2026** – **Neu: Versionsvergleich zweier Formatstände (`versionsvergleich.html`).**
+  Stellt zwei Formatstände nebeneinander, derzeit 202604 und 202610: 16 Formate, 484 bzw. 481
+  Prüf-IDs. Je Prüf-ID stehen Segmente, Status, Codes, Datenelemente und Bedingungstexte alt und neu
+  in zwei Spalten, mit den Seiten beider PDF; dazu die Prozessschritte und die EBD der Prüf-ID.
+  Weitere Ansichten: Übersicht aller Prüf-IDs, Änderungen (jede einmal, mit den betroffenen
+  Prüf-IDs), Bedingungen und Pakete, Prozessschritte, EBD und Codelisten.
+  Zuordnung: Die Segmentnummern ändern sich von Fassung zu Fassung. Segmente werden deshalb nach
+  Gruppe, Qualifier, Abschnitt und übergeordnetem Segment einander zugeordnet.
+  Bewertung: Ausdrücke werden mit ihren Bedingungstexten verglichen. Eine nur umnummerierte
+  Bedingung, dieselbe Bedingung als Paket, Satzzeichen und Bezeichnungen gelten als redaktionell und
+  sind zunächst ausgeblendet; ein geänderter Text hinter gleicher Nummer ist eine Änderung.
+  Bericht: Eine Prüf-ID oder das ganze Format lässt sich als eigenständige HTML-Datei speichern.
+  Nicht enthalten sind APERAK und CONTRL (ohne Prüf-ID) und der Vergleich der MIG. Das EBD je
+  Prozessschritt wird nicht verglichen, weil die Anwendungsübersicht 3.3 es nicht nennt.
+  Bedingungstext UTILMD Gas 202604 [651] berichtigt (enthielt den Text von [2061]).
+  Neu: `_engine/versionsvergleich.js`, `_engine/versionsvergleich-ansicht.js`,
+  `_engine/daten/vergleich/`, `werkzeuge/baue_vergleichsdaten.py` (Schritt `vergleichsdaten`),
+  `scripts/test_versionsvergleich.js`.
+
 - **24.12.2026** – **Formatstand 202604: zulässige Codes und Prozessschritte.**
   Was bisher nur 202610 konnte, gilt jetzt auch für 202604:
   - Auswahl der zulässigen Codes mit Klartext in 121 Feldern (74 Prüf-IDs) und die Prüfung im

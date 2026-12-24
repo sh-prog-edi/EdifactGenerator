@@ -61,6 +61,10 @@ GitHub-Action („Formatwache") hält sie bei Fehlerkorrekturen des BDEW automat
   und Zeichen zurückgerechnet; negative APERAK: Ortsangabe (FTX+Z02) im Rohtext gefunden —
   je Formatstand mit den Fehlercodes aus MIG/AHB CONTRL und AHB APERAK. Zuerst wird
   geprüft, ob die Antwort überhaupt zur Datei gehört.
+- **Versionsvergleich** (`versionsvergleich.html`): zwei Formatstände nebeneinander — Segmente,
+  Status, Codes und Bedingungstexte je Prüf-ID, dazu Prozessschritte und EBD, mit den Seiten der
+  veröffentlichten PDF. Fachliche und redaktionelle Änderungen sind getrennt; eine Änderung,
+  die viele Prüf-IDs betrifft, steht einmal. Der Bericht lässt sich als HTML-Datei speichern.
 - **Umbau Produktivnachricht → Testnachricht** (`umbau.html`): Segmente als editierbare
   Felder; der Umbau setzt Test-Kennzeichen, aktuellen Zeitpunkt, neue Referenzen und die
   erste Zeitscheibe je Vorgang; Vorgänge einzeln wählbar, Zähler neu berechnet.
@@ -180,6 +184,7 @@ EdifactGenerator/
 ├── validator.html                 Universeller Import/Validator + Antwort-Panel
 ├── umbau.html                     Produktivnachricht -> Testnachricht (generischer Umbau)
 ├── ablehnung-abgleich.html        Eigene Nachricht gegen die Ablehnung (neg. CONTRL / APERAK)
+├── versionsvergleich.html        Vergleich zweier Formatstände (AHB je Prüf-ID, Bedingungen, Prozessschritte, EBD)
 ├── github_status.bat             Stand der GitHub-Workflows abfragen (werkzeuge/github_status.ps1)
 ├── _vorlagen/                     Vorlagen der Generatorseiten und UTILMD-Vollformulare (werkzeuge/baue_seiten.py)
 ├── _engine/                       ZENTRALE Engine (formatübergreifend, einmal gepflegt)
@@ -198,6 +203,7 @@ EdifactGenerator/
 │   ├── edigen.css / theme.js      Gemeinsames Design, globales Theme (hell/dunkel)
 │   ├── kalender.js                Kalenderblatt der Datumsfelder (selbst positioniert)
 │   ├── codeauswahl.js             Auswahl der zulässigen Codes je Prüf-ID mit Klartext und Suche
+│   ├── versionsvergleich.js       Versionsvergleich: Zuordnung und Bewertung; -ansicht.js: Anzeige und Bericht
 │   ├── layout.js                  Spaltenhöhe an den sichtbaren Bildschirm binden
 │   ├── nachricht-speichern.js     Übertragungsdatei nach den Allgemeinen Festlegungen 2.12
 │   ├── daten/                     Formatübergreifende Datenbasis:
@@ -209,6 +215,7 @@ EdifactGenerator/
 │   │   ├── codelisten.js          Codelisten
 │   │   ├── erlaubte-codes.js      Zulässige Codes der Codelisten je Prüf-ID, mit Klartext (AHB-Bedingungen)
 │   │   ├── ebd-schritte.js        Prozessschritte je Prüf-ID mit ihrem EBD und den Nachrichten, auf die sie antworten
+│   │   ├── vergleich/             Inhalt der AHB und EBD je Formatstand für den Versionsvergleich
 │   │   ├── ebd-antwortcodes.js    EBD-Antwortcodes mit Cluster (EBD 4.2/4.3)
 │   │   ├── ebd-pfade.js           Prüfschritte der Entscheidungsbäume und zwingende Antworten
 │   │   ├── prozessketten.js       Geschäftsprozesse für die Folgenachrichten
@@ -335,6 +342,7 @@ node scripts/test_version_zustaendigkeit.js  # Kalender-Zuständigkeit der Forma
 node scripts/test_zeitscheiben.js      # Verwendungszeiträume (SG6 RFF + DTM+Z25/Z26)
 node scripts/test_antwortregeln.js     # Antwortcodes nach Status und AHB-Bedingung
 node scripts/test_ebd_schritte.js      # mehrere EBD: Nachrichteninhalt und Prozessschritt
+node scripts/test_versionsvergleich.js # Vergleich zweier Formatstände
 node scripts/test_codeauswahl.js       # Auswahl der zulässigen Codes im Formular
 node scripts/test_layout_kalender.js   # Eingabemaske und Kalender bleiben im Fenster sichtbar
 node scripts/test_nachricht_speichern.js  # Übertragungsdatei: Name und Inhalt marktkonform

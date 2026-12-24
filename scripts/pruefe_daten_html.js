@@ -22,8 +22,8 @@ const iw = process.argv.indexOf('--wurzel');
 const ROOT = iw > 0 ? path.resolve(process.argv[iw + 1]) : path.join(__dirname, '..');
 
 function dateien() {
-  const liste = fs.readdirSync(path.join(ROOT, '_engine/daten'))
-    .filter(f => f.endsWith('.js')).map(f => path.join(ROOT, '_engine/daten', f));
+  const liste = ['_engine/daten', '_engine/daten/vergleich'].map(d => path.join(ROOT, d)).filter(d => fs.existsSync(d))
+    .flatMap(d => fs.readdirSync(d).filter(f => f.endsWith('.js')).map(f => path.join(d, f)));
   const laufe = dir => fs.readdirSync(dir, { withFileTypes: true }).forEach(e => {
     const p = path.join(dir, e.name);
     if (e.isDirectory()) laufe(p);

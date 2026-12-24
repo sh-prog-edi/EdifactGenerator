@@ -155,6 +155,7 @@ const BROWSER_TESTS = [
     'scripts/test_ebd_abhaengigkeiten.js',
     'scripts/test_version_zustaendigkeit.js',
     'scripts/test_zeitscheiben.js',
+    'scripts/test_versionsvergleich.js',
     'scripts/test_codeauswahl.js',
     'scripts/test_layout_kalender.js',        // läuft rund 4 Minuten
     'scripts/test_nachricht_speichern.js',    // läuft rund 2 Minuten
