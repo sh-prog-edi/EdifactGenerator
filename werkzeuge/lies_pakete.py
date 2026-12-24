@@ -10,7 +10,7 @@ Bedingungs-Hilfe verwies auf das Dokument. Dieses Werkzeug liest die Tabelle der
 jüngsten AHB-Fassung je Nachrichtentyp und Formatstand und schreibt sie als eigenen,
 maschinell gepflegten Block in die `_bedingungen.js` des Ordners:
 
-    window.EdiPakete = { "4": { voraussetzung: "[92]", text: "[92] Wenn SG10 QTY …" } }
+    var _ahbPakete = { "4": { "voraussetzung": "[92]", "text": "[92] Wenn SG10 QTY …" } };   // → window.EdiPakete
 
 Aufruf (Arbeitsordner mit `eem/edi_energy_de/<FV>/` über EDIGEN_ARBEITSORDNER):
     python3 werkzeuge/lies_pakete.py
@@ -87,17 +87,17 @@ def schreibe(datei: Path, pakete: dict[str, dict], quelle: str) -> bool:
     i, j = inhalt.find(ANFANG), inhalt.find(ENDE)
     basis = (inhalt[:i].rstrip() + "\n" + inhalt[j + len(ENDE):].lstrip()) if i >= 0 and j > i else inhalt
     basis = basis.rstrip() + "\n"
-    if pakete:
-        daten = json.dumps(dict(sorted(pakete.items(), key=lambda kv: int(kv[0]))), ensure_ascii=False, indent=4)
-        basis += "\n".join([
-            "", ANFANG,
-            f"// Quelle: Pakettabelle im {quelle}. Je Paket die Voraussetzung (Ausdruck)",
-            "// und die Texte der darin verwendeten Bedingungen.",
-            "if (typeof window !== 'undefined') {",
-            "    window.EdiPakete = Object.assign(window.EdiPakete || {}, " + daten.replace("\n", "\n    ") + ");",
-            "}",
-            ENDE, "",
-        ])
+    # In jeder Datei und als reine Daten auf oberster Ebene, auch ohne Pakete: Der Strukturwächter
+    # der Formatwache lässt nur Wertänderungen in Daten zu.
+    daten = json.dumps(dict(sorted(pakete.items(), key=lambda kv: int(kv[0]))), ensure_ascii=False, indent=2)
+    basis += "\n".join([
+        "", ANFANG,
+        f"// Quelle: Pakettabelle im {quelle}. Je Paket die Voraussetzung (Ausdruck)",
+        "// und die Texte der darin verwendeten Bedingungen.",
+        f"var _ahbPakete = {daten};",
+        "if (typeof window !== 'undefined') window.EdiPakete = Object.assign(window.EdiPakete || {}, _ahbPakete);",
+        ENDE, "",
+    ])
     if basis == inhalt:
         return False
     datei.write_text(basis, encoding="utf-8", newline="\n")

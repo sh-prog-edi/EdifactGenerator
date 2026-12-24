@@ -194,11 +194,16 @@ def schreibe(daten: dict[str, dict]) -> None:
 def main() -> None:
     argparse.ArgumentParser(description=__doc__,
                             formatter_class=argparse.RawDescriptionHelpFormatter).parse_args()
+    bisher = jsdaten.lies_daten(ZIEL, name="aperakAhbStaende")
     daten: dict[str, dict] = {}
     for stand, fv in STAENDE.items():
         ahb = juengste_fassung(fv, "AHB_APERAK_*.docx")
         if not ahb:
-            print(f"{stand}: kein AHB APERAK im Spiegel — übersprungen")
+            # Datei von der Plattform zurückgezogen oder nicht geladen: Den bisherigen Eintrag behalten,
+            # sonst fiele der Formatstand aus der Datei
+            if stand in bisher:
+                daten[stand] = bisher[stand]
+            print(f"{stand}: kein AHB APERAK im Spiegel — " + ("bisheriger Stand bleibt" if stand in bisher else "übersprungen"))
             continue
         codes, bedingungen = aus_form_meta(stand)
         if not codes:

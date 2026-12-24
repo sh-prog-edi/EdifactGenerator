@@ -208,6 +208,12 @@
   },
   {
    "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "AHB_APERAK_1.0_20251001_20260930_20250930_xoxo_11885.pdf",
+   "fileId": 11885,
+   "sha256": "d3190fcd375843d356e59b7ffe808d5ed9cf9148a97c7d54944dd2d116f5ec79"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
    "datei": "AHB_APERAK_1.0_20251001_20260930_20250930_xoxx_11886.docx",
    "fileId": 11886,
    "sha256": "0093305f81a98caa5be3298adaab9cd6e7448bcd80cf6fa7617462a6bf15bb76"
@@ -217,6 +223,12 @@
    "datei": "AHB_APERAK_1.0_20251001_20260930_20251001_ooox_11567.docx",
    "fileId": 11567,
    "sha256": "6d9373cf51a907b4b38f99f3fe16fe2d7d122ebb562dee77595111817c3589e3"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "AHB_COMDIS_1.0h_20260401_99991231_20260401_oooo_11920.pdf",
+   "fileId": 11920,
+   "sha256": "5c72326a5d70b4e330bb792550661d692ed92d6de21ed34240b88da837146dac"
   },
   {
    "ordner": "eem/edi_energy_de/FV2604",
@@ -232,9 +244,21 @@
   },
   {
    "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "AHB_CONTRL_1.0_20251001_99991231_20251211_oxoo_12003.pdf",
+   "fileId": 12003,
+   "sha256": "6ad48c23071e501e250e5f40d776a0fbf75c6ec825df150de3bdf428e7f3f551"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
    "datei": "AHB_CONTRL_1.0_20251001_99991231_20251211_oxox_12004.docx",
    "fileId": 12004,
    "sha256": "7cf515156cd451b6f2a174d7fe92ca97a0a62513ed9ebabe94ec3df906e6b9b3"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "AHB_IFTSTA_2.0h_20251001_20260930_20250623_xoxo_11742.pdf",
+   "fileId": 11742,
+   "sha256": "9dc57008ff5b6a1b0d2d7c729fa1d51c173e80bac84ecfd9a038389c66606189"
   },
   {
    "ordner": "eem/edi_energy_de/FV2604",
@@ -250,15 +274,33 @@
   },
   {
    "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "AHB_INSRPT_1.1g_20230330_99991231_20251211_oxoo_12007.pdf",
+   "fileId": 12007,
+   "sha256": "1f770b7bdfc3c7c2c5d2c9564df018f3ea66733a131a6e17754f389be986eee2"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
    "datei": "AHB_INSRPT_1.1g_20230330_99991231_20251211_oxox_12008.docx",
    "fileId": 12008,
    "sha256": "7cf23abe93b51a74e958e5572e1a8495d265430228666a6135de96ccf9f76ecd"
   },
   {
    "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "AHB_INVOIC_1.0a_20260401_20260930_20260401_oooo_11926.pdf",
+   "fileId": 11926,
+   "sha256": "a0a0c4ef6203bfa52b9b8ae8e4df148fe35033c38ee3c12d8669a99fd57c7391"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
    "datei": "AHB_INVOIC_1.0a_20260401_20260930_20260401_ooox_11928.docx",
    "fileId": 11928,
    "sha256": "60b73d0c44b1b9d91ced1b98d55edb5b07ea87b5748bfc940433ef97f4eceeb0"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "AHB_MSCONS_3.1g_20260401_20260930_20260302_xoxo_12097.pdf",
+   "fileId": 12097,
+   "sha256": "2466a27484786fa38c9aaa78fd8511ecfec0db3e428219e379f8a0f3b5b73d70"
   },
   {
    "ordner": "eem/edi_energy_de/FV2604",
@@ -274,15 +316,33 @@
   },
   {
    "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "AHB_ORDCHG_1.0a_20250606_20260930_20250606_oooo_11099.pdf",
+   "fileId": 11099,
+   "sha256": "38a279be25df5aa8279b7a1ee68d9fe600638037d4fdd688e0f42b70b5d0a07e"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
    "datei": "AHB_ORDCHG_1.0a_20250606_20260930_20250606_ooox_11100.docx",
    "fileId": 11100,
    "sha256": "cf1e73d953ec8eed6de8cbd81a3f4a67b870fd7564a30a8b1c7dc37097b5c566"
   },
   {
    "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "AHB_ORDERS_1.1a_20260401_20260930_20260401_oooo_11932.pdf",
+   "fileId": 11932,
+   "sha256": "8461b05d5d8a29489d454cc0aae7ca3b39e101ff27c3ca3b609ff4549de877bf"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
    "datei": "AHB_ORDERS_1.1a_20260401_20260930_20260401_ooox_11934.docx",
    "fileId": 11934,
    "sha256": "6b53a40e44281b5f823ce298cc8a6f3ad616bcd6ad1d1431f2f9f567ffea92de"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "AHB_ORDRSP_1.1a_20260401_20260930_20260327_xoxo_12118.pdf",
+   "fileId": 12118,
+   "sha256": "d8569abec0310e05cc8043ef0960aeb2ce9d5f0b9565641ddb06db981168e38c"
   },
   {
    "ordner": "eem/edi_energy_de/FV2604",
@@ -295,6 +355,12 @@
    "datei": "AHB_ORDRSP_1.1a_20260401_20260930_20260401_ooox_11937.docx",
    "fileId": 11937,
    "sha256": "9f17aed3bbf59cc1ebfaa2a85713c7b8d9468bc81455543e1bbfd59fdcdcb7c3"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "AHB_PARTIN_1.0f_20260401_20260930_20260302_xoxo_12100.pdf",
+   "fileId": 12100,
+   "sha256": "1f3ed3abdc7be82c18fdf105a87772637ec0791d3af8d2030d9e8bd596d1f92a"
   },
   {
    "ordner": "eem/edi_energy_de/FV2604",
@@ -316,9 +382,21 @@
   },
   {
    "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "AHB_PRICAT_2.0f_20251211_20260930_20251211_xoxo_12015.pdf",
+   "fileId": 12015,
+   "sha256": "4033aee805fa34edb78778ff7a78d2ec4b99f35964040cb7c5b77b1b569c8f00"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
    "datei": "AHB_PRICAT_2.0f_20251211_20260930_20251211_xoxx_12016.docx",
    "fileId": 12016,
    "sha256": "c1b5021e3500199443c8e8b6459bab95ea2d651280cf464e00b66366e9077318"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "AHB_QUOTES_1.1_20251001_20260930_20251001_oooo_11611.pdf",
+   "fileId": 11611,
+   "sha256": "f3a666b6308a42ad62b29f2f17829401b205350cb82ea99ac95892ecda790e58"
   },
   {
    "ordner": "eem/edi_energy_de/FV2604",
@@ -328,15 +406,33 @@
   },
   {
    "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "AHB_REMADV_1.0a_20260401_99991231_20260401_oooo_11949.pdf",
+   "fileId": 11949,
+   "sha256": "a0e23c0a6af6d48c308511fa5c6be65b227e7cb98409c9bc341915de99f7cd64"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
    "datei": "AHB_REMADV_1.0a_20260401_99991231_20260401_ooox_11951.docx",
    "fileId": 11951,
    "sha256": "9f2419074cd2581e8fb7bccc0a82c10a4693c32c92e1d587f12325c1c633369a"
   },
   {
    "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "AHB_REQOTE_1.1_20251001_20260930_20251001_oooo_11620.pdf",
+   "fileId": 11620,
+   "sha256": "f392af75d31e628b3cd47e8a2b40d728b4ba55d371a4a83f352e37bc15a76193"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
    "datei": "AHB_REQOTE_1.1_20251001_20260930_20251001_ooox_11622.docx",
    "fileId": 11622,
    "sha256": "aefac8b5df8a84e8dc7ef0cb7077443ec191d347e02f0415cde14d09461a67d7"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "AHB_UTILMD_G1.1_20260401_20260930_20260327_xoxo_12122.pdf",
+   "fileId": 12122,
+   "sha256": "5cb519f1453ba2882c5af5e6ce58002dff36311aed9e4f50b91d810d1663823f"
   },
   {
    "ordner": "eem/edi_energy_de/FV2604",
@@ -358,6 +454,12 @@
   },
   {
    "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "AHB_UTILMD_S2.1_20260629_20260930_20260629_xoxo_12280.pdf",
+   "fileId": 12280,
+   "sha256": "13676ed8d255a8bb3d078ce546bfcc425621e01b7f23d86f1ddc6ad1d6a4e5c3"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
    "datei": "AHB_UTILMD_S2.1_20260629_20260930_20260629_xoxx_12271.docx",
    "fileId": 12271,
    "sha256": "afea492575aa9dd596acb4f733f0e2296f109677b93b3bb238048dc71cbf12cb"
@@ -370,9 +472,27 @@
   },
   {
    "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "AHB_UTILTS_1.0_20260327_20260930_20260327_xoxo_12126.pdf",
+   "fileId": 12126,
+   "sha256": "4396ed54d2828568a21747e64ea937687106326afd38b3bf022422018889def4"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
    "datei": "AHB_UTILTS_1.0_20260327_20260930_20260327_xoxx_12127.docx",
    "fileId": 12127,
    "sha256": "3ab35814be34cd205dda0ee9f5cb347176426c5c7b25ca22ac53c3846b95c138"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "EBD_4.2_20260401_20260930_20260623_xoxo_12240.pdf",
+   "fileId": 12240,
+   "sha256": "3addb936b8afb05e6b092c61bb1c8ff97370ced688d96de127bb8bab3c1961f3"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "MIG_APERAK_2.1i_20250606_20260930_20250606_oooo_8670.pdf",
+   "fileId": 8670,
+   "sha256": "6f934a5d2d3cd6d8251815c7ba7f8a533d1819f561c82a7cfb1f40c88118355a"
   },
   {
    "ordner": "eem/edi_energy_de/FV2604",
@@ -382,9 +502,21 @@
   },
   {
    "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "MIG_COMDIS_1.0g_20260401_99991231_20260401_oooo_11923.pdf",
+   "fileId": 11923,
+   "sha256": "674a8c42546231e55dba25b34413ddce1228738a7fe0a979dee475156b4e8037"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
    "datei": "MIG_COMDIS_1.0g_20260401_99991231_20260401_ooox_11925.docx",
    "fileId": 11925,
    "sha256": "1f1a92ba82054f768aaff492d12c116aa60c74cdd605d379ae72ffcfbf1a13d5"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "MIG_CONTRL_2.0b_20221001_99991231_20251211_oxoo_12005.pdf",
+   "fileId": 12005,
+   "sha256": "1c795e927f8451238df05a0a7ba5ae2ce88b731a5a38ed358446c6760ce3abb9"
   },
   {
    "ordner": "eem/edi_energy_de/FV2604",
@@ -394,15 +526,33 @@
   },
   {
    "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "MIG_IFTSTA_2.0g_20251001_20260930_20251001_oooo_11584.pdf",
+   "fileId": 11584,
+   "sha256": "9149ff89b523f531f3999f8fe5266ae04b43540eabed59318cb84435a9638214"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
    "datei": "MIG_IFTSTA_2.0g_20251001_20260930_20251001_ooox_11585.docx",
    "fileId": 11585,
    "sha256": "9f3caa967b1deff76231985c3ac507d207c64d7c487f9f67ea6fdb99e378cf6c"
   },
   {
    "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "MIG_INSRPT_1.1a_20230330_99991231_20240726_oxoo_9352.pdf",
+   "fileId": 9352,
+   "sha256": "c587cda239639e7d90aa70ef89f2d0f1a3e0b0464519e430f3a05d5bb2bf3534"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
    "datei": "MIG_INSRPT_1.1a_20230330_99991231_20240726_oxox_9355.docx",
    "fileId": 9355,
    "sha256": "3085244401511e70ab0cdc047cd35000aac0f46c1eb0ea0a23097fd80c56cbbe"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "MIG_INVOIC_2.8e_20251001_99991231_20251001_oooo_11590.pdf",
+   "fileId": 11590,
+   "sha256": "ffb74414f77257582133a61f51b943274b5022b65f75efb8ef6cf8511efad8a9"
   },
   {
    "ordner": "eem/edi_energy_de/FV2604",
@@ -418,6 +568,12 @@
   },
   {
    "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "MIG_MSCONS_2.4c_20240403_20260930_20240726_oxoo_9647.pdf",
+   "fileId": 9647,
+   "sha256": "f8b69fcb6e8d40173d5b66c3cbff3b791c7afe2d1f33ffa12db23583eb21acd7"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
    "datei": "MIG_MSCONS_2.4c_20240403_20260930_20240726_oxox_9650.docx",
    "fileId": 9650,
    "sha256": "b6dd36e4b56c52e46948dd2aeefe9c01ca23e706af8b7835c2359d60b07d676d"
@@ -430,9 +586,21 @@
   },
   {
    "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "MIG_ORDCHG_1.1_20231001_20260930_20240726_oxoo_9698.pdf",
+   "fileId": 9698,
+   "sha256": "044851326cb3fc8257d9ad626bfc35c6e6d0cfc8a224e8c9b16b8bd76202a009"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
    "datei": "MIG_ORDCHG_1.1_20231001_20260930_20240726_oxox_9701.docx",
    "fileId": 9701,
    "sha256": "7f77d0738585915dea9a7c3eaa171baa512274cbcb86dd8af316b80a1b7a208e"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "MIG_ORDERS_1.4b_20251001_20260930_20251001_oooo_11595.pdf",
+   "fileId": 11595,
+   "sha256": "907020e96e49a5b278454add020834f3b5dd439bf1813d6a65ecdcbe897fa1a9"
   },
   {
    "ordner": "eem/edi_energy_de/FV2604",
@@ -442,15 +610,33 @@
   },
   {
    "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "MIG_ORDRSP_1.4b_20260401_20260930_20260401_oooo_11938.pdf",
+   "fileId": 11938,
+   "sha256": "f353c9ba56379582a15bc43c75e2e2ed7d40e64f99920ac859617d93a9d7decb"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
    "datei": "MIG_ORDRSP_1.4b_20260401_20260930_20260401_ooox_11940.docx",
    "fileId": 11940,
    "sha256": "d0d59ed810a4f23ec8e83f415e799e7a92653ecb4b925158851745afcc02c062"
   },
   {
    "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "MIG_PARTIN_1.0f_20260401_20260930_20260401_oooo_11944.pdf",
+   "fileId": 11944,
+   "sha256": "2e683a69b41db0dd036588b5ee8f515aee00a0d1cba5147672b56a28373abe82"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
    "datei": "MIG_PARTIN_1.0f_20260401_20260930_20260401_ooox_11946.docx",
    "fileId": 11946,
    "sha256": "41c15e79330c9a592a04353c218f367e2772852a62c0bab404772119def24d2b"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "MIG_PRICAT_2.0e_20251001_20260930_20250930_xoxo_11897.pdf",
+   "fileId": 11897,
+   "sha256": "85a9bcf7f161a6ccf06a0a1e1288c953c68651a8b12a6d302d1416834b4b694e"
   },
   {
    "ordner": "eem/edi_energy_de/FV2604",
@@ -472,9 +658,21 @@
   },
   {
    "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "MIG_QUOTES_1.3b_20260130_20260930_20260130_xoxo_12048.pdf",
+   "fileId": 12048,
+   "sha256": "192abbdfdee1efdf18555e2cef2c5dcbb836cb9acd7e52b224d8608dd9b320eb"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
    "datei": "MIG_QUOTES_1.3b_20260130_20260930_20260130_xoxx_12049.docx",
    "fileId": 12049,
    "sha256": "ad4b44d0e9bc234ca95e368f578915fe33fb397349edce508b88ec91d69ee589"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "MIG_REMADV_2.9e_20260401_99991231_20260401_oooo_11952.pdf",
+   "fileId": 11952,
+   "sha256": "0076cc6de841f705f82463a0a96b546a4487c7a9cc78c87b877b295b0a72e964"
   },
   {
    "ordner": "eem/edi_energy_de/FV2604",
@@ -484,9 +682,21 @@
   },
   {
    "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "MIG_REQOTE_1.3c_20251001_99991231_20251001_oooo_11623.pdf",
+   "fileId": 11623,
+   "sha256": "6447176dbec93c80a750de98c81cd0d6168c345119c39d8054ad85d66279c631"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
    "datei": "MIG_REQOTE_1.3c_20251001_99991231_20251001_ooox_11625.docx",
    "fileId": 11625,
    "sha256": "13291eb43ada69aa9272c825dbf8c0a457e58347fb0919c985d937a74ada4581"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "MIG_UTILMD_G1.1_20260401_20260930_20251211_oxoo_12021.pdf",
+   "fileId": 12021,
+   "sha256": "b2077cfb86526fb986bcd609638d38a9ec45ec562d40e154151c7ca0bb084552"
   },
   {
    "ordner": "eem/edi_energy_de/FV2604",
@@ -508,9 +718,21 @@
   },
   {
    "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "MIG_UTILMD_S2.1_20260302_20260930_20260302_xoxo_12111.pdf",
+   "fileId": 12111,
+   "sha256": "1f01c232cab3154230fadac809776eca54a796aa24462a2c6be067af22f5286a"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
    "datei": "MIG_UTILMD_S2.1_20260302_20260930_20260302_xoxx_12112.docx",
    "fileId": 12112,
    "sha256": "6fa4cdbe35a863e3b638b7a98429d8a138ae6a574b67e695a1e5d4b5203be3c6"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "MIG_UTILTS_1.1e_20250606_99991231_20241213_xoxo_11170.pdf",
+   "fileId": 11170,
+   "sha256": "b1a8bb10328c03c0ceca5c56bcc8d75d79bac3b58d1d639cc57cf12fda93929c"
   },
   {
    "ordner": "eem/edi_energy_de/FV2604",
@@ -525,10 +747,76 @@
    "sha256": "799d3ec920945d1b488ea6ac5404e005733a78325099572191f08e4a60aefb88"
   },
   {
+   "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "allgemeinefestlegungen_6.1c_20260401_20260930_20260401_oooo_11916.pdf",
+   "fileId": 11916,
+   "sha256": "1591239562c5fcd5570df7d126f10f2d521df9767e54548e4db168412558d621"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "anwendungsbersichtderprfidentifikatoren_3.3_20260629_20260930_20260629_xoxo_12257.pdf",
+   "fileId": 12257,
+   "sha256": "93f606289942bb812871f72537df9dafda04ee07e5e4e39ea8aa41d11f3dc570"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "codelistederartikelnummernundartikelid_5.6_20250930_20261118_20250930_xoxo_11908.pdf",
+   "fileId": 11908,
+   "sha256": "65595b40fb6f31543b4be838b60e819bd98d983bddaf54376c85639e13b28948"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "codelistedereuropischenlndercodes_1.0_20230330_99991231_20230330_xoxo_8856.pdf",
+   "fileId": 8856,
+   "sha256": "eaf6e278077ee5b5dbc866dc5adff4f184d5bc99f43994086b11becdb69d388a"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "codelistederkonfigurationen_1.3c_20251211_20260930_20251211_xoxo_12001.pdf",
+   "fileId": 12001,
+   "sha256": "ac4b7ce10c1904eb5b3a4ddfc97c903db8612e28b75b668c7a2f032588b56490"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "codelistederlokationsbndelstrukturen_1.0_20241213_99991231_20241213_xoxo_11418.pdf",
+   "fileId": 11418,
+   "sha256": "0ae47f79bb719c48920fed9019657eec84659a7f7edbc11805444499dc11ac96"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "codelistederobiskennzahlenundmedien_2.5c_20260401_99991231_20260401_oooo_11918.pdf",
+   "fileId": 11918,
+   "sha256": "bc43ff890fde3d02203e72b67e10bfeb966c53791d85246067c54c45a67c8aef"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "codelistederstandardlastprofilenachtumnchenverfahren_1.1_20151001_99991231_20150522_xoxo_9089.pdf",
+   "fileId": 9089,
+   "sha256": "c57fcad76b92285810a4f6ac2bb1d901fd0a318270edf00263dfd920f0edf9c0"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "codelistedertemperaturanbieter_1.0i_20220726_99991231_20220726_oooo_8735.pdf",
+   "fileId": 8735,
+   "sha256": "0ae8c8d0fad8f290f14b8ab91ffa0f29579ae499904cb60d0463c6d4927028e5"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2604",
+   "datei": "codelistederzeitreihentypen_1.1d_20211001_99991231_20210716_xoxo_8854.pdf",
+   "fileId": 8854,
+   "sha256": "c4c5a21911ca3dbf86e255b0dab277eeb6ab98f12e6041d46fcdb1c814a88483"
+  },
+  {
    "ordner": "eem/edi_energy_de/FV2610",
    "datei": "AHB_APERAK_1.1_20261001_99991231_20261001_ooox_12148.docx",
    "fileId": 12148,
    "sha256": "45eef2e8eac2c24079b7e196e123e48d871ec1f3e28c8f399cfab47ddea1ca56"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "AHB_COMDIS_1.0h_20260401_99991231_20260401_oooo_11920.pdf",
+   "fileId": 11920,
+   "sha256": "5c72326a5d70b4e330bb792550661d692ed92d6de21ed34240b88da837146dac"
   },
   {
    "ordner": "eem/edi_energy_de/FV2610",
@@ -544,9 +832,21 @@
   },
   {
    "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "AHB_CONTRL_1.0_20251001_99991231_20251211_oxoo_12003.pdf",
+   "fileId": 12003,
+   "sha256": "6ad48c23071e501e250e5f40d776a0fbf75c6ec825df150de3bdf428e7f3f551"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
    "datei": "AHB_CONTRL_1.0_20251001_99991231_20251211_oxox_12004.docx",
    "fileId": 12004,
    "sha256": "7cf515156cd451b6f2a174d7fe92ca97a0a62513ed9ebabe94ec3df906e6b9b3"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "AHB_IFTSTA_2.1_20261001_99991231_20261001_oooo_12163.pdf",
+   "fileId": 12163,
+   "sha256": "884ddab1323cf559b46a32ac246591a2e12d46acd195bbaa94ec166005291818"
   },
   {
    "ordner": "eem/edi_energy_de/FV2610",
@@ -556,9 +856,21 @@
   },
   {
    "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "AHB_INSRPT_1.1g_20230330_99991231_20251211_oxoo_12007.pdf",
+   "fileId": 12007,
+   "sha256": "1f770b7bdfc3c7c2c5d2c9564df018f3ea66733a131a6e17754f389be986eee2"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
    "datei": "AHB_INSRPT_1.1g_20230330_99991231_20251211_oxox_12008.docx",
    "fileId": 12008,
    "sha256": "7cf23abe93b51a74e958e5572e1a8495d265430228666a6135de96ccf9f76ecd"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "AHB_INVOIC_1.0b_20261001_99991231_20261001_oooo_12169.pdf",
+   "fileId": 12169,
+   "sha256": "6f8218ab4c84e593306d32ee80267bae81ce44532d1255fcae2bd20d2ca3de5a"
   },
   {
    "ordner": "eem/edi_energy_de/FV2610",
@@ -574,9 +886,21 @@
   },
   {
    "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "AHB_MSCONS_3.2_20261119_99991231_20261119_xoxo_12344.pdf",
+   "fileId": 12344,
+   "sha256": "d4ce4a090e5de706003fa5863aa236fd4134c3dc46ff279bf2c6d07c0cf132c6"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
    "datei": "AHB_MSCONS_3.2_20261119_99991231_20261119_xoxx_12345.docx",
    "fileId": 12345,
    "sha256": "d56be9e080c288e208b09afef536505743d8bc4a22a83be3c67bf476a1fca051"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "AHB_ORDCHG_1.1_20261001_99991231_20261001_oooo_12178.pdf",
+   "fileId": 12178,
+   "sha256": "87536bd85bbab744194bf4da6687032a3afc0a975d59def4f08a417fcb8e7842"
   },
   {
    "ordner": "eem/edi_energy_de/FV2610",
@@ -598,9 +922,21 @@
   },
   {
    "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "AHB_ORDERS_1.1b_20261119_99991231_20261119_xoxo_12346.pdf",
+   "fileId": 12346,
+   "sha256": "a8bd0dd769ed20ce89f4bf63b5c1c25b74908e3e2ed7419b298bc792afa45fcc"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
    "datei": "AHB_ORDERS_1.1b_20261119_99991231_20261119_xoxx_12347.docx",
    "fileId": 12347,
    "sha256": "f52bff221583ad2ffc3ca64684778581557e3957ae6b82a8d19acd5d6d209018"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "AHB_ORDRSP_1.1b_20261001_99991231_20261001_oooo_12190.pdf",
+   "fileId": 12190,
+   "sha256": "220ca24cb8db56cc4ed75af3f758833a35099f5f6f9ee6c37e785b44551173a7"
   },
   {
    "ordner": "eem/edi_energy_de/FV2610",
@@ -610,9 +946,21 @@
   },
   {
    "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "AHB_PARTIN_1.1_20261001_99991231_20261001_oooo_12197.pdf",
+   "fileId": 12197,
+   "sha256": "d2e2ee08b677d78d54430d05534f2baa130b8ef752d2dd613b0e22839c1c287f"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
    "datei": "AHB_PARTIN_1.1_20261001_99991231_20261001_ooox_12196.docx",
    "fileId": 12196,
    "sha256": "4a3e2baf61ff01d4ebb0a9dc373d028b6e4e9f4380f6e862a1f7d9c2f2489979"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "AHB_PRICAT_2.1_20261001_99991231_20261001_oooo_12203.pdf",
+   "fileId": 12203,
+   "sha256": "4c7e4c4d8a38bbae179d3bcdc4f82dfc57b754f9771e04500e2126580520e655"
   },
   {
    "ordner": "eem/edi_energy_de/FV2610",
@@ -628,15 +976,33 @@
   },
   {
    "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "AHB_QUOTES_1.1a_20261119_99991231_20261119_xoxo_12351.pdf",
+   "fileId": 12351,
+   "sha256": "e6164e61bd0c8199a1eca62ee5b6482404f48e17642db1ce609482cc139a6a12"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
    "datei": "AHB_QUOTES_1.1a_20261119_99991231_20261119_xoxx_12352.docx",
    "fileId": 12352,
    "sha256": "4c910bf2480c80bb1be56a4c686e2c92220f2454f1115f5eaabed40b1e7141e3"
   },
   {
    "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "AHB_REMADV_1.0a_20260401_99991231_20260401_oooo_11949.pdf",
+   "fileId": 11949,
+   "sha256": "a0e23c0a6af6d48c308511fa5c6be65b227e7cb98409c9bc341915de99f7cd64"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
    "datei": "AHB_REMADV_1.0a_20260401_99991231_20260401_ooox_11951.docx",
    "fileId": 11951,
    "sha256": "9f2419074cd2581e8fb7bccc0a82c10a4693c32c92e1d587f12325c1c633369a"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "AHB_REQOTE_1.2_20261001_99991231_20260629_xoxo_12261.pdf",
+   "fileId": 12261,
+   "sha256": "1e3e7104bd3190247de91b86a83f44ff081e21315109cf75373d3298da89ec09"
   },
   {
    "ordner": "eem/edi_energy_de/FV2610",
@@ -670,6 +1036,12 @@
   },
   {
    "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "AHB_UTILMD_G1.2_20261119_99991231_20261119_xoxo_12357.pdf",
+   "fileId": 12357,
+   "sha256": "6f9b4ce17351d9273e8767e9dc87ac2f2381a6f70d035d17cecf4ec1d2eb030c"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
    "datei": "AHB_UTILMD_G1.2_20261119_99991231_20261119_xoxx_12358.docx",
    "fileId": 12358,
    "sha256": "7639c74a194e30d7e5ef3ae1121f3b1815cd00f2be186060165cb03026c662ef"
@@ -688,9 +1060,21 @@
   },
   {
    "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "AHB_UTILMD_S2.2_20261119_99991231_20261119_xoxo_12361.pdf",
+   "fileId": 12361,
+   "sha256": "de1dc23e6f6ec173267b6281d711a55b619c08658b43d74f1d33c6c12e2f79ba"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
    "datei": "AHB_UTILMD_S2.2_20261119_99991231_20261119_xoxx_12362.docx",
    "fileId": 12362,
    "sha256": "1eda71a25fe3f1d17ee074e5d56d093f9cc13bd828b0ec38170743b9676a06ed"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "AHB_UTILTS_1.1_20261001_99991231_20261001_oooo_12230.pdf",
+   "fileId": 12230,
+   "sha256": "b0b8ae1bec4aac7a2ad61766d7da91d28f2b099e9279f16839ecc0bcadff0477"
   },
   {
    "ordner": "eem/edi_energy_de/FV2610",
@@ -712,9 +1096,21 @@
   },
   {
    "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "EBD_4.3_20261119_99991231_20261119_xoxo_12369.pdf",
+   "fileId": 12369,
+   "sha256": "fc7e40a4c4bf663cad547c9ebb511dcea4adfee259b4a534ccd8e9161aa931b9"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
    "datei": "EBD_4.3_20261119_99991231_20261119_xoxx_12370.docx",
    "fileId": 12370,
    "sha256": "d85124201f89ba22305f3977cdf41cf964e8e77f30c2a5432ff8036742fa0a90"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "MIG_APERAK_2.2_20261001_99991231_20261001_oooo_12154.pdf",
+   "fileId": 12154,
+   "sha256": "d4255b19d9b60db49475717ad1c0314c05dd6bb2665a4cca5799a0d0415fc83f"
   },
   {
    "ordner": "eem/edi_energy_de/FV2610",
@@ -724,9 +1120,21 @@
   },
   {
    "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "MIG_COMDIS_1.0g_20260401_99991231_20260401_oooo_11923.pdf",
+   "fileId": 11923,
+   "sha256": "674a8c42546231e55dba25b34413ddce1228738a7fe0a979dee475156b4e8037"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
    "datei": "MIG_COMDIS_1.0g_20260401_99991231_20260401_ooox_11925.docx",
    "fileId": 11925,
    "sha256": "1f1a92ba82054f768aaff492d12c116aa60c74cdd605d379ae72ffcfbf1a13d5"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "MIG_CONTRL_2.0b_20221001_99991231_20251211_oxoo_12005.pdf",
+   "fileId": 12005,
+   "sha256": "1c795e927f8451238df05a0a7ba5ae2ce88b731a5a38ed358446c6760ce3abb9"
   },
   {
    "ordner": "eem/edi_energy_de/FV2610",
@@ -736,9 +1144,21 @@
   },
   {
    "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "MIG_IFTSTA_2.1_20261001_99991231_20261001_oooo_12166.pdf",
+   "fileId": 12166,
+   "sha256": "f54ab9a907200570d354181fe2ff7049cfb522c095e495e0109d5e095a924332"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
    "datei": "MIG_IFTSTA_2.1_20261001_99991231_20261001_ooox_12167.docx",
    "fileId": 12167,
    "sha256": "f8ef421bd5dc117b987ddca507289d185ec4747a9959fec79e707ed0e7bb461f"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "MIG_INSRPT_1.1a_20230330_99991231_20240726_oxoo_9352.pdf",
+   "fileId": 9352,
+   "sha256": "c587cda239639e7d90aa70ef89f2d0f1a3e0b0464519e430f3a05d5bb2bf3534"
   },
   {
    "ordner": "eem/edi_energy_de/FV2610",
@@ -748,9 +1168,21 @@
   },
   {
    "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "MIG_INVOIC_2.8e_20251001_99991231_20251001_oooo_11590.pdf",
+   "fileId": 11590,
+   "sha256": "ffb74414f77257582133a61f51b943274b5022b65f75efb8ef6cf8511efad8a9"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
    "datei": "MIG_INVOIC_2.8e_20251001_99991231_20251001_ooox_11591.docx",
    "fileId": 11591,
    "sha256": "02aed8ad2faf6793bfc18c0a4ec5ce0490755300a7cb002b9718b661fb54d2ee"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "MIG_MSCONS_2.5_20261001_99991231_20261001_oooo_12175.pdf",
+   "fileId": 12175,
+   "sha256": "1be2e52bf8c0de13a3fb4f2b35a9dd4aeb3ec658d63bfc8cb47c15b5f98bde25"
   },
   {
    "ordner": "eem/edi_energy_de/FV2610",
@@ -760,9 +1192,21 @@
   },
   {
    "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "MIG_ORDCHG_1.2_20261001_99991231_20261001_oooo_12182.pdf",
+   "fileId": 12182,
+   "sha256": "b0e46ffc40e0ff70ef24634d79d92557405c94eeca1c4f1f2d432db21715f4a6"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
    "datei": "MIG_ORDCHG_1.2_20261001_99991231_20261001_ooox_12183.docx",
    "fileId": 12183,
    "sha256": "237af02ff13a51f437391d26e878749e73e07f2867c11faa22079bef4dc87764"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "MIG_ORDERS_1.4c_20261001_99991231_20261001_oooo_12189.pdf",
+   "fileId": 12189,
+   "sha256": "d7c1f804d0b36a000a734948b27a5bdc05bf5da0fa0553437f88737144538690"
   },
   {
    "ordner": "eem/edi_energy_de/FV2610",
@@ -772,15 +1216,33 @@
   },
   {
    "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "MIG_ORDRSP_1.4c_20261001_99991231_20261001_oooo_12194.pdf",
+   "fileId": 12194,
+   "sha256": "947756afccc6cc3c2c306bb0340a65f1508d2cd37485cc59f272721fef3747f4"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
    "datei": "MIG_ORDRSP_1.4c_20261001_99991231_20261001_ooox_12195.docx",
    "fileId": 12195,
    "sha256": "8280560adee5c251b0c36fa57f23c744872cb9543228015c4ad4f0aa485fd6b7"
   },
   {
    "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "MIG_PARTIN_1.1_20261001_99991231_20261001_oooo_12200.pdf",
+   "fileId": 12200,
+   "sha256": "a90c3fdff2d33244779a85899e2da1013d70b362ef33c078f5cb85597b68f489"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
    "datei": "MIG_PARTIN_1.1_20261001_99991231_20261001_ooox_12201.docx",
    "fileId": 12201,
    "sha256": "872cd8465164ace79b03233be1293e8167e2e9b3153d9f1e6a6042331df3c55a"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "MIG_PRICAT_2.1_20261001_99991231_20261001_oooo_12206.pdf",
+   "fileId": 12206,
+   "sha256": "553a608a4b77042f17452c8c2f58031ee16ded57bb1d026fe9aaedebfafba46c"
   },
   {
    "ordner": "eem/edi_energy_de/FV2610",
@@ -796,15 +1258,33 @@
   },
   {
    "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "MIG_QUOTES_1.3c_20261119_99991231_20261119_xoxo_12354.pdf",
+   "fileId": 12354,
+   "sha256": "47e0cb490d56f4acbbd0cc9a6f1db8c140ca5a4e606ab001eb0c21d2b0309702"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
    "datei": "MIG_QUOTES_1.3c_20261119_99991231_20261119_xoxx_12355.docx",
    "fileId": 12355,
    "sha256": "7595deea5c62bfa9bd0ebfe7fcfe3d589ac3838e275fbc61ff59fb344b8923cd"
   },
   {
    "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "MIG_REMADV_2.9e_20260401_99991231_20260401_oooo_11952.pdf",
+   "fileId": 11952,
+   "sha256": "0076cc6de841f705f82463a0a96b546a4487c7a9cc78c87b877b295b0a72e964"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
    "datei": "MIG_REMADV_2.9e_20260401_99991231_20260401_ooox_11954.docx",
    "fileId": 11954,
    "sha256": "f443d202a952be3261f36a84718d0f3c820d95246deb08faa768823ea381012d"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "MIG_REQOTE_1.3c_20251001_99991231_20251001_oooo_11623.pdf",
+   "fileId": 11623,
+   "sha256": "6447176dbec93c80a750de98c81cd0d6168c345119c39d8054ad85d66279c631"
   },
   {
    "ordner": "eem/edi_energy_de/FV2610",
@@ -823,6 +1303,12 @@
    "datei": "MIG_UTILMD_G1.2_20261001_99991231_20261001_ooox_12225.docx",
    "fileId": 12225,
    "sha256": "af41a585fdcb5adbd92092ecdb452e1cc190d6e6a25d98827be24be47de068b7"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "MIG_UTILMD_G1.2_20261119_99991231_20261119_xoxo_12363.pdf",
+   "fileId": 12363,
+   "sha256": "9f9b3cda5ffcf3ccd0a47d481a52f0928db6df9870127fac81f53864a4d371c6"
   },
   {
    "ordner": "eem/edi_energy_de/FV2610",
@@ -850,9 +1336,21 @@
   },
   {
    "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "MIG_UTILMD_S2.2_20261119_99991231_20261119_xoxo_12366.pdf",
+   "fileId": 12366,
+   "sha256": "45e698555c139655cb2b7d780eed3cf636179ccd1285a4f184df762776626b61"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
    "datei": "MIG_UTILMD_S2.2_20261119_99991231_20261119_xoxx_12367.docx",
    "fileId": 12367,
    "sha256": "8b44a0023d7119c42fdd6a9faf089e824d33e9e66f2065d7de95ddf3f115a3b2"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "MIG_UTILTS_1.1e_20250606_99991231_20241213_xoxo_11170.pdf",
+   "fileId": 11170,
+   "sha256": "b1a8bb10328c03c0ceca5c56bcc8d75d79bac3b58d1d639cc57cf12fda93929c"
   },
   {
    "ordner": "eem/edi_energy_de/FV2610",
@@ -865,6 +1363,72 @@
    "datei": "MIG_UTILTS_1.1e_20250606_99991231_20250606_ooox_10707.docx",
    "fileId": 10707,
    "sha256": "799d3ec920945d1b488ea6ac5404e005733a78325099572191f08e4a60aefb88"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "allgemeinefestlegungen_6.1d_20261001_99991231_20261001_oooo_12145.pdf",
+   "fileId": 12145,
+   "sha256": "a9aa7fd0806dfdf52800302e9db564b5c145e6eaf930e68045f6c6fb16b7125b"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "anwendungsbersichtderprfidentifikatoren_4.0_20261119_99991231_20261119_xoxo_12349.pdf",
+   "fileId": 12349,
+   "sha256": "c3e1db6872c5d13335deecef3a23564a81150ba454e8e77e4383cb64f317b1d5"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "codelistederartikelnummernundartikelid_5.6_20261119_99991231_20261119_xoxo_12340.pdf",
+   "fileId": 12340,
+   "sha256": "2a208194e4a88bf5be43d9c7520368e1f4480c6fe56c45d09e686ebebbd5e8fb"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "codelistedereuropischenlndercodes_1.0_20230330_99991231_20230330_xoxo_8856.pdf",
+   "fileId": 8856,
+   "sha256": "eaf6e278077ee5b5dbc866dc5adff4f184d5bc99f43994086b11becdb69d388a"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "codelistederkonfigurationen_1.4_20261119_99991231_20261119_xoxo_12342.pdf",
+   "fileId": 12342,
+   "sha256": "fce4a4b7e131802582383808d9b84ba43ac2ee0c99d90563d23b11e20eb95252"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "codelistederlokationsbndelstrukturen_1.0_20241213_99991231_20241213_xoxo_11418.pdf",
+   "fileId": 11418,
+   "sha256": "0ae47f79bb719c48920fed9019657eec84659a7f7edbc11805444499dc11ac96"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "codelistederobiskennzahlenundmedien_2.5c_20260401_99991231_20260401_oooo_11918.pdf",
+   "fileId": 11918,
+   "sha256": "bc43ff890fde3d02203e72b67e10bfeb966c53791d85246067c54c45a67c8aef"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "codelistederstandardlastprofilenachtumnchenverfahren_1.1_20151001_99991231_20150522_xoxo_9089.pdf",
+   "fileId": 9089,
+   "sha256": "c57fcad76b92285810a4f6ac2bb1d901fd0a318270edf00263dfd920f0edf9c0"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "codelistedertemperaturanbieter_1.0i_20220726_99991231_20220726_oooo_8735.pdf",
+   "fileId": 8735,
+   "sha256": "0ae8c8d0fad8f290f14b8ab91ffa0f29579ae499904cb60d0463c6d4927028e5"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "codelistederverwendungszwecke_1.0_20261001_99991231_20260629_xoxo_12253.pdf",
+   "fileId": 12253,
+   "sha256": "1571a878c66a514a6e2cf369724d01daf8e9979fe1e5f57ac7cf1e1d167dae0d"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "codelistederzeitreihentypen_1.1d_20211001_99991231_20210716_xoxo_8854.pdf",
+   "fileId": 8854,
+   "sha256": "c4c5a21911ca3dbf86e255b0dab277eeb6ab98f12e6041d46fcdb1c814a88483"
   },
   {
    "ordner": "wdb/Wissensdatenbank/Wissensdatenbank/fv2610-migs",

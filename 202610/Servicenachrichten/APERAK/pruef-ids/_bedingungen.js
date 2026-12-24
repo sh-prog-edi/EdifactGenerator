@@ -30,3 +30,23 @@ var aperakBedingungen = {
 };
 if (typeof window!=='undefined') window.EdiBedingungen = Object.assign(window.EdiBedingungen||{}, aperakBedingungen);
 if (typeof module!=='undefined') module.exports = aperakBedingungen;
+
+// --- Aktualisierung aus der AHB-Extraktion (maschinell, nicht von Hand pflegen) ---
+// Texte aus der AHB-Extraktion desselben Formatstands. _ahbNachtrag: Bedingungen, die ein Formular
+// nennt, die oben aber fehlen. _ahbAktualisierung: Bedingungen, deren Wortlaut von oben abweicht;
+// ersetzt nur den Text, Art und Prüflogik bleiben.
+var _ahbNachtrag = {};
+var _ahbAktualisierung = {};
+if (typeof window !== 'undefined') {
+    window.EdiBedingungen = window.EdiBedingungen || {};
+    Object.keys(_ahbNachtrag).forEach(function (nr) {
+        if (!window.EdiBedingungen[nr]) window.EdiBedingungen[nr] = _ahbNachtrag[nr];
+    });
+    Object.keys(_ahbAktualisierung).forEach(function (nr) {
+        var alt = window.EdiBedingungen[nr] || {};
+        var neu = {}; Object.keys(alt).forEach(function (k) { neu[k] = alt[k]; });
+        neu.text = _ahbAktualisierung[nr];
+        window.EdiBedingungen[nr] = neu;
+    });
+}
+// --- Ende Aktualisierung ---

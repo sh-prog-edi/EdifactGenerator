@@ -4,6 +4,22 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **24.12.2026** – **Formatwache liest die PDF.**
+  Bei einer Fehlerkorrektur entstehen die Zwischendaten jetzt aus den PDF, gelesen mit dem BDEW_Reader
+  (Kommando `formatstand`, ab 0.19.0), statt aus den DOCX. Zulässige Codes, Prozessschritte und
+  Versionsvergleich folgen damit jeder Korrektur; bisher blieben sie auf dem alten Stand.
+  - `werkzeuge/lies_bdew_pdf.py` (neuer erster Schritt der Pipeline) wählt je Formatstand die
+    maßgeblichen Fassungen und erzeugt `ahbdaten/`; ohne BDEW_Reader wird der Schritt übersprungen.
+  - `quellen.lock.json` führt zusätzlich 94 PDF (je Formatstand 47). `mako_wache.py`: `lock-pdf`,
+    `spiegel --nur-pdf`; Korrekturen werden als PDF und DOCX übernommen.
+  - Unter neuer fileId erneut veröffentlichte Fassungen (APERAK AHB 1.1) gelten nicht mehr als neue Version.
+  - Pfadwächter: Änderungen bestehender Dateien unter `_engine/daten/vergleich/` erlaubt.
+  - `_bedingungen.js`: Nachträge, geänderte Texte und Pakete stehen in jeder Datei in einem festen Block
+    als reine Daten (`_ahbNachtrag`, `_ahbAktualisierung`, `_ahbPakete`). Bisher lagen sie im Code; der
+    Strukturwächter hätte jede Fehlerkorrektur mit geändertem Bedingungstext abgelehnt. Inhalt unverändert.
+  - Workflow `format-wache.yml`: BDEW_Reader mit festem Commit, eigener Schritt „PDF lesen“.
+  Erprobt: Nulllauf ohne Änderung; Austausch einer Fassung des UTILMD AHB Strom durch alle Wächter.
+
 - **24.12.2026** – **Versionsvergleich: MIG und Codelisten.**
   Ansicht „MIG“: Segmente und Segmentgruppen, Status, Wiederholbarkeit, Datenelemente, Formate, Codes
   und Bemerkungen aller 18 MIG alt und neu, dazu UNA, UNB und UNZ aus den Allgemeinen Festlegungen

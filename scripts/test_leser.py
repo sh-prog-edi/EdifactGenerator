@@ -334,5 +334,41 @@ ok(ec.befristung("auslaufend – Nur GPKE: Nur anzuwenden für Leistungszeiträu
 ok(ec.befristung("nur für Zeiträume (Messperiode) bis einschließlich 01.01.2024, 00:00 Uhr anwendbar.") == {"bis": "20240101"}
    and ec.befristung("Wirkleistung") is None, "Befristung ohne Prozess, Text ohne Frist")
 
+print("T13 Auswahl der PDF und Manifest für BDEW_Reader")
+import lies_bdew_pdf as bp  # noqa: E402
+
+for name, soll in [("AHB_UTILMD_S2.2_20261119_99991231_20261119_xoxo_12361.pdf", "UTILMD_AHB_Strom_2_2_Fehlerkorrektur_20261119.pdf"),
+                   ("MIG_UTILMD_G1.1_20260401_20260930_20251211_oxoo_12021.pdf", "UTILMD_MIG_Gas_1_1_ausserordentliche_20251211.pdf"),
+                   ("MIG_INVOIC_2.8e_20251001_99991231_20251001_oooo_11590.pdf", "INVOIC_MIG_2_8e_20251001.pdf"),
+                   ("EBD_4.3_20261119_99991231_20261119_xoxo_12369.pdf", "EBD_4.3_20261119_99991231_20261119_xoxo_12369.pdf")]:
+    ok(bp.dokumentname(name) == soll, f"Dokumentname {soll}")
+with tempfile.TemporaryDirectory() as t:
+    alt_spiegel, spiegel.SPIEGEL = spiegel.SPIEGEL, Path(t)
+    for fv, namen in {"FV2604": ["AHB_ORDERS_1.1a_20260401_20260930_20260401_oooo_11932.pdf",
+                                 "anwendungsbersichtderprfidentifikatoren_3.3_20260629_20260930_20260629_xoxo_12257.pdf"],
+                      "FV2610": ["AHB_ORDERS_1.1b_20261001_99991231_20261001_oooo_12185.pdf",
+                                 "AHB_ORDERS_1.1b_20261119_99991231_20261119_xoxo_12346.pdf",
+                                 "AHB_ORDERS_1.1b_20261119_99991231_20261119_xoxx_12347.docx",
+                                 "AHB_UTILTS_1.1_20261001_99991231_20261001_ooox_12231.docx",
+                                 "AHB_APERAK_1.1_20261001_99991231_20261001_oooo_12371.pdf",
+                                 "AHB_APERAK_1.1_20270201_99991231_20270201_xoxx_12999.docx",
+                                 "anwendungsbersichtderprfidentifikatoren_4.0_20261119_99991231_20261119_xoxo_12349.pdf",
+                                 "codelistederstandardlastprofile_1.1_20151001_99991231_20150522_xoxo_9089.pdf",
+                                 "codelistederstandardlastprofile_1.1_20151001_99991231_20151001_oooo_9092.pdf",
+                                 "regelungen_1.1_20251001_99991231_20251001_oooo_11563.pdf"]}.items():
+        (Path(t) / fv).mkdir()
+        for n in namen:
+            (Path(t) / fv / n).write_bytes(n.encode())
+    manifest = bp.baue_manifest()["formatstaende"]
+    abweichend = bp.abweichende_fassungen()
+    spiegel.SPIEGEL = alt_spiegel
+ok([(d["art"], d["name"].rsplit("_", 1)[1]) for d in manifest["FV2610"]["dokumente"]]
+   == [("ahb", "20261001.pdf"), ("ahb", "20261119.pdf"), ("pid", "12349.pdf"), ("codeliste", "9089.pdf")],
+   "je Dokument die maßgebliche Fassung, Fehlerkorrektur vor höherer fileId, fremde Dokumente nicht")
+ok(manifest["FV2604"]["ebd_je_schritt_aus"] == "FV2610" and "ebd_je_schritt_aus" not in manifest["FV2610"],
+   "Anwendungsübersicht 3.3: EBD je Prozessschritt aus dem nächsten Formatstand")
+ok(len(abweichend) == 2 and "AHB_APERAK: DOCX 1.1 Stand 20270201" in abweichend[0] and "AHB_UTILTS: kein PDF" in abweichend[1],
+   "Hinweis, wenn PDF und DOCX nicht dieselbe Fassung sind")
+
 print(f"LESER: {gesamt - fehler}/{gesamt} OK" if not fehler else f"LESER: {fehler}/{gesamt} FEHLER")
 sys.exit(1 if fehler else 0)

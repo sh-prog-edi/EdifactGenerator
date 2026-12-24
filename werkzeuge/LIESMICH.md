@@ -43,10 +43,10 @@ oder Code mit `ahb_expression`, `conditions`, `data_element`, `index`, `name`,
   `ahb_form_meta` sie als `pos`/`sub`; sonst ermittelt der Aufbau die Stelle wie
   bisher. So bleiben gleichnamige Datenelemente (C556, C240, C889 …) getrennt.
 - `meta.vorrang: true` — die Datei stammt aus einer strukturierten Vorlage und hat
-  Vorrang vor der Tabellenextraktion: `extrahiere_alle` überschreibt sie nicht.
-  Die DOCX-Leser bleiben der Weg für alle anderen Stände.
+  Vorrang vor der Tabellenextraktion: `extrahiere_alle` überschreibt sie nicht. Solche Dateien
+  schreibt `lies_bdew_pdf.py` aus den PDF; die DOCX-Leser ergänzen nur, was dort fehlt.
 - Die Formular-Meta führt je Prüf-ID `quelle`, `stand` und ggf. `vorrang`. Läuft die
-  Pipeline ohne Zwischendaten mit Vorrang (Formatwache, frischer Klon), bleiben solche
+  Pipeline ohne Zwischendaten mit Vorrang (frischer Klon ohne BDEW_Reader), bleiben solche
   Einträge – ebenso `mig-formate.js`, `sts-struktur.js`, `nad-aufbau.js` und die
   Bedingungstexte – erhalten, solange die Tabellenfassung nicht jünger ist. Eine
   Fehlerkorrektur mit jüngerem Stand ersetzt sie (`spiegel.tabellenfassung_gilt`,
@@ -91,7 +91,8 @@ python3 werkzeuge/pipeline.py --nur-pruefen      # nur Zeitscheiben-Bestand + Sm
 Die Einzelschritte in Pipeline-Reihenfolge (weiterhin auch einzeln lauffähig):
 
 ```bash
-python3 werkzeuge/extrahiere_alle.py            # AHB beider Formatstände -> ahbdaten/
+python3 werkzeuge/lies_bdew_pdf.py              # alle PDF beider Formatstände -> ahbdaten/ (BDEW_Reader)
+python3 werkzeuge/extrahiere_alle.py            # DOCX der AHB: ergänzt, was in den PDF-Daten fehlt
 python3 werkzeuge/baue_mig_aufbau.py            # Segmentaufbau aller Formate -> _engine/daten/mig-aufbau.js
 python3 werkzeuge/baue_form_meta.py             # _form-meta.js je Generator-Ordner   (!)
 python3 werkzeuge/teile_sts_positionen.py       # STS-Datenelemente auf ihre Position
@@ -120,6 +121,27 @@ python3 scripts/baue_validator_registry.py      # Registry folgt der neuen Meta
 > nie in den Generator einbauen. Die Pipeline sichert das zusätzlich ab: Sie hält vor
 > dem Lauf fest, welche Prüf-IDs Zeitscheiben-Felder führen, und bricht ab, wenn die
 > Menge danach geschrumpft ist. Nach jedem Lauf die Regression fahren.
+
+## PDF lesen (BDEW_Reader)
+
+Maßgeblich ist das PDF. `lies_bdew_pdf.py` liest AHB, MIG, EBD, Anwendungsübersicht, Codelisten und
+Allgemeine Festlegungen aller Formatstände mit dem [BDEW_Reader](https://github.com/sh-prog-edi/BDEW_Reader)
+und schreibt `ahbdaten/` vollständig neu:
+
+```bash
+export BDEW_READER=<Ordner des Repositorys BDEW_Reader>   # PowerShell: $env:BDEW_READER = "…"
+python3 werkzeuge/mako_wache.py spiegel --nur-pdf          # PDF laut Lock laden (SHA-256 geprüft)
+python3 werkzeuge/lies_bdew_pdf.py                         # rund 80 PDF, 15 bis 30 Minuten
+```
+
+* Die PDF liegen je Formatstand vollständig unter `eem/edi_energy_de/<FV>/`, auch die Codelisten.
+  Welche Fassung gilt, entscheidet `spiegel.aktuelle_dokumente`: höchste Version, dann Fehlerkorrektur
+  bzw. außerordentliche Fassung vor der Ausgangsfassung, dann höchste fileId.
+* Sind PDF und BDEW_Reader unverändert, wird nicht neu gelesen (`--erzwingen`).
+* `ausgabe/wache/pdf.md` nennt Befunde der Leser und Dokumente, deren DOCX eine andere Fassung ist als
+  das PDF. Ist ein PDF nicht lesbar, bricht der Lauf ab und `ahbdaten/` bleibt, wie es war.
+* Fehlt der BDEW_Reader, wird der Schritt übersprungen.
+* Neuer Formatstand: nach dem Eintrag in `formatstaende.json` einmal `mako_wache.py lock-pdf`.
 
 ## Entscheidungsbaum-Diagramme (EBD)
 
@@ -163,6 +185,7 @@ für Sonderfälle.
 
 | Datei | Aufgabe |
 |---|---|
+| `lies_bdew_pdf.py` | Erster Schritt der Pipeline: wählt je Formatstand die maßgeblichen PDF aus dem Spiegel, schreibt das Manifest und lässt den BDEW_Reader `ahbdaten/` erzeugen; Bericht `ausgabe/wache/pdf.md`. |
 | `extrahiere_alle.py` | Klammer: bestimmt je AHB-DOCX das Tabellenlayout und ruft den passenden Leser. |
 | `tabs_ahb_reader.py` | Klassisches Layout mit tabulatorgetrennten Spalten. |
 | `nested_ahb_reader.py` | Verschachtelte Tabellen (ab FV2604/FV2610), liest über das Roh-XML. **Die Fassungen EINES Dokuments können verschiedene Layouts haben** — UTILMD AHB Strom 2.2 liegt als Korrekturfassung 19.11.2026 verschachtelt vor (189 Prüf-IDs), als Ursprungsfassung 01.04.2026 nicht (0 Prüf-IDs, braucht `tabs_ahb_reader`). Zwei Fassungen mit zwei verschiedenen Lesern zu vergleichen heißt, Leserunterschiede für Dokumentänderungen zu halten (Protokoll 84.1). |
@@ -268,6 +291,8 @@ Festlegungen. Einrichtung, Ablauf und offene Lücken:
 python3 werkzeuge/mako_wache.py --selbsttest       # ohne Netz
 python3 werkzeuge/mako_wache.py lock-aus-spiegel   # einmalig, im Arbeitsordner
 python3 werkzeuge/mako_wache.py pruefen            # Exit 0 / 10 Korrektur / 20 Formatwechsel
+python3 werkzeuge/mako_wache.py spiegel --nur-pdf  # nur die PDF laut Lock laden und prüfen
+python3 werkzeuge/mako_wache.py lock-pdf           # gültige PDF je Formatstand ins Lock (neuer Formatstand)
 ```
 
 ## Hilfsdateien

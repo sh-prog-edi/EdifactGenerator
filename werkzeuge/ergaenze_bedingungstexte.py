@@ -15,13 +15,16 @@ Zwei Befunde vom 28.07.2026:
 2. In den übrigen Ordnern fehlen einzelne Bedingungen, die in den Formularen
    referenziert werden. Ihre Texte stehen in den AHB-Rohdaten (Feld `conditions`) und
    werden von dort nachgetragen.
+
+Nachträge und geänderte Texte stehen in einem maschinellen Block, den jeder Lauf vollständig neu
+schreibt (`block`). Bis zum 24.12.2026 entstanden stattdessen datierte „Nachtrag“-Abschnitte; sie
+bleiben als Teil der Datei stehen, neue kommen nicht hinzu.
 """
 
 from __future__ import annotations
 
 import json
 import os
-from datetime import date
 import re
 from pathlib import Path
 import sys
@@ -124,26 +127,26 @@ def texte_aus_ahbdaten(pruefids: list[str], formatstand: str) -> dict[str, str]:
     return {nr: max(c.items(), key=lambda kv: (kv[1], len(kv[0])))[0] for nr, c in zaehler.items()}
 
 
-def vorhandene_nummern(bed_datei: Path) -> set[str]:
-    if not bed_datei.exists():
-        return set()
-    try:
-        return set(jsdaten.lies_modul(bed_datei, "Object.keys(w.EdiBedingungen || m || {})") or [])
-    except SystemExit:
-        return set()
+def vorhandene_nummern(js_text: str) -> set[str]:
+    """Nummern aller Bedingungen, wie die Seite sie sieht (window.EdiBedingungen)."""
+    return set(aus_text(js_text, "Object.keys(w.EdiBedingungen || m || {})") or [])
 
 
 def vorhandene_texte(js_text: str) -> dict[str, str]:
     """Texte aller Bedingungen, wie die Seite sie sieht (window.EdiBedingungen)."""
+    return aus_text(js_text, "Object.fromEntries(Object.entries(w.EdiBedingungen || {})"
+                             ".filter(([, b]) => b && typeof b.text === 'string').map(([k, b]) => [k, b.text]))") or {}
+
+
+def aus_text(js_text: str, ausdruck: str):
     import tempfile
     with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as tmp:
         tmp.write(js_text)
         pfad = tmp.name
     try:
-        return jsdaten.lies_modul(Path(pfad), "Object.fromEntries(Object.entries(w.EdiBedingungen || {})"
-                                  ".filter(([, b]) => b && typeof b.text === 'string').map(([k, b]) => [k, b.text]))") or {}
+        return jsdaten.lies_modul(Path(pfad), ausdruck)
     except SystemExit:
-        return {}
+        return None
     finally:
         os.unlink(pfad)
 
@@ -257,91 +260,58 @@ def bearbeite_ordner(ordner: Path, formatstand: str) -> dict:
         bericht["beibehalten"] = True
         return bericht
     texte = texte_aus_ahbdaten(pruefids, formatstand)
+    basis = ohne_block(inhalt)
+    vorhanden = vorhandene_texte(basis)
 
-    # 2. Fehlende Texte aus den AHB-Daten nachtragen
-    vorhanden = vorhandene_nummern(bed_datei)
-    referenzen = referenzierte_nummern(meta_datei)
-    fehlend = sorted(referenzen - vorhanden, key=lambda x: (len(x), x))
-    nachtrag = {nr: texte[nr] for nr in fehlend if nr in texte}
-    if nachtrag:
-        inhalt = schreibe_nachtrag(bed_datei, inhalt, nachtrag)
-        bericht["ergaenzt"] = sorted(nachtrag)
-        bericht["ohne_text"] = sorted(set(fehlend) - set(nachtrag))
+    # 2. Bedingungen, die das Formular nennt, die der Datei aber fehlen
+    fehlend = sorted(referenzierte_nummern(meta_datei) - vorhandene_nummern(basis), key=lambda x: (len(x), x))
+    nachtrag = {nr: {"text": texte[nr], "art": art_aus_nummer(nr)} for nr in fehlend if nr in texte}
+    bericht["ergaenzt"] = sorted(nachtrag)
+    bericht["ohne_text"] = sorted(set(fehlend) - set(nachtrag))
 
-    # 3. Geänderte Texte übernehmen. Bisher kamen nur FEHLENDE Bedingungen hinzu; eine
-    # Fehlerkorrektur, die den Wortlaut einer vorhandenen Bedingung ändert (z. B. UTILMD
-    # [292], Änd-ID 27785), erreichte den Katalog nie. Der Block wird bei jedem Lauf
-    # vollständig neu geschrieben (Grundlage: die Datei OHNE diesen Block).
-    bericht["aktualisiert"] = schreibe_aktualisierung(bed_datei, inhalt, texte)
+    # 3. Bedingungen, deren Wortlaut im AHB jetzt anders ist (z. B. UTILMD [292], Änd-ID 27785)
+    geaendert = {nr: text for nr, text in texte.items()
+                 if nr in vorhanden and wesentlich_anders(vorhanden[nr], text) and plausibel(text)
+                 and not abgeschnitten(vorhanden[nr], text)}
+    bericht["aktualisiert"] = sorted(geaendert, key=lambda x: (len(x), x))
+    ergebnis = basis.rstrip() + "\n\n" + block(nachtrag, geaendert)
+    if ergebnis != inhalt:
+        bed_datei.write_text(ergebnis, encoding="utf-8", newline="\n")
     return bericht
 
 
-def schreibe_aktualisierung(bed_datei: Path, inhalt: str, texte: dict[str, str]) -> list[str]:
+def ohne_block(inhalt: str) -> str:
+    """Datei ohne den maschinellen Block (Grundlage jedes Laufs)."""
     i, j = inhalt.find(AKT_ANFANG), inhalt.find(AKT_ENDE)
-    basis = (inhalt[:i].rstrip() + "\n" + inhalt[j + len(AKT_ENDE):].lstrip()) if i >= 0 and j > i else inhalt
-    basis_texte = vorhandene_texte(basis)
-    neu = {nr: text for nr, text in texte.items()
-           if nr in basis_texte and wesentlich_anders(basis_texte[nr], text) and plausibel(text)
-           and not abgeschnitten(basis_texte[nr], text)}
-    if not neu:
-        ergebnis = basis.rstrip() + "\n"
-    else:
-        zeilen = [
-            "", AKT_ANFANG,
-            "// Wortlaut dieser Bedingungen weicht in der aktuellen AHB-Fassung ab (Fehlerkorrektur",
-            "// oder Lesefehler der früheren Extraktion); die Texte stammen aus der AHB-Extraktion",
-            "// desselben Formatstands und ersetzen den Text oben. Art und Prüflogik bleiben.",
-            "if (typeof window !== 'undefined') {",
-            "    window.EdiBedingungen = window.EdiBedingungen || {};",
-            "    var _aktualisierung = {",
-        ]
-        for nr, text in sorted(neu.items(), key=lambda x: (len(x[0]), x[0])):
-            zeilen.append(f"        {json.dumps(nr)}: {json.dumps(text, ensure_ascii=False)},")
-        zeilen += [
-            "    };",
-            "    Object.keys(_aktualisierung).forEach(function (nr) {",
-            "        var alt = window.EdiBedingungen[nr] || {};",
-            "        var neu = {}; Object.keys(alt).forEach(function (k) { neu[k] = alt[k]; });",
-            "        neu.text = _aktualisierung[nr];",
-            "        window.EdiBedingungen[nr] = neu;",
-            "    });",
-            "}",
-            AKT_ENDE, "",
-        ]
-        ergebnis = basis.rstrip() + "\n" + "\n".join(zeilen)
-    if ergebnis != inhalt:
-        bed_datei.write_text(ergebnis, encoding="utf-8", newline="\n")
-    return sorted(neu, key=lambda x: (len(x), x))
+    return inhalt[:i].rstrip() + "\n" + inhalt[j + len(AKT_ENDE):].lstrip() if i >= 0 and j > i else inhalt
 
 
-def schreibe_nachtrag(bed_datei: Path, inhalt: str, nachtrag: dict[str, str]) -> str:
-    # Ein vorhandener Aktualisierungsblock bleibt am Dateiende; der Nachtrag kommt davor.
-    i = inhalt.find(AKT_ANFANG)
-    kopf, fuss = (inhalt[:i], inhalt[i:]) if i >= 0 else (inhalt, "")
-
-    zeilen = [
-        "",
-        f"// --- Nachtrag {date.today():%d.%m.%Y} -------------------------------------------------",
-        "// Diese Bedingungen werden in den Formularen referenziert, fehlten aber in der",
-        "// Bedingungsdatei; die Texte stammen aus der AHB-Extraktion desselben Stands.",
+def block(nachtrag: dict[str, dict], geaendert: dict[str, str]) -> str:
+    """Der maschinelle Block. Er steht in jeder Datei, auch ohne Einträge, und seine Texte stehen als reine
+    Daten auf oberster Ebene: Der Strukturwächter der Formatwache lässt nur Wertänderungen in Daten zu. Ein
+    Block, der erst mit einer Korrektur entsteht oder Texte im Code führt, würde abgelehnt."""
+    def js(d: dict) -> str:
+        return json.dumps(dict(sorted(d.items(), key=lambda x: (len(x[0]), x[0]))), ensure_ascii=False, indent=2)
+    return "\n".join([
+        AKT_ANFANG,
+        "// Texte aus der AHB-Extraktion desselben Formatstands. _ahbNachtrag: Bedingungen, die ein Formular",
+        "// nennt, die oben aber fehlen. _ahbAktualisierung: Bedingungen, deren Wortlaut von oben abweicht;",
+        "// ersetzt nur den Text, Art und Prüflogik bleiben.",
+        f"var _ahbNachtrag = {js(nachtrag)};",
+        f"var _ahbAktualisierung = {js(geaendert)};",
         "if (typeof window !== 'undefined') {",
         "    window.EdiBedingungen = window.EdiBedingungen || {};",
-        "    var _nachtrag = {",
-    ]
-    for nr, text in sorted(nachtrag.items(), key=lambda x: (len(x[0]), x[0])):
-        zeilen.append(f'        {json.dumps(nr)}: {{ text: {json.dumps(text, ensure_ascii=False)}, '
-                      f'art: {json.dumps(art_aus_nummer(nr))} }},')
-    zeilen += [
-        "    };",
-        "    Object.keys(_nachtrag).forEach(function (nr) {",
-        "        if (!window.EdiBedingungen[nr]) window.EdiBedingungen[nr] = _nachtrag[nr];",
+        "    Object.keys(_ahbNachtrag).forEach(function (nr) {",
+        "        if (!window.EdiBedingungen[nr]) window.EdiBedingungen[nr] = _ahbNachtrag[nr];",
+        "    });",
+        "    Object.keys(_ahbAktualisierung).forEach(function (nr) {",
+        "        var alt = window.EdiBedingungen[nr] || {};",
+        "        var neu = {}; Object.keys(alt).forEach(function (k) { neu[k] = alt[k]; });",
+        "        neu.text = _ahbAktualisierung[nr];",
+        "        window.EdiBedingungen[nr] = neu;",
         "    });",
         "}",
-        "",
-    ]
-    neu_inhalt = kopf.rstrip() + "\n" + "\n".join(zeilen) + ("\n" + fuss if fuss else "")
-    bed_datei.write_text(neu_inhalt, encoding="utf-8", newline="\n")
-    return neu_inhalt
+        AKT_ENDE, ""])
 
 
 if __name__ == "__main__":

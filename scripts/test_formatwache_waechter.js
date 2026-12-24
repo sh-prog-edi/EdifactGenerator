@@ -86,6 +86,7 @@ const GOLDEN = (() => {
   const g = git(ROOT, ['ls-files', '*/golden/messages.json']).trim().split('\n')[0];
   return g;
 })();
+const VERGLEICH = '_engine/daten/vergleich/202610_CODELISTEN.js';
 const lies = (d, f) => fs.readFileSync(path.join(d, f), 'utf8');
 const schreibe = (d, f, t) => fs.writeFileSync(path.join(d, f), t);
 
@@ -94,6 +95,29 @@ const faelle = [
     schreibe(d, CODELISTEN, lies(d, CODELISTEN).replace('"Leistung pauschal"', '"Leistung (pauschal)"'))],
   ['harmlos: neuer Eintrag in codelisten.js', 'durch', d =>
     schreibe(d, CODELISTEN, lies(d, CODELISTEN).replace('"9990001000053":"Leistung"', '"9990001000053":"Leistung","9990001000999":"Neu, korrigiert"'))],
+  // Bedingungstexte einer Fehlerkorrektur stehen als Daten auf oberster Ebene (24.12.2026); in einem
+  // Codeblock lehnte der Strukturwächter jede Korrektur mit geändertem Wortlaut ab
+  ['harmlos: Bedingungstext geändert, Bedingung nachgetragen, Paket neu', 'durch', d => {
+    const t = lies(d, BEDINGUNGEN), neu = t
+      .replace(/var _ahbAktualisierung = \{/, 'var _ahbAktualisierung = {\n  "9901": "Wenn SG2 NAD+MR vorhanden",')
+      .replace(/var _ahbNachtrag = \{/, 'var _ahbNachtrag = {\n  "9902": { "text": "Wenn vorhanden", "art": "voraussetzung" }')
+      .replace(/var _ahbPakete = \{/, 'var _ahbPakete = {\n  "99": { "voraussetzung": "[1]", "text": "[1] Wenn vorhanden" },');
+    if (['9901', '9902', '"99"'].some(x => !neu.includes(x))) throw new Error('Block fehlt in ' + BEDINGUNGEN);
+    schreibe(d, BEDINGUNGEN, neu);
+  }],
+  ['NSEC-01: Code im Block der Bedingungstexte', 'ab', d =>
+    schreibe(d, BEDINGUNGEN, lies(d, BEDINGUNGEN).replace('// --- Ende Aktualisierung ---', 'alert(1);\n// --- Ende Aktualisierung ---'))],
+  ['harmlos: Text in den Vergleichsdaten geändert', 'durch', d =>
+    schreibe(d, VERGLEICH, lies(d, VERGLEICH).replace('"Einleitung"', '"Einleitung, geändert"'))],
+  ['NSEC-01: Code in den Vergleichsdaten', 'ab', d =>
+    schreibe(d, VERGLEICH, lies(d, VERGLEICH) + '\n;alert(1);\n')],
+  ['Datenwächter: HTML in den Vergleichsdaten', 'ab', d =>
+    schreibe(d, VERGLEICH, lies(d, VERGLEICH).replace('"Einleitung"', '"<img src=x onerror=alert(1)>"'))],
+  ['Pfad: neue Datei unter _engine/daten/vergleich', 'ab', d =>
+    schreibe(d, '_engine/daten/vergleich/neu.js', 'var neu = {"a": "b"};\n')],
+  ['Pfad: Unterordner von _engine/daten/vergleich', 'ab', d => {
+    fs.mkdirSync(path.join(d, '_engine/daten/vergleich/x')); schreibe(d, '_engine/daten/vergleich/x/neu.js', 'var neu = 1;\n');
+  }],
   ['harmlos: Golden-Snapshot geändert (gültiges JSON)', 'durch', d => {
     const j = JSON.parse(lies(d, GOLDEN)); j.__test = 'x'; schreibe(d, GOLDEN, JSON.stringify(j, null, 2));
   }],

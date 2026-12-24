@@ -189,19 +189,23 @@ if (typeof window !== 'undefined') {
     });
 }
 // --- Aktualisierung aus der AHB-Extraktion (maschinell, nicht von Hand pflegen) ---
-// Wortlaut dieser Bedingungen weicht in der aktuellen AHB-Fassung ab (Fehlerkorrektur
-// oder Lesefehler der früheren Extraktion); die Texte stammen aus der AHB-Extraktion
-// desselben Formatstands und ersetzen den Text oben. Art und Prüflogik bleiben.
+// Texte aus der AHB-Extraktion desselben Formatstands. _ahbNachtrag: Bedingungen, die ein Formular
+// nennt, die oben aber fehlen. _ahbAktualisierung: Bedingungen, deren Wortlaut von oben abweicht;
+// ersetzt nur den Text, Art und Prüflogik bleiben.
+var _ahbNachtrag = {};
+var _ahbAktualisierung = {
+  "492": "wenn MP-ID in NAD+MR aus Sparte Strom",
+  "581": "Hinweis: Wenn es sich um die Übermittlung des Monatsmaximum gemäß WiM handelt."
+};
 if (typeof window !== 'undefined') {
     window.EdiBedingungen = window.EdiBedingungen || {};
-    var _aktualisierung = {
-        "492": "wenn MP-ID in NAD+MR aus Sparte Strom",
-        "581": "Hinweis: Wenn es sich um die Übermittlung des Monatsmaximum gemäß WiM handelt.",
-    };
-    Object.keys(_aktualisierung).forEach(function (nr) {
+    Object.keys(_ahbNachtrag).forEach(function (nr) {
+        if (!window.EdiBedingungen[nr]) window.EdiBedingungen[nr] = _ahbNachtrag[nr];
+    });
+    Object.keys(_ahbAktualisierung).forEach(function (nr) {
         var alt = window.EdiBedingungen[nr] || {};
         var neu = {}; Object.keys(alt).forEach(function (k) { neu[k] = alt[k]; });
-        neu.text = _aktualisierung[nr];
+        neu.text = _ahbAktualisierung[nr];
         window.EdiBedingungen[nr] = neu;
     });
 }
@@ -210,40 +214,39 @@ if (typeof window !== 'undefined') {
 // --- Paketdefinitionen aus der AHB-Pakettabelle (maschinell, nicht von Hand pflegen) ---
 // Quelle: Pakettabelle im AHB MSCONS 3.1g. Je Paket die Voraussetzung (Ausdruck)
 // und die Texte der darin verwendeten Bedingungen.
-if (typeof window !== 'undefined') {
-    window.EdiPakete = Object.assign(window.EdiPakete || {}, {
-        "1": {
-            "voraussetzung": "",
-            "text": "Hinweis: Das ist das Standardpaket, wenn keine Bedingung zum Tragen kommt, z. B. im COM-Segment"
-        },
-        "2": {
-            "voraussetzung": "[492]",
-            "text": "[492] Wenn MP-ID in NAD+MR (Nachrichtenempfänger) aus Sparte Strom"
-        },
-        "3": {
-            "voraussetzung": "[493]",
-            "text": "[493] Wenn MP-ID in NAD+MR (Nachrichtenempfänger) aus Sparte Gas"
-        },
-        "4": {
-            "voraussetzung": "[92]",
-            "text": "[92] Wenn SG10 QTY DE6063 mit Wert 67 vorhanden"
-        },
-        "5": {
-            "voraussetzung": "[93]",
-            "text": "[93] Wenn SG10 QTY DE6063 mit Wert 220 vorhanden"
-        },
-        "6": {
-            "voraussetzung": "[94]",
-            "text": "[94] Wenn SG10 QTY DE6063 mit Wert 201 vorhanden"
-        },
-        "7": {
-            "voraussetzung": "[95]",
-            "text": "[95] Wenn SG10 QTY DE6063 mit Wert 20 vorhanden"
-        },
-        "8": {
-            "voraussetzung": "[96]",
-            "text": "[96] Wenn SG10 QTY DE6063 mit Wert Z18 vorhanden"
-        }
-    });
-}
+var _ahbPakete = {
+  "1": {
+    "voraussetzung": "",
+    "text": "Hinweis: Das ist das Standardpaket, wenn keine Bedingung zum Tragen kommt, z. B. im COM-Segment"
+  },
+  "2": {
+    "voraussetzung": "[492]",
+    "text": "[492] Wenn MP-ID in NAD+MR (Nachrichtenempfänger) aus Sparte Strom"
+  },
+  "3": {
+    "voraussetzung": "[493]",
+    "text": "[493] Wenn MP-ID in NAD+MR (Nachrichtenempfänger) aus Sparte Gas"
+  },
+  "4": {
+    "voraussetzung": "[92]",
+    "text": "[92] Wenn SG10 QTY DE6063 mit Wert 67 vorhanden"
+  },
+  "5": {
+    "voraussetzung": "[93]",
+    "text": "[93] Wenn SG10 QTY DE6063 mit Wert 220 vorhanden"
+  },
+  "6": {
+    "voraussetzung": "[94]",
+    "text": "[94] Wenn SG10 QTY DE6063 mit Wert 201 vorhanden"
+  },
+  "7": {
+    "voraussetzung": "[95]",
+    "text": "[95] Wenn SG10 QTY DE6063 mit Wert 20 vorhanden"
+  },
+  "8": {
+    "voraussetzung": "[96]",
+    "text": "[96] Wenn SG10 QTY DE6063 mit Wert Z18 vorhanden"
+  }
+};
+if (typeof window !== 'undefined') window.EdiPakete = Object.assign(window.EdiPakete || {}, _ahbPakete);
 // --- Ende Paketdefinitionen ---

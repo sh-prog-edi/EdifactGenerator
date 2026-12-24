@@ -142,7 +142,12 @@ ist mit einer Gegenprobe belegt: Der zugehörige Test wird rot, wenn die Korrekt
   die Seiten haben keine zustandsändernden Aktionen, Clickjacking wirkt kaum.
 - **Python-Pakete der Formatwache** (`werkzeuge/requirements-formatwache.txt`, mit Hashes)
   erneuert Dependabot nicht. Von Hand: `pip-compile --generate-hashes` (pip-tools) mit
-  Python 3.13 und den vier direkten Paketen (python-docx, openpyxl, ebdamame, defusedxml).
+  Python 3.13 und den fünf direkten Paketen (python-docx, openpyxl, ebdamame, defusedxml, pdfplumber).
+- **BDEW_Reader** (eigenes Repository) führt der Job „aufbereiten“ mit festem Commit aus (`ref` im
+  Workflow). Er läuft wie die übrigen Leser ohne Schreibrechte und Secrets; ein neuer Stand wirkt erst,
+  wenn `ref` geändert wird. Seine Ausgabe geht durch dieselben Wächter.
+- **Pfadwächter:** Seit dem 24.12.2026 darf ein Vorschlag auch bestehende Dateien unter
+  `_engine/daten/vergleich/` ändern (Versionsvergleich). Struktur- und Datenwächter gelten dort ebenso.
 - **`apt-get install poppler-utils`** in der Formatwache ist ungepinnt; die Pakete sind von
   Ubuntu signiert.
 

@@ -45,6 +45,8 @@ ARBEITSORDNER = Path(os.environ.get("EDIGEN_ARBEITSORDNER", REPO.parent.parent))
 #: Werkzeug-Reihenfolge des Extraktionslaufs (werkzeuge/LIESMICH.md, erweitert um
 #: den Feldauswahl-Abgleich und den Registry-Neubau).
 SCHRITTE: list[tuple[str, list[str]]] = [
+    # Zwischendaten aus den PDF (BDEW_Reader) mit Vorrang; die DOCX-Leser danach nur für den Rest
+    ("bdew_pdf",                 ["werkzeuge/lies_bdew_pdf.py"]),
     ("extrahiere_alle",          ["werkzeuge/extrahiere_alle.py"]),
     # Segmentaufbau aller Formate (ahbdaten/mig -> _engine/daten/mig-aufbau.js); vor der
     # Formular-Meta, die daraus die Stellen wiederholter Datenelemente nimmt
@@ -98,6 +100,7 @@ SCHRITTE: list[tuple[str, list[str]]] = [
 SPIEGEL = "eem/edi_energy_de/FV*"
 REGELWERK = _REGELWERK.as_posix()
 EINGABEN: dict[str, list[str]] = {
+    "bdew_pdf":                [f"{SPIEGEL}/*.pdf"],
     "extrahiere_alle":         [f"{SPIEGEL}/AHB_*.docx", "ahbdaten/FV*/*.json"],
     "baue_form_meta":          ["ahbdaten/FV*/*.json"],
     "lies_sts_struktur":       [f"{SPIEGEL}/MIG_*.docx", "ahbdaten/mig/FV*/*.json"],
