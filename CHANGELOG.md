@@ -4,6 +4,24 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **24.12.2026** – **Formatstand 202604: zulässige Codes und Prozessschritte.**
+  Was bisher nur 202610 konnte, gilt jetzt auch für 202604:
+  - Auswahl der zulässigen Codes mit Klartext in 121 Feldern (74 Prüf-IDs) und die Prüfung im
+    Validator (`EG-C07`, `EG-C08`, Befristung) nach den Codelisten Artikelnummern 5.6 (Stand
+    30.09.2025), Konfigurationen 1.3c und OBIS-Kennzahlen 2.5c. Es sind weniger Felder als in
+    202610, weil die AHB dort zusätzliche Bedingungen führen (Verwendungszwecke, Kap. 6.1).
+  - Auswahlfeld „Prozessschritt“ (60 Prüf-IDs, 279 Schritte) und Vorwahl bei Antworten aus einer
+    Nachricht (132 Paare).
+  Die Anwendungsübersicht 3.3 nennt anders als 4.0 kein EBD je Schritt. Das EBD ist deshalb aus 4.0
+  übernommen, aber nur, wenn der Schritt in beiden Übersichten gleich ist (Prüf-ID,
+  Sequenzdiagramm, Schritt, Rollen, Sparte) und das EBD in den EBD-Dokumenten 4.2 und 4.3 dasselbe
+  ist. Schritte ohne Sequenzdiagramm (15, Gas) stehen nicht zur Wahl.
+  Die Formulardaten 202604 kommen jetzt ebenfalls aus den veröffentlichten PDF. Dabei berichtigt:
+  IFTSTA 21025 und 21027 bieten im STS das EBD E_0286 (DE1131) an, die Bedingungen IFTSTA [155] und
+  [538] haben ihren Text, PRICAT [2] den richtigen; bei UTILMD 55553 entfällt ein LOC, das das AHB
+  nicht führt, bei 55669 entfallen zwei leere Segmente. UNB/UNZ folgen wie in 202610 den
+  Allgemeinen Festlegungen, bei MSCONS der MIG (DE0026 in REMADV: abhängig statt erforderlich).
+
 - **24.12.2026** – **Antwort aus einer Nachricht: Prozessschritt und EBD vorgewählt (202610).**
   Entsteht eine Antwort aus einer Nachricht (Validator „Antwort erzeugen“, Folgenachrichten im
   Generator), stellt das Formular den Prozessschritt ein, der laut Anwendungsübersicht auf diese

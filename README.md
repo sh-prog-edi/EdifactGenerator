@@ -55,7 +55,7 @@ GitHub-Action („Formatwache") hält sie bei Fehlerkorrekturen des BDEW automat
   Stammdatenänderungen) mit Übernahme von Marktpartnern, Marktlokation, Terminen und
   Zeitscheiben. Nennt das AHB der Antwort mehrere EBD, stellt das Formular den Prozessschritt
   ein, der laut Anwendungsübersicht auf die Ausgangsnachricht antwortet; bleiben mehrere
-  möglich, stehen sie in der Auswahl vorn (202610).
+  möglich, stehen sie in der Auswahl vorn.
 - **Ablehnungs-Abgleich** (`ablehnung-abgleich.html`): eigene Nachricht und Ablehnung des
   Marktpartners nebeneinander. Negative CONTRL: Zeiger (UCS/UCD) auf Segment, Datenelement
   und Zeichen zurückgerechnet; negative APERAK: Ortsangabe (FTX+Z02) im Rohtext gefunden —
