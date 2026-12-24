@@ -4,6 +4,20 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **24.12.2026** – **Versionsvergleich: MIG und Codelisten.**
+  Ansicht „MIG“: Segmente und Segmentgruppen, Status, Wiederholbarkeit, Datenelemente, Formate, Codes
+  und Bemerkungen aller 18 MIG alt und neu, dazu UNA, UNB und UNZ aus den Allgemeinen Festlegungen
+  (MSCONS: aus dem MIG). Damit stehen auch APERAK und CONTRL zur Wahl. Unveränderte Zeilen eines
+  geänderten Segments werden nur gezählt; andere Segmentnummern und Beispiele gelten als redaktionell.
+  Ansicht „Codelisten“: acht (202604) bzw. neun (202610) eigenständige Codelisten, je Code die
+  geänderten Spalten samt Fußnoten, dazu neue Spalten, umgezogene Codes und Kapiteltexte.
+  Ergebnis 202604 → 202610: Der Verwendungszweck der Werte steht im PIA (weitere C212 nach der neuen
+  Codeliste der Verwendungszwecke) statt in eigenen CCI/CAV. Artikelnummern 5.6 ändert Kapitel 3.5.1
+  und 3.5.2, Konfigurationen 1.4 Kapitel 4.2, 6 und 7; sechs Codelisten sind unverändert.
+  Der gespeicherte Bericht über ein Format enthält auch das MIG; aus den Ansichten MIG, EBD und
+  Codelisten entsteht je ein eigener Bericht. Im Wortvergleich bleiben reine Schreibweisen
+  unmarkiert, wenn es daneben andere Unterschiede gibt.
+
 - **24.12.2026** – **Neu: Versionsvergleich zweier Formatstände (`versionsvergleich.html`).**
   Stellt zwei Formatstände nebeneinander, derzeit 202604 und 202610: 16 Formate, 484 bzw. 481
   Prüf-IDs. Je Prüf-ID stehen Segmente, Status, Codes, Datenelemente und Bedingungstexte alt und neu
@@ -16,7 +30,7 @@ Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschron
   Bedingung, dieselbe Bedingung als Paket, Satzzeichen und Bezeichnungen gelten als redaktionell und
   sind zunächst ausgeblendet; ein geänderter Text hinter gleicher Nummer ist eine Änderung.
   Bericht: Eine Prüf-ID oder das ganze Format lässt sich als eigenständige HTML-Datei speichern.
-  Nicht enthalten sind APERAK und CONTRL (ohne Prüf-ID) und der Vergleich der MIG. Das EBD je
+  Das EBD je
   Prozessschritt wird nicht verglichen, weil die Anwendungsübersicht 3.3 es nicht nennt.
   Bedingungstext UTILMD Gas 202604 [651] berichtigt (enthielt den Text von [2061]).
   Neu: `_engine/versionsvergleich.js`, `_engine/versionsvergleich-ansicht.js`,

@@ -24,13 +24,14 @@
   .knopf:hover{background:var(--accent-bg);} .knopf:disabled{opacity:.45;cursor:not-allowed;}
   .quellen{margin:12px 0 0;font-size:12.5px;color:var(--muted);}
   .leiste{position:sticky;top:0;z-index:5;background:var(--panel);border:1px solid var(--border);border-radius:8px;
-    box-shadow:var(--shadow);padding:8px 12px;margin:0 0 14px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;}
+    box-shadow:var(--shadow);padding:8px 12px;margin:0 0 14px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;}
   .reiter{display:flex;flex-wrap:wrap;gap:4px;}
-  .reiter button{border:none;background:transparent;color:var(--muted);padding:6px 11px;border-radius:6px;font-size:13.5px;font-weight:600;cursor:pointer;}
+  .reiter button{border:none;background:transparent;color:var(--muted);padding:6px 9px;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;}
   .reiter button[aria-selected="true"]{background:var(--btn-primary-bg);color:var(--btn-primary-text);}
+  .reiter button:disabled{opacity:.4;cursor:not-allowed;}
   .schalter{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:400;color:var(--text);text-transform:none;letter-spacing:0;margin:0;white-space:nowrap;}
   .schalter input{width:auto;}
-  .leiste input[type="search"]{width:200px;padding:6px 10px;font-size:13px;}
+  .leiste input[type="search"]{width:150px;padding:6px 10px;font-size:13px;}
   .sprung{display:flex;align-items:center;gap:6px;font-size:13px;font-variant-numeric:tabular-nums;}
   .sprung[hidden]{display:none;}
   .rechts{margin-left:auto;display:flex;gap:8px;}
@@ -48,7 +49,7 @@
       <button id="tL" onclick="setTheme('light')">Hell</button><button id="tD" onclick="setTheme('dark')">Dunkel</button>
     </div>
   </div>
-  <p class="sub">Was ändert sich im AHB je Prüf-ID, an Bedingungen, Prozessschritten und EBD? Grundlage sind die
+  <p class="sub">Was ändert sich im AHB je Prüf-ID, an Bedingungen, Prozessschritten, MIG, EBD und Codelisten? Grundlage sind die
      veröffentlichten PDF; die Seitenzahlen führen zur Fundstelle.</p>
 
   <div class="panel">
@@ -71,7 +72,9 @@
       <button role="tab" data-ansicht="aenderungen">Änderungen</button>
       <button role="tab" data-ansicht="bedingungen">Bedingungen</button>
       <button role="tab" data-ansicht="schritte">Prozessschritte</button>
+      <button role="tab" data-ansicht="mig">MIG</button>
       <button role="tab" data-ansicht="ebd">EBD</button>
+      <button role="tab" data-ansicht="codelisten">Codelisten</button>
     </div>
     <label class="schalter" title="Ohne Haken stehen auch die unveränderten Segmente da"><input type="checkbox" id="nurAenderungen" checked> nur Änderungen</label>
     <label class="schalter" title="Bezeichnung, Bedingungsnummer, Satzzeichen, Reihenfolge"><input type="checkbox" id="redaktionell"> auch redaktionelle</label>
@@ -96,6 +99,7 @@
   const $ = id => document.getElementById(id), V = EdiVersionsvergleich, A = EdiVergleichAnsicht, STAENDE = Object.keys(vergleichVerzeichnis).sort();
   document.head.appendChild(Object.assign(document.createElement('style'), { textContent: A.STIL }));
   const ANSICHTEN = [...$('reiter').children].map(b => b.dataset.ansicht);
+  const OHNE_AHB = ['mig', 'ebd', 'codelisten'];   // Ansichten, die keine Prüf-IDs brauchen
   const daten = {};            // „202610_ORDERS“ -> Inhalt der Datendatei
   const lage = { ansicht: 'uebersicht', liste: [], ebd: null, lauf: 0 };
   const name = f => f.replace('_STROM', ' Strom').replace('_GAS', ' Gas');
@@ -132,15 +136,19 @@
 
   async function vergleiche(pruefi) {
     const lauf = ++lage.lauf, format = $('format').value, sa = $('alt').value, sn = $('neu').value;
-    lage.liste = []; lage.ebd = null; $('speichern').disabled = true;
+    const a = vergleichVerzeichnis[sa], n = vergleichVerzeichnis[sn];
+    Object.assign(lage, { liste: [], alt: null, neu: null, ebd: null, mig: null, codelisten: null, geladen: false }); $('speichern').disabled = true;
     if (sa === sn) { $('pruefi').textContent = ''; $('quellen').textContent = ''; return melde('Bitte zwei verschiedene Formatstände wählen.'); }
     $('inhalt').innerHTML = '<p class="lade">Daten werden geladen …</p>';
     try {
-      const alt = await hole(sa + '_' + format), neu = await hole(sn + '_' + format);
-      const ebdAlt = vergleichVerzeichnis[sa].ebd && await hole(sa + '_EBD'), ebdNeu = vergleichVerzeichnis[sn].ebd && await hole(sn + '_EBD');
+      const paar = async (da, art) => da(a) && da(n) ? [await hole(`${sa}_${art}`), await hole(`${sn}_${art}`)] : [];
+      const [alt, neu] = await paar(s => s.formate[format], format), [migAlt, migNeu] = await paar(s => (s.mig || {})[format], 'MIG_' + format);
+      const [ebdAlt, ebdNeu] = await paar(s => s.ebd, 'EBD'), [clAlt, clNeu] = await paar(s => Object.keys(s.codelisten || {}).length, 'CODELISTEN');
       if (lauf !== lage.lauf) return;
       lage.alt = alt; lage.neu = neu;
-      lage.liste = V.pruefisVon(alt, neu).map(p => V.vergleichePruefi(alt, neu, p));
+      lage.liste = alt ? V.pruefisVon(alt, neu).map(p => V.vergleichePruefi(alt, neu, p)) : [];
+      lage.mig = migAlt ? { vergleich: V.vergleicheMig(migAlt, migNeu), alt: migAlt, neu: migNeu } : null;
+      lage.codelisten = clAlt ? V.vergleicheCodelisten(clAlt, clNeu) : null;
       lage.ebd = ebdAlt && ebdNeu ? V.vergleicheEbd(ebdAlt, ebdNeu) : null;
       lage.ebdQuelle = lage.ebd ? A.quellenzeile('EBD', ebdAlt.quellen.ebd, ebdNeu.quellen.ebd) : '';
     } catch (e) { if (lauf === lage.lauf) melde('Der Vergleich ist nicht möglich: ' + e.message); return; }
@@ -149,19 +157,25 @@
     lage.liste.forEach(e => liste.appendChild(option(e.pruefi, `${e.pruefi} ${e.name}` + (e.art ? ` (${e.art})` : geaendert(e) ? '' : ' – ohne fachliche Änderung'))));
     if (lage.liste.some(e => e.pruefi === pruefi)) liste.value = pruefi;
     else { const erste = lage.liste.find(geaendert); if (erste) liste.value = erste.pruefi; }
-    $('quellen').innerHTML = [A.quellenzeile('AHB', lage.alt.quellen.ahb, lage.neu.quellen.ahb), A.quellenzeile('Prozessschritte', lage.alt.quellen.pid, lage.neu.quellen.pid), lage.ebdQuelle]
+    liste.disabled = $('pidZurueck').disabled = $('pidVor').disabled = !lage.alt;
+    if (!lage.alt) { liste.appendChild(option('', 'ohne Prüf-ID')); if (!OHNE_AHB.includes(lage.ansicht)) lage.ansicht = 'mig'; }
+    [...$('reiter').children].forEach(b => { b.disabled = !lage.alt && !OHNE_AHB.includes(b.dataset.ansicht); });
+    $('quellen').innerHTML = [...(lage.alt ? [A.quellenzeile('AHB', lage.alt.quellen.ahb, lage.neu.quellen.ahb)] : []),
+      ...(lage.mig ? [A.quellenzeile('MIG', lage.mig.alt.quellen.mig, lage.mig.neu.quellen.mig), A.umschlagzeile(lage.mig)] : []),
+      ...(lage.alt ? [A.quellenzeile('Prozessschritte', lage.alt.quellen.pid, lage.neu.quellen.pid)] : []), lage.ebdQuelle]
       .filter(Boolean).map(A.esc).join('<br>');
     $('speichern').disabled = false;
+    lage.geladen = true;
     zeige();
   }
   const geaendert = e => !!(e.art || e.fachlich || e.schritteGeaendert);
 
   function zeige() {
-    if (!lage.liste.length) return;
+    if (!lage.geladen) return;
     const w = wahl(), e = ergebnis(), { alt, neu, liste } = lage;
     [...$('reiter').children].forEach(b => b.setAttribute('aria-selected', b.dataset.ansicht === lage.ansicht));
     let html = '';
-    if (lage.ansicht === 'uebersicht') html = `<p>${A.esc(A.zusammenfassung(liste))}</p>` + A.uebersicht(liste);
+    if (lage.ansicht === 'uebersicht') html = `<p>${A.esc(A.zusammenfassung(liste))}${lage.mig ? '<br>' + A.esc(A.migSatz(lage.mig.vergleich)) : ''}</p>` + A.uebersicht(liste);
     else if (lage.ansicht === 'pruefi') {
       html = `<h2>${A.esc(e.pruefi)} ${A.esc(e.name)} <small class="grau">${A.esc(e.richtung)}</small></h2>` + A.pruefi(e, alt, neu, w);
       const codes = A.ebdCodes(e), n = Object.keys(codes).length;
@@ -170,12 +184,16 @@
     else if (lage.ansicht === 'aenderungen') html = A.aenderungen(liste, alt, neu, w);
     else if (lage.ansicht === 'bedingungen') html = A.bedingungen(alt, neu, w);
     else if (lage.ansicht === 'schritte') html = A.prozessschritte(liste);
-    else html = lage.ebd ? '<p class="grau">Alle EBD und Codelisten des Dokuments, unabhängig von der gewählten Nachricht.</p>' + A.ebd(lage.ebd, w) : '<p class="vv-hinweis">Für diese Formatstände liegen keine EBD-Daten vor.</p>';
+    else if (lage.ansicht === 'mig') html = lage.mig ? A.mig(lage.mig.vergleich, w) : fehlt('MIG-Daten');
+    else if (lage.ansicht === 'codelisten') html = lage.codelisten ? '<p class="grau">Die eigenständigen Codelisten, unabhängig von der gewählten Nachricht.</p>' + A.codelisten(lage.codelisten, w) : fehlt('Codelisten');
+    else html = lage.ebd ? '<p class="grau">Alle EBD und Codelisten des Dokuments, unabhängig von der gewählten Nachricht.</p>' + A.ebd(lage.ebd, w) : fehlt('EBD-Daten');
     $('inhalt').innerHTML = html;
     lage.stelle = -1;
     filtere();
     merke();
   }
+
+  const fehlt = was => `<p class="vv-hinweis">Für diese Formatstände liegen keine ${was} vor.</p>`;
 
   // Suche blendet Zeilen und Abschnitte ohne Treffer aus
   function filtere() {
@@ -183,10 +201,11 @@
     $('inhalt').querySelectorAll('.vv-filter').forEach(x => {
       const t = suche.length ? x.textContent.toLowerCase() : '';
       x.hidden = suche.some(s => !t.includes(s));
+      if (suche.length && !x.hidden && x.tagName === 'DETAILS') x.open = true;
     });
     lage.diffs = [...$('inhalt').querySelectorAll('.vv-diff')].filter(x => !x.hidden);
     lage.stelle = -1;
-    $('sprung').hidden = lage.ansicht !== 'pruefi' || lage.diffs.length < 2;
+    $('sprung').hidden = !['pruefi', 'mig'].includes(lage.ansicht) || lage.diffs.length < 2;
     $('stelle').textContent = lage.diffs.length + ' Änderungen';
   }
   function springe(d) {
@@ -206,14 +225,20 @@
   function oeffne(pruefi) { $('pruefi').value = pruefi; lage.ansicht = 'pruefi'; $('suche').value = ''; zeige(); window.scrollTo(0, 0); }
 
   function speichere() {
-    const format = $('format').value, staende = [$('alt').value, $('neu').value], einzeln = lage.ansicht === 'pruefi', w = Object.assign(wahl(), { nurAenderungen: true });
-    const html = einzeln ? A.berichtPruefi(name(format), staende, ergebnis(), lage.alt, lage.neu, w) : A.berichtFormat(name(format), staende, lage.liste, lage.alt, lage.neu, lage.ebd, w);
-    EdiPruefbericht.herunterladen(html, `Versionsvergleich_${format}${einzeln ? '_' + $('pruefi').value : ''}_${staende.join('-')}.html`, 'text/html;charset=utf-8');
+    const format = $('format').value, staende = [$('alt').value, $('neu').value], w = Object.assign(wahl(), { nurAenderungen: true });
+    const berichte = {
+      pruefi: () => [`${format}_${$('pruefi').value}`, A.berichtPruefi(name(format), staende, ergebnis(), lage.alt, lage.neu, w)],
+      mig: () => ['MIG_' + format, A.berichtMig(name(format), staende, lage.mig, w)],
+      ebd: () => ['EBD', A.berichtEbd(staende, lage.ebd, lage.ebdQuelle, w)],
+      codelisten: () => ['Codelisten', A.berichtCodelisten(staende, lage.codelisten, w)],
+    };
+    const [was, html] = (berichte[lage.ansicht] || (() => [format, A.berichtFormat(name(format), staende, lage.liste, lage.alt, lage.neu, lage.ebd, w, lage.mig)]))();
+    EdiPruefbericht.herunterladen(html, `Versionsvergleich_${was}_${staende.join('-')}.html`, 'text/html;charset=utf-8');
   }
 
   // ---- Start ------------------------------------------------------------------
-  const start = lies(), alleFormate = [...new Set(STAENDE.flatMap(s => Object.keys(vergleichVerzeichnis[s].formate)))].sort();
-  alleFormate.filter(f => STAENDE.filter(s => vergleichVerzeichnis[s].formate[f]).length > 1).forEach(f => $('format').appendChild(option(f, name(f))));
+  const start = lies(), alleFormate = [...new Set(STAENDE.flatMap(s => [...Object.keys(vergleichVerzeichnis[s].formate), ...Object.keys(vergleichVerzeichnis[s].mig || {})]))].sort();
+  alleFormate.filter(f => STAENDE.filter(s => vergleichVerzeichnis[s].formate[f] || (vergleichVerzeichnis[s].mig || {})[f]).length > 1).forEach(f => $('format').appendChild(option(f, name(f))));
   STAENDE.forEach(s => { $('alt').appendChild(option(s, s)); $('neu').appendChild(option(s, s)); });
   $('format').value = alleFormate.includes(start.format) ? start.format : 'UTILMD_STROM';
   $('alt').value = STAENDE.includes(start.alt) ? start.alt : STAENDE[STAENDE.length - 2];

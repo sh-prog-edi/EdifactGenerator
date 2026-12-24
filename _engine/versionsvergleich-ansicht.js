@@ -10,16 +10,16 @@
 
   var esc = (global.EdiGrund || require("./grundlagen.js")).esc;
   var FARBE = { segment_neu: "neu", de_neu: "neu", code_neu: "neu", segment_entfallen: "weg", de_entfallen: "weg", code_entfallen: "weg",
-                neu: "neu", entfallen: "weg", geaendert: "anders" };
+                neu: "neu", entfallen: "weg", geaendert: "anders", umgezogen: "anders" };
   function klasse(art) { return FARBE[art] || (V.FACHLICH[art] ? "anders" : "form"); }
-  var WORT = { neu: "neu", entfallen: "entfallen", geaendert: "geändert", nummer: "neue Nummer", wortlaut: "nur Schreibweise" };
+  var WORT = { neu: "neu", entfallen: "entfallen", geaendert: "geändert", nummer: "neue Nummer", wortlaut: "nur Schreibweise", umgezogen: "umgezogen" };
   function marke(art, text) { return '<span class="vv-marke ' + klasse(art) + '">' + esc(text || WORT[art] || V.ARTEN[art] || art) + "</span>"; }
 
   // [„alt“, „neu“] mit hervorgehobenen Wörtern
   function gegenueber(alt, neu) {
     if (alt === null || neu === null || V.gleich(alt, neu)) return [esc(alt), esc(neu)];
     var d = V.wortDiff(alt, neu);
-    var seite = function (art) { return d.map(function (x) { return x[0] === "=" ? esc(x[1]) : x[0] === art ? "<mark>" + esc(x[1].trimEnd()) + "</mark>" + esc(x[1].slice(x[1].trimEnd().length)) : ""; }).join(""); };
+    var seite = function (art) { return d.map(function (x) { return x[0] === "=" ? esc(art === "-" ? x[2] : x[1]) : x[0] === art ? "<mark>" + esc(x[1].trimEnd()) + "</mark>" + esc(x[1].slice(x[1].trimEnd().length)) : ""; }).join(""); };
     return [seite("-"), seite("+")];
   }
 
@@ -251,6 +251,116 @@
     return codes;
   }
 
+  // ---- MIG -------------------------------------------------------------------------------------
+  // Segment: [Gruppe, Segment, Nr, Name, Status Gruppe, Status, Status Norm, Wdh., DEs, Wdh. Gruppe, Seite,
+  // Bemerkung, Beispiel, Name der Gruppe, aus den Allgemeinen Festlegungen]
+  function migZellen(z, seite) {
+    var x = z[seite], y = z[seite === "alt" ? "neu" : "alt"], erste = seite === "neu" ? "mitte " : "";
+    if (!x) return leer(seite);
+    var teil = function (i) { return gegenueber(z.alt ? z.alt[i] : null, z.neu ? z.neu[i] : null)[seite === "alt" ? 0 : 1]; };
+    var norm = z.aend.indexOf("norm") >= 0 ? " <small>Norm " + esc([x[6], z.art === "de" ? x[7] : ""].filter(Boolean).join(" ")) + "</small>" : "";
+    if (z.art === "segment")
+      return '<td class="' + erste + '">' + esc((x[0] ? x[0] + " " : "") + x[1]) + '</td><td class="nr">' + esc(x[2]) + "</td><td>" + esc(x[3]) + "</td><td>" + esc(x[5]) + " <small>max. " + esc(x[7]) + "</small>" + norm + "</td>";
+    if (z.art === "de")
+      return '<td class="' + erste + (/\./.test(x[1]) ? "de tief" : "de") + '">' + esc(x[0]) + "</td><td></td><td>" + (y ? teil(2) : esc(x[2])) + (x[8] ? '<div class="vv-text">' + (y ? teil(8) : esc(x[8])) + "</div>" : "") + "</td><td>" + esc(x[3]) + (x[4] ? " <small>" + esc(x[4]) + "</small>" : "") + norm + "</td>";
+    return '<td class="' + erste + '"></td><td class="code">' + esc(x[0]) + '</td><td colspan="2">' + (y ? teil(1) : esc(x[1])) + (x[2] ? '<div class="vv-text">' + (y ? teil(2) : esc(x[2])) + "</div>" : "") + "</td>";
+  }
+
+  function migSegment(s, wahl) {
+    var zeigt = function (a) { return wahl.redaktionell || V.FACHLICH[a] || a === "version"; };
+    var a = s.alt, b = s.neu, kopf = b || a, arten = {}, stille = 0;
+    // Ein STS führt schnell 60 Codes: unveränderte Zeilen nur zählen, das Datenelement über einem
+    // geänderten Code bleibt stehen
+    var gekuerzt = wahl.nurAenderungen && s.art === "geaendert", bleibt = Object.create(null), de = -1, gruppeDe = -1;
+    s.zeilen.forEach(function (z, i) {
+      if (z.art === "de") { de = i; if (!/\./.test((z.neu || z.alt)[1])) gruppeDe = i; }
+      if (z.art === "segment" || (z.alt && z.neu && !z.aend.some(zeigt))) return;   // Codes neuer Datenelemente tragen keine eigene Änderung
+      bleibt[i] = true;
+      if (z.art === "code") bleibt[de] = true;
+      if (gruppeDe >= 0 && /\./.test((s.zeilen[de].neu || s.zeilen[de].alt)[1])) bleibt[gruppeDe] = true;
+    });
+    var zeilen = s.zeilen.map(function (z, i) {
+      if (gekuerzt && z.art !== "segment" && !bleibt[i]) { stille++; return ""; }
+      var l = z.aend.filter(zeigt), k = !z.alt ? "neu" : !z.neu ? "weg" : l.length ? klasse(l.filter(function (x) { return V.FACHLICH[x]; })[0] || l[0]) : "", gruppe = "";
+      l.forEach(function (x) { arten[x] = (arten[x] || 0) + 1; });
+      if (z.art === "segment") {
+        if ((a && a[4]) || (b && b[4])) {
+          var gleicheGruppe = a && b && a[4] === b[4] && a[9] === b[9];
+          var teil = function (x, seite) { return x && x[4] ? '<td class="' + (seite === "neu" ? "mitte" : "") + '">' + esc(x[0]) + '</td><td></td><td class="grau">' + esc(x[13] || "Segmentgruppe") + "</td><td>" + esc(x[4]) + " <small>max. " + esc(x[9]) + "</small></td>" : leer(seite); };
+          gruppe = '<tr class="gruppe ' + (gleicheGruppe ? "" : k) + '">' + teil(a, "alt") + teil(b, "neu") + "</tr>";
+        }
+        // Bemerkung, Beispiel und Gruppe stehen in eigenen Zeilen: Kopfzeile nur bei eigener Änderung färben
+        if (a && b && a[5] === b[5] && a[7] === b[7] && V.gleich(a[3], b[3])) k = "";
+      }
+      return gruppe + '<tr class="' + z.art + " " + k + '">' + migZellen(z, "alt") + migZellen(z, "neu") + "</tr>";
+    }).join("");
+    if (s.verschoben && wahl.redaktionell) arten.verschoben = 1;
+    var seite = function (x, n) { return x ? n + (x[14] ? " AF" : "") + " S. " + x[10] : ""; };
+    var texte = [["Bemerkung", 11, "bemerkung"], ["Beispiel", 12, "beispiel"]].map(function (t) {
+      var x = a ? a[t[1]] : null, y = b ? b[t[1]] : null, g = mehrzeilig(gegenueber(x, y)), anders = a && b && !V.gleich(x, y);
+      if (!x && !y || (wahl.nurAenderungen && a && b && !(anders && (arten[t[2]] || arten.schreibweise)))) return "";
+      return '<tr class="' + (anders ? klasse(t[2]) : "") + '"><td>' + t[0] + "</td><td>" + (a ? g[0] : "") + "</td><td>" + (b ? g[1] : "") + "</td></tr>";
+    }).join("");
+    return '<section class="vv-seg vv-filter' + (Object.keys(arten).length ? " vv-diff" : "") + '"><h4><span>' + esc((kopf[0] ? kopf[0] + " " : "") + kopf[1]) + " " + esc(kopf[3]) + "</span> "
+      + Object.keys(arten).map(function (x) { return marke(x, V.ARTEN[x] + (arten[x] > 1 ? " (" + arten[x] + ")" : "")); }).join(" ")
+      + ' <small class="grau">' + [seite(a, "alt"), seite(b, "neu")].filter(Boolean).join(" · ") + "</small></h4>"
+      + '<table class="vv-tab"><colgroup><col class="s"><col class="c"><col class="b"><col class="x"><col class="s"><col class="c"><col class="b"><col class="x"></colgroup>' + zeilen
+      + (stille ? '<tr><td colspan="8" class="grau">… ' + stille + (stille === 1 ? " unveränderte Zeile" : " unveränderte Zeilen") + "</td></tr>" : "") + "</table>"
+      + (texte ? '<div class="vv-bedingungen"><table class="vv-bed mig"><colgroup><col class="n"><col><col></colgroup>' + texte + "</table></div>" : "") + "</section>";
+  }
+
+  function migSatz(e) {
+    var satz = [["segment_neu", "Segmente neu"], ["segment_entfallen", "Segmente entfallen"], ["de_neu", "Datenelemente neu"], ["de_entfallen", "Datenelemente entfallen"],
+                ["code_neu", "Codes neu"], ["code_entfallen", "Codes entfallen"], ["status", "Status geändert"],
+                ["wiederholung", "Wiederholbarkeit geändert"], ["format", "Formate geändert"], ["anwendung", "Erläuterungen geändert"], ["bemerkung", "Bemerkungen geändert"]]
+      .filter(function (x) { return e.zahl[x[0]]; }).map(function (x) { return x[1] + ": " + e.zahl[x[0]]; });
+    return "MIG – " + (satz.join(" · ") || "keine fachliche Änderung") + (e.redaktionell ? " · redaktionell: " + e.redaktionell : "");
+  }
+  function mig(e, wahl) {
+    var l = e.segmente.filter(function (s) { return sichtbar(s, wahl); });
+    return "<p>" + esc(migSatz(e)) + "</p>" + (l.length ? l.map(function (s) { return migSegment(s, wahl); }).join("") : '<p class="vv-hinweis">Keine ' + (wahl.redaktionell ? "" : "fachlichen ") + "Änderungen am MIG.</p>");
+  }
+
+  // ---- eigenständige Codelisten --------------------------------------------------------------------
+  function codelistenEintrag(e, wahl) {
+    var zeigtZeile = function (z) { return !wahl.nurAenderungen || (z.art && (wahl.redaktionell || !z.wortlaut)); };
+    var br = function (t) { return t.replace(/\n/g, "<br>"); };
+    var voll = function (z, spalten) {
+      return spalten.map(function (s, i) { return z[i + 1] && z[i + 1] !== "--" ? "<b>" + esc(s.split("\n")[0]) + ":</b> " + br(esc(z[i + 1])) : ""; }).filter(Boolean).join("<br>");
+    };
+    var teile = e.tabellen.map(function (t) {
+      var zeilen = t.zeilen.filter(zeigtZeile);
+      if (!zeilen.length && !t.kopf.length && !(t.art && t.zeilen.length)) return "";
+      var kapitel = t.kapitelNeu && t.kapitelAlt && t.kapitelNeu !== t.kapitelAlt ? " (bisher " + t.kapitelAlt + ")" : "";
+      return "<h4>" + esc((t.kapitelNeu || t.kapitelAlt) + " " + t.titel + kapitel) + " " + (t.art && !e.art.match(/neu|entfallen/) ? marke(t.art) : "") + "</h4>"
+        + (t.kopf.length ? "<p>" + t.kopf.map(function (k) { return marke(k[0], "Spalte " + WORT[k[0]]) + " " + esc(k[1]); }).join("<br>") + "</p>" : "")
+        + (zeilen.length ? '<div class="vv-breit"><table class="vv-liste vv-texte vv-codes"><thead><tr><th>Code</th><th>bisher</th><th>neu</th></tr></thead><tbody>' + zeilen.map(function (z) {
+          var links = z.alt && z.art !== "umgezogen" ? voll(z.alt, t.spaltenAlt) : "", rechts = z.neu ? voll(z.neu, t.spalten) : "";
+          if (z.art === "umgezogen") links = "bisher in Kapitel " + esc(z.von) + (z.felder.length ? "" : ", Inhalt gleich");
+          if (z.felder.length) {
+            var paare = z.felder.map(function (f) { var g = gegenueber(f.alt, f.neu); return ["<b>" + esc(f.spalte) + ":</b> " + (br(g[0]) || "–"), "<b>" + esc(f.spalte) + ":</b> " + (br(g[1]) || "–")]; });
+            links = (z.art === "umgezogen" ? links + "<br>" : "") + paare.map(function (p) { return p[0]; }).join("<br>");
+            rechts = paare.map(function (p) { return p[1]; }).join("<br>");
+          }
+          return '<tr class="vv-filter ' + (z.art ? klasse(z.wortlaut ? "wortlaut" : z.art) : "") + '"><td class="code">' + esc(z.name) + "</td><td>" + links + "</td><td>" + rechts + "</td></tr>";
+        }).join("") + "</tbody></table></div>" : "");
+    });
+    var texte = e.texte.filter(function (t) { return wahl.redaktionell || t.art !== "wortlaut"; });
+    if (texte.length) teile.push("<h4>Kapiteltexte</h4>" + '<div class="vv-breit"><table class="vv-liste vv-texte"><thead><tr><th>Kapitel</th><th>bisher</th><th>neu</th></tr></thead><tbody>' + texte.map(function (t) {
+      var g = mehrzeilig(gegenueber(t.alt, t.neu));
+      return '<tr class="vv-filter ' + klasse(t.art) + '"><td>' + esc(t.nummer) + " " + esc(t.titel) + "</td><td>" + (t.alt === null ? "" : g[0]) + "</td><td>" + (t.neu === null ? "" : g[1]) + "</td></tr>";
+    }).join("") + "</tbody></table></div>");
+    var fassung = !e.alt ? e.neu : !e.neu ? e.alt : e.dasselbe ? e.neu + ", in beiden Ständen dieselbe Fassung" : e.alt + " → " + e.neu;
+    return '<details class="vv-ebd vv-filter"' + (e.art === "geaendert" ? " open" : "") + "><summary><b>" + esc(e.name) + "</b> " + (e.art ? marke(e.art) : "") + ' <small class="grau">' + esc(fassung) + "</small></summary>"
+      + (teile.join("") || '<p class="grau">Keine Änderungen.</p>') + "</details>";
+  }
+  function codelisten(liste, wahl) {
+    var l = liste.filter(function (e) { return !wahl.nurAenderungen || e.fachlich || (wahl.redaktionell && e.redaktionell); });
+    var gleich = liste.filter(function (e) { return e.dasselbe && l.indexOf(e) < 0; });
+    return (l.map(function (e) { return codelistenEintrag(e, wahl); }).join("") || '<p class="vv-hinweis">Keine Änderungen.</p>')
+      + (gleich.length ? '<p class="grau">In beiden Formatständen dieselbe Fassung: ' + esc(gleich.map(function (e) { return e.name.replace("Codeliste der ", "") + " " + e.neu; }).join(" · ")) + "</p>" : "");
+  }
+
   // ---- gespeicherter Bericht --------------------------------------------------------------------
   var STIL = [
     ".vv-tab,.vv-liste,.vv-bed{border-collapse:collapse;width:100%;font-size:13px}",
@@ -259,6 +369,7 @@
     ".vv-tab col.s{width:7%}.vv-tab col.c{width:7%}.vv-tab col.b{width:20%}.vv-tab col.x{width:16%}",
     ".vv-tab tr.segment td{font-weight:600}.vv-tab td.de{padding-left:18px}.vv-tab td.nr{font-weight:400;color:var(--muted);font-size:11.5px}",
     "td.code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12.5px;white-space:nowrap}.vv-tab td.code{white-space:normal}",
+    ".vv-tab td.tief{padding-left:32px}.vv-text{color:var(--muted);font-size:12px}.vv-tab tr.segment small{font-weight:400}.vv-bed.mig col.n{width:86px}.vv-liste.vv-codes th:first-child{width:150px}.vv-ebd h4{margin:16px 0 4px;font-size:13.5px;color:var(--heading)}",
     ".vv-liste th{text-align:left;font-size:12px;color:var(--muted);padding:6px 8px;border-bottom:2px solid var(--border);vertical-align:bottom}",
     ".vv-liste td{padding:5px 8px;border-bottom:1px solid var(--border);vertical-align:top}.vv-liste .z{text-align:right;font-variant-numeric:tabular-nums}",
     ".vv-texte{table-layout:fixed}.vv-texte th:first-child{width:76px}.vv-texte th:nth-child(2):empty{width:130px}.vv-texte td{overflow-wrap:anywhere}",
@@ -289,14 +400,15 @@
 
   function quellenzeile(name, alt, neu) { return name + ": " + (alt === neu ? alt + " (in beiden Ständen)" : alt + " → " + neu); }
 
-  // Bericht über ein ganzes Format
-  function berichtFormat(name, staende, ergebnisListe, alt, neu, ebdListe, wahl) {
+  // Bericht über ein ganzes Format; migErgebnis: {vergleich, alt, neu} oder null
+  function berichtFormat(name, staende, ergebnisListe, alt, neu, ebdListe, wahl, migErgebnis) {
     var codes = Object.create(null);
     ergebnisListe.forEach(function (e) { Object.keys(ebdCodes(e)).forEach(function (c) { codes[c] = true; }); });
     var inhalt = [{ id: "uebersicht", titel: "Übersicht", html: "<p>" + esc(zusammenfassung(ergebnisListe)) + "</p>" + uebersicht(ergebnisListe) },
                   { id: "aenderungen", titel: "Änderungen", html: aenderungen(ergebnisListe, alt, neu, wahl) },
                   { id: "bedingungen", titel: "Bedingungen und Pakete", html: bedingungen(alt, neu, wahl) },
                   { id: "schritte", titel: "Prozessschritte", html: prozessschritte(ergebnisListe) }];
+    if (migErgebnis) inhalt.push({ id: "mig", titel: "MIG", html: mig(migErgebnis.vergleich, wahl) });
     if (ebdListe) inhalt.push({ id: "ebd", titel: "EBD und Codelisten dieser Nachrichten", html: ebd(ebdListe, wahl, codes) });
     inhalt.push({ id: "pruefis", titel: "Prüf-IDs im Einzelnen", html: ergebnisListe.map(function (e) {
       // Sprungziel im Inneren: Der Browser klappt den Abschnitt beim Anspringen auf
@@ -310,7 +422,19 @@
       [{ id: "pid-" + e.pruefi, titel: e.pruefi + " " + e.name, html: pruefi(e, alt, neu, wahl) }]);
   }
 
-  var api = { esc: esc, STIL: STIL, pruefi: pruefi, uebersicht: uebersicht, zusammenfassung: zusammenfassung, aenderungen: aenderungen, bedingungen: bedingungen,
+  function berichtMig(name, staende, m, wahl) {
+    return bericht("MIG " + name + ": " + staende[0] + " → " + staende[1], [quellenzeile("MIG", m.alt.quellen.mig, m.neu.quellen.mig), umschlagzeile(m)].filter(Boolean),
+      [{ id: "mig", titel: "MIG", html: mig(m.vergleich, wahl) }]);
+  }
+  function umschlagzeile(m) { return m.neu.quellen.umschlag ? quellenzeile("UNA, UNB, UNZ", m.alt.quellen.umschlag, m.neu.quellen.umschlag) : ""; }
+  function berichtEbd(staende, liste, quelle, wahl) {
+    return bericht("EBD und Codelisten: " + staende[0] + " → " + staende[1], [quelle], [{ id: "ebd", titel: "EBD und Codelisten", html: ebd(liste, wahl) }]);
+  }
+  function berichtCodelisten(staende, liste, wahl) {
+    return bericht("Codelisten: " + staende[0] + " → " + staende[1], [], [{ id: "codelisten", titel: "Codelisten", html: codelisten(liste, wahl) }]);
+  }
+
+  var api = { esc: esc, mig: mig, migSatz: migSatz, codelisten: codelisten, berichtMig: berichtMig, berichtEbd: berichtEbd, berichtCodelisten: berichtCodelisten, umschlagzeile: umschlagzeile, STIL: STIL, pruefi: pruefi, uebersicht: uebersicht, zusammenfassung: zusammenfassung, aenderungen: aenderungen, bedingungen: bedingungen,
               prozessschritte: prozessschritte, ebd: ebd, ebdCodes: ebdCodes, berichtFormat: berichtFormat, berichtPruefi: berichtPruefi, quellenzeile: quellenzeile };
   global.EdiVergleichAnsicht = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
