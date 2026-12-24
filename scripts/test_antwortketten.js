@@ -47,8 +47,10 @@ async function befuelle(page) {
     };
     document.querySelectorAll('#kopfFelder input, #posListe input').forEach(el => {
       if (!el.value) {
-        const lab = el.closest('.field');
-        el.value = wert(el.placeholder, lab ? lab.textContent : '');
+        const lab = el.closest('.field'), block = el.closest('.segblock');
+        // REMADV FTX+Z16 „Fehlende Positionen“: Positionsnummer
+        if (/Fehlende Positionen/.test(block ? block.textContent : '')) el.value = '1';
+        else el.value = wert(el.placeholder, lab ? lab.textContent : '');
       }
     });
     document.querySelectorAll('#kopfFelder select, #posListe select').forEach(el => {
@@ -176,19 +178,22 @@ async function befuelle(page) {
       gesamt++;
       if (betrag && res.antwort.includes(`MOA+9:${betrag[1]}`)) ok++;
       else fehler.push(`INVOIC->${zielLabel}: fälliger Betrag nicht übernommen`);
-      // SG5 RFF+ACW (Referenz auf die vorangegangene Nachricht) führt der AHB nur in
-      // der Abweisung 33002 ("Soll [510]"); in der Bestätigung 33001 ist die Spalte
-      // leer. Bis 28.07.2026 stand ACW irrtümlich in beiden Prüf-IDs, weil die
-      // frühere Extraktion die Spalte falsch zugeordnet hatte.
-      if (zielLabel === 'REMADV 33002') {
-        gesamt++;
-        if (res.antwort.includes(`RFF+ACW:`)) ok++;
-        else fehler.push(`INVOIC->${zielLabel}: RFF+ACW fehlt`);
-      } else {
-        gesamt++;
-        if (!res.antwort.includes(`RFF+ACW:`)) ok++;
-        else fehler.push(`INVOIC->${zielLabel}: RFF+ACW steht in der Bestätigung, obwohl der AHB es dort nicht führt`);
-      }
+      // SG5 RFF+ACW verweist auf eine abgelehnte COMDIS (33002 „Soll [510]“), nie auf die Rechnung;
+      // die Bestätigung 33001 führt das Segment nicht.
+      const unhRef = (/UNH\+([^+']+)/.exec(res.quelle) || [])[1];
+      gesamt++;
+      if (unhRef && !res.antwort.includes(`RFF+ACW:${unhRef}`) && (zielLabel !== 'REMADV 33001' || !res.antwort.includes('RFF+ACW:'))) ok++;
+      else fehler.push(`INVOIC->${zielLabel}: RFF+ACW verweist auf die Rechnung`);
+    }
+  }
+
+  // --- INVOIC 31001 (Strom) -> REMADV 33003: Prozessschritt und EBD vorgewählt ---
+  {
+    const res = await kette('Rechnungsstellung/INVOIC/index.html?stand=202610', '31001', '202610', /REMADV 33003/, [], 'INVOIC->REMADV 33003');
+    if (res) {
+      gesamt++;
+      if (/AJT\+A\d\w\+E_0406'/.test(res.antwort)) ok++;
+      else fehler.push(`INVOIC->REMADV 33003: E_0406 nicht vorgewählt (${(/AJT[^']*/.exec(res.antwort) || [])[0]})`);
     }
   }
 

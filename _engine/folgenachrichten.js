@@ -323,6 +323,9 @@
         positionen: [],
       };
       if (offen.length) payload.offen = offen;
+      // Antwort auf die Quelle: ihre Merkmale entscheiden mit, welcher Prozessschritt es ist
+      if (s.tauscheRichtung && global.EdiAntwortcodes)
+        payload.quelle = global.EdiAntwortcodes.ausgangsnachricht(parsed.segmente, pruefi);
       // Verwendungszeitraum der Daten: nur für Zielnachrichten, die SG6 RFF+Z49/Z53
       // führen. Ohne DTM+Z26 ist nur ein (offener) Zeitraum darstellbar — dann wird
       // allein die gültige Zeitscheibe ab Lieferbeginn vorbelegt.

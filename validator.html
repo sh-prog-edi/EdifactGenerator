@@ -835,6 +835,8 @@ function baueAntwortPanel(det, eintrag, parsed, res){
       felder: felderAusMapping(parsed, ziel.felder),
       positionen: [],
     };
+    // Merkmale der Ausgangsnachricht: entscheiden mit, welcher Prozessschritt (EBD) antwortet
+    if (ziel.tauscheRichtung) payload.quelle = EdiAntwortcodes.ausgangsnachricht(parsed.segmente, det.pruefi);
     if (ziel.positionen){
       if (ziel.positionen.einzeln){
         payload.positionen.push(felderAusMapping(parsed, ziel.positionen.felder));
