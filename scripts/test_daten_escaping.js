@@ -23,8 +23,8 @@ fs.cpSync(ROOT, KOPIE, { recursive: true,
 // Daten-Literalen. Die Zerlegung stammt aus dem Strukturwächter der Formatwache.
 const { analysiere } = require('./pruefe_datenstruktur.js');
 function datenDateien(wurzel) {
-  const liste = fs.readdirSync(path.join(wurzel, '_engine/daten')).filter(f => f.endsWith('.js'))
-    .map(f => path.join(wurzel, '_engine/daten', f));
+  const liste = ['_engine/daten', '_engine/daten/vergleich'].flatMap(d => fs.readdirSync(path.join(wurzel, d))
+    .filter(f => f.endsWith('.js')).map(f => path.join(wurzel, d, f)));
   const laufe = dir => fs.readdirSync(dir, { withFileTypes: true }).forEach(e => {
     const q = path.join(dir, e.name);
     if (e.isDirectory()) laufe(q);
@@ -141,6 +141,22 @@ const ok = (b, t) => { console.log((b ? '  OK  ' : ' FAIL ') + t); if (!b) fails
   await page.evaluate(() => { const b = document.getElementById('netzPruefBtn'); if (b) b.click(); });
   await page.waitForTimeout(500);
   ok(await treffer() === 0, 'Startseite: keine Skriptausführung aus dem Dokumentenstand');
+
+  // Versionsvergleich: alle Ansichten und der gespeicherte Bericht
+  await page.goto('file://' + path.join(KOPIE, 'versionsvergleich.html') + '#format=ORDERS');
+  await page.waitForSelector('#inhalt td');
+  await page.check('#redaktionell');
+  let zeigtText = false;
+  for (const a of ['uebersicht', 'pruefi', 'aenderungen', 'bedingungen', 'schritte', 'ebd']) {
+    await page.click(`[data-ansicht=${a}]`);
+    zeigtText = zeigtText || /<img src=x/.test(await page.textContent('#inhalt'));
+  }
+  ok(zeigtText && await treffer() === 0, 'Versionsvergleich: Nutzlast steht als Text da, keine Skriptausführung');
+  const [bericht] = await Promise.all([page.waitForEvent('download'), page.click('#speichern')]);
+  const berichtDatei = path.join(KOPIE, 'bericht.html');
+  await bericht.saveAs(berichtDatei);
+  await page.goto('file://' + berichtDatei);
+  ok(await page.locator('td').count() > 100 && await treffer() === 0, 'Versionsvergleich: gespeicherter Bericht ohne Skriptausführung');
 
   // CONTRL/APERAK: AHB-Tabelle aller Anwendungsfälle
   for (const rel of ['Servicenachrichten/CONTRL/index.html', 'Servicenachrichten/APERAK/index.html']) {

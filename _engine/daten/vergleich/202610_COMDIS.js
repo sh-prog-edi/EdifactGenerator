@@ -1,0 +1,88 @@
+// 202610_COMDIS.js - Grundlage des Versionsvergleichs: COMDIS AHB 1.0h Stand 01.10.2025.
+// MASCHINELL ERZEUGT durch werkzeuge/baue_vergleichsdaten.py (Aufbau siehe dort) - nicht von Hand pflegen.
+var vergleichsdaten = {
+"quellen":{
+"ahb":"COMDIS AHB 1.0h Stand 01.10.2025",
+"mig":"COMDIS MIG 1.0g Stand 01.10.2025",
+"pid":"Anwendungsübersicht 4.0 Stand 19.11.2026"
+},
+"bedingungen":{
+"1":"wenn SG3 AJT+Z61+S_0109 oder SG3 AJT+Z62+S_0109 vorhanden",
+"2":"wenn SG3 AJT+Z58+S_0109 oder SG3 AJT+Z59+S_0109 oder SG3 AJT+Z60+S_0109 vorhanden",
+"3":"Nur MP-ID aus Sparte Strom",
+"4":"wenn SG3 AJT+Z58/Z59/Z60/Z61/Z62+S_0109 vorhanden",
+"5":"wenn SG3 AJT+A01/A02/A03/A04/A06/A07/A09/A12/A15+E_0504 vorhanden",
+"6":"wenn SG3 AJT+A07+E_0504 vorhanden",
+"7":"wenn SG3 AJT+A02+E_0504 vorhanden",
+"8":"wenn SG3 AJT+A01/A04/A06/A09/A12+E_0504 vorhanden",
+"9":"wenn SG3 AJT+A05/A10/A11/A14+E_0504 vorhanden",
+"10":"wenn SG3 AJT+A03+E_0504 vorhanden",
+"11":"wenn SG3 AJT+A15+E_0504 vorhanden",
+"12":"wenn SG3 AJT+A99+S_0109 vorhanden",
+"13":"wenn SG3 AJT+A07+E_1008 vorhanden",
+"14":"wenn SG3 AJT+A02+E_1008 vorhanden",
+"15":"wenn SG3 AJT+A01/A04/A06/A09+E_1008 vorhanden",
+"16":"wenn SG3 AJT+A03+E_1008 vorhanden",
+"17":"wenn SG3 AJT+A15+E_1008 vorhanden",
+"18":"wenn SG3 AJT+A05/A10/A11+E_1008 vorhanden",
+"19":"wenn SG3 AJT+A99+E_0265/E_0271/E_0274/E_0516/E_0520/E_0567 vorhanden",
+"20":"wenn SG3 AJT+A01/A02/A03/A04/A06/A07/A09/A15+E_1008 vorhanden",
+"21":"wenn im DE3155 in demselben COM der Code EM vorhanden ist",
+"22":"wenn im DE3155 in demselben COM der Code TE / FX / AJ / AL vorhanden ist",
+"23":"Wenn MP-ID in NAD+MS (Nachrichtensender) mit Rolle MSB vorhanden",
+"24":"Wenn MP-ID in NAD+MR (Nachrichtenempfänger) mit Rolle ESA vorhanden",
+"25":"Wenn MP-ID in NAD+MR (Nachrichtenempfänger) mit Rolle LF vorhanden",
+"26":"Wenn MP-ID in NAD+MR (Nachrichtenempfänger) mit Rolle NB vorhanden",
+"27":"Wenn MP-ID in NAD+MS (Nachrichtensender) mit Rolle NB vorhanden",
+"28":"Angabe der Datenaustauschreferenz aus der CONTRL",
+"29":"Angabe der Datenaustauschreferenz aus der APERAK",
+"30":"Angabe der Nachrichtennummer aus der APERAK",
+"31":"wenn SG3 AJT+Z61+G_0089 oder SG3 AJT+Z62+G_0089 vorhanden",
+"32":"wenn SG3 AJT+Z58+G_0089 oder SG3 AJT+Z59+G_0089 oder SG3 AJT+Z60+G_0089 vorhanden",
+"33":"wenn SG3 AJT+Z58/Z59/Z60/Z61/Z62+G_0089 vorhanden",
+"34":"wenn SG3 AJT+A99+G_0089 vorhanden",
+"492":"Wenn MP-ID in NAD+MR (Nachrichtenempfänger) aus Sparte Strom",
+"493":"Wenn MP-ID in NAD+MR (Nachrichtenempfänger) aus Sparte Gas",
+"505":"Hinweis: BGM DE1004 aus der vorher per REMADV abgelehnten INVOIC-Nachricht",
+"506":"Hinweis: BGM DE1004 aus der vorher per IFTSTA abgelehnten MSCONS-Nachricht",
+"508":"Hinweis: Es darf nur eine Information im DE3148 übermittelt werden",
+"509":"Hinweis: Wenn Eingang der zugrundeliegenden Nachricht vor dem 06.06.2025, 00:00 Uhr bestätigt wurde",
+"510":"Hinweis: Wenn Eingang der zugrundeliegenden Nachricht nach dem 06.06.2025, 00:00 Uhr bestätigt wurde",
+"930":"Format: max. 2 Nachkommastellen",
+"931":"Format: ZZZ = +00",
+"939":"Format: Die Zeichenkette muss die Zeichen @ und . enthalten",
+"940":"Format: Die Zeichenkette muss mit dem Zeichen + beginnen und danach dürfen nur noch Ziffern folgen"
+},
+"pakete":{
+"1P":"--"
+},
+"segmente":[
+["","UNH","00001","Nachrichten-Kopfsegment","","Muss","M",1,[["0062","0.0","Nachrichten-Referenznummer","X","an..14",[]],["0065","1.0","Nachrichtentyp-Kennung","","an..6",[["COMDIS","Handelsunstimmigkeit","X"]]],["0052","1.1","Versionsnummer des Nachrichtentyps","","an..3",[["D","Entwurfs-Version","X"]]],["0054","1.2","Freigabenummer des Nachrichtentyps","","an..3",[["17A","Ausgabe 2017 - A","X"]]],["0051","1.3","Verwaltende Organisation","","an..2",[["UN","UN/CEFACT","X"]]],["0057","1.4","Anwendungscode der zuständigen Organisation","","an..6",[["1.0g","Versionsnummer der zugrundeliegenden BDEW-Nachrichtenbeschreibung","X"]]]]],
+["","BGM","00002","Beginn der Nachricht","","Muss","M",1,[["1001","0.0","Dokumentenname, Code","","an..3",[["456","Belastungsanzeige","X"]]],["1004","1.0","Dokumentennummer","X","an..70",[]]]],
+["","RFF","00003","Prüfidentifikator","","Muss","R",1,[["1153","0.0","Referenz, Qualifier","","an..3",[["Z13","Prüfidentifikator","X"]]],["1154","0.1","Referenz, Identifikation","","n5",[["29001","Ablehnung REMADV","X"]]]]],
+["","DTM","00004","Dokumentendatum","","Muss","R",1,[["2005","0.0","Datums- oder Uhrzeit- oder Zeitspannen-Funktion, Qualifier","","an..3",[["137","Dokumenten-/Nachrichtendatum/-zeit","X"]]],["2380","0.1","Datum oder Uhrzeit oder Zeitspanne, Wert","X [931]","an..35",[]],["2379","0.2","Datums- oder Uhrzeit- oder Zeitspannen-Format, Code","","an..3",[["303","CCYYMMDDHHMMZZZ","X"]]]]],
+["","CUX","00005","Währungsangaben","","Muss","D",1,[["6347","0.0","Währungsverwendung, Qualifier","","an..3",[["2","Referenzwährung","X"]]],["6345","0.1","Währung, Code","","an..3",[["EUR","Euro","X"]]],["6343","0.2","Währung, Qualifier","","an..3",[["4","Währung der Rechnung","X"]]]]],
+["SG1","NAD","00006","MP-ID Absender","Muss","Muss","M",1,[["3035","0.0","Beteiligter, Qualifier","","an..3",[["MS","Dokumenten-/Nachrichtenaussteller bzw. -absender","X"]]],["3039","1.0","MP-ID","X","an..35",[]],["3055","1.2","Verantwortliche Stelle für die Codepflege, Code","","an..3",[["9","GS1","X"],["293","DE, BDEW (Bundesverband der Energie- und Wasserwirtschaft e.V.)","X"],["332","DE, DVGW Service & Consult GmbH","X"]]]]],
+["SG1","CTA","00007","Ansprechpartner","","Muss","R",1,[["3139","0.0","Funktion des Ansprechpartners, Code","","an..3",[["IC","Informationsstelle","X"]]],["3412","1.1","Abteilung oder Bearbeiter","X","an..256",[]]]],
+["SG1","COM","00008","Kommunikationsverbindung","","Muss","R",5,[["3148","0.0","Kommunikationsadresse, Identifikation","X (([939] [21]) ∨ ([940] [22])) ∧ [508]","an..512",[]],["3155","0.1","Art des Kommunikationsmittels, Code","","an..3",[["EM","E-Mail","X [1P0..1]"],["FX","Telefax","X [1P0..1]"],["TE","Telefon","X [1P0..1]"],["AJ","weiteres Telefon","X [1P0..1]"],["AL","Handy","X [1P0..1]"]]]]],
+["SG1","NAD","00009","MP-ID Empfänger","Muss","Muss","M",1,[["3035","0.0","Beteiligter, Qualifier","","an..3",[["MR","Nachrichtenempfänger","X"]]],["3039","1.0","MP-ID","X","an..35",[]],["3055","1.2","Verantwortliche Stelle für die Codepflege, Code","","an..3",[["9","GS1","X"],["293","DE, BDEW (Bundesverband der Energie- und Wasserwirtschaft e.V.)","X"],["332","DE, DVGW Service & Consult GmbH","X"]]]]],
+["SG2","DOC","00010","Dokument-/Nachricht-Einzelheiten","Muss","Muss","M",1,[["1001","0.0","Dokumentenname, Code","","an..3",[["380","Handelsrechnung","X"]]],["1004","1.0","Dokumentennummer","X [505]","an..70",[]]]],
+["SG2","MOA","00011","angeforderter Betrag","","Muss","D",1,[["5025","0.0","Geldbetrag, Qualifier","","an..3",[["9","Fälliger Betrag (inkl. USt.)","X"]]],["5004","0.1","Geldbetrag","X [930]","n..35",[]]]],
+["SG3","AJT","00012","Begründung der Korrektheit","Muss","Muss","M",1,[["4465","0.0","Code des Prüfschritts","X","an..3",[]],["1082","1.0","Positionsnummer","","an..6",[["E_0265","EBD Nr. E_0265","X [492] ∧ [23] ∧ [24]"],["E_0271","EBD Nr. E_0271","X [492] ∧ [23] ∧ [25]"],["E_0274","EBD Nr. E_0274","X [492] ∧ [23] ∧ [26]"],["E_0504","EBD Nr. E_0504","X [492] ∧ [27] ∧ [25]"],["E_0516","EBD Nr. E_0516","X [492] ∧ [23] ∧ [26]"],["E_0520","EBD Nr. E_0520","X [492] ∧ [23] ∧ [25]"],["E_0567","EBD Nr. E_0567","X [492] ∧ [23] ∧ [26]"],["E_1008","EBD Nr. E_1008","X [493] ∧ [27] ∧ [25]"],["S_0109","Codeliste Strom Nr. S_0109","X [492] ∧ [27] ∧ [25]"],["G_0089","Codeliste Gas Nr. G_0089","X [493] ∧ [27] ∧ [25]"]]]]],
+["SG3","FTX","00013","Begründung Richtigkeit mit Angabe einer Nachrichtenreferenz","","Muss [4] ⊻ [5] ⊻ [20] ⊻ [33]","D",1,[["4451","0.0","Textbezug, Qualifier","","an..3",[["ACD","Begründung","X"]]],["4441","2.0","Freier Text, Code","","an..17",[["Z07","MSCONS","X [1] ⊻ [31]"],["Z08","UTILMD","X [2] ⊻ [32]"],["Z09","INVOIC","X [6] ⊻ [13]"],["Z10","ORDERS","X [7] ⊻ [14]"],["Z11","PRICAT","X [8] ⊻ [15]"],["Z12","IFTSTA","X [10] ⊻ [16]"],["Z13","ORDCHG","X [11] ⊻ [17]"]]],["4440","3.0","Datenaustauschreferenz der referenzierten Datei","X","an..512",[]],["4440","3.1","Nachrichten-/Vorgangsnummer","X","an..512",[]],["4440","3.2","Datenaustauschreferenz der Empfangsbestätigung (CONTRL) oder der Anerkennungsmeldung (APERAK)","X ([28] ∧ [493]) ⊻ ((([28] ∧ [509]) ⊻ ([29] ∧ [510])) ∧ [492])","an..512",[]],["4440","3.3","Nachrichtennummer aus der Anerkennungsmeldung (APERAK)","X ([30] ∧ [492] ∧ [510])","an..70",[]]]],
+["SG3","FTX","00014","Begründung Richtigkeit mit Angabe von Freitext","","Muss [9] ⊻ [12] ⊻ [18] ⊻ [19] ⊻ [34]","D",1,[["4451","0.0","Textbezug, Qualifier","","an..3",[["ACB","Zusätzliche Informationen (für allgemeine Hinweise)","X"]]],["4440","3.0","Freier Text","X","an..512",[]]]],
+["","UNT","00015","Nachrichten-Endesegment","","Muss","M",1,[["0074","0.0","Anzahl der Segmente in einer Nachricht","X","n..6",[]],["0062","1.0","Nachrichten-Referenznummer","X","an..14",[]]]],
+["","BGM","00002","Beginn der Nachricht","","Muss","M",1,[["1001","0.0","Dokumentenname, Code","","an..3",[["739","MSCONS, die eine INVOIC unterstützt","X"]]],["1004","1.0","Dokumentennummer","X","an..70",[]]]],
+["","RFF","00003","Prüfidentifikator","","Muss","R",1,[["1153","0.0","Referenz, Qualifier","","an..3",[["Z13","Prüfidentifikator","X"]]],["1154","0.1","Referenz, Identifikation","","n5",[["29002","Ablehnung IFTSTA","X"]]]]],
+["SG1","NAD","00006","MP-ID Absender","Muss","Muss","M",1,[["3035","0.0","Beteiligter, Qualifier","","an..3",[["MS","Dokumenten-/Nachrichtenaussteller bzw. -absender","X"]]],["3039","1.0","MP-ID","X [3]","an..35",[]],["3055","1.2","Verantwortliche Stelle für die Codepflege, Code","","an..3",[["9","GS1","X"],["293","DE, BDEW (Bundesverband der Energie- und Wasserwirtschaft e.V.)","X"]]]]],
+["SG1","NAD","00009","MP-ID Empfänger","Muss","Muss","M",1,[["3035","0.0","Beteiligter, Qualifier","","an..3",[["MR","Nachrichtenempfänger","X"]]],["3039","1.0","MP-ID","X [3]","an..35",[]],["3055","1.2","Verantwortliche Stelle für die Codepflege, Code","","an..3",[["9","GS1","X"],["293","DE, BDEW (Bundesverband der Energie- und Wasserwirtschaft e.V.)","X"]]]]],
+["SG2","DOC","00010","Dokument-/Nachricht-Einzelheiten","Muss","Muss","M",1,[["1001","0.0","Dokumentenname, Code","","an..3",[["Z41","Lieferschein Grund- / Arbeitspreis","X"],["Z42","Lieferschein Arbeits- / Leistungspreis","X"]]],["1004","1.0","Dokumentennummer","X [506]","an..70",[]]]],
+["SG3","AJT","00012","Begründung der Korrektheit","Muss","Muss","M",1,[["4465","0.0","Code des Prüfschritts","X","an..3",[]],["1082","1.0","Positionsnummer","","an..6",[["S_0108","Codeliste Strom Nr. S_0108","X [492]"]]]]],
+["SG3","FTX","00014","Begründung Richtigkeit mit Angabe von Freitext","","Muss","D",1,[["4451","0.0","Textbezug, Qualifier","","an..3",[["ACB","Zusätzliche Informationen (für allgemeine Hinweise)","X"]]],["4440","3.0","Freier Text","X","an..512",[]]]]
+],
+"pruefis":{
+"29001":["Ablehnung REMADV","NB an LF MSB an LF, NB, ESA",[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14],[6,6,6,6,6,6,7,7,7,7,8,8,8,10,10],[["Abrechnung einer sonstigen Leistung","3","Mitteilung, dass die ursprüngliche Rechnung einer sonstigen Leistung korrekt war","NB","LF","Gas","","","ZG-T46","",""],["Netznutzungsabrechnung","3","Mitteilung, dass die ursprüngliche Netznutzungsrechnung korrekt war","NB","LF","Strom","","","ZG-T46","",""],["Abrechnung einer sonstigen Leistung","3","Mitteilung, dass die ursprüngliche Rechnung einer sonstigen Leistung korrekt war","NB","LF","Strom","","","ZG-T46","",""],["Abrechnung Leistungen des Preisblatts A des MSB zwischen MSB und NB","3","Mitteilung, dass die ursprüngliche Rechnung korrekt war","MSB","NB","Strom","","","ZG-T46","",""],["Abrechnung Leistungen des Preisblatts A des MSB zwischen MSB und LF","3","Mitteilung, dass die ursprüngliche Rechnung korrekt war","MSB","LF","Strom","","","ZG-T46","",""],["Abrechnung Messstellenbetrieb mit iMS gegenüber dem NB","3","Mitteilung, dass die ursprüngliche Rechnung korrekt war","MSB (entspricht MSB am Objekt Marktlokation)","NB","Strom","","","ZG-T46","",""],["Abrechnung einer für den ESA erbrachten Leistung","3","Mitteilung, dass die ursprüngliche Rechnung korrekt war","MSB","ESA","Strom","","","ZG-T46","",""],["Abrechnung Leistungen des Preisblatts B des MSB zwischen MSB und NB","3","Mitteilung, dass ursprüngliche Antwort korrekt war","MSB","NB","Strom","","","ZG-T46","",""],["Abrechnung Leistungen des Preisblatts B des MSB zwischen MSB und LF","3","Mitteilung, dass ursprüngliche Antwort korrekt war","MSB","LF","Strom","","","ZG-T46","",""],["Abrechnung der Netznutzung","4","Mitteilung, dass die ursprüngliche Netznutzungsrechnung korrekt war","NB","LF","Gas","","","ZG-T46","",""]]],
+"29002":["Ablehnung IFTSTA","NB an LF",[0,15,16,3,17,6,7,18,19,20,21,14],[6,6,6,6,6,7,7,7,7,8,10,10],[["Übermittlung des Lieferscheins zur Netznutzungsabrechnung","3","Widerspruch gegen Ablehnung","NB","LF","Strom","","","ZG-T46","",""]]]
+}
+};
+if (typeof module !== 'undefined') module.exports = vergleichsdaten;

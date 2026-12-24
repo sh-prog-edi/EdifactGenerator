@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<!-- Content-Security-Policy (Sicherheitsaudit SEC-08): nur eigene Skripte/Styles, keine
+     fremden Verbindungen, kein <base>, keine Formularziele. 'unsafe-inline' bleibt nötig,
+     solange die Seiten Inline-Skripte und onclick-Handler nutzen. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<!-- Schutz gegen Einbetten in fremde Seiten (Audit 4, BSEC-07): eingebettet bleibt die
+     Seite unsichtbar und versucht, sich als Hauptfenster zu öffnen. -->
+<style id="edigenEinbettschutz">html{display:none !important}</style>
+<script>if (self === top) { document.getElementById('edigenEinbettschutz').remove(); } else { try { top.location = self.location.href; } catch (e) {} }</script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Versionsvergleich der Formatstände</title>
+<link rel="stylesheet" href="_engine/edigen.css">
+<style>
+  :root, [data-theme="light"]{ --vv-neu:#dff3e4; --vv-weg:#fbe0de; --vv-anders:#fff2c4; --vv-form:#e9edf2; --vv-wort:#ffd34d; }
+  [data-theme="dark"]{ --vv-neu:#173a26; --vv-weg:#4a2323; --vv-anders:#40360f; --vv-form:#27323d; --vv-wort:#7a6110; }
+  .wrap{max-width:1700px;}
+  .wahl{display:grid;grid-template-columns:minmax(200px,1.4fr) minmax(120px,.6fr) minmax(120px,.6fr) minmax(260px,2fr);gap:14px;align-items:end;}
+  .pidwahl{display:flex;gap:6px;} .pidwahl select{flex:1 1 auto;min-width:0;}
+  .pidwahl button{flex:0 0 38px;}
+  .knopf{padding:7px 12px;border:1px solid var(--border);border-radius:6px;background:var(--panel);color:var(--heading);font-size:13px;font-weight:600;cursor:pointer;}
+  .knopf:hover{background:var(--accent-bg);} .knopf:disabled{opacity:.45;cursor:not-allowed;}
+  .quellen{margin:12px 0 0;font-size:12.5px;color:var(--muted);}
+  .leiste{position:sticky;top:0;z-index:5;background:var(--panel);border:1px solid var(--border);border-radius:8px;
+    box-shadow:var(--shadow);padding:8px 12px;margin:0 0 14px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;}
+  .reiter{display:flex;flex-wrap:wrap;gap:4px;}
+  .reiter button{border:none;background:transparent;color:var(--muted);padding:6px 11px;border-radius:6px;font-size:13.5px;font-weight:600;cursor:pointer;}
+  .reiter button[aria-selected="true"]{background:var(--btn-primary-bg);color:var(--btn-primary-text);}
+  .schalter{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:400;color:var(--text);text-transform:none;letter-spacing:0;margin:0;white-space:nowrap;}
+  .schalter input{width:auto;}
+  .leiste input[type="search"]{width:200px;padding:6px 10px;font-size:13px;}
+  .sprung{display:flex;align-items:center;gap:6px;font-size:13px;font-variant-numeric:tabular-nums;}
+  .sprung[hidden]{display:none;}
+  .rechts{margin-left:auto;display:flex;gap:8px;}
+  #inhalt{min-height:300px;} #inhalt > :first-child, #inhalt > :first-child > :first-child{margin-top:0;}
+  #inhalt p{font-size:14px;} #inhalt h3{font-size:15px;color:var(--heading);margin:22px 0 8px;}
+  @media(max-width:900px){.wahl{grid-template-columns:1fr 1fr;} .rechts{margin-left:0;} .leiste{position:static;}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="crumbs"><a href="index.html">Startseite</a> / <strong>Versionsvergleich</strong></div>
+  <div class="top-bar">
+    <h1>Versionsvergleich der Formatstände</h1>
+    <div class="theme-toggle">
+      <button id="tL" onclick="setTheme('light')">Hell</button><button id="tD" onclick="setTheme('dark')">Dunkel</button>
+    </div>
+  </div>
+  <p class="sub">Was ändert sich im AHB je Prüf-ID, an Bedingungen, Prozessschritten und EBD? Grundlage sind die
+     veröffentlichten PDF; die Seitenzahlen führen zur Fundstelle.</p>
+
+  <div class="panel">
+    <div class="wahl">
+      <div><label for="format">Nachricht</label><select id="format"></select></div>
+      <div><label for="alt">bisher</label><select id="alt"></select></div>
+      <div><label for="neu">neu</label><select id="neu"></select></div>
+      <div><label for="pruefi">Prüf-ID</label>
+        <div class="pidwahl"><select id="pruefi"></select>
+          <button class="knopf" id="pidZurueck" title="vorige geänderte Prüf-ID" aria-label="vorige geänderte Prüf-ID">‹</button>
+          <button class="knopf" id="pidVor" title="nächste geänderte Prüf-ID" aria-label="nächste geänderte Prüf-ID">›</button></div></div>
+    </div>
+    <div class="quellen" id="quellen"></div>
+  </div>
+
+  <div class="leiste">
+    <div class="reiter" role="tablist" id="reiter">
+      <button role="tab" data-ansicht="uebersicht">Übersicht</button>
+      <button role="tab" data-ansicht="pruefi">Prüf-ID</button>
+      <button role="tab" data-ansicht="aenderungen">Änderungen</button>
+      <button role="tab" data-ansicht="bedingungen">Bedingungen</button>
+      <button role="tab" data-ansicht="schritte">Prozessschritte</button>
+      <button role="tab" data-ansicht="ebd">EBD</button>
+    </div>
+    <label class="schalter" title="Ohne Haken stehen auch die unveränderten Segmente da"><input type="checkbox" id="nurAenderungen" checked> nur Änderungen</label>
+    <label class="schalter" title="Bezeichnung, Bedingungsnummer, Satzzeichen, Reihenfolge"><input type="checkbox" id="redaktionell"> auch redaktionelle</label>
+    <input type="search" id="suche" placeholder="Suchen …" aria-label="Suchen">
+    <span class="sprung" id="sprung" hidden><button class="knopf" id="voriger" aria-label="vorige Änderung">↑</button><span id="stelle"></span><button class="knopf" id="naechster" aria-label="nächste Änderung">↓</button></span>
+    <span class="rechts"><button class="knopf" id="speichern">Bericht speichern</button></span>
+  </div>
+
+  <div class="panel" id="inhalt" aria-live="polite"><p class="lade">Daten werden geladen …</p></div>
+</div>
+
+<script src="_engine/grundlagen.js"></script>
+<script src="_engine/theme.js"></script>
+<script src="_engine/stand.js"></script>
+<script src="_engine/pruefbericht.js"></script>
+<script src="_engine/daten/vergleich/verzeichnis.js"></script>
+<script src="_engine/versionsvergleich.js"></script>
+<script src="_engine/versionsvergleich-ansicht.js"></script>
+<script>
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id), V = EdiVersionsvergleich, A = EdiVergleichAnsicht, STAENDE = Object.keys(vergleichVerzeichnis).sort();
+  document.head.appendChild(Object.assign(document.createElement('style'), { textContent: A.STIL }));
+  const ANSICHTEN = [...$('reiter').children].map(b => b.dataset.ansicht);
+  const daten = {};            // „202610_ORDERS“ -> Inhalt der Datendatei
+  const lage = { ansicht: 'uebersicht', liste: [], ebd: null, lauf: 0 };
+  const name = f => f.replace('_STROM', ' Strom').replace('_GAS', ' Gas');
+
+  // Eine Datendatei als Skript laden (geht auch unter file://)
+  function lade(schluessel) {
+    if (daten[schluessel]) return Promise.resolve(daten[schluessel]);
+    return new Promise((fertig, fehler) => {
+      const s = document.createElement('script');
+      s.src = '_engine/daten/vergleich/' + schluessel + '.js';
+      s.onload = () => { daten[schluessel] = window.vergleichsdaten; s.remove(); fertig(daten[schluessel]); };
+      s.onerror = () => { s.remove(); fehler(new Error('Datei ' + s.src + ' fehlt')); };
+      document.head.appendChild(s);
+    });
+  }
+  // nacheinander: Jede Datei belegt dieselbe Variable
+  let kette = Promise.resolve();
+  const hole = k => (kette = kette.catch(() => {}).then(() => lade(k)));
+
+  const wahl = () => ({ nurAenderungen: $('nurAenderungen').checked, redaktionell: $('redaktionell').checked });
+  const option = (wert, text, titel) => { const o = document.createElement('option'); o.value = wert; o.textContent = text; if (titel) o.title = titel; return o; };
+  const ergebnis = () => lage.liste.find(e => e.pruefi === $('pruefi').value);
+
+  function lies() {
+    const p = new URLSearchParams(location.hash.slice(1));
+    return { format: p.get('format'), alt: p.get('alt'), neu: p.get('neu'), pruefi: p.get('pruefi'), ansicht: p.get('ansicht') };
+  }
+  function merke() {
+    const p = new URLSearchParams({ format: $('format').value, alt: $('alt').value, neu: $('neu').value, pruefi: $('pruefi').value, ansicht: lage.ansicht });
+    history.replaceState(null, '', '#' + p);
+  }
+
+  function melde(text) { $('inhalt').innerHTML = '<p class="vv-hinweis"></p>'; $('inhalt').firstChild.textContent = text; }
+
+  async function vergleiche(pruefi) {
+    const lauf = ++lage.lauf, format = $('format').value, sa = $('alt').value, sn = $('neu').value;
+    lage.liste = []; lage.ebd = null; $('speichern').disabled = true;
+    if (sa === sn) { $('pruefi').textContent = ''; $('quellen').textContent = ''; return melde('Bitte zwei verschiedene Formatstände wählen.'); }
+    $('inhalt').innerHTML = '<p class="lade">Daten werden geladen …</p>';
+    try {
+      const alt = await hole(sa + '_' + format), neu = await hole(sn + '_' + format);
+      const ebdAlt = vergleichVerzeichnis[sa].ebd && await hole(sa + '_EBD'), ebdNeu = vergleichVerzeichnis[sn].ebd && await hole(sn + '_EBD');
+      if (lauf !== lage.lauf) return;
+      lage.alt = alt; lage.neu = neu;
+      lage.liste = V.pruefisVon(alt, neu).map(p => V.vergleichePruefi(alt, neu, p));
+      lage.ebd = ebdAlt && ebdNeu ? V.vergleicheEbd(ebdAlt, ebdNeu) : null;
+      lage.ebdQuelle = lage.ebd ? A.quellenzeile('EBD', ebdAlt.quellen.ebd, ebdNeu.quellen.ebd) : '';
+    } catch (e) { if (lauf === lage.lauf) melde('Der Vergleich ist nicht möglich: ' + e.message); return; }
+    const liste = $('pruefi');
+    liste.textContent = '';
+    lage.liste.forEach(e => liste.appendChild(option(e.pruefi, `${e.pruefi} ${e.name}` + (e.art ? ` (${e.art})` : geaendert(e) ? '' : ' – ohne fachliche Änderung'))));
+    if (lage.liste.some(e => e.pruefi === pruefi)) liste.value = pruefi;
+    else { const erste = lage.liste.find(geaendert); if (erste) liste.value = erste.pruefi; }
+    $('quellen').innerHTML = [A.quellenzeile('AHB', lage.alt.quellen.ahb, lage.neu.quellen.ahb), A.quellenzeile('Prozessschritte', lage.alt.quellen.pid, lage.neu.quellen.pid), lage.ebdQuelle]
+      .filter(Boolean).map(A.esc).join('<br>');
+    $('speichern').disabled = false;
+    zeige();
+  }
+  const geaendert = e => !!(e.art || e.fachlich || e.schritteGeaendert);
+
+  function zeige() {
+    if (!lage.liste.length) return;
+    const w = wahl(), e = ergebnis(), { alt, neu, liste } = lage;
+    [...$('reiter').children].forEach(b => b.setAttribute('aria-selected', b.dataset.ansicht === lage.ansicht));
+    let html = '';
+    if (lage.ansicht === 'uebersicht') html = `<p>${A.esc(A.zusammenfassung(liste))}</p>` + A.uebersicht(liste);
+    else if (lage.ansicht === 'pruefi') {
+      html = `<h2>${A.esc(e.pruefi)} ${A.esc(e.name)} <small class="grau">${A.esc(e.richtung)}</small></h2>` + A.pruefi(e, alt, neu, w);
+      const codes = A.ebdCodes(e), n = Object.keys(codes).length;
+      if (lage.ebd && n) html += '<h3>EBD und Codelisten dieser Prüf-ID</h3>' + A.ebd(lage.ebd, w, codes);
+    }
+    else if (lage.ansicht === 'aenderungen') html = A.aenderungen(liste, alt, neu, w);
+    else if (lage.ansicht === 'bedingungen') html = A.bedingungen(alt, neu, w);
+    else if (lage.ansicht === 'schritte') html = A.prozessschritte(liste);
+    else html = lage.ebd ? '<p class="grau">Alle EBD und Codelisten des Dokuments, unabhängig von der gewählten Nachricht.</p>' + A.ebd(lage.ebd, w) : '<p class="vv-hinweis">Für diese Formatstände liegen keine EBD-Daten vor.</p>';
+    $('inhalt').innerHTML = html;
+    lage.stelle = -1;
+    filtere();
+    merke();
+  }
+
+  // Suche blendet Zeilen und Abschnitte ohne Treffer aus
+  function filtere() {
+    const suche = $('suche').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    $('inhalt').querySelectorAll('.vv-filter').forEach(x => {
+      const t = suche.length ? x.textContent.toLowerCase() : '';
+      x.hidden = suche.some(s => !t.includes(s));
+    });
+    lage.diffs = [...$('inhalt').querySelectorAll('.vv-diff')].filter(x => !x.hidden);
+    lage.stelle = -1;
+    $('sprung').hidden = lage.ansicht !== 'pruefi' || lage.diffs.length < 2;
+    $('stelle').textContent = lage.diffs.length + ' Änderungen';
+  }
+  function springe(d) {
+    if (!lage.diffs.length) return;
+    lage.diffs.forEach(x => x.classList.remove('aktiv'));
+    lage.stelle = (lage.stelle + d + lage.diffs.length + (lage.stelle < 0 && d < 0 ? 1 : 0)) % lage.diffs.length;
+    const x = lage.diffs[lage.stelle];
+    x.classList.add('aktiv');
+    x.scrollIntoView({ block: 'start' });
+    $('stelle').textContent = `${lage.stelle + 1} von ${lage.diffs.length}`;
+  }
+  function blaettere(d) {
+    const l = lage.liste.filter(geaendert), hier = lage.liste.findIndex(e => e.pruefi === $('pruefi').value);
+    const ziel = d > 0 ? l.find(e => lage.liste.indexOf(e) > hier) : l.filter(e => lage.liste.indexOf(e) < hier).pop();
+    if (ziel) oeffne(ziel.pruefi);
+  }
+  function oeffne(pruefi) { $('pruefi').value = pruefi; lage.ansicht = 'pruefi'; $('suche').value = ''; zeige(); window.scrollTo(0, 0); }
+
+  function speichere() {
+    const format = $('format').value, staende = [$('alt').value, $('neu').value], einzeln = lage.ansicht === 'pruefi', w = Object.assign(wahl(), { nurAenderungen: true });
+    const html = einzeln ? A.berichtPruefi(name(format), staende, ergebnis(), lage.alt, lage.neu, w) : A.berichtFormat(name(format), staende, lage.liste, lage.alt, lage.neu, lage.ebd, w);
+    EdiPruefbericht.herunterladen(html, `Versionsvergleich_${format}${einzeln ? '_' + $('pruefi').value : ''}_${staende.join('-')}.html`, 'text/html;charset=utf-8');
+  }
+
+  // ---- Start ------------------------------------------------------------------
+  const start = lies(), alleFormate = [...new Set(STAENDE.flatMap(s => Object.keys(vergleichVerzeichnis[s].formate)))].sort();
+  alleFormate.filter(f => STAENDE.filter(s => vergleichVerzeichnis[s].formate[f]).length > 1).forEach(f => $('format').appendChild(option(f, name(f))));
+  STAENDE.forEach(s => { $('alt').appendChild(option(s, s)); $('neu').appendChild(option(s, s)); });
+  $('format').value = alleFormate.includes(start.format) ? start.format : 'UTILMD_STROM';
+  $('alt').value = STAENDE.includes(start.alt) ? start.alt : STAENDE[STAENDE.length - 2];
+  $('neu').value = STAENDE.includes(start.neu) ? start.neu : STAENDE[STAENDE.length - 1];
+  if (ANSICHTEN.includes(start.ansicht)) lage.ansicht = start.ansicht;
+
+  ['format', 'alt', 'neu'].forEach(id => $(id).addEventListener('change', () => vergleiche($('pruefi').value)));
+  $('pruefi').addEventListener('change', () => oeffne($('pruefi').value));
+  $('reiter').addEventListener('click', ev => { if (ev.target.dataset.ansicht) { lage.ansicht = ev.target.dataset.ansicht; zeige(); } });
+  ['nurAenderungen', 'redaktionell'].forEach(id => $(id).addEventListener('change', zeige));
+  $('suche').addEventListener('input', filtere);
+  $('voriger').addEventListener('click', () => springe(-1));
+  $('naechster').addEventListener('click', () => springe(1));
+  $('pidZurueck').addEventListener('click', () => blaettere(-1));
+  $('pidVor').addEventListener('click', () => blaettere(1));
+  $('speichern').addEventListener('click', speichere);
+  $('inhalt').addEventListener('click', ev => { const a = ev.target.closest('a[data-pruefi]'); if (a) { ev.preventDefault(); oeffne(a.dataset.pruefi); } });
+  vergleiche(start.pruefi);
+})();
+</script>
+</body>
+</html>
