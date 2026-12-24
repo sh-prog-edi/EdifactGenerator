@@ -1,6 +1,6 @@
 // APERAK_Anerkennungsmeldung.js - Anerkennungsmeldung
 // Segmentregeln für Prüf-ID APERAK_Anerkennungsmeldung (APERAK AHB, Formatstand 202610).
-// MASCHINELL ERZEUGT durch werkzeuge/baue_aperak_regeln.py (Quelle: AHB_APERAK_1.1_20261001_99991231_20261001_ooox_12148.docx).
+// MASCHINELL ERZEUGT durch werkzeuge/baue_aperak_regeln.py (Quelle: AHB_APERAK_1.1_20261001_99991231_20261001_ooox_12372.docx).
 // Spalte „Anerkennungsmeldung“ des AHB; nicht von Hand pflegen.
 const ahbRulesAPERAK_Anerkennungsmeldung = {
     pruefidentifikator: "APERAK_Anerkennungsmeldung",

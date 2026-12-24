@@ -12,8 +12,8 @@
 // Pflege: bei jeder übernommenen Dokumentfassung hier fortführen. `hoechsteMakoFileId`
 // = höchste bekannte Download-ID aus dem Manifest (Bezug für die Aktualitätsprüfung).
 var EdiDokumentenstand = {
-  aktualisiert: "2026-12-05",
-  hoechsteMakoFileId: 12370,
+  aktualisiert: "2026-12-24",
+  hoechsteMakoFileId: 12372,
   staende: {
     "202604": {
       bezeichnung: "Formatstand 202604 — gültig bis 30.09.2026",
