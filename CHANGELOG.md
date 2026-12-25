@@ -4,6 +4,16 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **25.12.2026** – **Zwischendaten nach Formatstand, Gruppierung und Nachricht.**
+  `ahbdaten/` ist jetzt gegliedert wie die Datenordner des Repositorys, z. B.
+  `FV2610/Stammdaten/UTILMD/Strom/ahb/55001.json` mit `mig.json` und `mig_dokument.json` daneben,
+  Codelisten und EBD unter `FV2610/Codelisten/`. Bisher lagen alle Prüf-IDs in einem Ordner.
+  - `werkzeuge/zwischendaten.py` kennt die Ablage als einzige Stelle; die elf Werkzeuge, die Zwischendaten
+    lesen oder schreiben, greifen darüber zu. Ein vorhandener Bestand wird beim nächsten Lauf umgestellt.
+  - Braucht BDEW_Reader ab 0.20.0; mit einer älteren Fassung bricht `lies_bdew_pdf.py` mit Hinweis ab.
+    Workflow `format-wache.yml` entsprechend angehoben.
+  Die Daten der Anwendung sind unverändert (nur der Quellhinweis im Kopf der `_form-meta.js`).
+
 - **24.12.2026** – **Formatwache liest die PDF.**
   Bei einer Fehlerkorrektur entstehen die Zwischendaten jetzt aus den PDF, gelesen mit dem BDEW_Reader
   (Kommando `formatstand`, ab 0.19.0), statt aus den DOCX. Zulässige Codes, Prozessschritte und

@@ -32,9 +32,9 @@ import regeln_io
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from spiegel import STAENDE, UTILMD_ZIELE  # noqa: E402
+from zwischendaten import pruefi_datei  # noqa: E402
 
 GENERATOR = Path("edigen/EdifactGenerator")
-AHBDATEN = {stand: Path("ahbdaten") / fv for stand, fv in STAENDE.items()}
 ORDNER = [rel for _, rel in UTILMD_ZIELE]
 
 #: Qualitätsangaben des Verwendungszeitraums (DE1153) mit Klartext.
@@ -51,8 +51,8 @@ FELD_IDS = ("RFF_VZ_QUALITAET", "RFF_VZ_QUALITAET_2", "DTM_Z25_2", "DTM_Z26_2")
 
 
 def zeitraum_codes(stand: str, pruefi: str) -> list[str]:
-    datei = AHBDATEN[stand] / f"{pruefi}.json"
-    if not datei.exists():
+    datei = pruefi_datei(STAENDE[stand], pruefi)
+    if datei is None:
         return []
     daten = json.loads(datei.read_text(encoding="utf-8"))
     codes: list[str] = []

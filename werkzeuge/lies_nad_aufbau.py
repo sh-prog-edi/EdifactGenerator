@@ -35,7 +35,8 @@ from pathlib import Path
 import docx
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from spiegel import ARBEITSORDNER, STAENDE, mig, tabellenfassung_gilt  # noqa: E402
+from spiegel import STAENDE, mig, tabellenfassung_gilt  # noqa: E402
+from zwischendaten import mig_datei  # noqa: E402
 import jsdaten  # noqa: E402  (gemeinsames Lesen/Schreiben der Daten-Dateien)
 
 GENERATOR = Path("edigen/EdifactGenerator")
@@ -150,9 +151,9 @@ def lies_block(block: list[list[str]], universum: set[str]):
 
 
 def aus_zwischendaten(stand: str, schluessel: str) -> dict | None:
-    """NAD-Aufbau aus den MIG-Zwischendaten (ahbdaten/mig/<FV>/<FORMAT>.json), wenn
+    """NAD-Aufbau aus den MIG-Zwischendaten (zwischendaten.mig_datei), wenn
     vorhanden — dieselbe Ausgabe wie der DOCX-Leser, ohne Gruppen-Mitgliedertabelle."""
-    datei = ARBEITSORDNER / "ahbdaten" / "mig" / STAENDE[stand] / f"{schluessel}.json"
+    datei = mig_datei(STAENDE[stand], schluessel)
     if not datei.exists():
         return None
     ergebnis: dict[str, dict] = {}

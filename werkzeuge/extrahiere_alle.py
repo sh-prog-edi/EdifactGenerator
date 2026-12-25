@@ -6,7 +6,7 @@ extrahiere_alle.py — erzeugt für beide Formatstände eine einheitliche AHB-Da
 Für jede AHB-DOCX wird das Tabellenlayout bestimmt (klassisch tabulatorgetrennt oder
 verschachtelte Tabellen) und der passende Leser angewendet. Ergebnis je Prüf-ID:
 
-    ahbdaten/<FV>/<PID>.json   { "meta": {...}, "lines": [...] }
+    ahbdaten/<FV>/<Gruppierung>/<Nachricht>/ahb/<PID>.json   { "meta": {...}, "lines": [...] }
 
 Es werden ausschließlich die konsolidierten Lesefassungen (`_ooox_`) verwendet; nur
 wenn für einen Nachrichtentyp keine Lesefassung vorliegt, wird auf die
@@ -27,6 +27,7 @@ import docx  # noqa: E402
 
 import nested_ahb_reader as NESTED  # noqa: E402
 import tabs_ahb_reader as TABS  # noqa: E402
+import zwischendaten  # noqa: E402
 from spiegel import STAENDE  # noqa: E402
 
 W = TABS.W
@@ -110,8 +111,7 @@ def _leser():
     return ProcessPoolExecutor(max_workers=1, max_tasks_per_child=1)
 
 
-def extrahiere(ordner: Path, ziel: Path) -> dict:
-    ziel.mkdir(parents=True, exist_ok=True)
+def extrahiere(ordner: Path, fv: str) -> dict:
     bericht: dict = {"dateien": [], "pruefids": 0}
     gesammelt: dict[str, dict] = {}
 
@@ -164,10 +164,11 @@ def extrahiere(ordner: Path, ziel: Path) -> dict:
     leser.shutdown()
     behalten = 0
     for pruefi, inhalt in gesammelt.items():
-        datei = ziel / f"{pruefi}.json"
+        datei = zwischendaten.pruefi_datei(fv, pruefi) or zwischendaten.neue_pruefi_datei(fv, inhalt["meta"]["quelle"], pruefi)
         if hat_vorrang(datei):
             behalten += 1
             continue
+        datei.parent.mkdir(parents=True, exist_ok=True)
         datei.write_text(json.dumps(inhalt, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
     if behalten:
         print(f"    {behalten} Prüf-IDs aus vorrangigen Zwischendaten beibehalten")
@@ -194,6 +195,6 @@ if __name__ == "__main__":
     gesamt = {}
     for fv in STAENDE.values():
         print(f"### {fv}")
-        gesamt[fv] = extrahiere(basis / fv, Path("ahbdaten") / fv)
+        gesamt[fv] = extrahiere(basis / fv, fv)
         print(f"    -> {gesamt[fv]['pruefids']} Prüf-IDs\n")
     Path("ahbdaten/extraktionsbericht.json").write_text(json.dumps(gesamt, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")

@@ -12,6 +12,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "werkzeuge"))
 from spiegel import ARBEITSORDNER as BASIS, MIG_MUSTER, STAENDE, mig, tabellenfassung_gilt  # noqa: E402
 import jsdaten  # noqa: E402  (gemeinsames Lesen/Schreiben der Daten-Dateien)
+from zwischendaten import mig_datei  # noqa: E402
 
 # Format+Stand -> MIG-Quelldatei: jeweils die jüngste Fassung im Dokumentspiegel
 # (werkzeuge/spiegel.py). Fehlerkorrekturen, die die Formatwache ablegt, greifen so
@@ -170,9 +171,9 @@ def unterscheider_codes(seg, de):
 
 
 def aus_zwischendaten(stand, fmt):
-    """Dieselbe Auswertung aus den MIG-Zwischendaten (ahbdaten/mig/<FV>/<FORMAT>.json),
+    """Dieselbe Auswertung aus den MIG-Zwischendaten (zwischendaten.mig_datei),
     wenn vorhanden. Liefert (quelle, formate, maxwdh, gruppen, felder_q) oder None."""
-    datei = BASIS / "ahbdaten" / "mig" / STAENDE[stand] / f"{fmt}.json"
+    datei = mig_datei(STAENDE[stand], fmt)
     if not datei.exists():
         return None
     mig_ = json.loads(datei.read_text(encoding="utf-8"))

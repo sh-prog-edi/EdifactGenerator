@@ -31,9 +31,9 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import jsdaten  # noqa: E402  (gemeinsames Lesen/Schreiben der Daten-Dateien)
 from spiegel import STAENDE, ahb_herkunft, behalte_vorrang  # noqa: E402
+from zwischendaten import pruefi_datei  # noqa: E402
 
 GENERATOR = Path("edigen/EdifactGenerator")
-AHBDATEN = {stand: Path("ahbdaten") / fv for stand, fv in STAENDE.items()}
 
 RE_NUMMER = re.compile(r"\[([0-9]{1,4}|UB[0-9]+|[0-9]+P[0-9.]+)\]")
 RE_BEDINGUNG = re.compile(r"\[(\d+[A-Za-z]?)\]\s*(.*?)(?=\s*\[\d+[A-Za-z]?\]|\Z)", re.S)
@@ -101,11 +101,10 @@ def texte_aus_ahbdaten(pruefids: list[str], formatstand: str) -> dict[str, str]:
     Zelle (abgeschnitten, Seitenumbruch) nicht durch.
     """
     from collections import Counter
-    quelle = AHBDATEN[formatstand]
     zaehler: dict[str, Counter] = {}
     for pruefi in pruefids:
-        datei = quelle / f"{pruefi}.json"
-        if not datei.exists():
+        datei = pruefi_datei(STAENDE[formatstand], pruefi)
+        if datei is None:
             continue
         daten = json.loads(datei.read_text(encoding="utf-8"))
         gesehen: set[tuple[str, str]] = set()

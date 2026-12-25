@@ -26,7 +26,7 @@ sonst sähe der andere eindeutig aus. Ein Schritt antwortet auf die Prüf-ID der
 Prüfidentifikator"; ohne Angabe auf den letzten Schritt der Gegenseite davor im selben
 Sequenzdiagramm und in derselben Sparte.
 
-Quelle: `prozessschritte` und `lines` der Zwischendaten `ahbdaten/<FV>/<Prüfi>.json`. Formatstände
+Quelle: `prozessschritte` und `lines` der Zwischendaten `ahbdaten/` je Prüf-ID. Formatstände
 ohne `prozessschritte` bleiben unverändert.
 
 Aufruf (Arbeitsordner mit `ahbdaten/` über EDIGEN_ARBEITSORDNER):
@@ -37,10 +37,10 @@ from __future__ import annotations
 import json
 import re
 import sys
-from pathlib import Path
 
-from baue_erlaubte_codes import ARBEITSORDNER, REPO, STAENDE
+from baue_erlaubte_codes import REPO, STAENDE
 from jsdaten import block, lies_daten, schreibe
+from zwischendaten import pruefi_dateien
 
 ZIEL = REPO / "_engine" / "daten" / "ebd-schritte.js"
 VARIABLE = "ebdSchritte"
@@ -121,10 +121,10 @@ def antwort_auf(ziel: str, liste: list[list], alle: dict[str, list[dict]]) -> di
     return {q: ergebnis[q] for q in sorted(ergebnis) if any(isinstance(e[1], int) for e in ergebnis[q])}
 
 
-def baue_stand(ordner: Path) -> tuple[dict, dict] | None:
+def baue_stand(fv: str) -> tuple[dict, dict] | None:
     """(Schritte je Prüf-ID, beantwortete Nachrichten je Prüf-ID) oder None ohne Prozessschritte."""
     ergebnis, alle = {}, {}
-    for datei in sorted(ordner.glob("*.json")):
+    for datei in pruefi_dateien(fv):
         daten = json.loads(datei.read_text(encoding="utf-8"))
         if not isinstance(daten, dict) or "prozessschritte" not in daten:
             continue
@@ -139,7 +139,7 @@ def main() -> int:
     ergebnis = lies_daten(ZIEL, leer={}, name=VARIABLE)
     antworten = lies_daten(ZIEL, leer={}, name=ANTWORT_AUF)
     for stand, fv in STAENDE.items():
-        neu = baue_stand(ARBEITSORDNER / "ahbdaten" / fv)
+        neu = baue_stand(fv)
         if neu is None:
             print(f"{stand}: keine Prozessschritte in ahbdaten/{fv} — unverändert")
             continue

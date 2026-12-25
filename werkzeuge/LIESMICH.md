@@ -32,7 +32,27 @@ sprechen von dort aus mehrere Geschwisterordner an:
 
 ### Zwischendaten `ahbdaten/`
 
-Je Formatstand eine Datei pro Prüfidentifikator (`ahbdaten/<FV>/<Prüfi>.json`):
+Gegliedert nach Formatstand, Gruppierung und Nachricht, wie die Datenordner des Repositorys. Alle
+Werkzeuge greifen über `zwischendaten.py` zu; BDEW_Reader (ab 0.20.0) legt seine Ausgabe genauso ab.
+
+```
+ahbdaten/
+├── FV2610/
+│   ├── Stammdaten/UTILMD/Strom/
+│   │   ├── ahb/55001.json          je Prüfidentifikator
+│   │   ├── mig.json                Segmentaufbau des Formats
+│   │   └── mig_dokument.json       MIG, wie es im Dokument steht
+│   └── Codelisten/
+│       ├── codelisten.json         eigenständige Codelisten
+│       └── EBD/ebd.json            EBD-Dokument
+├── FV2604/ …
+└── sts_struktur.json, extraktionsbericht.json, bdew_pdf_stand.json    übergreifend
+```
+
+Einen Bestand in der Ablage bis 25.12.2026 (`ahbdaten/<FV>/<Prüfi>.json`, `mig/`, `ebd/` … daneben)
+stellen Pipeline und `lies_bdew_pdf.py` selbst um; einzeln: `python3 werkzeuge/zwischendaten.py`.
+
+Je Prüfidentifikator eine Datei:
 `meta` (Quelle, Layout) und `lines` (eine Zeile je Gruppe, Segment, Datenelement
 oder Code mit `ahb_expression`, `conditions`, `data_element`, `index`, `name`,
 `section_name`, `segment_code`, `segment_group_key`, `segment_id`,
@@ -59,14 +79,14 @@ oder Code mit `ahb_expression`, `conditions`, `data_element`, `index`, `name`,
 - `prozessschritte` (optional) — Schritte der Anwendungsübersicht mit ihrem EBD; Grundlage für
   `baue_ebd_schritte`. Führt die Übersicht keine EBD-Spalte (3.3), stammt das EBD aus der
   nächsten Fassung, sofern Schritt und EBD dort dieselben sind; `ebd_aus` nennt sie dann.
-- `ahbdaten/ebd/<FV>.json` (optional) — Prüfschritte, Antwortcodes und Codelisten des EBD-Dokuments;
+- `Codelisten/EBD/ebd.json` (optional) — Prüfschritte, Antwortcodes und Codelisten des EBD-Dokuments;
   Grundlage für `baue_vergleichsdaten`.
-- `ahbdaten/mig_dokument/<FV>/<FORMAT>.json` (optional) — das MIG, wie es im Dokument steht, mit
+- `mig_dokument.json` (optional) — das MIG, wie es im Dokument steht, mit
   Bemerkungen, Beispielen und Erläuterungen, samt UNA/UNB/UNZ aus den Allgemeinen Festlegungen, und
-  `ahbdaten/codelisten/<FV>.json` (optional) — Tabellen und Kapiteltexte der eigenständigen
+  `Codelisten/codelisten.json` (optional) — Tabellen und Kapiteltexte der eigenständigen
   Codelisten; beide nur für `baue_vergleichsdaten`.
 - `bedingungen` / `pakete` (optional) — Bedingungs- und Pakettexte des Dokuments.
-- `ahbdaten/mig/<FV>/<FORMAT>.json` (optional) — der Segmentaufbau des Formats: je
+- `mig.json` (optional) — der Segmentaufbau des Formats: je
   Segment Kennzeichen, Status, Wiederholbarkeit, Beispiel, Gruppenpfad und die Elemente
   mit Komponenten (Status, Format, Codes). Liegt er vor, lesen `baue_mig_aufbau`,
   `lies_sts_struktur`, `lies_nad_aufbau` und `mig_formate_extractor` daraus; sonst
@@ -185,6 +205,7 @@ für Sonderfälle.
 
 | Datei | Aufgabe |
 |---|---|
+| `zwischendaten.py` | Ablage der Zwischendaten `ahbdaten/`: Orte je Prüf-ID, MIG, EBD und Codelisten; stellt einen früheren Bestand um. |
 | `lies_bdew_pdf.py` | Erster Schritt der Pipeline: wählt je Formatstand die maßgeblichen PDF aus dem Spiegel, schreibt das Manifest und lässt den BDEW_Reader `ahbdaten/` erzeugen; Bericht `ausgabe/wache/pdf.md`. |
 | `extrahiere_alle.py` | Klammer: bestimmt je AHB-DOCX das Tabellenlayout und ruft den passenden Leser. |
 | `tabs_ahb_reader.py` | Klassisches Layout mit tabulatorgetrennten Spalten. |
@@ -199,7 +220,7 @@ für Sonderfälle.
 | `teile_sts_positionen.py` | Ordnet die Datenelemente der STS-Segmente ihrer Position zu (C556 mehrfach). |
 | `lies_sts_struktur.py` | Liest den Aufbau des STS-Segments aus den MIG-DOCX → `sts-struktur.js`. |
 | `baue_seiten.py` | Erzeugt die Generatorseiten (IFTSTA … UTILTS) und die UTILMD-Vollformulare aus `_vorlagen/generator.vorlage` bzw. `_vorlagen/vollformular.vorlage` mit den Angaben aus `_vorlagen/generatorseiten.json`; `--pruefen` meldet Abweichungen (Regression: `test_seiten_vorlage.js`). |
-| `baue_mig_aufbau.py` | Segmentaufbau aller Formate (Element → Datenelementfolge, ungenutzte Stellen, Codes späterer Vorkommen) aus `ahbdaten/mig` → `_engine/daten/mig-aufbau.js`; Grundlage für den Decoder des Validators, `ahb_form_meta` und `baue_contrl_regeln`. |
+| `baue_mig_aufbau.py` | Segmentaufbau aller Formate (Element → Datenelementfolge, ungenutzte Stellen, Codes späterer Vorkommen) aus den MIG-Zwischendaten → `_engine/daten/mig-aufbau.js`; Grundlage für den Decoder des Validators, `ahb_form_meta` und `baue_contrl_regeln`. |
 | `baue_erlaubte_codes.py` | Zulässige Codes der Codelisten je Prüf-ID und Datenelement (Artikelnummern, Artikel-ID, Konfigurationen, Verwendungszwecke, OBIS) aus `erlaubte_codes` der Zwischendaten → `_engine/daten/erlaubte-codes.js`. Wertet den AHB-Ausdruck als Menge aus (∧ Schnitt, ⊻/∨ Vereinigung); Prüfung im Validator (EG-C07, EG-C08). Klartexte aus `codebezeichnungen` der Zwischendaten für die Auswahl im Formular; fehlen sie dort, bleiben die bisherigen stehen. |
 | `baue_ebd_schritte.py` | Prozessschritte (Sequenzdiagramm, Schritt, Rollen) mit ihrem EBD je Prüf-ID, aus `prozessschritte` der Zwischendaten nach `_engine/daten/ebd-schritte.js`; für das Auswahlfeld „Prozessschritt“ im Formular. Dazu, auf welche Prüf-ID welcher Schritt antwortet (`ebdAntwortAuf`), für die Vorwahl bei Antworten. |
 | `baue_vergleichsdaten.py` | Inhalt der AHB (Segmente, Status, Codes, Bedingungen, Pakete, Seiten), Prozessschritte, MIG, EBD und eigenständige Codelisten je Formatstand nach `_engine/daten/vergleich/`, Grundlage von `versionsvergleich.html`. Nur aus Zwischendaten der PDF (`meta.layout: "pdf"`, `ahbdaten/ebd`, `mig_dokument`, `codelisten`); sonst bleiben die Dateien unverändert. |

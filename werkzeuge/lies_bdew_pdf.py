@@ -30,15 +30,17 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import zwischendaten  # noqa: E402
 from spiegel import ARBEITSORDNER, REPO, STAENDE, UEBERSICHT_VERSION, aktuelle_dokumente, merkmale  # noqa: E402
 
-ZIEL = ARBEITSORDNER / "ahbdaten"
 ARBEIT = ARBEITSORDNER / "ausgabe" / "bdew_pdf"
 AUSGABE = REPO / "ausgabe" / "wache"
-STAND = ZIEL / "bdew_pdf_stand.json"
+STAND = zwischendaten.ORDNER / "bdew_pdf_stand.json"
 #: Linie (spiegel.merkmale) → Dokumentart des Manifests; Dokumente anderer Linien liest niemand
 ARTEN = (("AHB_", "ahb"), ("MIG_", "mig"), ("EBD", "ebd"), ("codeliste", "codeliste"),
          ("allgemeinefestlegungen", "af"), ("anwendungsbersicht", "pid"))
+#: Ältere Fassungen legen die Ausgabe anders ab (zwischendaten.py)
+MINDESTENS = (0, 20)
 #: Die Anwendungsübersicht 3.3 nennt kein EBD je Prozessschritt; es kommt aus dieser Fassung
 OHNE_EBD = {"3.3"}
 
@@ -114,7 +116,11 @@ def leser() -> tuple[dict, str] | None:
                           capture_output=True, text=True, encoding="utf-8")
     if lauf.returncode:
         sys.exit(f"ABBRUCH: BDEW_Reader startet nicht: {lauf.stderr.strip()[-400:]}")
-    return umgebung, lauf.stdout.split()[-1]
+    version = lauf.stdout.split()[-1]
+    if tuple(map(int, version.split(".")[:2])) < MINDESTENS:
+        sys.exit(f"ABBRUCH: BDEW_Reader {version} ist zu alt, gebraucht wird {'.'.join(map(str, MINDESTENS))} "
+                 "oder neuer (im Ordner des BDEW_Reader: git pull)")
+    return umgebung, version
 
 
 def bericht_md(bericht: dict, version: str, abweichend: list[str]) -> str:
@@ -165,10 +171,11 @@ def main() -> int:
     if not a.erzwingen and STAND.exists() and json.loads(STAND.read_text(encoding="utf-8")) == stand:
         print(f"PDF und BDEW_Reader {version} unverändert seit dem letzten Lauf — nicht neu gelesen (--erzwingen).")
         return 0
+    zwischendaten.stelle_um()
     STAND.unlink(missing_ok=True)
     bericht = ARBEIT / "bericht.json"
     bericht.unlink(missing_ok=True)
-    code = subprocess.run([sys.executable, "-X", "utf8", "-m", "bdew_reader.cockpit", "formatstand", str(datei), "--ausgabe", str(ZIEL),
+    code = subprocess.run([sys.executable, "-X", "utf8", "-m", "bdew_reader.cockpit", "formatstand", str(datei), "--ausgabe", str(zwischendaten.ORDNER),
                            "--arbeit", str(ARBEIT), "--jobs", str(a.jobs), "--bericht", str(bericht)], env=umgebung).returncode
     if bericht.exists():
         AUSGABE.mkdir(parents=True, exist_ok=True)

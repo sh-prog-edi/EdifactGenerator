@@ -38,6 +38,7 @@ import docx
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from spiegel import STAENDE, juengste_fassung, tabellenfassung_gilt  # noqa: E402
+from zwischendaten import mig_datei  # noqa: E402
 import jsdaten  # noqa: E402  (gemeinsames Lesen/Schreiben der Daten-Dateien)
 
 SPIEGEL = Path("eem/edi_energy_de")
@@ -166,9 +167,9 @@ def lies(pfad: Path) -> list[dict]:
 
 
 def aus_zwischendaten(fv: str, nachricht: str) -> dict | None:
-    """STS-Aufbau aus den MIG-Zwischendaten (ahbdaten/mig/<FV>/<FORMAT>.json), wenn
+    """STS-Aufbau aus den MIG-Zwischendaten (zwischendaten.mig_datei), wenn
     vorhanden — dieselbe Ausgabe wie der DOCX-Leser."""
-    datei = Path("ahbdaten/mig") / fv / f"{nachricht}.json"
+    datei = mig_datei(fv, nachricht)
     if not datei.exists():
         return None
     mig = json.loads(datei.read_text(encoding="utf-8"))
@@ -189,7 +190,7 @@ def aus_zwischendaten(fv: str, nachricht: str) -> dict | None:
             })
         segmente.append({"id": seg.get("nummer", ""), "section": seg.get("name", ""),
                          "komposita": komposita, "beispiel": (seg.get("beispiel") or "")[:200]})
-    return {"quelle": mig.get("quelle", datei.name), "segmente": segmente} if segmente else None
+    return {"quelle": mig.get("quelle", nachricht), "segmente": segmente} if segmente else None
 
 
 def main() -> None:
