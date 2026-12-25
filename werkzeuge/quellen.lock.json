@@ -808,9 +808,23 @@
   },
   {
    "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "AHB_APERAK_1.1_20261001_99991231_20261001_oooo_12371.pdf",
+   "fileId": 12371,
+   "sha256": "81ccfb0cd5fb8d8f709c3cb93627e516fa4a414a3643bb0afea7aee297758c99",
+   "uebernommen": "2026-12-24"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
    "datei": "AHB_APERAK_1.1_20261001_99991231_20261001_ooox_12148.docx",
    "fileId": 12148,
    "sha256": "45eef2e8eac2c24079b7e196e123e48d871ec1f3e28c8f399cfab47ddea1ca56"
+  },
+  {
+   "ordner": "eem/edi_energy_de/FV2610",
+   "datei": "AHB_APERAK_1.1_20261001_99991231_20261001_ooox_12372.docx",
+   "fileId": 12372,
+   "sha256": "a46e7d2c53235ad94673dba10fa52867dde36d7b10a3ea6bcc767694a05831dc",
+   "uebernommen": "2026-12-24"
   },
   {
    "ordner": "eem/edi_energy_de/FV2610",
