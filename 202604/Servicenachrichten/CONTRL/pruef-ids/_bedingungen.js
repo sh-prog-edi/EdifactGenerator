@@ -1,5 +1,5 @@
-// _bedingungen.js (CONTRL) - AHB-Bedingungen via kohlrahbi-Parser (an unser docx-Layout adaptiert).
-// parse_conditions_from_string (kohlrahbi/Hochfrequenz), Quelle AHB_CONTRL_1.0_20251001_99991231_20251001_ooox_11580.docx.
+// _bedingungen.js (CONTRL) - Bedingungen des AHB, Quelle: CONTRL AHB 1.0 außerordentliche Veröffentlichung Stand 11.12.2025.
+// Texte und Nummern durch werkzeuge/korrigiere_service_bedingungen.py; Prüflogik (check) von Hand.
 var contrlBedingungen = {
   "1": { text: "Wenn Angabe möglich.", art: "voraussetzung" },
   "2": { text: "Wenn Syntaxfehler in UNH vorhanden.", art: "voraussetzung" },

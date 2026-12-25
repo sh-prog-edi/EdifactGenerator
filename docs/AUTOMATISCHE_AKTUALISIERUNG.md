@@ -40,9 +40,9 @@ gültigen PDF: AHB, MIG, EBD, Anwendungsübersicht, Codelisten und Allgemeine Fe
 `lies_bdew_pdf.py` liest sie mit dem [BDEW_Reader](https://github.com/sh-prog-edi/BDEW_Reader)
 (fester Commit im Workflow) und erzeugt daraus alle Zwischendaten. Damit folgen auch die zulässigen
 Codes, die Prozessschritte und der Versionsvergleich jeder Fehlerkorrektur. Befunde der Leser stehen im
-Pull Request; ist ein PDF nicht lesbar, bricht der Lauf ab. Aus dem DOCX kommen noch:
-APERAK und CONTRL sowie die Änd-IDs; aus der XLSX die Bezeichnungen und Prozessketten. Paketdefinitionen
-und Entscheidungsbäume stammen seit 25.12.2026 aus dem PDF.
+Pull Request; ist ein PDF nicht lesbar, bricht der Lauf ab. Aus dem DOCX kommen noch
+die Änd-IDs; aus der XLSX die Bezeichnungen und Prozessketten. Paketdefinitionen, Entscheidungsbäume,
+APERAK und CONTRL stammen seit 25.12.2026 aus dem PDF.
 
 **Zurückgezogene Dateien.** Veröffentlicht der BDEW dieselbe Fassung unter neuer fileId (APERAK AHB 1.1:
 12148 → 12372), gilt das als Fehlerkorrektur, nicht als neue Version. Der Spiegel meldet die alte Datei
@@ -94,7 +94,7 @@ SHA-256. Die Dokumente selbst kommen nie ins Repository.
 | **EBD** (`ebd-antwortcodes.js`, `ebd-pfade.js`) | **ja** | `baue_ebd_daten.py` in der Pipeline, aus den Zwischendaten (PDF, seit 25.12.2026; vorher eine eigene Kette aus dem DOCX). |
 | **Codelisten** (`codelisten.js`: Artikelnummern/Artikel-IDs, Konfigurationen, OBIS …) | **ja** (seit 06.12.2026) | Die Formatwache beobachtet die Codelisten-PDF in `wdb/…/regelwerk/codelisten/` (Lock-Einträge `.pdf`); eine Korrektur wird mit demselben Namensschema `CL_<Name>_<Version>_<fileId>.pdf` daneben gelegt. Pipeline-Schritt `codelisten`: `scripts/codelisten_extractor.py` nimmt je Liste die höchste fileId und erzeugt die Textfassung mit `pdftotext -layout` (Paket **poppler-utils** im Workflow). Eine **neue Version** (z. B. Konfigurationen 1.5) ist ein Formatwechsel-Befund: Präfix im Extractor nachziehen |
 | **Allgemeine Festlegungen** (PDF) | **nur Meldung** | Werden beobachtet und übernommen (`regelwerk/af/`); `_engine/daten/af-regeln.js` ist von Hand abgeleitet — der Pull Request enthält dazu den Hinweis „Von Hand prüfen“ |
-| Servicenachrichten und Antwortdaten (`aperak-ahb.js`, `contrl-ahb.js`, `uci-fehlercodes.js`, `antwort-mappings-generiert.js`, `validator-registry.js`) | **ja** (seit 06.12.2026) | Pipeline-Schritte `aperak_ahb`, `contrl_ahb`, `contrl_fehlercodes`, `antwort_mappings`; jeweils jüngste Fassung (höchste fileId). `aperak-ahb.js` je Formatstand (FV2604 APERAK 1.0, FV2610 APERAK 1.1); Codes und Bedingungen aus der Formularstruktur, Pflicht-Ortsangaben aus dem AHB-Fließtext |
+| Servicenachrichten und Antwortdaten (`aperak-ahb.js`, `contrl-ahb.js`, `uci-fehlercodes.js`, `antwort-mappings-generiert.js`, `validator-registry.js`) | **ja** (seit 06.12.2026) | Pipeline-Schritte `aperak_ahb`, `contrl_ahb`, `contrl_fehlercodes`, `service_bedingungen`, `antwort_mappings`; seit 25.12.2026 aus den Zwischendaten (PDF). `aperak-ahb.js` je Formatstand (FV2604 APERAK 1.0, FV2610 APERAK 1.1) |
 | MIG-Leser (`mig-formate.js`, `nad-aufbau.js`, `sts-struktur.js`) | ja | seit 05.12.2026: `werkzeuge/spiegel.py` wählt je Format die jüngste Fassung (höchste fileId) aus `eem/edi_energy_de/FV…`; `mig_formate_extractor.py` und `lies_nad_aufbau.py` laufen in der Pipeline |
 | **Formularstruktur** (`_form-meta.js` aus den AHB) | **ja** | `baue_form_meta.py` liest die Prüf-IDs je Ordner aus der vorhandenen `_form-meta.js` und baut alle 36 Dateien aus `ahbdaten/` neu (Stand 05.12.2026: 965 Prüf-IDs). Prüf-IDs ohne AHB-Daten behalten ihren Eintrag; neue Prüf-IDs der AHB werden nur gemeldet, nicht aufgenommen |
 | Auswahlregel AHB/EBD (`extrahiere_alle.py`) | **ja** | höchste fileId wie `spiegel.py` (seit 05.12.2026). Umstellung brachte FV2604 APERAK 1.0, IFTSTA 2.0h, MSCONS 3.1g, ORDRSP 1.1a, PARTIN 1.0f, UTILMD G1.1 und FV2610 REQOTE 1.2 auf die Korrekturfassung |

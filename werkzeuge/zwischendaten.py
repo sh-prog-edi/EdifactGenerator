@@ -4,6 +4,7 @@
 zwischendaten.py — Ablage der Zwischendaten `ahbdaten/`: Formatstand / Gruppierung / Nachricht.
 
     ahbdaten/FV2610/Stammdaten/UTILMD/Strom/ahb/55001.json     je Prüfidentifikator
+    ahbdaten/FV2610/Servicenachrichten/APERAK/ahb_dokument.json  AHB ohne Prüfidentifikatoren (APERAK, CONTRL)
     ahbdaten/FV2610/Stammdaten/UTILMD/Strom/mig.json           Segmentaufbau des Formats
     ahbdaten/FV2610/Stammdaten/UTILMD/Strom/mig_dokument.json  MIG, wie es im Dokument steht
     ahbdaten/FV2610/Codelisten/codelisten.json                 eigenständige Codelisten
@@ -70,6 +71,10 @@ def neue_pruefi_datei(fv: str, quelle: str, pruefi: str) -> Path:
     """Ort für eine noch nicht vorhandene Prüf-ID-Datei aus dem Dokument `quelle`."""
     name = formatname(quelle)
     return ORDNER / fv / (nachrichtenordner(name) if name else Path(OHNE_GRUPPIERUNG)) / "ahb" / f"{pruefi}.json"
+
+
+def ahb_dokument_datei(fv: str, name: str) -> Path:
+    return ORDNER / fv / nachrichtenordner(name) / "ahb_dokument.json"
 
 
 def mig_datei(fv: str, name: str) -> Path:

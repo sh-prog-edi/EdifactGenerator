@@ -1,6 +1,6 @@
 // APERAK_Fehlermeldung.js - Fehlermeldung
 // Segmentregeln für Prüf-ID APERAK_Fehlermeldung (APERAK AHB, Formatstand 202604).
-// MASCHINELL ERZEUGT durch werkzeuge/baue_aperak_regeln.py (Quelle: AHB_APERAK_1.0_20251001_20260930_20250930_xoxx_11886.docx).
+// MASCHINELL ERZEUGT durch werkzeuge/baue_aperak_regeln.py (Quelle: APERAK AHB 1.0 Fehlerkorrektur Stand 30.09.2025).
 // Spalte „Fehlermeldung“ des AHB; nicht von Hand pflegen.
 const ahbRulesAPERAK_Fehlermeldung = {
     pruefidentifikator: "APERAK_Fehlermeldung",
@@ -20,10 +20,10 @@ const ahbRulesAPERAK_Fehlermeldung = {
         {"id": "RFF_ACW", "name": "SG5 RFF+ACW: Referenznummer der Nachricht", "status": "Muss"},
         {"id": "RFF_AGO", "name": "SG5 RFF+AGO: Dokumentennummer der referenzierten Nachricht", "status": "Muss"},
         {"id": "FTX_AAO", "name": "SG5 FTX+AAO: Fehlerbeschreibung", "status": "Bedingt", "rule": "Soll [3] ∧ [4]", "bedingungen": ["3", "4"]},
-        {"id": "FTX_Z02", "name": "SG5 FTX+Z02: Ortsangabe des AHB- Fehlers", "status": "Muss-bedingt", "rule": "Muss [4] ∧ ([5] ∨ [9] ∨ [10] ∨ [11] ∨ [12] ∨ [13])", "bedingungen": ["4", "5", "9", "10", "11", "12", "13"]},
+        {"id": "FTX_Z02", "name": "SG5 FTX+Z02: Ortsangabe des AHB-Fehlers", "status": "Muss-bedingt", "rule": "Muss [4] ∧ ([5] ∨ [9] ∨ [10] ∨ [11] ∨ [12] ∨ [13])", "bedingungen": ["4", "5", "9", "10", "11", "12", "13"]},
         {"id": "RFF_TN", "name": "SG5 RFF+TN: Referenznummer des Vorgangs", "status": "Bedingt", "rule": "Soll [6]", "bedingungen": ["6"]},
         {"id": "FTX_AAO_2", "name": "SG5 FTX+AAO: Fehlerbeschreibung", "status": "Kann", "rule": "Kann"},
-        {"id": "FTX_Z02_2", "name": "SG5 FTX+Z02: Ortsangabe des AHB- Fehlers", "status": "Muss-bedingt", "rule": "Muss [5] ∨ [7] ∨ [9] ∨ [10] ∨ [11] ∨ [12] ∨ [13]", "bedingungen": ["5", "7", "9", "10", "11", "12", "13"]},
+        {"id": "FTX_Z02_2", "name": "SG5 FTX+Z02: Ortsangabe des AHB-Fehlers", "status": "Muss-bedingt", "rule": "Muss [5] ∨ [7] ∨ [9] ∨ [10] ∨ [11] ∨ [12] ∨ [13]", "bedingungen": ["5", "7", "9", "10", "11", "12", "13"]},
         {"id": "RFF_Z08", "name": "SG5 RFF+Z08: Netzbetreiber", "status": "Muss-bedingt", "rule": "Muss [8]", "bedingungen": ["8"]},
         {"id": "UNT", "name": "UNT: Nachrichten-Endesegment", "status": "Muss"}
     ]

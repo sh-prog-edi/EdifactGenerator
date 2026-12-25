@@ -4,6 +4,20 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **25.12.2026** – **APERAK und CONTRL aus dem PDF.**
+  Prüfgrundlagen, Fehlercodes und Bedingungen beider Servicenachrichten entstehen aus den Zwischendaten
+  (`ahb_dokument.json`, `mig_dokument.json`) statt aus dem DOCX. Braucht BDEW_Reader ab 0.23.0.
+  - Segmente, Status und Codes je Anwendungsfall sind gleich geblieben. Behoben sind zerrissene Wörter in
+    202604 („Anwendungssystemfehle rmeldung“), der Versionscode 2.1i im UNH der APERAK (stand im Namen) und
+    der Fehlertext zu CONTRL UCS Code 36 (enthielt die Bemerkung des Segments).
+  - Bedingungskatalog der APERAK nach dem AHB: In 202610 entfallen [1], [14], [15], [502], [939] und [940],
+    die AHB 1.1 nicht mehr nennt; in beiden Formatständen [901], [906] und [999], Bruchstücke aus
+    Beispielen des Fließtexts. Kein Formular hat sie verwendet.
+  - Die AHB-Übersicht der CONTRL-Seite führt jetzt alle Datenelemente, auch die mit fester Codeliste
+    (z. B. UCI DE0083 und DE0085).
+  - Versionsvergleich: Trennstriche in den Namen von 55076, 55195 und 55196 behoben („Stammdatenänderung“).
+  - Die festen Codes der CONTRL (UNH, UCM) stehen nicht mehr im Werkzeug, sondern kommen aus dem AHB.
+
 - **25.12.2026** – **Entscheidungsbäume und Antwortcodes aus dem PDF.**
   `baue_ebd_daten.py` erzeugt `ebd-antwortcodes.js` und `ebd-pfade.js` aus den Zwischendaten des
   EBD-Dokuments. Die frühere Kette (sechs Werkzeuge, DOCX) entfällt, mit ihr `ebdamame` und 15 weitere
