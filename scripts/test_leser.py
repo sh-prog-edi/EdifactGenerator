@@ -141,18 +141,6 @@ def nested_dokument(pfad: Path) -> None:
     d.save(str(pfad))
 
 
-def pakete_dokument(pfad: Path) -> None:
-    d = docx.Document()
-    t = d.add_table(rows=0, cols=3)
-    for werte in (["Paket", "Voraussetzung", "Bedingung"],
-                  ["[1P]", "--", "[301] Wenn A vorhanden[315] Wenn B vorhanden"],
-                  ["[2P]", "[7]", "[302] Wenn C"]):
-        r = t.add_row().cells
-        for c, w in zip(r, werte):
-            c.text = w
-    d.save(str(pfad))
-
-
 # ---------------------------------------------------------------- Tests
 with tempfile.TemporaryDirectory() as tmp:
     tmp = Path(tmp)
@@ -197,14 +185,17 @@ with tempfile.TemporaryDirectory() as tmp:
     ok(code.get("section_name") == "Vorgang" and code.get("segment_id") == "00010",
        "Abschnitt und geerbte Segment-ID")
 
-    print("T5 Pakettabelle (lies_pakete)")
-    pakete_dokument(tmp / "pakete.docx")
-    pk = lies_pakete.pakete_aus_docx(tmp / "pakete.docx")
-    ok(set(pk) == {"1", "2"}, f"zwei Pakete ({sorted(pk)})")
-    ok(pk.get("1", {}).get("voraussetzung") == "" and pk.get("2", {}).get("voraussetzung") == "[7]",
-       "Voraussetzung („--“ = keine)")
-    ok(pk.get("1", {}).get("text", "").split("\n") == ["[301] Wenn A vorhanden", "[315] Wenn B vorhanden"],
-       f"aneinandergereihte Bedingungen getrennt ({pk.get('1')})")
+    print("T5 Paketdefinitionen (lies_pakete)")
+    pk = lies_pakete.pakete_aus({"pakete": {"1P": "--", "2P": "[301] ⊻ [315]"},
+                                 "paket_texte": {"1P": "Hinweis: Standardpaket", "2P": "[301] Wenn A\n[315] Wenn B"}})
+    ok(pk == {"1": {"voraussetzung": "", "text": "Hinweis: Standardpaket"},
+              "2": {"voraussetzung": "[301] ⊻ [315]", "text": "[301] Wenn A\n[315] Wenn B"}},
+       f"Voraussetzung („--“ = keine) und Texte ({pk})")
+    ok(lies_pakete.pakete_aus({"pakete": {}}) is None and lies_pakete.pakete_aus({"pakete": {}, "paket_texte": {}}) == {},
+       "ohne PDF-Stand unverändert, AHB ohne Pakete leer")
+    ok(lies_pakete.quellname({"format": "UTILMD", "version": "2.2", "stand_mig": "S2.2"}) == "AHB UTILMD S2.2"
+       and lies_pakete.quellname({"format": "ORDERS", "version": "1.1b", "stand_mig": "1.4c"}) == "AHB ORDERS 1.1b",
+       "Quellenangabe")
 
     # ------------------------------------------------------------ ahb_form_meta
     def meta_aus(zeilen: list[dict]) -> list[dict]:

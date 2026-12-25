@@ -40,9 +40,9 @@ gültigen PDF: AHB, MIG, EBD, Anwendungsübersicht, Codelisten und Allgemeine Fe
 `lies_bdew_pdf.py` liest sie mit dem [BDEW_Reader](https://github.com/sh-prog-edi/BDEW_Reader)
 (fester Commit im Workflow) und erzeugt daraus alle Zwischendaten. Damit folgen auch die zulässigen
 Codes, die Prozessschritte und der Versionsvergleich jeder Fehlerkorrektur. Befunde der Leser stehen im
-Pull Request; ist ein PDF nicht lesbar, bricht der Lauf ab. Aus dem DOCX kommen noch: Paketdefinitionen,
+Pull Request; ist ein PDF nicht lesbar, bricht der Lauf ab. Aus dem DOCX kommen noch:
 Entscheidungsbäume (`ebd_kette.py`), APERAK und CONTRL sowie die Änd-IDs; aus der XLSX die Bezeichnungen
-und Prozessketten.
+und Prozessketten. Die Paketdefinitionen stammen seit 25.12.2026 aus dem PDF.
 
 **Zurückgezogene Dateien.** Veröffentlicht der BDEW dieselbe Fassung unter neuer fileId (APERAK AHB 1.1:
 12148 → 12372), gilt das als Fehlerkorrektur, nicht als neue Version. Der Spiegel meldet die alte Datei
