@@ -27,12 +27,12 @@ from pathlib import Path
 
 import bedingungen
 
-from spiegel import ahbdaten, behalte_vorrang, herkunft, REPO, STAENDE, uebersicht_vorhanden
+from spiegel import behalte_vorrang, herkunft, REPO, STAENDE, uebersicht_vorhanden
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import jsdaten  # noqa: E402  (gemeinsames Lesen/Schreiben der Daten-Dateien)
+from zwischendaten import pruefi_datei, pruefi_dateien  # noqa: E402
 
 GENERATOR = REPO
-AHBDATEN = {stand: ahbdaten(stand) for stand in STAENDE}
 SKRIPT = GENERATOR / "scripts" / "ahb_form_meta.py"
 
 
@@ -72,7 +72,7 @@ def neue_pruefids(ordner: Path, formatstand: str) -> list[str]:
     muster = re.compile(rf"^AHB_{fmt}_{sparte or ''}")
     vorhanden = set(pruefids_des_ordners(ordner))
     neu = []
-    for datei in sorted(AHBDATEN[formatstand].glob("*.json")):
+    for datei in pruefi_dateien(STAENDE[formatstand]):
         if datei.stem in vorhanden or not re.fullmatch(r"\d{5}", datei.stem):
             continue
         quelle = json.loads(datei.read_text(encoding="utf-8"))["meta"].get("quelle", "")
@@ -196,14 +196,13 @@ def baue(ordner: Path, formatstand: str) -> tuple[int, int]:
     pruefids = pruefids_des_ordners(ordner)
     if not pruefids:
         return 0, 0
-    quelle = AHBDATEN[formatstand]
     with tempfile.TemporaryDirectory() as tmp:
         tmp_pfad = Path(tmp)
         gefunden = 0
         herkuenfte: dict[str, dict] = {}
         for pruefi in pruefids:
-            datei = quelle / f"{pruefi}.json"
-            if not datei.exists():
+            datei = pruefi_datei(STAENDE[formatstand], pruefi)
+            if datei is None:
                 continue
             daten = json.loads(datei.read_text(encoding="utf-8"))
             herkuenfte[pruefi] = herkunft(daten.get("meta") or {})
@@ -258,7 +257,7 @@ def baue(ordner: Path, formatstand: str) -> tuple[int, int]:
         ziel, name, meta,
         kopf="// _form-meta.js - Formular-Meta (zentrale AHB-Formular-Engine).\n"
              "// Maschinell erzeugt mit scripts/ahb_form_meta.py - nicht von Hand pflegen.\n"
-             "// Datengrundlage: AHB-Zwischendaten (ahbdaten/<FV>/<Prüf-ID>.json).",
+             "// Datengrundlage: AHB-Zwischendaten (ahbdaten/<FV>/<Gruppierung>/<Nachricht>/ahb/<Prüf-ID>.json).",
         nachsatz=f"if (typeof module !== 'undefined') module.exports = {name};\n")
     instanzen = sum(len(m["instanzen"]) for m in meta.values())
     return len(pruefids), instanzen

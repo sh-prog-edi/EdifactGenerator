@@ -35,10 +35,6 @@ UEBERSICHT_VERSION = {e["stand"]: e["uebersicht"] for e in _FORMATSTAENDE["staen
 UTILMD_ZIELE = [(st, f"{st}/{z}") for st in STAENDE for z in _FORMATSTAENDE["utilmdZiele"]]
 
 
-def ahbdaten(stand: str) -> Path:
-    """Ordner der AHB-Zwischendaten eines Formatstands (ahbdaten/FV…)."""
-    return ARBEITSORDNER / "ahbdaten" / STAENDE[stand]
-
 _FILEID_RE = re.compile(r"_(\d+)\.(?:docx|xlsx|pdf)$", re.I)
 
 
@@ -196,7 +192,8 @@ def behalte_vorrang(neu: dict, bisher: dict | None) -> bool:
 
 def ahb_herkunft(formatstand: str, pruefi: str) -> dict:
     """Herkunft der AHB-Zwischendaten einer Prüf-ID ({} ohne Datei)."""
-    datei = ahbdaten(formatstand) / f"{pruefi}.json"
-    if not datei.exists():
+    from zwischendaten import pruefi_datei      # baut auf diesem Modul auf
+    datei = pruefi_datei(STAENDE[formatstand], pruefi)
+    if datei is None:
         return {}
     return herkunft(json.loads(datei.read_text(encoding="utf-8")).get("meta") or {})

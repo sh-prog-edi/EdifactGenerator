@@ -370,5 +370,45 @@ ok(manifest["FV2604"]["ebd_je_schritt_aus"] == "FV2610" and "ebd_je_schritt_aus"
 ok(len(abweichend) == 2 and "AHB_APERAK: DOCX 1.1 Stand 20270201" in abweichend[0] and "AHB_UTILTS: kein PDF" in abweichend[1],
    "Hinweis, wenn PDF und DOCX nicht dieselbe Fassung sind")
 
+# ---------------------------------------------------------------- Ablage der Zwischendaten
+print("T14 Ablage der Zwischendaten")
+import contextlib  # noqa: E402
+import io  # noqa: E402
+
+import zwischendaten as zd  # noqa: E402
+
+for quelle, soll in [("UTILMD AHB Strom 2.2 Fehlerkorrektur Stand 19.11.2026", "UTILMD_STROM"),
+                     ("AHB_UTILMD_G1.2_20261119_99991231_20261119_xoxx_12358.docx", "UTILMD_GAS"),
+                     ("AHB_ORDERS_1.1b_20261119_99991231_20261119_xoxx_12347.docx", "ORDERS"),
+                     ("COMDIS AHB 1.0h Stand 01.10.2025", "COMDIS"), ("unbekannt.docx", None)]:
+    ok(zd.formatname(quelle) == soll, f"Format aus der Quelle: {soll}")
+with tempfile.TemporaryDirectory() as t:
+    alt_ordner, zd.ORDNER = zd.ORDNER, Path(t)
+    for name, inhalt in {"FV2610/55001.json": {"meta": {"quelle": "UTILMD AHB Strom 2.2 Stand 01.04.2026"}},
+                         "FV2610/17001.json": {"meta": {"quelle": "ORDERS AHB 1.1b Stand 01.04.2026"}},
+                         "FV2610/99999.json": {"meta": {}}, "mig/FV2610/UTILMD_GAS.json": {}, "mig/FV2610/APERAK.json": {},
+                         "mig_dokument/FV2610/ORDERS.json": {}, "ebd/FV2610.json": {}, "codelisten/FV2604.json": {},
+                         "sts_struktur.json": {}}.items():
+        (Path(t) / name).parent.mkdir(parents=True, exist_ok=True)
+        (Path(t) / name).write_text(json.dumps(inhalt), encoding="utf-8", newline="\n")
+    ausgabe = io.StringIO()
+    with contextlib.redirect_stdout(ausgabe):
+        anzahl, danach = zd.stelle_um(), zd.stelle_um()
+    dateien = sorted(p.relative_to(t).as_posix() for p in Path(t).rglob("*.json"))
+    ok(dateien == ["FV2604/Codelisten/codelisten.json", "FV2610/99999.json", "FV2610/Bestellvorgang/ORDERS/ahb/17001.json",
+                   "FV2610/Bestellvorgang/ORDERS/mig_dokument.json", "FV2610/Codelisten/EBD/ebd.json",
+                   "FV2610/Servicenachrichten/APERAK/mig.json", "FV2610/Stammdaten/UTILMD/Gas/mig.json",
+                   "FV2610/Stammdaten/UTILMD/Strom/ahb/55001.json", "sts_struktur.json"],
+       "früherer Bestand umgestellt, nicht Zuzuordnendes bleibt")
+    ok((anzahl, danach) == (7, 0) and "FV2610/99999.json" in ausgabe.getvalue(), "Umstellung wiederholbar, Rest wird genannt")
+    ok(not (Path(t) / "mig").exists() and not (Path(t) / "ebd").exists(), "leere frühere Ordner entfallen")
+    ok([p.stem for p in zd.pruefi_dateien("FV2610")] == ["17001", "55001"], "Prüf-IDs über alle Nachrichten sortiert")
+    ok(zd.pruefi_datei("FV2610", "55001").parent.parent.name == "Strom" and zd.pruefi_datei("FV2610", "55002") is None,
+       "Prüf-ID bei jeder Nachricht gefunden")
+    ok(list(zd.mig_dateien("FV2610")) == ["APERAK", "UTILMD_GAS"], "MIG je Format")
+    ok(zd.neue_pruefi_datei("FV2610", "AHB_REMADV_1.0a_x.docx", "33001").relative_to(t).as_posix()
+       == "FV2610/Rechnungsstellung/REMADV/ahb/33001.json", "Ort einer neuen Prüf-ID")
+    zd.ORDNER = alt_ordner
+
 print(f"LESER: {gesamt - fehler}/{gesamt} OK" if not fehler else f"LESER: {fehler}/{gesamt} FEHLER")
 sys.exit(1 if fehler else 0)

@@ -3,7 +3,7 @@
 """
 baue_mig_aufbau.py — Segmentaufbau aller Formate als eine Datenquelle (Audit CQ-01).
 
-Liest die MIG-Zwischendaten `ahbdaten/mig/<FV>/<FORMAT>.json` aller Formatstände und
+Liest die MIG-Zwischendaten `ahbdaten/<FV>/<Gruppierung>/<Nachricht>/mig.json` aller Formatstände und
 schreibt `_engine/daten/mig-aufbau.js`:
 
     var migAufbau = {
@@ -36,7 +36,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from jsdaten import lies_daten, schreibe  # noqa: E402
-from spiegel import ARBEITSORDNER, REPO  # noqa: E402
+from spiegel import REPO, STAENDE  # noqa: E402
+from zwischendaten import ORDNER, mig_dateien  # noqa: E402
 
 ZIEL = REPO / "_engine" / "daten" / "mig-aufbau.js"
 VARIABLE = "migAufbau"
@@ -47,12 +48,12 @@ KOPF = """// mig-aufbau.js - Segmentaufbau (Element -> Datenelementfolge) aus de
 NACHSATZ = "if (typeof module !== 'undefined') module.exports = migAufbau;\n"
 
 
-def sammle(dateien: list[Path]) -> tuple[dict, list[str]]:
+def sammle(dateien: dict[str, Path]) -> tuple[dict, list[str]]:
     elemente: dict[str, dict[int, list[str]]] = {}
     genutzt: dict[str, set[tuple[int, int]]] = {}
     spaeter: dict[str, list[str]] = {}
     konflikte: list[str] = []
-    for datei in dateien:
+    for name, datei in dateien.items():
         for seg in json.loads(datei.read_text(encoding="utf-8")).get("segmente", []):
             tag = seg["tag"]
             el = elemente.setdefault(tag, {})
@@ -64,7 +65,7 @@ def sammle(dateien: list[Path]) -> tuple[dict, list[str]]:
                 alt = el.get(ei)
                 kurz, lang = sorted([alt or [], ids], key=len)
                 if lang[:len(kurz)] != kurz:
-                    konflikte.append(f"{datei.parent.name}/{datei.name} {tag} Element {ei}: {alt} / {ids}")
+                    konflikte.append(f"{name} {tag} Element {ei}: {alt} / {ids}")
                     continue
                 el[ei] = lang
                 for ki, k in enumerate(ks or []):
@@ -106,9 +107,9 @@ def zweites_vorkommen(daten: dict | None = None) -> dict[tuple[str, str], set[st
 
 
 def main() -> int:
-    dateien = sorted((ARBEITSORDNER / "ahbdaten" / "mig").glob("*/*.json"))
+    dateien = {f"{fv}/{name}": datei for fv in STAENDE.values() for name, datei in mig_dateien(fv).items()}
     if not dateien:
-        print(f"Hinweis: keine MIG-Zwischendaten unter {ARBEITSORDNER / 'ahbdaten' / 'mig'} — "
+        print(f"Hinweis: keine MIG-Zwischendaten unter {ORDNER} — "
               f"{ZIEL.name} bleibt unverändert")
         return 0
     daten, konflikte = sammle(dateien)

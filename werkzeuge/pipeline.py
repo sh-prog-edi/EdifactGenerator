@@ -37,6 +37,7 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import regeln_io  # noqa: E402
+import zwischendaten  # noqa: E402
 from spiegel import REGELWERK as _REGELWERK, UTILMD_ZIELE  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
@@ -48,7 +49,7 @@ SCHRITTE: list[tuple[str, list[str]]] = [
     # Zwischendaten aus den PDF (BDEW_Reader) mit Vorrang; die DOCX-Leser danach nur für den Rest
     ("bdew_pdf",                 ["werkzeuge/lies_bdew_pdf.py"]),
     ("extrahiere_alle",          ["werkzeuge/extrahiere_alle.py"]),
-    # Segmentaufbau aller Formate (ahbdaten/mig -> _engine/daten/mig-aufbau.js); vor der
+    # Segmentaufbau aller Formate (ahbdaten -> _engine/daten/mig-aufbau.js); vor der
     # Formular-Meta, die daraus die Stellen wiederholter Datenelemente nimmt
     ("mig_aufbau",               ["werkzeuge/baue_mig_aufbau.py"]),
     ("baue_form_meta",           ["werkzeuge/baue_form_meta.py"]),
@@ -101,21 +102,21 @@ SPIEGEL = "eem/edi_energy_de/FV*"
 REGELWERK = _REGELWERK.as_posix()
 EINGABEN: dict[str, list[str]] = {
     "bdew_pdf":                [f"{SPIEGEL}/*.pdf"],
-    "extrahiere_alle":         [f"{SPIEGEL}/AHB_*.docx", "ahbdaten/FV*/*.json"],
-    "baue_form_meta":          ["ahbdaten/FV*/*.json"],
-    "lies_sts_struktur":       [f"{SPIEGEL}/MIG_*.docx", "ahbdaten/mig/FV*/*.json"],
+    "extrahiere_alle":         [f"{SPIEGEL}/AHB_*.docx", "ahbdaten/FV*/**/ahb/*.json"],
+    "baue_form_meta":          ["ahbdaten/FV*/**/ahb/*.json"],
+    "lies_sts_struktur":       [f"{SPIEGEL}/MIG_*.docx", "ahbdaten/FV*/**/mig.json"],
     "teile_sts_positionen":    ["ahbdaten/sts_struktur.json"],
-    "mig_formate":             [f"{SPIEGEL}/MIG_*.docx", "ahbdaten/mig/FV*/*.json"],
-    "lies_nad_aufbau":         [f"{SPIEGEL}/MIG_UTILMD_*.docx", "ahbdaten/mig/FV*/UTILMD_*.json"],
+    "mig_formate":             [f"{SPIEGEL}/MIG_*.docx", "ahbdaten/FV*/**/mig.json"],
+    "lies_nad_aufbau":         [f"{SPIEGEL}/MIG_UTILMD_*.docx", "ahbdaten/FV*/Stammdaten/UTILMD/*/mig.json"],
     "saeubere_beschreibungen": [f"{REGELWERK}/Anwendungsuebersicht_*.xlsx"],
     "pakete":                  [f"{SPIEGEL}/AHB_*.docx"],
     "ebd_kette":               [f"{SPIEGEL}/EBD_*.docx"],
     "baue_prozessketten":      [f"{REGELWERK}/Anwendungsuebersicht_*.xlsx"],
     "codelisten":              [f"{REGELWERK}/codelisten/*.pdf", f"{REGELWERK}/codelisten/*.txt",
                                 "regelwerk/codelisten/*.pdf", "regelwerk/codelisten/*.txt"],
-    "erlaubte_codes":          ["ahbdaten/FV*/*.json"],
-    "ebd_schritte":            ["ahbdaten/FV*/*.json"],
-    "vergleichsdaten":         ["ahbdaten/FV*/*.json"],
+    "erlaubte_codes":          ["ahbdaten/FV*/**/ahb/*.json"],
+    "ebd_schritte":            ["ahbdaten/FV*/**/ahb/*.json"],
+    "vergleichsdaten":         ["ahbdaten/FV*/**/ahb/*.json"],
     "aperak_ahb":              [f"{SPIEGEL}/AHB_APERAK*.docx"],
     "contrl_ahb":              [f"{SPIEGEL}/AHB_CONTRL*.docx"],
     "contrl_fehlercodes":      [f"{SPIEGEL}/AHB_CONTRL*.docx"],
@@ -211,6 +212,7 @@ def main() -> None:
 
     uebersprungen: list[tuple[str, str]] = []
     if not args.nur_pruefen:
+        zwischendaten.stelle_um()
         aktiv = args.ab is None
         namen = [n for n, _ in SCHRITTE]
         if args.ab and args.ab not in namen:

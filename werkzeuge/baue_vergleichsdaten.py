@@ -31,8 +31,8 @@ Dazu je Formatstand:
   Kapiteltexte und Tabellen; der Text einer Fußnote steht in der Zelle, die auf sie verweist.
 - `verzeichnis.js`: vorhandene Stände, Formate und Prüf-IDs.
 
-Quelle: `ahbdaten/<FV>/<Prüfi>.json` (`meta.layout: "pdf"`), `ahbdaten/mig_dokument/<FV>/<Format>.json`,
-`ahbdaten/ebd/<FV>.json` und `ahbdaten/codelisten/<FV>.json`, alle aus den PDF gelesen. Was fehlt, bleibt
+Quelle: Zwischendaten `ahbdaten/` je Prüf-ID (`meta.layout: "pdf"`), MIG, EBD-Dokument und eigenständige
+Codelisten je Formatstand (Ablage: zwischendaten.py), alle aus den PDF gelesen. Was fehlt, bleibt
 unverändert.
 
 Aufruf (Arbeitsordner mit `ahbdaten/` über EDIGEN_ARBEITSORDNER):
@@ -47,7 +47,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from jsdaten import kompakt, lies_daten, schreibe  # noqa: E402
-from spiegel import ARBEITSORDNER, REPO, STAENDE  # noqa: E402
+from spiegel import REPO, STAENDE  # noqa: E402
+from zwischendaten import codelisten_datei, ebd_datei, mig_dateien, pruefi_dateien  # noqa: E402
 
 ZIEL = REPO / "_engine" / "daten" / "vergleich"
 VARIABLE, VERZEICHNIS = "vergleichsdaten", "vergleichVerzeichnis"
@@ -107,10 +108,10 @@ def prozessschritte(liste: list[dict]) -> list[list[str]]:
     return ergebnis
 
 
-def baue_stand(ordner: Path) -> dict[str, dict]:
+def baue_stand(fv: str) -> dict[str, dict]:
     formate: dict[str, dict] = {}
     nummern: dict[str, dict[str, int]] = {}
-    for datei in sorted(ordner.glob("*.json")):
+    for datei in pruefi_dateien(fv):
         d = json.loads(datei.read_text(encoding="utf-8"))
         if not isinstance(d, dict) or (d.get("meta") or {}).get("layout") != "pdf":
             continue
@@ -137,14 +138,14 @@ def baue_stand(ordner: Path) -> dict[str, dict]:
     return formate
 
 
-def baue_mig(ordner: Path) -> dict[str, dict]:
+def baue_mig(fv: str) -> dict[str, dict]:
     def element(e: dict) -> list:
         return [e["id"], ".".join(map(str, e["stelle"])), text(e["name"]), e["status"], e.get("format", ""),
                 [[c, text(n), text(b)] for c, n, b in e.get("codes", [])], e["status_std"], e.get("format_std", ""),
                 text(e.get("anwendung"))]
 
     formate = {}
-    for datei in sorted(ordner.glob("*.json")):
+    for name, datei in mig_dateien(fv, "mig_dokument").items():
         d = json.loads(datei.read_text(encoding="utf-8"))
         zeilen = []
         for s in d["segmente"]:
@@ -153,7 +154,7 @@ def baue_mig(ordner: Path) -> dict[str, dict]:
                            [element(x) for e in s["elemente"] for x in [e, *e.get("komponenten", [])]],
                            g["max_wdh"], s["seite"], text(s["bemerkung"]), "\n".join(text(b) for b in s["beispiel"]), text(g["name"]),
                            int(s["quelle"] == "af")])
-        formate[datei.stem] = {"quellen": {"mig": d["quelle"], "umschlag": d["quelle_umschlag"]}, "segmente": zeilen}
+        formate[name] = {"quellen": {"mig": d["quelle"], "umschlag": d["quelle_umschlag"]}, "segmente": zeilen}
     return formate
 
 
@@ -210,7 +211,7 @@ def main() -> int:
                               NACHSATZ.format(VARIABLE), tiefe=2)
 
     for stand, fv in STAENDE.items():
-        formate = baue_stand(ARBEITSORDNER / "ahbdaten" / fv)
+        formate = baue_stand(fv)
         if not formate:
             print(f"{stand}: keine Zwischendaten aus den PDF in ahbdaten/{fv} — unverändert")
             continue
@@ -218,17 +219,17 @@ def main() -> int:
             sichere(stand, name, f"{daten['quellen']['ahb']}", daten)
         eintrag = {"formate": {n: {"ahb": d["quellen"]["ahb"], "pruefis": {p: v[0] for p, v in d["pruefis"].items()}}
                                for n, d in sorted(formate.items())}}
-        ebd = baue_ebd(ARBEITSORDNER / "ahbdaten" / "ebd" / f"{fv}.json")
+        ebd = baue_ebd(ebd_datei(fv))
         if ebd:
             sichere(stand, "EBD", ebd["quellen"]["ebd"], ebd)
             eintrag["ebd"] = ebd["quellen"]["ebd"]
         elif "ebd" in verzeichnis.get(stand, {}):
             eintrag["ebd"] = verzeichnis[stand]["ebd"]
-        mig = baue_mig(ARBEITSORDNER / "ahbdaten" / "mig_dokument" / fv)
+        mig = baue_mig(fv)
         for name, daten in mig.items():
             sichere(stand, f"MIG_{name}", daten["quellen"]["mig"], daten)
         eintrag["mig"] = {n: d["quellen"]["mig"] for n, d in mig.items()} or verzeichnis.get(stand, {}).get("mig", {})
-        codelisten = baue_codelisten(ARBEITSORDNER / "ahbdaten" / "codelisten" / f"{fv}.json")
+        codelisten = baue_codelisten(codelisten_datei(fv))
         if codelisten:
             sichere(stand, "CODELISTEN", "eigenständige Codelisten", codelisten)
         eintrag["codelisten"] = ({n: c[0] for n, c in codelisten["codelisten"].items()} if codelisten

@@ -5,7 +5,7 @@ baue_erlaubte_codes.py — welche Codes einer Codeliste lässt das AHB je Prüf-
 
 Bedingungen wie „Es sind nur die Artikelnummern erlaubt, die in der Codeliste … mit dem
 entsprechenden Prüfidentifikator versehen sind" ([40] INVOIC) stehen am Datenelement, die
-Codes in einem anderen Dokument. Die Zwischendaten `ahbdaten/<FV>/<Prüfi>.json` führen sie
+Codes in einem anderen Dokument. Die Zwischendaten `ahbdaten/` führen sie
 unter `erlaubte_codes` aufgelöst. Dieses Werkzeug wertet damit den AHB-Ausdruck des
 Datenelements aus und schreibt je Prüf-ID die zulässigen Codes nach
 `_engine/daten/erlaubte-codes.js`:
@@ -45,7 +45,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from jsdaten import lies_daten, schreibe  # noqa: E402
-from spiegel import ARBEITSORDNER, REPO, STAENDE  # noqa: E402
+from spiegel import REPO, STAENDE  # noqa: E402
+from zwischendaten import pruefi_dateien  # noqa: E402
 
 ZIEL = REPO / "_engine" / "daten" / "erlaubte-codes.js"
 VARIABLE = "erlaubteCodes"
@@ -199,7 +200,7 @@ def texte_und_gruppen(namen: dict[str, dict], listen: list[dict]) -> dict:
             "texte": {c: [b["text"], gruppen.index(schluessel(b))] for c, b in sorted(namen.items())}}
 
 
-def baue_stand(ordner: Path, bisher: dict | None = None) -> dict | None:
+def baue_stand(fv: str, bisher: dict | None = None) -> dict | None:
     """Regeln eines Formatstands aus den Zwischendaten; None ohne Angaben zu erlaubten Codes.
     Klartexte ohne `codebezeichnungen` in den Zwischendaten aus dem bisherigen Stand."""
     namen: dict[str, dict] = {}
@@ -207,7 +208,7 @@ def baue_stand(ordner: Path, bisher: dict | None = None) -> dict | None:
     nummern: dict[str, int] = {}
     mengen: dict[tuple, int] = {}
     pruefis: dict[str, list] = {}
-    for datei in sorted(ordner.glob("*.json")):
+    for datei in pruefi_dateien(fv):
         daten = json.loads(datei.read_text(encoding="utf-8"))
         if not daten.get("erlaubte_codes"):
             continue
@@ -240,7 +241,7 @@ def baue_stand(ordner: Path, bisher: dict | None = None) -> dict | None:
 def main() -> int:
     ergebnis = lies_daten(ZIEL, leer={}, name=VARIABLE)
     for stand, fv in STAENDE.items():
-        neu = baue_stand(ARBEITSORDNER / "ahbdaten" / fv, ergebnis.get(stand))
+        neu = baue_stand(fv, ergebnis.get(stand))
         if neu is None:
             print(f"{stand}: keine Angaben zu erlaubten Codes in ahbdaten/{fv} — unverändert")
             continue
