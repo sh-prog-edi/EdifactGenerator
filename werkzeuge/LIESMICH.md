@@ -80,7 +80,7 @@ oder Code mit `ahb_expression`, `conditions`, `data_element`, `index`, `name`,
   `baue_ebd_schritte`. Führt die Übersicht keine EBD-Spalte (3.3), stammt das EBD aus der
   nächsten Fassung, sofern Schritt und EBD dort dieselben sind; `ebd_aus` nennt sie dann.
 - `Codelisten/EBD/ebd.json` (optional) — Prüfschritte, Antwortcodes und Codelisten des EBD-Dokuments;
-  Grundlage für `baue_vergleichsdaten`.
+  Grundlage für `baue_ebd_daten` und `baue_vergleichsdaten`.
 - `mig_dokument.json` (optional) — das MIG, wie es im Dokument steht, mit
   Bemerkungen, Beispielen und Erläuterungen, samt UNA/UNB/UNZ aus den Allgemeinen Festlegungen, und
   `Codelisten/codelisten.json` (optional) — Tabellen und Kapiteltexte der eigenständigen
@@ -167,38 +167,25 @@ python3 werkzeuge/lies_bdew_pdf.py                         # rund 80 PDF, 15 bis
 ## Entscheidungsbaum-Diagramme (EBD)
 
 ```bash
-python3 werkzeuge/ebd_kette.py                  # läuft auch in pipeline.py mit
-python3 werkzeuge/ebd_kette.py --erzwingen      # auch wenn die Fassung schon verarbeitet ist
+python3 werkzeuge/baue_ebd_daten.py             # läuft auch in pipeline.py mit
 python3 werkzeuge/ebd_baum_bericht.py           # lesbare Aufschlüsselung je Kapitel
 ```
 
-`ebd_kette.py` wählt je Formatstand die jüngste EBD-DOCX (höchste fileId), liest sie
-mit `ebd_docx_leser.py` in Blöcken zu 30 Schlüsseln, jeder in einem eigenen Prozess
-(python-docx gibt den Speicher je Schlüssel nicht frei; am Stück über 6 GB), und schreibt
-`ebd-antwortcodes.js` und `ebd-pfade.js`. Ist die Fassung schon verarbeitet, passiert
-nichts. Die früheren Einzelschritte (`fuege_ebd_teile.py`, `baue_ebd_daten.py`) bleiben
-für Sonderfälle.
+`baue_ebd_daten.py` nimmt das EBD-Dokument aus den Zwischendaten (`Codelisten/EBD/ebd.json`, von
+BDEW_Reader aus dem PDF gelesen) und schreibt `ebd-antwortcodes.js` und `ebd-pfade.js`.
 
-* **Codelisten-Kapitel.** Kapitel ohne Baum (S_/G_/GS_-Codelisten) liefert ebdamame
-  nicht. Seit 06.12.2026 liest sie `ebd_codelisten_leser.py` aus derselben DOCX
-  (Überschrift „S_0059_…", Tabelle Code | Nutzung | [Bedingung |] Name; über einen
-  Seitenumbruch geteilte Tabellen werden zusammengesetzt, Verweis-Kapitel wie G_0088
-  „Es ist die Codeliste G_0079 zu nutzen." werden zu `alias`). Aus der vorigen
-  Auswertung übernommen wird nur noch, was die neue Fassung gar nicht mehr führt.
-  Einzeln: `python3 werkzeuge/ebd_codelisten_leser.py <EBD.docx> [--ziel x.json]`.
-* **Bäume, an denen ebdamame scheitert** (Zeitgrenze, z. B. E_0406/E_0407 mit über 200
-  Zeilen und wechselnder Spaltenzahl), liest `ebd_baum_leser.py` direkt aus den Tabellen
-  (Nr. | Prüfschritt | Prüfergebnis | Code | Hinweis; verbundene Zellen zusammengefasst,
-  Pfeil zum Folgeschritt in allen Schreibweisen). Wege und notwendige Antworten wie bei
-  ebdamame. Einzeln: `python3 werkzeuge/ebd_baum_leser.py <EBD.docx> E_0406 E_0407`.
+* **Verweise.** „Es ist das EBD E_0527 zu nutzen." wird zu `verweistAuf`, „Es ist die Codeliste
+  G_0079 zu nutzen." zu `alias`.
+* **Schritte mit Stern** (E_0004, Schritt „6*") fassen mehrere Prüfungen zusammen, die alle
+  auszuführen sind. Sie bleiben ein Schritt mit allen Fragen, wie im Dokument.
+* **Nicht mehr im Dokument.** Kapitel, die nur die bisherigen Daten führen (S_0080 seit EBD 4.3),
+  bleiben stehen; `quelle` nennt sie.
 * **Welche Bäume Wege bekommen:** alle, die ein AHB nennt — in STS/AJT DE1131 und in
   AJT DE1082 (REMADV).
 * **Zwingende Antworten statt aller Wege.** Je Antwortcode wird nicht jeder Pfad
   gespeichert, sondern die Antworten, die auf JEDEM Weg liegen: Eine Antwort ist
   notwendig, wenn der Code unerreichbar wird, sobald man genau diese Kante entfernt
-  (`notwendige_antworten`). Linear statt kombinatorisch und exakt. Die frühere
-  Aufzählung aller Wege lief bei E_0406/E_0407 stundenlang — das war der eigentliche
-  Grund für die „hängenden" Kapitel, nicht ebdamame.
+  (`notwendige_antworten`). Linear statt kombinatorisch und exakt.
 
 ## Die Skripte im Einzelnen
 
@@ -255,10 +242,7 @@ für Sonderfälle.
 
 | Datei | Aufgabe |
 |---|---|
-| `ebd_docx_leser.py` | EBD aus der DOCX über **ebdamame**: Antwortcodes mit Hinweistext und Cluster, Prüfschritte, Verzweigungen, zwingende Antworten je Code. |
-| `ebd_pdf_leser.py` | Ergänzt die Kapitel, die ebdamame nicht konvertiert — die reinen Codelisten der Servicenachrichten. |
-| `fuege_ebd_teile.py` | Führt die Teilergebnisse der blockweisen Extraktion zusammen. |
-| `baue_ebd_daten.py` | Erzeugt `_engine/daten/ebd-antwortcodes.js` und `ebd-pfade.js`. |
+| `baue_ebd_daten.py` | Antwortcodes mit Hinweistext und Cluster, Prüfschritte, Verzweigungen und zwingende Antworten aus dem EBD-Dokument (Zwischendaten) → `_engine/daten/ebd-antwortcodes.js` und `ebd-pfade.js`. |
 | `ebd_baum_bericht.py` | Lesbare Aufschlüsselung: je Kapitel eine Datei (Markdown und JSON), Sammelfassungen je Gruppe, Übersicht, Gesamtfassung. |
 
 ## Nach jedem Lauf

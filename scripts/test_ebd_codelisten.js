@@ -1,9 +1,7 @@
 // test_ebd_codelisten.js — Codelisten-Kapitel (S_/G_/GS_) in ebd-antwortcodes.js.
-// Seit 06.12.2026 liest werkzeuge/ebd_codelisten_leser.py sie aus der EBD-DOCX
-// (vorher Übernahme aus einer PDF-Auswertung, von Hand gepflegt). Geprüft wird am
+// Sie stammen aus dem EBD-Dokument (werkzeuge/baue_ebd_daten.py). Geprüft wird am
 // Formatstand 202610 (EBD 4.3, Fehlerkorrektur 19.11.2026):
-//   - numerische Antwortcodes (5, 9, 14, 28, 53) sind enthalten — die PDF-Auswertung
-//     verlor sie,
+//   - numerische Antwortcodes (5, 9, 14, 28, 53) sind enthalten,
 //   - über einen Seitenumbruch geteilte Tabellen sind vollständig (G_0005),
 //   - Verweis-Kapitel („Es ist die Codeliste G_0079 zu nutzen.") lösen auf,
 //   - keine Seitenkopf-Reste im Text, Cluster aus dem Codenamen,
@@ -19,7 +17,7 @@ const ebds = E['202610'].ebds;
 const codes = k => Object.keys((ebds[k] || {}).codes || {});
 const aufgeloest = k => { let e = ebds[k]; if (e && e.alias) e = ebds[e.alias]; return e; };
 
-ok(/Codelisten-/.test(E['202610'].quelle), '202610: Quelle nennt den Codelisten-Leser');
+ok(['202604', '202610'].every(s => /^EBD_\d.*\.pdf\b/.test(E[s].quelle)), 'Quelle beider Formatstände ist das PDF');
 ok(['14', '28', '5', '53', '9'].every(c => codes('G_0080').includes(c)), 'G_0080 enthält 5, 9, 14, 28, 53');
 ok(['28', '5', '9'].every(c => codes('S_0103').includes(c)), 'S_0103 enthält 5, 9, 28');
 ok(['E14', 'Z12', 'Z29', 'Z34', 'A03', 'A04'].every(c => codes('G_0005').includes(c)),
@@ -62,9 +60,17 @@ const fehlt = new Set();
 })(path.join(ROOT, '202610'));
 ok(!fehlt.size, 'alle vom AHB genannten Codelisten vorhanden' + (fehlt.size ? ': fehlt ' + [...fehlt].join(', ') : ''));
 
-// Prüfschritte der Netznutzungsrechnung (E_0406/E_0407, REMADV AJT DE1082) — seit
-// 06.12.2026 in ebd-pfade.js (vorher nur Antwortcodes, ohne Wege).
-const P = require('../_engine/daten/ebd-pfade.js')['202610'];
+// Schritt mit Stern: mehrere Prüfungen, ein Schritt, jedes „nein" führt zu demselben Code
+const pfade = require('../_engine/daten/ebd-pfade.js');
+for (const stand of ['202604', '202610']) {
+  const p = pfade[stand].E_0004;
+  ok(p && Object.keys(p.schritte).join() === '1,2,3,4,5,6*' && /Bilanzierungsgebiet\?.*Zeitreihentyp/.test(p.schritte['6*'])
+     && JSON.stringify(p.verzweigungen['5']) === '[[false,"","A05"],[true,"6*",""]]'
+     && JSON.stringify(p.verzweigungen['6*']) === '[[false,"","A06"]]', `${stand} E_0004: Schritt 6* wie im Dokument`);
+}
+
+// Prüfschritte der Netznutzungsrechnung (E_0406/E_0407, REMADV AJT DE1082)
+const P = pfade['202610'];
 for (const [k, n] of [['E_0406', 211], ['E_0407', 212]]) {
   const p = P[k];
   ok(p && Object.keys(p.schritte).length === n, `${k}: ${n} Prüfschritte`);
