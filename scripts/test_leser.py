@@ -401,5 +401,41 @@ with tempfile.TemporaryDirectory() as t:
        == "FV2610/Rechnungsstellung/REMADV/ahb/33001.json", "Ort einer neuen Prüf-ID")
     zd.ORDNER = alt_ordner
 
+# ---------------------------------------------------------------- EBD-Dokument
+print("T15 Entscheidungsbäume und Codelisten (baue_ebd_daten)")
+import baue_ebd_daten as bed  # noqa: E402
+
+
+def ergebnis(antwort, folge=None, code=None, hinweis=""):
+    return {"ergebnis": antwort, "folge": folge, "code": code, "hinweis": hinweis}
+
+
+ebds, pfade = bed.baue({"ebd": {
+    "E_0004": {"name": "Abgleichen", "rolle": "NB, entspricht NB der Sparte Strom", "text": ["* Alle Prüfungen …"], "schritte": [
+        {"nr": "1", "frage": "Abo?", "ergebnisse": [ergebnis("nein", code="A01", hinweis="Cluster: Ablehnung Kein Abo"), ergebnis("ja", "6")]},
+        {"nr": "6*", "frage": "Gebiet gleich?", "ergebnisse": [ergebnis("nein", code="A06", hinweis="Cluster: Ablehnung Daten")]},
+        {"nr": "6*", "frage": "Bilanzkreis gleich?", "ergebnisse": [ergebnis("nein", code="A06", hinweis="Cluster: Ablehnung Daten")]}]},
+    "E_0528": {"name": "Prüfen", "rolle": "", "text": ["Es ist das EBD E_0527 zu nutzen."], "schritte": []},
+    "E_2017": {"name": "Ohne", "rolle": "", "text": ["Derzeit ist kein Entscheidungsbaum notwendig."], "schritte": []}},
+    "codelisten": {
+        "G_0005": {"name": "Ablehnung", "text": ["Hinweis: zuerst A03."], "eintraege": [
+            {"Code": "E17", "Nutzung": "X [7]", "Bedingung": "[7] Wenn", "Name": "Ablehnung Frist"},
+            {"Code": "14", "Nutzung": "O", "Bedingung": "--", "Name": "Unbekannt"}, {"Code": "14", "Nutzung": "O", "Name": "Zweites Kapitel"}]},
+        "G_0088": {"name": "Storno", "eintraege": [], "text": ["Es ist die Codeliste G_0079 zu nutzen."]}}})
+ok(ebds["E_0004"] == {"titel": "Abgleichen", "rolle": "NB", "codes": {"A01": {"cluster": "Ablehnung", "text": "Kein Abo"},
+                                                                     "A06": {"cluster": "Ablehnung", "text": "Daten"}}},
+   "Antwortcodes mit Cluster, gleicher Hinweis nur einmal, Rolle ohne Zusatz")
+ok(pfade == {"E_0004": {"schritte": {"1": "Abo?", "6*": "Gebiet gleich? Bilanzkreis gleich?"},
+                        "verzweigungen": {"1": [[False, "", "A01"], [True, "6*", ""]], "6*": [[False, "", "A06"]]},
+                        "bedingungen": {"A01": [["1", False]], "A06": [["1", True], ["6*", False]]}}},
+   "Schritt mit Stern: ein Schritt mit allen Fragen, Folgeschritt „6“ führt dorthin")
+ok(ebds["E_0528"]["verweistAuf"] == "E_0527" and ebds["G_0088"]["alias"] == "G_0079" and "E_2017" not in ebds,
+   "Verweise aufgelöst, Kapitel ohne Baum entfallen")
+ok(ebds["G_0005"] == {"titel": "Ablehnung", "rolle": "", "hinweis": "Hinweis: zuerst A03.", "codes": {
+    "E17": {"cluster": "Ablehnung", "text": "Ablehnung Frist", "nutzung": "X [7]", "bedingung": "[7] Wenn"},
+    "14": {"cluster": "", "text": "Unbekannt", "nutzung": "O"}}}, "Codeliste mit Nutzung, Bedingung und Hinweis")
+ok(bed.notwendige_antworten("1", {"1": [(True, "2", ""), (False, "2", "")], "2": [(True, "", "A1")]}) == {"A1": [["2", True]]},
+   "zwingend ist nur, was auf jedem Weg liegt")
+
 print(f"LESER: {gesamt - fehler}/{gesamt} OK" if not fehler else f"LESER: {fehler}/{gesamt} FEHLER")
 sys.exit(1 if fehler else 0)

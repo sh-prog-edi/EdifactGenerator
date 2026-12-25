@@ -4,6 +4,17 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **25.12.2026** – **Entscheidungsbäume und Antwortcodes aus dem PDF.**
+  `baue_ebd_daten.py` erzeugt `ebd-antwortcodes.js` und `ebd-pfade.js` aus den Zwischendaten des
+  EBD-Dokuments. Die frühere Kette (sechs Werkzeuge, DOCX) entfällt, mit ihr `ebdamame` und 15 weitere
+  Python-Pakete der Formatwache. Braucht BDEW_Reader ab 0.22.0.
+  - 202604: Prüfschritte jetzt für 238 statt 154 EBD, Nutzung und Bedingung in allen Codelisten;
+    E_0574 und E_0612 schränken die Codeauswahl erstmals ein.
+  - Schritte mit Stern (E_0004, „6*“ und acht weitere EBD je Formatstand) stehen wie im Dokument:
+    ein Schritt mit allen Fragen statt fortlaufender Nummern, die es dort nicht gibt.
+  - Trennstriche mitten im Wort („Beginn-datum“, „Zeit-raum“) sind behoben, Aufzählungen haben „•“.
+  - Kein Antwortcode entfällt. Der Zusatz „(Basiert auf EBD …)“ steht nicht mehr im Titel.
+
 - **25.12.2026** – **Paketdefinitionen aus dem PDF.**
   `lies_pakete.py` nimmt die Pakettabelle des AHB aus den Zwischendaten (`pakete`, `paket_texte`) statt aus
   dem DOCX; damit folgt sie derselben Fassung wie die Formulare. Braucht BDEW_Reader ab 0.21.0.

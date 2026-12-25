@@ -3,8 +3,8 @@
 """
 ebd_baum_bericht.py — schlüsselt die Entscheidungsbaum-Diagramme (EBD) lesbar auf.
 
-Grundlage ist die Extraktion aus `werkzeuge/ebd_docx_leser.py` (Hochfrequenz-Werkzeug
-**ebdamame** auf der DOCX-Fassung des BDEW-Dokuments). Erzeugt werden:
+Grundlage sind die Zwischendaten des EBD-Dokuments (`ahbdaten/<FV>/Codelisten/EBD/ebd.json`),
+aufbereitet wie für die Anwendung (`baue_ebd_daten.py`), hier mit allen Bäumen. Erzeugt werden:
 
   * `<FV>/<Gruppe>/<Schlüssel>.md` und `.json`
         je Entscheidungsbaum eine eigene Datei, gruppiert nach Präfix (E, S, G, GS).
@@ -15,17 +15,21 @@ Grundlage ist die Extraktion aus `werkzeuge/ebd_docx_leser.py` (Hochfrequenz-Wer
   * `EBD-Uebersicht_<FV>.md`
         Verzeichnis aller Bäume mit Titel, Zahl der Prüfschritte und Antwortcodes.
   * `ebd_baumstruktur_<FV>.json`
-        alles in einer maschinenlesbaren Datei (Grundlage für `ebd-pfade.js`).
+        alles in einer maschinenlesbaren Datei.
 
-Aufruf:  python3 werkzeuge/ebd_baum_bericht.py [--quelle ahbdaten/ebd_docx.json]
-                                               [--ziel ausgabe/]
+Aufruf:  python3 werkzeuge/ebd_baum_bericht.py [--ziel ausgabe/]
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from baue_ebd_daten import lade  # noqa: E402
+from spiegel import STAENDE  # noqa: E402
 
 STAND_NAME = {"202604": "FV2604 (gültig 01.04.–30.09.2026)",
               "202610": "FV2610 (gültig ab 01.10.2026)"}
@@ -76,7 +80,7 @@ def baum_abschnitt(key: str, e: dict, kopf: bool = False, stand: str = "", quell
         return "\n".join(z) + "\n"
     z.append(f"{ebene}# Prüfschritte")
     z.append("")
-    for nr in sorted(schritte, key=lambda x: (len(x), x)):
+    for nr in sorted(schritte, key=lambda x: int(x.rstrip('*'))):
         z.append(f"- **{nr}** — {kurz(schritte[nr], 200)}")
         for antwort, weiter, code in verzweigungen.get(nr, []):
             if code and weiter:
@@ -173,25 +177,14 @@ def maschinenlesbar(inhalt: dict) -> dict:
 
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--quelle", default="ahbdaten/ebd_docx.json")
-    p.add_argument("--codelisten", nargs="*",
-                   default=["ahbdaten/ebd_2604.json", "ahbdaten/ebd_2610.json"],
-                   help="Kapitel ohne Entscheidungsbaum (reine Codelisten aus dem PDF-Leser)")
     p.add_argument("--ziel", default="ausgabe")
     args = p.parse_args()
 
-    daten = json.loads(Path(args.quelle).read_text(encoding="utf-8"))
-    # Die Kapitel S_xxxx / G_xxxx / GS_xxx führen statt eines Baums eine Codeliste;
-    # sie gehören in die Aufschlüsselung, damit jedes Kapitel des BDEW-Dokuments eine
-    # eigene Datei hat.
-    for pfad in args.codelisten:
-        datei = Path(pfad)
-        if not datei.exists():
-            continue
-        for stand, inhalt in json.loads(datei.read_text(encoding="utf-8")).items():
-            ziel_stand = daten.setdefault(stand, {"quelle": inhalt.get("quelle", ""), "ebds": {}})
-            for key, e in inhalt.get("ebds", {}).items():
-                ziel_stand["ebds"].setdefault(key, e)
+    daten = {}
+    for stand in STAENDE:
+        if gelesen := lade(stand):
+            quelle, ebds, wege = gelesen
+            daten[stand] = {"quelle": quelle, "ebds": {k: {**e, **wege.get(k, {})} for k, e in ebds.items()}}
     ziel = Path(args.ziel)
     ziel.mkdir(parents=True, exist_ok=True)
 

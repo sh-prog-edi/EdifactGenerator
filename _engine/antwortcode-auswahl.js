@@ -1,8 +1,8 @@
 // antwortcode-auswahl.js — Antwortcodes der Entscheidungsbaum-Diagramme (EBD)
 // als Auswahlliste, gefiltert nach Cluster.
 //
-// Grundlage ist `_engine/daten/ebd-antwortcodes.js` (maschinell mit ebdamame aus der
-// DOCX-Fassung des BDEW-Dokuments gelesen). Welche EBD für eine Prüf-ID gelten, sagt
+// Grundlage ist `_engine/daten/ebd-antwortcodes.js` (maschinell aus dem PDF des
+// BDEW-Dokuments gelesen). Welche EBD für eine Prüf-ID gelten, sagt
 // der AHB im STS DE1131 bzw. im AJT DE1082; ob eine Bestätigung oder eine Ablehnung vorliegt, sagen
 // die AHB-Bedingungen am Antwortcode:
 //

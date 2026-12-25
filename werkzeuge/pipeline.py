@@ -22,9 +22,8 @@ bestimmt, Standard: zwei Ebenen über dem Repository):
     python3 werkzeuge/pipeline.py --nur-pruefen   # nur Zeitscheiben-Bestand + Smoke
     python3 werkzeuge/pipeline.py --volle-regression
 
-Die EBD-Kette läuft seit 05.12.2026 als Schritt `ebd_kette` mit (werkzeuge/ebd_kette.py):
-blockweise in eigenen Prozessen, nur wenn im Spiegel eine neuere EBD-DOCX liegt als die
-verarbeitete. Ohne das Paket ebdamame bleibt der EBD-Stand unverändert (Warnung).
+Antwortcodes und Entscheidungsbäume entstehen im Schritt `ebd_daten` aus den Zwischendaten
+(BDEW_Reader liest das PDF des EBD-Dokuments).
 """
 
 from __future__ import annotations
@@ -67,7 +66,7 @@ SCHRITTE: list[tuple[str, list[str]]] = [
     # Paketdefinitionen [nP] aus der Pakettabelle des AHB (Bedingungs-Hilfe)
     ("pakete",                   ["werkzeuge/lies_pakete.py"]),
     # EBD: Antwortcodes und Prüfschritt-Wege (vor dem Abgleich der Prozess-Meta)
-    ("ebd_kette",                ["werkzeuge/ebd_kette.py"]),
+    ("ebd_daten",                ["werkzeuge/baue_ebd_daten.py"]),
     ("korrigiere_prozess_meta",  ["werkzeuge/korrigiere_prozess_meta.py"]),
     ("baue_prozessketten",       ["werkzeuge/baue_prozessketten.py"]),
     # Codelisten (PDF der Formatwache -> pdftotext -layout -> codelisten.js)
@@ -110,7 +109,7 @@ EINGABEN: dict[str, list[str]] = {
     "lies_nad_aufbau":         [f"{SPIEGEL}/MIG_UTILMD_*.docx", "ahbdaten/FV*/Stammdaten/UTILMD/*/mig.json"],
     "saeubere_beschreibungen": [f"{REGELWERK}/Anwendungsuebersicht_*.xlsx"],
     "pakete":                  ["ahbdaten/FV*/**/ahb/*.json"],
-    "ebd_kette":               [f"{SPIEGEL}/EBD_*.docx"],
+    "ebd_daten":               ["ahbdaten/FV*/Codelisten/EBD/ebd.json"],
     "baue_prozessketten":      [f"{REGELWERK}/Anwendungsuebersicht_*.xlsx"],
     "codelisten":              [f"{REGELWERK}/codelisten/*.pdf", f"{REGELWERK}/codelisten/*.txt",
                                 "regelwerk/codelisten/*.pdf", "regelwerk/codelisten/*.txt"],
