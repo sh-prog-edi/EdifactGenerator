@@ -118,10 +118,6 @@ def inhalt(stand: str, label: str, datei: str, variable: str, segs: list[dict], 
 # _engine/daten/mig-aufbau.js (werkzeuge/baue_mig_aufbau.py).
 _AUFBAU = baue_mig_aufbau.lade()
 AUFBAU = {seg: baue_mig_aufbau.stellen(seg, _AUFBAU) for seg in ("UNH", "UCI", "UCM", "UCS", "UCD")}
-#: Feste Codes laut MIG CONTRL 2.0b, die die AHB-Tabelle nur mit „X“ führt
-MIG_CODES = {("UNH", "0052"): [["D", "Entwurfs-Version"]], ("UNH", "0051"): [["UN", "UN/CEFACT"]],
-             ("UNH", "0057"): [["2.0b", "Versionsnummer der zugrundeliegenden BDEW-Nachrichtenbeschreibung"]],
-             ("UCM", "0052"): [["D", "Entwurfs-Version"]], ("UCM", "0051"): [["UN", "UN/CEFACT"]]}
 #: Segmentpfad in contrl-ahb.js -> (Segmentgruppe, Segment)
 PFADE = [("UNH", None, "UNH"), ("UCI", None, "UCI"), ("SG1 UCM", "SG1", "UCM"),
          ("SG2 UCS", "SG2", "UCS"), ("SG2 UCD", "SG2", "UCD")]
@@ -152,7 +148,6 @@ def form_meta(ahb: dict) -> dict:
                 je = ((ahb.get("codesJeVorkommen") or {}).get(pfad) or {}).get(de)
                 quelle = je[n] if je and n < len(je) else (codes.get(pfad, {}).get(de) or [])
                 liste = [[c[0], c[1], "X"] for c in quelle if c[2][sp]]
-                liste = liste or [[c[0], c[1], "X"] for c in MIG_CODES.get((seg, de), [])]
                 de_expr = st(f"{pfad} {de}")
                 if not de_expr and not liste:
                     continue

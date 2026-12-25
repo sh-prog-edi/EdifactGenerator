@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-lies_contrl_fehlercodes.py — liest die Codelisten der CONTRL-Servicesegmente
-(DE0083 „Aktion, codiert" und DE0085 „Syntax-Fehler, codiert") aus dem
-BDEW-MIG CONTRL und erzeugt `_engine/daten/uci-fehlercodes.js`.
+lies_contrl_fehlercodes.py — Codelisten der CONTRL-Servicesegmente (DE0083 „Aktion,
+codiert" und DE0085 „Syntax-Fehler, codiert") aus dem BDEW-MIG CONTRL; erzeugt
+`_engine/daten/uci-fehlercodes.js`.
 
 Hintergrund (Protokoll Abschnitt 74): Die Datei enthielt bis dahin eine von Hand
 gepflegte Teilliste von 12 „gängigen" Codes. Eine real erhaltene negative CONTRL
@@ -18,147 +18,40 @@ Code 26: im UCI „Duplikat einer früher empfangenen ÜBERTRAGUNGSDATEI", im UC
 „Duplikat einer NACHRICHT in der zugrundeliegenden Übertragungsdatei". Deshalb
 wird je Segment eine eigene Liste ausgegeben.
 
-Quelle: MIG_CONTRL (DOCX), Segmentlayout-Tabelle. Aufbau dort je Codeliste:
-
-    0085<TAB>Syntax-Fehler, codiert<TAB>C<TAB>an..3<TAB><TAB>D<TAB>n..2<TAB><TAB>2<TAB>Syntax-Version …
-    Mitteilung, dass die Syntax-Version …
-    <TAB>7<TAB>Empfänger der Übertragungsdatei ist nicht der
-    tatsächliche Empfänger
-    Mitteilung, dass …
-
-Also: `<TAB><code><TAB><Bezeichnung>` — die Bezeichnung darf umbrechen, die
-darauffolgende Erläuterung beginnt mit „Mitteilung". Lange Listen laufen über
-einen Seitenumbruch in eine Folgezeile der Tabelle weiter (dazwischen wiederholte
-Spaltenköpfe), deshalb wird der Block bis zur nächsten DE-/Gruppenkennung gelesen.
+Quelle: Zwischendaten des MIG CONTRL (`mig_dokument.json`; BDEW_Reader, PDF) aus dem
+jüngsten Formatstand; beide Formatstände führen CONTRL 2.0b. Ohne sie bleibt die Datei.
 
 Ausgabe: _engine/daten/uci-fehlercodes.js mit
   var contrlCodelisten = { "UCI": { "0083": [[code, text], …], "0085": [ … ] }, … }
   var uciFehlercodes0085 = [ … ]   // Vereinigung über alle Segmente (Kompatibilität)
 
-Aufruf:  python3 werkzeuge/lies_contrl_fehlercodes.py [--pfad <MIG_CONTRL.docx>]
-Ohne --pfad wird die MIG im Arbeitsordner gesucht (EDIGEN_ARBEITSORDNER).
+Aufruf:  python3 werkzeuge/lies_contrl_fehlercodes.py
 """
 
 from __future__ import annotations
 
 import argparse
 import json
-import os
-import re
 import sys
 from pathlib import Path
 
-try:
-    import docx  # python-docx
-except ImportError:  # pragma: no cover
-    sys.exit("python-docx fehlt: pip install python-docx")
-
 REPO = Path(__file__).resolve().parents[1]
-ARBEITSORDNER = Path(os.environ.get("EDIGEN_ARBEITSORDNER", REPO.parent.parent))
+sys.path.insert(0, str(REPO / "werkzeuge"))
+import zwischendaten  # noqa: E402
+from spiegel import STAENDE  # noqa: E402
+
 ZIEL = REPO / "_engine" / "daten" / "uci-fehlercodes.js"
-
-# Segmentkopfzeile im MIG-Layout: "<Zähler>\t<Nr>\t\t<SEG>\t<St>\t…"
-SEGMENTKOPF = re.compile(r"^\s*\d{4}\t(?:\d{5})?\t*([A-Z]{3})\t[MC]\t")
-# Beginn einer Codeliste: "<DE>\t<Name>, codiert\t…"
-CODELISTE_START = re.compile(r"^\s*(00(?:83|85))\t")
-# Nächste DE-/Gruppenkennung beendet den Block (z. B. "0013\t…", "S011\t…").
-NAECHSTE_KENNUNG = re.compile(r"^\s*(?:[0-9]{4}|[SC][0-9]{3})\t")
-# Wiederholte Spaltenköpfe nach einem Seitenumbruch — überspringen, nicht beenden.
-KOPFZEILE = re.compile(r"^\s*(?:\tStandard\tBDEW|Bez\tName\tSt\tFormat|Standard\tBDEW)")
-# Ein Codeeintrag: <TAB><code><TAB><Bezeichnung …>
-CODE_EINTRAG = re.compile(r"\t(\d{1,3})\t")
+DATENELEMENTE = ("0083", "0085")
 
 
-def zeilentext(row) -> str:
-    """Zeilentext einer DOCX-Tabellenzeile ohne die Duplikate verbundener Zellen."""
-    return "\t".join(dict.fromkeys(c.text for c in row.cells))
-
-
-def finde_mig(pfad_arg: str | None) -> Path:
-    if pfad_arg:
-        p = Path(pfad_arg)
-        if not p.is_file():
-            sys.exit(f"MIG nicht gefunden: {p}")
-        return p
-    # Jüngste Fassung = höchste fileId (letztes Namensglied), wie spiegel.py
-    treffer = sorted(ARBEITSORDNER.rglob("MIG_CONTRL*.docx"),
-                     key=lambda p: (int(p.stem.rsplit("_", 1)[-1]) if p.stem.rsplit("_", 1)[-1].isdigit() else -1, str(p)))
-    if not treffer:
-        sys.exit(
-            "MIG_CONTRL*.docx nicht im Arbeitsordner gefunden.\n"
-            f"  Gesucht unter: {ARBEITSORDNER}\n"
-            "  Abhilfe: EDIGEN_ARBEITSORDNER setzen oder --pfad angeben."
-        )
-    return treffer[-1]
-
-
-def _entzeilen(text: str) -> str:
-    """Layout-Zeilenumbrüche der DOCX-Zelle zu einer Zeile zusammenziehen."""
-    text = re.sub(r"\s*\n\s*", " ", text)
-    # Im DOCX steht gelegentlich ein weiches Trennzeichen ("MP- ID").
-    text = re.sub(r"(\w)- (\w)", r"\1-\2", text)
-    return re.sub(r"\s{2,}", " ", text).strip(" \t-")
-
-
-def bezeichnung_saeubern(roh: str) -> tuple[str, str]:
-    """(Bezeichnung, Erläuterung) — die Erläuterung beginnt mit „Mitteilung …"."""
-    teile = roh.split("\nMitteilung", 1)
-    bezeichnung = _entzeilen(teile[0])
-    erlaeuterung = _entzeilen("Mitteilung" + teile[1]) if len(teile) > 1 else ""
-    return bezeichnung, erlaeuterung
-
-
-def lies_block(rows: list[str], start: int) -> tuple[str, int]:
-    """Rohtext einer Codeliste ab Zeile `start` bis zur nächsten DE-Kennung."""
-    teile = [rows[start]]
-    i = start + 1
-    while i < len(rows):
-        zeile = rows[i]
-        if KOPFZEILE.match(zeile) or not zeile.strip():
-            i += 1
-            continue
-        if NAECHSTE_KENNUNG.match(zeile) or SEGMENTKOPF.match(zeile):
-            break
-        teile.append(zeile)
-        i += 1
-    return "\n".join(teile), i
-
-
-def codes_aus_block(block: str) -> list[list[str]]:
-    """[code, Bezeichnung, Erläuterung] aus dem Rohtext einer Codeliste."""
-    # Vor dem ersten Codeeintrag stehen die Statusspalten (an..3, n..2 …) — die
-    # enthalten keine reinen Zahlenfelder und stören das Muster deshalb nicht.
-    treffer = list(CODE_EINTRAG.finditer(block))
-    gesehen: dict[str, list[str]] = {}
-    for k, m in enumerate(treffer):
-        ende = treffer[k + 1].start() if k + 1 < len(treffer) else len(block)
-        bezeichnung, erlaeuterung = bezeichnung_saeubern(block[m.end():ende])
-        if bezeichnung:
-            # Dubletten (gleicher Code mehrfach) auf den ersten Treffer eindampfen.
-            gesehen.setdefault(m.group(1), [bezeichnung, erlaeuterung])
-    return [[c] + t for c, t in sorted(gesehen.items(), key=lambda x: int(x[0]))]
-
-
-def lies_codelisten(mig: Path) -> dict[str, dict[str, list[list[str]]]]:
-    dokument = docx.Document(str(mig))
+def lies_codelisten(mig: dict) -> dict[str, dict[str, list[list[str]]]]:
+    """{Segment: {Datenelement: [[Code, Bezeichnung, Erläuterung]]}}, Codes numerisch sortiert."""
     ergebnis: dict[str, dict[str, list[list[str]]]] = {}
-    for tabelle in dokument.tables:
-        rows = [zeilentext(r) for r in tabelle.rows]
-        segment = None
-        i = 0
-        while i < len(rows):
-            kopf = SEGMENTKOPF.match(rows[i])
-            if kopf:
-                segment = kopf.group(1)
-            start = CODELISTE_START.match(rows[i])
-            if start and segment:
-                block, weiter = lies_block(rows, i)
-                codes = codes_aus_block(block)
-                if codes:
-                    ergebnis.setdefault(segment, {})[start.group(1)] = codes
-                i = weiter
-                continue
-            i += 1
+    for segment in mig["segmente"]:
+        for element in segment["elemente"]:
+            for de in element.get("komponenten", [element]):
+                if de["id"] in DATENELEMENTE and de["codes"]:
+                    ergebnis.setdefault(segment["segment"], {})[de["id"]] = sorted(de["codes"], key=lambda c: int(c[0]))
     return ergebnis
 
 
@@ -259,24 +152,26 @@ def schreibe(codelisten: dict[str, dict[str, list[list[str]]]], quelle: str) -> 
     ZIEL.write_text("\n".join(teile), encoding="utf-8", newline="\n")
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--pfad", help="Pfad zur MIG_CONTRL-DOCX (sonst Suche im Arbeitsordner)")
-    args = ap.parse_args()
-
-    mig = finde_mig(args.pfad)
+def main() -> int:
+    argparse.ArgumentParser(description=__doc__,
+                            formatter_class=argparse.RawDescriptionHelpFormatter).parse_args()
+    dateien = [zwischendaten.mig_dateien(fv, "mig_dokument").get("CONTRL") for _, fv in sorted(STAENDE.items(), reverse=True)]
+    datei = next((d for d in dateien if d), None)
+    if datei is None:
+        print(f"Keine Zwischendaten zum MIG CONTRL — {ZIEL.name} bleibt unverändert")
+        return 0
+    mig = json.loads(datei.read_text(encoding="utf-8"))
     codelisten = lies_codelisten(mig)
-    if not codelisten:
-        sys.exit(f"Keine Codelisten in {mig.name} gefunden — Layout geprüft?")
-    schreibe(codelisten, mig.name)
-
-    print(f"Quelle : {mig}")
+    if set(codelisten) != {"UCI", "UCM", "UCS", "UCD"}:
+        sys.exit(f"FEHLER: Codelisten nur für {', '.join(sorted(codelisten)) or 'kein Segment'} in {mig['quelle']}")
+    schreibe(codelisten, mig["quelle"])
+    print(f"Quelle : {mig['quelle']}")
     for segment in sorted(codelisten):
-        for de in sorted(codelisten[segment]):
-            codes = [e[0] for e in codelisten[segment][de]]
-            print(f"  {segment} DE{de}: {len(codes):>2} Codes  {', '.join(codes)}")
+        for de, codes in sorted(codelisten[segment].items()):
+            print(f"  {segment} DE{de}: {len(codes):>2} Codes  {', '.join(c[0] for c in codes)}")
     print(f"Ziel   : {ZIEL.relative_to(REPO)}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

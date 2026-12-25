@@ -77,18 +77,15 @@ SCHRITTE: list[tuple[str, list[str]]] = [
     ("ebd_schritte",             ["werkzeuge/baue_ebd_schritte.py"]),
     # Inhalt der AHB und EBD je Formatstand (ahbdaten -> _engine/daten/vergleich), Versionsvergleich
     ("vergleichsdaten",          ["werkzeuge/baue_vergleichsdaten.py"]),
-    # Servicenachrichten und abgeleitete Daten (jüngste Fassung je Formatstand);
-    # die Validator-Registry wird am Ende des Laufs neu gebaut (siehe main).
-    # APERAK-Prüfgrundlagen spaltengetreu (Fehlermeldung/Anerkennungsmeldung) aus dem AHB;
-    # vor aperak_ahb, das die ERC-Codes aus der Formular-Meta liest
+    # Servicenachrichten und abgeleitete Daten: AHB APERAK/CONTRL und MIG CONTRL aus den
+    # Zwischendaten; die Validator-Registry wird am Ende des Laufs neu gebaut (siehe main).
     ("aperak_regeln",            ["werkzeuge/baue_aperak_regeln.py"]),
     ("aperak_ahb",               ["werkzeuge/lies_aperak_ahb.py"]),
     ("contrl_ahb",               ["werkzeuge/lies_contrl_ahb.py"]),
-    # Segmentregeln der drei CONTRL-Anwendungsfälle aus contrl-ahb.js (der allgemeine
-    # Tabellenleser erkennt die CONTRL-Tabelle nicht)
+    # Segmentregeln der drei CONTRL-Anwendungsfälle aus contrl-ahb.js
     ("contrl_regeln",            ["werkzeuge/baue_contrl_regeln.py"]),
     ("contrl_fehlercodes",       ["werkzeuge/lies_contrl_fehlercodes.py"]),
-    # Bedingungstexte APERAK/CONTRL gegen die Bedingungszellen des AHB
+    # Bedingungskatalog APERAK/CONTRL nach dem AHB (nach den Formularen, die ihn nutzen)
     ("service_bedingungen",      ["werkzeuge/korrigiere_service_bedingungen.py"]),
     ("antwort_mappings",         ["scripts/baue_antwort_mappings.py"]),
 ]
@@ -116,10 +113,11 @@ EINGABEN: dict[str, list[str]] = {
     "erlaubte_codes":          ["ahbdaten/FV*/**/ahb/*.json"],
     "ebd_schritte":            ["ahbdaten/FV*/**/ahb/*.json"],
     "vergleichsdaten":         ["ahbdaten/FV*/**/ahb/*.json"],
-    "aperak_ahb":              [f"{SPIEGEL}/AHB_APERAK*.docx"],
-    "contrl_ahb":              [f"{SPIEGEL}/AHB_CONTRL*.docx"],
-    "contrl_fehlercodes":      [f"{SPIEGEL}/AHB_CONTRL*.docx"],
-    "service_bedingungen":     [f"{SPIEGEL}/AHB_APERAK*.docx", f"{SPIEGEL}/AHB_CONTRL*.docx"],
+    "aperak_regeln":           ["ahbdaten/FV*/Servicenachrichten/APERAK/ahb_dokument.json"],
+    "aperak_ahb":              ["ahbdaten/FV*/Servicenachrichten/APERAK/ahb_dokument.json"],
+    "contrl_ahb":              ["ahbdaten/FV*/Servicenachrichten/CONTRL/ahb_dokument.json"],
+    "contrl_fehlercodes":      ["ahbdaten/FV*/Servicenachrichten/CONTRL/mig_dokument.json"],
+    "service_bedingungen":     ["ahbdaten/FV*/Servicenachrichten/*/ahb_dokument.json"],
 }
 
 

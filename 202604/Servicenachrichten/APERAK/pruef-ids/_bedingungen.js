@@ -1,5 +1,5 @@
-// _bedingungen.js (APERAK) - AHB-Bedingungen via kohlrahbi-Parser (an unser docx-Layout adaptiert).
-// parse_conditions_from_string (kohlrahbi/Hochfrequenz), Quelle AHB_APERAK_1.0_20251001_20260930_20251001_ooox_11567.docx.
+// _bedingungen.js (APERAK) - Bedingungen des AHB, Quelle: APERAK AHB 1.0 Fehlerkorrektur Stand 30.09.2025.
+// Texte und Nummern durch werkzeuge/korrigiere_service_bedingungen.py; Prüflogik (check) von Hand.
 var aperakBedingungen = {
   "1": { text: "Wenn SG3 CTA+IC vorhanden.", art: "voraussetzung", check: {"tag": "CTA", "qual": "IC", "neg": false} },
   "2": { text: "Wenn fehlerhafter Inhalt vorhanden.", art: "voraussetzung" },
@@ -21,12 +21,9 @@ var aperakBedingungen = {
   "500": { text: "Hinweis: Für Folgeprozesse.", art: "hinweis" },
   "501": { text: "Hinweis: Für Initialprozesse.", art: "hinweis" },
   "502": { text: "Hinweis: Es darf nur eine Information im DE3148 übermittelt werden", art: "hinweis" },
-  "901": { text: "und", art: "format" },
-  "906": { text: "Format: max. 3 Nachkommastellen Die Nachricht enthält: QTY+220:23.8976‘", art: "format" },
   "931": { text: "Format: ZZZ = +00", art: "format" },
   "939": { text: "Format: Die Zeichenkette muss die Zeichen @ und . enthalten", art: "format" },
   "940": { text: "Format: Die Zeichenkette muss mit dem Zeichen + beginnen und danach dürfen nur noch Ziffern folgen", art: "format" },
-  "999": { text: ". Weitere Details zur Formatdefinition sind dem entsprechenden Kapitel der Allgemeinen Festlegungen zu entnehmen. Beispiel: Im QTY-Segment des Anwendungsfalls ist für das DE6060 folgendes angegeben: X", art: "format" },
 };
 if (typeof window!=='undefined') window.EdiBedingungen = Object.assign(window.EdiBedingungen||{}, aperakBedingungen);
 if (typeof module!=='undefined') module.exports = aperakBedingungen;

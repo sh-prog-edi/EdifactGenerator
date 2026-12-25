@@ -191,7 +191,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           repository: sh-prog-edi/BDEW_Reader
-          ref: c00c18719fb49ad110430b15b1443b6a00ab9b8f  # v0.22.0
+          ref: 2cf074a7e052a631eff1891dbe2b513641c731d2  # v0.23.0
           path: bdew-reader
           persist-credentials: false
 

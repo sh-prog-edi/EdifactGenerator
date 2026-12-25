@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-korrigiere_service_bedingungen.py — gleicht die Bedingungstexte der Servicenachrichten
-(APERAK, CONTRL) mit dem AHB ab.
+korrigiere_service_bedingungen.py — Bedingungskatalog der Servicenachrichten (APERAK, CONTRL)
+nach dem AHB des Formatstands.
 
-Die beiden `_bedingungen.js` stammen aus einem früheren Lauf mit einem fremden
-Zellenleser. Bei einigen Bedingungen hat er den Text abgeschnitten oder Inhalt aus der
-Nachbartabelle übernommen (APERAK [500]/[501] trugen Teile der Fehlercodeliste, [8]
-endete vor „vorhanden."; CONTRL [1]/[3] trugen Spaltenköpfe). Dieses Werkzeug liest die
-Bedingungszellen der jüngsten AHB-Fassung je Formatstand und ersetzt NUR den Text
-abweichender Einträge; Art und Prüflogik bleiben unverändert.
+`_bedingungen.js` führt genau die Bedingungen des AHB aus den Zwischendaten (service_ahb.py;
+BDEW_Reader, PDF): Texte werden angeglichen, fehlende Nummern ergänzt, Nummern, die das AHB nicht
+(mehr) nennt, entfernt. Art und Prüflogik (`check`) vorhandener Einträge bleiben. Ohne Zwischendaten
+bleibt die Datei unverändert.
 
-Aufruf (Arbeitsordner mit `eem/edi_energy_de/<FV>/` über EDIGEN_ARBEITSORDNER):
-    python3 werkzeuge/korrigiere_service_bedingungen.py
+Entfernt wird nur, was kein Formular des Ordners nennt; sonst bricht das Werkzeug ab, weil dann
+Formular und Katalog aus verschiedenen Fassungen stammen.
+
+Aufruf:  python3 werkzeuge/korrigiere_service_bedingungen.py      (nach baue_aperak_regeln, baue_contrl_regeln)
 """
 
 from __future__ import annotations
@@ -20,80 +20,66 @@ from __future__ import annotations
 import json
 import re
 import sys
-from collections import Counter
 from pathlib import Path
 
-import docx
-
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from spiegel import ARBEITSORDNER, file_id, REPO, STAENDE# noqa: E402
+import service_ahb  # noqa: E402
+from ergaenze_bedingungstexte import art_aus_nummer, referenzierte_nummern  # noqa: E402
+from spiegel import REPO, STAENDE  # noqa: E402
 
-W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 NACHRICHTEN = ("APERAK", "CONTRL")
-RE_KOPF = re.compile(r"^\[(\d+)\]\s+(\S.*)$")
+RE_KATALOG = re.compile(r"^(?P<kopf>//.*\n)*(?P<anfang>var \w+Bedingungen = \{\n)(?P<rumpf>(?:  \".*\n)*)(?P<ende>\};\n)", re.M)
+RE_EINTRAG = re.compile(r'^  "(\d+)": \{ text: ("(?:[^"\\]|\\.)*")(.*)$')
 
 
-def juengstes_ahb(fv: str, typ: str) -> Path | None:
-    ordner = ARBEITSORDNER / "eem" / "edi_energy_de" / fv
-    kandidaten = sorted(ordner.glob(f"AHB_{typ}_*.docx"))
-    return max(kandidaten, key=lambda p: (file_id(p), p.name)) if kandidaten else None
-
-
-def bedingungen_aus_docx(pfad: Path) -> dict[str, str]:
-    """Bedingungstexte aus allen Tabellenzellen: eine Bedingung beginnt mit einem
-    Absatz „[nn] …" und läuft bis zum nächsten solchen Absatz oder zum Zellenende."""
-    zaehler: dict[str, Counter] = {}
-    d = docx.Document(str(pfad))
-    for tc in d.element.body.iter(W + "tc"):
-        if tc.find(".//" + W + "tbl") is not None:
-            continue                                   # nur innerste Zellen
-        absaetze = ["".join(t.text or "" for t in p.iter(W + "t")).strip()
-                    for p in tc.findall(W + "p")]
-        aktuell: list[str] | None = None
-        eintraege: list[list[str]] = []
-        for a in absaetze:
-            m = RE_KOPF.match(a)
-            if m:
-                aktuell = [m.group(1), m.group(2)]
-                eintraege.append(aktuell)
-            elif aktuell is not None and a:
-                aktuell[1] += " " + a
-        for nr, text in eintraege:
-            zaehler.setdefault(nr, Counter())[" ".join(text.split())] += 1
-    return {nr: max(c.items(), key=lambda kv: (kv[1], len(kv[0])))[0] for nr, c in zaehler.items()}
-
-
-RE_EINTRAG = re.compile(r'^(\s*"(\d+)":\s*\{\s*text:\s*)("(?:[^"\\]|\\.)*")', re.M)
-
-
-def korrigiere(datei: Path, texte: dict[str, str]) -> list[str]:
-    inhalt = datei.read_text(encoding="utf-8")
-    geaendert: list[str] = []
-
-    def ersetze(m: re.Match) -> str:
-        nr, alt = m.group(2), json.loads(m.group(3))
-        neu = texte.get(nr)
-        if not neu or " ".join(alt.split()) == neu:
-            return m.group(0)
-        geaendert.append(nr)
-        return m.group(1) + json.dumps(neu, ensure_ascii=False)
-
-    neu_inhalt = RE_EINTRAG.sub(ersetze, inhalt)
-    if geaendert:
-        datei.write_text(neu_inhalt, encoding="utf-8", newline="\n")
-    return geaendert
+def katalog(inhalt: str, nachricht: str, ahb: dict) -> tuple[str, dict[str, list[str]]]:
+    """(neuer Dateitext, {"geändert"/"ergänzt"/"entfernt": Nummern})"""
+    m = RE_KATALOG.search(inhalt)
+    if not m:
+        raise ValueError("Katalog „var …Bedingungen = {…};“ nicht gefunden")
+    texte = ahb["bedingungen"]
+    bisher = {}
+    for zeile in m["rumpf"].splitlines():
+        e = RE_EINTRAG.match(zeile)
+        if not e:
+            raise ValueError(f"Eintrag nicht lesbar: {zeile[:80]}")
+        bisher[e[1]] = (json.loads(e[2]), e[3])
+    aenderungen = {"geändert": [nr for nr in texte if nr in bisher and bisher[nr][0] != texte[nr]],
+                   "ergänzt": [nr for nr in texte if nr not in bisher],
+                   "entfernt": [nr for nr in bisher if nr not in texte]}
+    zeilen = []
+    for nr in sorted(texte, key=int):
+        art = "hinweis" if texte[nr].startswith("Hinweis:") else art_aus_nummer(nr)
+        rest = bisher[nr][1] if nr in bisher else f', art: "{art}" }},'
+        zeilen.append(f'  "{nr}": {{ text: {json.dumps(texte[nr], ensure_ascii=False)}{rest}')
+    kopf = (f"// _bedingungen.js ({nachricht}) - Bedingungen des AHB, Quelle: {ahb['meta']['quelle']}.\n"
+            "// Texte und Nummern durch werkzeuge/korrigiere_service_bedingungen.py; Prüflogik (check) von Hand.\n")
+    neu = kopf + m["anfang"] + "".join(z + "\n" for z in zeilen) + m["ende"]
+    return inhalt[:m.start()] + neu + inhalt[m.end():], aenderungen
 
 
 def main() -> int:
-    for stand, fv in STAENDE.items():
-        for typ in NACHRICHTEN:
-            ahb = juengstes_ahb(fv, typ)
-            datei = REPO / stand / "Servicenachrichten" / typ / "pruef-ids" / "_bedingungen.js"
+    for stand in STAENDE:
+        for nachricht in NACHRICHTEN:
+            ordner = REPO / stand / "Servicenachrichten" / nachricht / "pruef-ids"
+            datei = ordner / "_bedingungen.js"
+            ahb = service_ahb.lade(stand, nachricht)
             if ahb is None or not datei.exists():
-                print(f"{stand} {typ}: übersprungen (AHB oder Bedingungsdatei fehlt)")
+                print(f"{stand} {nachricht}: keine Zwischendaten zum AHB — bleibt unverändert")
                 continue
-            geaendert = korrigiere(datei, bedingungen_aus_docx(ahb))
-            print(f"{stand} {typ}: {len(geaendert)} Texte korrigiert {geaendert} (Quelle {ahb.name})")
+            inhalt = datei.read_text(encoding="utf-8")
+            try:
+                neu, aenderungen = katalog(inhalt, nachricht, ahb)
+            except ValueError as e:
+                sys.exit(f"FEHLER {datei.relative_to(REPO)}: {e}")
+            genutzt = sorted(referenzierte_nummern(ordner / "_form-meta.js") & set(aenderungen["entfernt"]), key=int)
+            if genutzt:
+                sys.exit(f"FEHLER {stand} {nachricht}: Formular nennt {genutzt}, das AHB ({ahb['meta']['quelle']}) nicht")
+            if neu != inhalt:
+                datei.write_text(neu, encoding="utf-8", newline="\n")
+            print(f"{stand} {nachricht}: {len(ahb['bedingungen'])} Bedingungen"
+                  + "".join(f", {art} {', '.join(nrn)}" for art, nrn in aenderungen.items() if nrn)
+                  + f" ({ahb['meta']['quelle']})")
     return 0
 
 

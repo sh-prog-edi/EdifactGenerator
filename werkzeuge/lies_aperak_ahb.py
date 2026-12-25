@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-lies_aperak_ahb.py — liest die Fehlercodes und Auswertungsregeln der APERAK aus
-dem BDEW-AHB APERAK und erzeugt `_engine/daten/aperak-ahb.js`.
+lies_aperak_ahb.py — Fehlercodes und Auswertungsregeln der APERAK aus dem
+BDEW-AHB APERAK; erzeugt `_engine/daten/aperak-ahb.js`.
 
 Hintergrund (Protokoll Abschnitt 78): Die negative APERAK meldet einen
 Verarbeitbarkeitsfehler über SG4 ERC DE9321 (Codes Z10…Z44) und beschreibt den
@@ -20,17 +20,12 @@ Format der „Ortsangabe des AHB-Fehlers":
 Das zweite DE4440 ist damit roher Segmenttext und lässt sich unmittelbar in der
 Ursprungsnachricht wiederfinden — die Grundlage für eine echte Positionsanzeige.
 
-Der AHB nennt außerdem die sieben Fehlercodes, bei denen die Ortsangabe Pflicht
-ist (Z21, Z29, Z35, Z38, Z39, Z40, Z41), und verknüpft über Bedingungen, welches
-FTX bei welchem ERC-Code erwartet wird.
+Die Ortsangabe ist bei sieben Fehlercodes Pflicht (Z21, Z29, Z35, Z38, Z39, Z40, Z41).
+Das ergibt sich aus den Bedingungen am Segment SG5 FTX+Z02: „Muss [5] ∨ [7] ∨ …", dazu
+[5] „Wenn SG4 ERC+Z29 vorhanden." usw.
 
-Je Formatstand (seit 06.12.2026): Für jeden Formatstand wird die dort gültige,
-jüngste Fassung gelesen (spiegel.py, höchste fileId) — FV2604 AHB APERAK 1.0,
-FV2610 AHB APERAK 1.1. Codes, Bezeichnungen und Bedingungen kommen aus der
-Formularstruktur desselben Formatstands (_form-meta.js der APERAK-Fehlermeldung,
-die die Pipeline aus demselben AHB baut); die Bezeichnungen der sieben Codes mit
-Pflicht-Ortsangabe und die Liste selbst liest dieses Skript aus dem Fließtext des
-AHB. Die frühere Tabellenauswertung (lies_erc_codes) kannte nur das Layout von 1.0.
+Je Formatstand die Fassung aus den Zwischendaten (service_ahb.py; BDEW_Reader, PDF) —
+FV2604 AHB APERAK 1.0, FV2610 AHB APERAK 1.1. Fehlen sie, bleibt der bisherige Stand.
 
 Aufruf:  python3 werkzeuge/lies_aperak_ahb.py
 """
@@ -42,97 +37,30 @@ import re
 import sys
 from pathlib import Path
 
-try:
-    import docx  # python-docx
-except ImportError:  # pragma: no cover
-    sys.exit("python-docx fehlt: pip install python-docx")
-
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "werkzeuge"))
-from spiegel import ARBEITSORDNER, STAENDE, juengste_fassung  # noqa: E402
-from ergaenze_bedingungstexte import vorhandene_texte  # noqa: E402
+from spiegel import STAENDE  # noqa: E402
+import service_ahb  # noqa: E402
 import jsdaten  # noqa: E402  (gemeinsames Lesen/Schreiben der Daten-Dateien)
 ZIEL = REPO / "_engine" / "daten" / "aperak-ahb.js"
 
-# Zeilenkennung der Strukturtabelle: "SG4\tERC\t9321" bzw. "SG5\tFTX\t00017".
-# Die Kennung steht am ZEILENANFANG, gefolgt vom Inhalt der weiteren Spalten.
-KENNUNG = re.compile(r"^(SG\d\t)?([A-Z]{3})\t(\d{4,5})(?:\t|$)")
-# Ein Codeeintrag der ERC-Liste: "Z29\tErforderliche Angabe für\tX [500]" —
-# Code, Bezeichnung (ggf. über Folgezeilen umbrochen), Verwendungsmarke.
-# Der erste Code folgt unmittelbar auf die DE-Nummer ("…9321\tZ10\t…"), die
-# weiteren stehen nach einem Zeilenumbruch — beide Trenner zulassen.
-BEDINGUNG = re.compile(r"\[(\d+)\]\s*([^\[]+)")
+RE_ERC = re.compile(r"^Wenn SG4 ERC\+(Z\d{2}) vorhanden\b")
 
 
-def zeilentext(row) -> str:
-    return "\t".join(dict.fromkeys(c.text for c in row.cells))
-
-
-def finde_ahb(pfad_arg: str | None) -> Path:
-    if pfad_arg:
-        p = Path(pfad_arg)
-        if not p.is_file():
-            sys.exit(f"AHB nicht gefunden: {p}")
-        return p
-    treffer = sorted(ARBEITSORDNER.rglob("AHB_APERAK*.docx"))
-    if not treffer:
-        sys.exit(
-            "AHB_APERAK*.docx nicht im Arbeitsordner gefunden.\n"
-            f"  Gesucht unter: {ARBEITSORDNER}\n"
-            "  Abhilfe: EDIGEN_ARBEITSORDNER setzen oder --pfad angeben."
-        )
-    return treffer[-1]
-
-
-def lies_ortsangabe_codes(dokument) -> tuple[list[str], dict[str, str]]:
-    """Codes mit Pflicht-Ortsangabe — und ihre Bezeichnung aus dem Fließtext.
-
-    Der Fließtext führt dieselben Codes noch einmal als Aufzählung, dort aber
-    ohne die Layout-Umbrüche der Tabellenzelle. Er dient deshalb als
-    Korrekturquelle für Bezeichnungen, die in der Tabelle mitten im Wort
-    umbrechen (z. B. „Segmentgruppenwiederh olbarkeit").
-    """
-    codes: list[str] = []
-    texte: dict[str, str] = {}
-    sammeln = False
-    for p in dokument.paragraphs:
-        t = p.text.strip()
-        if not t:
-            continue
-        if "müssen im FTX-Segment" in t or "Ortsangabe des AHB-Fehlers" in t:
-            sammeln = True
-            continue
-        if sammeln:
-            m = re.match(r"^(Z\d{2})\s+(.+)$", t)
-            if m:
-                code = m.group(1)
-                if code not in codes:
-                    codes.append(code)
-                # "… überschritten oder" — das Aufzählungs-"oder" gehört nicht dazu.
-                texte.setdefault(code, re.sub(r"\s+oder$", "", m.group(2)).strip())
-                continue
-            if codes:            # Aufzählung zu Ende
-                sammeln = False
-    return codes, texte
-
-
-def aus_form_meta(stand: str) -> tuple[list[list[str]], dict[str, str]]:
-    """ERC-Codes [Code, Bezeichnung, Verwendung] und Bedingungen der APERAK-Fehlermeldung."""
-    datei = REPO / stand / "Servicenachrichten" / "APERAK" / "pruef-ids" / "_form-meta.js"
-    meta = jsdaten.lies(datei)[1]
-    eintrag = next(v for k, v in meta.items() if "Fehler" in k)
-    codes: list[list[str]] = []
-    # Bedingungstexte aus dem Katalog desselben Ordners (Pipeline: ergaenze_bedingungstexte)
-    katalog = datei.with_name("_bedingungen.js")
-    bedingungen = vorhandene_texte(katalog.read_text(encoding="utf-8")) if katalog.exists() else {}
-    bedingungen = {k: " ".join(v.split()) for k, v in bedingungen.items() if re.fullmatch(r"\d+", k)}
-    for inst in eintrag["instanzen"]:
-        if inst.get("seg") != "ERC":
-            continue
-        for de in inst.get("des", []):
-            if de.get("de") == "9321":
-                codes = [[c[0], " ".join(c[1].split()), c[2]] for c in de.get("codes", [])]
-    return sorted(codes), bedingungen
+def lies(ahb: dict) -> dict:
+    """{"quelle", "fehlercodes": [[Code, Bezeichnung, Verwendung]], "mitOrtsangabe", "bedingungen"}"""
+    fall = next(f for f in ahb["anwendungsfaelle"] if f["name"] == "Fehlermeldung")
+    segmente = service_ahb.instanzen(fall)
+    bedingungen = ahb["bedingungen"]
+    codes = [c for s in segmente if s["seg"] == "ERC" for d in s["des"] if d["de"] == "9321" for c in d["codes"]]
+    ortsangabe = set()
+    for s in segmente:
+        if s["seg"] == "FTX" and any(c[0] == "Z02" for d in s["des"] for c in d["codes"]):
+            for nr in re.findall(r"\[(\d+)\]", s["expr"]):
+                if m := RE_ERC.match(bedingungen.get(nr, "")):
+                    ortsangabe.add(m[1])
+    return {"quelle": ahb["meta"]["quelle"], "fehlercodes": sorted(codes), "mitOrtsangabe": sorted(ortsangabe),
+            "bedingungen": dict(sorted(bedingungen.items(), key=lambda kv: int(kv[0])))}
 
 
 def schreibe(daten: dict[str, dict]) -> None:
@@ -196,27 +124,20 @@ def main() -> None:
                             formatter_class=argparse.RawDescriptionHelpFormatter).parse_args()
     bisher = jsdaten.lies_daten(ZIEL, name="aperakAhbStaende")
     daten: dict[str, dict] = {}
-    for stand, fv in STAENDE.items():
-        ahb = juengste_fassung(fv, "AHB_APERAK_*.docx")
-        if not ahb:
-            # Datei von der Plattform zurückgezogen oder nicht geladen: Den bisherigen Eintrag behalten,
+    for stand in STAENDE:
+        ahb = service_ahb.lade(stand, "APERAK")
+        if ahb is None:
             # sonst fiele der Formatstand aus der Datei
             if stand in bisher:
                 daten[stand] = bisher[stand]
-            print(f"{stand}: kein AHB APERAK im Spiegel — " + ("bisheriger Stand bleibt" if stand in bisher else "übersprungen"))
+            print(f"{stand}: keine Zwischendaten zum AHB APERAK — "
+                  + ("bisheriger Stand bleibt" if stand in bisher else "übersprungen"))
             continue
-        codes, bedingungen = aus_form_meta(stand)
-        if not codes:
-            sys.exit(f"{stand}: keine ERC-Codes in der Formularstruktur — Pipeline-Lauf prüfen")
-        ortsangabe, fliesstexte = lies_ortsangabe_codes(docx.Document(str(ahb)))
-        # Fließtextfassung bevorzugen, wo vorhanden (siehe lies_ortsangabe_codes).
-        for c in codes:
-            if fliesstexte.get(c[0]):
-                c[1] = fliesstexte[c[0]]
-        daten[stand] = {"quelle": ahb.name, "fehlercodes": codes, "mitOrtsangabe": ortsangabe,
-                        "bedingungen": dict(sorted(bedingungen.items(), key=lambda kv: int(kv[0])))}
-        print(f"{stand}: {ahb.name} — {len(codes)} ERC-Codes, Ortsangabe bei "
-              f"{', '.join(ortsangabe) or '—'}, {len(bedingungen)} Bedingungen")
+        daten[stand] = d = lies(ahb)
+        if not d["fehlercodes"] or not d["mitOrtsangabe"]:
+            sys.exit(f"{stand}: ERC-Codes oder Pflicht-Ortsangaben fehlen in {d['quelle']}")
+        print(f"{stand}: {d['quelle']} — {len(d['fehlercodes'])} ERC-Codes, Ortsangabe bei "
+              f"{', '.join(d['mitOrtsangabe'])}, {len(d['bedingungen'])} Bedingungen")
     if not daten:
         sys.exit("Kein AHB APERAK gefunden")
     schreibe(daten)

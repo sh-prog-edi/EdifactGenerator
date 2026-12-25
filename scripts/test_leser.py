@@ -437,5 +437,71 @@ ok(ebds["G_0005"] == {"titel": "Ablehnung", "rolle": "", "hinweis": "Hinweis: zu
 ok(bed.notwendige_antworten("1", {"1": [(True, "2", ""), (False, "2", "")], "2": [(True, "", "A1")]}) == {"A1": [["2", True]]},
    "zwingend ist nur, was auf jedem Weg liegt")
 
+# ---------------------------------------------------------------- Servicenachrichten
+print("T16 APERAK und CONTRL aus den Zwischendaten (service_ahb)")
+import korrigiere_service_bedingungen as ksb  # noqa: E402
+import lies_aperak_ahb  # noqa: E402
+import lies_contrl_ahb  # noqa: E402
+import lies_contrl_fehlercodes  # noqa: E402
+import service_ahb  # noqa: E402
+
+
+def zeile(art, status="", **k):
+    return {"art": art, "seite": 1, **k, "status": status}
+
+
+def segment(sg, seg, status, *des, gruppe=None):
+    """Zeilen eines Segments; des: (DE, Code, Text, Status), ohne DE = weiterer Code."""
+    ergebnis = [zeile("abschnitt", abschnitt=f"Abschnitt {seg}")]
+    if sg:
+        ergebnis.append(zeile("segmentgruppe", gruppe or "", gruppe=sg))
+    ergebnis.append(zeile("segment", status, gruppe=sg, segment=seg))
+    de = ""
+    for d, code, text, st in des:
+        de = d or de
+        ergebnis.append(zeile("datenelement" if d else "code", st, segment=seg, de=de, beschreibung=text,
+                              **({"code": code} if code else {})))
+    return ergebnis
+
+
+fehlermeldung = {"name": "Fehlermeldung", "zeilen": [
+    *segment("SG4", "ERC", "Muss", ("9321", "Z29", "Angabe fehlt", "X"), ("", "Z10", "ID unbekannt", "X [500]"), gruppe="Muss"),
+    *segment("SG5", "RFF", "Muss", ("1153", "TN", "Referenz", "X"), gruppe="Soll [6]"),
+    *segment("SG5", "FTX", "Muss [4] ∧ [5]", ("4451", "Z02", "Ortsangabe", "X"))]}
+aperak = {"meta": {"quelle": "APERAK AHB 1.1"}, "anwendungsfaelle": [fehlermeldung], "fehlercode_hinweise": [], "bedingungen": {
+    "4": "Wenn in dieser SG4, RFF+TN nicht vorhanden.", "5": "Wenn SG4 ERC+Z29 vorhanden.", "500": "Hinweis: Für Folgeprozesse."}}
+inst = service_ahb.instanzen(fehlermeldung)
+ok([(i["seg"], i["expr"], i["sgExpr"]) for i in inst] == [("ERC", "Muss", "Muss"), ("RFF", "Muss", "Soll [6]"), ("FTX", "Muss [4] ∧ [5]", "Soll [6]")],
+   "Gruppenstatus gilt bis zur nächsten Wiederholung der Gruppe")
+daten = lies_aperak_ahb.lies(aperak)
+ok(daten["mitOrtsangabe"] == ["Z29"] and [c[0] for c in daten["fehlercodes"]] == ["Z10", "Z29"],
+   "Pflicht-Ortsangabe aus den Bedingungen am FTX+Z02")
+
+uci = [("0007", "14", "GS1", "X"), ("", "500", "BDEW", "X"), ("0010", "", "Empfänger", "X"), ("0007", "14", "GS1", "X")]
+contrl = lies_contrl_ahb.lies({"meta": {"quelle": "CONTRL AHB 1.0"}, "bedingungen": {"9": "Wenn …"},
+    "fehlercode_hinweise": [{"code": "26", "text": "Muss der Empfänger …", "seiten": [20]}], "anwendungsfaelle": [
+        {"name": "Empfangsbestätigung", "zeilen": segment(None, "UCI", "Muss", *uci, ("0083", "7", "bestätigt", "X"))},
+        {"name": "Syntaxfehlermeldung in der Nachricht", "zeilen": [
+            *segment(None, "UCI", "Muss", *uci, ("", "500", "BDEW", "X"), ("0083", "4", "zurückgewiesen", "X"), ("0085", "", "Fehler", "S [2]")),
+            *segment("SG2", "UCS", "Muss", gruppe="Muss [9]")]}]})
+je = {(e["sg"], e["segment"], e["de"]): e["af"] for e in contrl["struktur"]}
+ok(je[("SG2", "", "")] == ["", "Muss [9]"] and je[("", "UCI", "0085")] == ["", "S [2]"], "Status je Anwendungsfall, leer wo nicht verwendet")
+ok([[(c["code"], c["af"]) for c in e["codes"]] for e in contrl["struktur"] if e["de"] == "0007"]
+   == [[("14", [True, True]), ("500", [True, True])], [("14", [True, True]), ("500", [False, True])]],
+   "Datenelement zweimal im Segment: Codes je Vorkommen und Anwendungsfall")
+ok(contrl["hinweise"] == {"26": ["Muss der Empfänger …"]}, "Hinweis des Fließtexts zum Fehlercode")
+ok(lies_contrl_fehlercodes.lies_codelisten({"segmente": [{"segment": "UCI", "elemente": [
+    {"id": "S002", "komponenten": [{"id": "0004", "codes": []}]}, {"id": "0085", "codes": [["12", "Ungültig", "…"], ["2", "Syntax", "…"]]}]}]})
+   == {"UCI": {"0085": [["2", "Syntax", "…"], ["12", "Ungültig", "…"]]}}, "Codelisten des MIG je Segment")
+
+katalog = ('// alt\nvar aperakBedingungen = {\n  "5": { text: "Wenn alt", art: "voraussetzung", check: {"tag": "ERC", "neg": false} },\n'
+           '  "901": { text: "und", art: "format" },\n};\n// Rest\n')
+neu, aenderungen = ksb.katalog(katalog, "APERAK", aperak)
+ok(aenderungen == {"geändert": ["5"], "ergänzt": ["4", "500"], "entfernt": ["901"]}
+   and '"5": { text: "Wenn SG4 ERC+Z29 vorhanden.", art: "voraussetzung", check: {"tag": "ERC", "neg": false} },' in neu
+   and '"500": { text: "Hinweis: Für Folgeprozesse.", art: "hinweis" },' in neu and neu.endswith("};\n// Rest\n"),
+   "Bedingungskatalog nach dem AHB, Prüflogik bleibt")
+ok(ksb.katalog(neu, "APERAK", aperak)[0] == neu, "zweiter Lauf ändert nichts")
+
 print(f"LESER: {gesamt - fehler}/{gesamt} OK" if not fehler else f"LESER: {fehler}/{gesamt} FEHLER")
 sys.exit(1 if fehler else 0)

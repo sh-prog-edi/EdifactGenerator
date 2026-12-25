@@ -5,7 +5,7 @@
 //
 // MASCHINELL ERZEUGT aus dem BDEW-AHB CONTRL durch
 // werkzeuge/lies_contrl_ahb.py — nicht von Hand pflegen.
-// Quelle: AHB_CONTRL_1.0_20251001_99991231_20251211_oxox_12004.docx
+// Quelle: CONTRL AHB 1.0 außerordentliche Veröffentlichung Stand 11.12.2025
 //
 // Ergänzt _engine/daten/uci-fehlercodes.js (Codelisten aus dem MIG): Der MIG
 // sagt, WELCHE Codes es je Segment gibt; der AHB sagt, in welchem
@@ -21,6 +21,12 @@ var contrlAhb = {
       "0013": [
         ["UNH", "Nachrichten-Kopfsegment", [false, false, true]],
         ["UNT", "Nachrichten-Endesegment", [false, false, true]]
+      ],
+      "0051": [
+        ["UN", "UN/CEFACT", [false, false, true]]
+      ],
+      "0052": [
+        ["D", "Entwurfs-Version", [false, false, true]]
       ],
       "0065": [
         ["APERAK", "Anwendungsfehler- und Bestätigungs-Nachricht", [false, false, true]],
@@ -111,8 +117,17 @@ var contrlAhb = {
       ]
     },
     "UNH": {
+      "0051": [
+        ["UN", "UN/CEFACT", [true, true, true]]
+      ],
+      "0052": [
+        ["D", "Entwurfs-Version", [true, true, true]]
+      ],
       "0054": [
         ["3", "Dritte Ausgabe (CONTRL-Nachricht)", [true, true, true]]
+      ],
+      "0057": [
+        ["2.0b", "Versionsnummer der zugrundeliegenden BDEW-Nachrichtenbeschreibung", [true, true, true]]
       ],
       "0065": [
         ["CONTRL", "Syntax- und Servicebericht", [true, true, true]]
@@ -130,11 +145,14 @@ var contrlAhb = {
     "SG1 UCM 0054": ["", "", "X"],
     "SG1 UCM 0057": ["", "", "X"],
     "SG1 UCM 0062": ["", "", "X"],
+    "SG1 UCM 0065": ["", "", "X"],
+    "SG1 UCM 0083": ["", "", "X"],
     "SG1 UCM 0085": ["", "", "S [2] ∨ [3]"],
     "SG1 UCM 0098": ["", "", "S [8] ∧ [1]"],
     "SG1 UCM 0104": ["", "", "S [8] ∧ [1]"],
     "SG2": ["", "", "Muss [9]"],
     "SG2 UCD": ["", "", "Soll [6]"],
+    "SG2 UCD 0085": ["", "", "X"],
     "SG2 UCD 0098": ["", "", "M"],
     "SG2 UCD 0104": ["", "", "S [1]"],
     "SG2 UCS": ["", "", "Muss"],
@@ -142,15 +160,21 @@ var contrlAhb = {
     "SG2 UCS 0096": ["", "", "X"],
     "UCI": ["Muss", "Muss", "Muss"],
     "UCI 0004": ["X", "X", "X"],
+    "UCI 0007": ["X", "X", "X"],
     "UCI 0010": ["X", "X", "X"],
+    "UCI 0013": ["", "X", ""],
     "UCI 0020": ["X", "X", "X"],
+    "UCI 0083": ["X", "X", "X"],
+    "UCI 0085": ["", "X", ""],
     "UCI 0098": ["", "S [1]", ""],
     "UCI 0104": ["", "S [1]", ""],
     "UNH": ["Muss", "Muss", "Muss"],
     "UNH 0051": ["X", "X", "X"],
     "UNH 0052": ["X", "X", "X"],
+    "UNH 0054": ["X", "X", "X"],
     "UNH 0057": ["X", "X", "X"],
     "UNH 0062": ["X", "X", "X"],
+    "UNH 0065": ["X", "X", "X"],
     "UNT": ["Muss", "Muss", "Muss"],
     "UNT 0062": ["X", "X", "X"],
     "UNT 0074": ["X", "X", "X"]
