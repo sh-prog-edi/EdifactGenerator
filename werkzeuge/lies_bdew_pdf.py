@@ -39,8 +39,8 @@ STAND = zwischendaten.ORDNER / "bdew_pdf_stand.json"
 #: Linie (spiegel.merkmale) → Dokumentart des Manifests; Dokumente anderer Linien liest niemand
 ARTEN = (("AHB_", "ahb"), ("MIG_", "mig"), ("EBD", "ebd"), ("codeliste", "codeliste"),
          ("allgemeinefestlegungen", "af"), ("anwendungsbersicht", "pid"))
-#: Ältere Fassungen legen die Ausgabe anders ab (zwischendaten.py)
-MINDESTENS = (0, 20)
+#: ab 0.20 Ablage nach zwischendaten.py, ab 0.21 Wortlaut der Pakettabelle (lies_pakete.py)
+MINDESTENS = (0, 21)
 #: Die Anwendungsübersicht 3.3 nennt kein EBD je Prozessschritt; es kommt aus dieser Fassung
 OHNE_EBD = {"3.3"}
 

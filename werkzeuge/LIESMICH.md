@@ -85,7 +85,8 @@ oder Code mit `ahb_expression`, `conditions`, `data_element`, `index`, `name`,
   Bemerkungen, Beispielen und Erläuterungen, samt UNA/UNB/UNZ aus den Allgemeinen Festlegungen, und
   `Codelisten/codelisten.json` (optional) — Tabellen und Kapiteltexte der eigenständigen
   Codelisten; beide nur für `baue_vergleichsdaten`.
-- `bedingungen` / `pakete` (optional) — Bedingungs- und Pakettexte des Dokuments.
+- `bedingungen`, `pakete`, `paket_texte` (optional) — Bedingungskatalog, Paketvoraussetzungen und der Wortlaut
+  der Pakettabelle; Grundlage für `lies_pakete` und `baue_vergleichsdaten`.
 - `mig.json` (optional) — der Segmentaufbau des Formats: je
   Segment Kennzeichen, Status, Wiederholbarkeit, Beispiel, Gruppenpfad und die Elemente
   mit Komponenten (Status, Format, Codes). Liegt er vor, lesen `baue_mig_aufbau`,
@@ -247,7 +248,7 @@ für Sonderfälle.
 | `bedingungen.py` | Wertet AHB-Bedingungen so weit aus, dass Formularblöcke geschaltet werden können. |
 | `repariere_bedingungen.py` | Behebt unmaskierte Zeilenumbrüche in `_bedingungen.js` (Sommer-/Winterzeit-Tabellen). |
 | `ergaenze_bedingungstexte.py` | Sorgt dafür, dass zu jedem angezeigten Verweis `[nn]` auch der Klartext vorliegt; abgeschnittene Texte ersetzen keine vollständigen. |
-| `lies_pakete.py` | Paketdefinitionen `[nP]` aus der Pakettabelle des AHB → `window.EdiPakete` in `_bedingungen.js` (Bedingungs-Hilfe). |
+| `lies_pakete.py` | Paketdefinitionen `[nP]` aus der Pakettabelle des AHB (Zwischendaten aus dem PDF) → `window.EdiPakete` in `_bedingungen.js` (Bedingungs-Hilfe). |
 | `korrigiere_service_bedingungen.py` | Bedingungstexte APERAK/CONTRL gegen die Bedingungszellen des AHB. |
 
 ### Entscheidungsbäume

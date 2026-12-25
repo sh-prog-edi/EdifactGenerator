@@ -109,7 +109,7 @@ EINGABEN: dict[str, list[str]] = {
     "mig_formate":             [f"{SPIEGEL}/MIG_*.docx", "ahbdaten/FV*/**/mig.json"],
     "lies_nad_aufbau":         [f"{SPIEGEL}/MIG_UTILMD_*.docx", "ahbdaten/FV*/Stammdaten/UTILMD/*/mig.json"],
     "saeubere_beschreibungen": [f"{REGELWERK}/Anwendungsuebersicht_*.xlsx"],
-    "pakete":                  [f"{SPIEGEL}/AHB_*.docx"],
+    "pakete":                  ["ahbdaten/FV*/**/ahb/*.json"],
     "ebd_kette":               [f"{SPIEGEL}/EBD_*.docx"],
     "baue_prozessketten":      [f"{REGELWERK}/Anwendungsuebersicht_*.xlsx"],
     "codelisten":              [f"{REGELWERK}/codelisten/*.pdf", f"{REGELWERK}/codelisten/*.txt",

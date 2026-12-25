@@ -4,6 +4,12 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **25.12.2026** – **Paketdefinitionen aus dem PDF.**
+  `lies_pakete.py` nimmt die Pakettabelle des AHB aus den Zwischendaten (`pakete`, `paket_texte`) statt aus
+  dem DOCX; damit folgt sie derselben Fassung wie die Formulare. Braucht BDEW_Reader ab 0.21.0.
+  - Voraussetzungen und Texte aller 158 Pakete sind gleich geblieben, bis auf fünf Texte in 202604
+    UTILMD Strom: „refe-renziert“ (Trennstrich im DOCX) heißt jetzt „referenziert“.
+
 - **25.12.2026** – **Zwischendaten nach Formatstand, Gruppierung und Nachricht.**
   `ahbdaten/` ist jetzt gegliedert wie die Datenordner des Repositorys, z. B.
   `FV2610/Stammdaten/UTILMD/Strom/ahb/55001.json` mit `mig.json` und `mig_dokument.json` daneben,
