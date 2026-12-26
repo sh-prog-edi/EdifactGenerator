@@ -4,6 +4,19 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **26.12.2026** – **Validator: Lücken aus dem dritten Fachaudit geschlossen (F3-02, F3-03, F3-04, F3-29).**
+  - **Pflicht trotz Hinweis oder Wiederholbarkeit:** „Muss [2061]“ (genau einmal je Vorgang) und „Muss [567]“ (Hinweis)
+    sind unbedingte Pflicht; bisher galt jede Klammer als Bedingung, und fehlende Segmente blieben unbemerkt. „Für jede
+    ID im SG5 LOC+Z17 …“ und „für jede Zeitraum-ID der SG6 RFF+Z49“ verlangen die Gruppe, sobald der Vorgang das
+    genannte Segment enthält. Hinweise, die die Pflicht selbst einschränken, lösen keine Meldung aus.
+  - **Mehrere Vorgänge:** Fehlt NAD+MS oder NAD+MR, meldet es der Validator auch ab zwei Vorgängen.
+  - **Reihenfolge:** Steht ein Segment vor dem ersten Segment seiner Gruppe (DTM vor IDE, CAV vor CCI), wird es gemeldet.
+  - **Codevergabestelle:** Dieselbe MP-ID muss im UNB und im NAD zur gleichen Stelle gehören (500/293, 502/332, 14/9).
+    Neue Befundkennung EG-R24.
+  - **UTILMD-Masken:** Sie bieten Felder für weitere Pflichtgruppen an (55001 NAD+Z04, 55062 SEQ+Z22). Fehlt eine Gruppe,
+    für die es noch kein Feld gibt, bleibt das Speichern gesperrt und die Maske verweist auf das Vollformular.
+  - **Beispiel-MP-IDs** (F3-33): Prüf-IDs der Sparte Gas beginnen in den Formularen mit 98…, auch ohne UNB-Angabe im AHB.
+
 - **26.12.2026** – **Folgenachrichten auch aus anderen Nachrichtentypen.**
   - Zur Anfrage Sperrung (ORDERS 17116) erscheinen jetzt die Bestätigung 19118 und die Ablehnung 19119 (ORDRSP)
     sowie der Auftragsstatus 21039 (IFTSTA), zur Rechnung (INVOIC) die REMADV, zur REMADV COMDIS und Stornorechnung.

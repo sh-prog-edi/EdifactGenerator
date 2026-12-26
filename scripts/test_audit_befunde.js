@@ -62,7 +62,8 @@ console.log('W4 — verwaistes SG12-RFF (Gas 44043)');
 {
   const G = lade('202610/Stammdaten/UTILMD/Gas');
   const msg = G.generiere('44043').replace(/\n/g, '');
-  ok(!/RFF\+Z19/.test(msg), 'Maske 44043 ohne Eingaben: kein RFF+Z19 ohne sein NAD');
+  // Das RFF+Z19 der SG8 (direkt hinter SEQ+Z18) ist eine andere Verwendung und darf stehen.
+  ok(!/(^|')(?!SEQ\+Z18')[^']*'RFF\+Z19/.test(msg), 'Maske 44043 ohne Eingaben: kein RFF+Z19 ohne sein NAD');
   ok(/RFF\+Z19:REF-Z19 wurde nicht übernommen/.test(G.get('errorBox').innerHTML), 'Hinweis „nicht übernommen" erscheint');
   ok(!/Pflichtgruppe fehlt:<\/b> CCI/.test(G.get('errorBox').innerHTML), 'keine Pflichtgruppen-Meldungen zu SG10-CCI');
   // Validator: ein verwaistes RFF+Z19 hinter SEQ+Z19 wird nicht der fehlenden SEQ+Z03 zugeordnet
@@ -110,14 +111,14 @@ console.log('W6 — CSV-Export ohne Formel-Injection');
 console.log('G1 — Escaping der Engine-Meldungen');
 {
   const G = lade('202610/Stammdaten/UTILMD/Strom');
-  G.generiere('55238');
-  if (G.store['RFF_Z18']) {
-    G.store['RFF_Z18'].value = '<img src=x onerror=alert(1)>';
+  G.generiere('55066');
+  if (G.store['RFF_Z20']) {
+    G.store['RFF_Z20'].value = '<img src=x onerror=alert(1)>';
     G.sandbox.window.generateEdifact();
     const box = G.get('errorBox').innerHTML;
     ok(!/<img/i.test(box), 'kein <img> in der Hinweisbox');
     ok(/&lt;img/.test(box), 'Wert erscheint escaped (&lt;img …)');
-  } else ok(false, '55238: Feld RFF_Z18 vorhanden');
+  } else ok(false, '55066: Feld RFF_Z20 vorhanden');
 }
 
 // ---- G2: Feldstatus passt zur Speichersperre ---------------------------------------------

@@ -758,8 +758,12 @@
         if (g && g[sg]) return g[sg].ebene;
         return EBENE_ERSATZ[sg] || 0;
     }
+    // Auch „Muss [2061]“ (genau einmal je Vorgang) und „Muss [567]“ (nur Hinweis) sind
+    // unbedingt — dieselbe Auslegung wie im Validator (Fachaudit 3, F3-01/F3-02).
     function hartesMuss(expr) {
-        return String(expr == null ? '' : expr).split('/').some(s => /^\s*Muss\s*$/.test(s));
+        if (String(expr == null ? '' : expr).split('/').some(s => /^\s*Muss\s*$/.test(s))) return true;
+        const V = global.AhbValidator || (typeof AhbValidator !== 'undefined' ? AhbValidator : null);
+        return !!V && V.istUnbedingtesMuss(expr, global.EdiBedingungen);
     }
     // Datenelement-Ausdruck: 'pflicht' | 'bedingt' | null (Soll/Kann/nicht benutzt)
     function deStatus(expr) {
@@ -1136,6 +1140,9 @@
         // — auch wenn die Maske für diese Gruppe (noch) keine Felder anbietet.
         const pg = pflichtgruppenBefunde();
         pg.befunde.forEach(m => fehler.push(`<b>Pflichtgruppe fehlt:</b> ${esc(m)}`));
+        if (pg.befunde.length) fehler.push('Bietet diese Maske dafür kein Feld an, lässt sich die Nachricht im '
+            + '<a href="vollformular.html' + (/^\d{6}$/.test(standAktuell()) ? '?stand=' + standAktuell() : '')
+            + '#antwort=' + encodeURIComponent(JSON.stringify({ pruefi: String(prufId) })) + '">AHB-Vollformular</a> erzeugen.');
         // Scheitert der Abgleich selbst, wird nicht still freigegeben (Audit G6):
         if (pg.fehler) fehler.push(`<b>Prüfung nicht möglich:</b> Der Abgleich auf Pflichtgruppen `
             + `ist fehlgeschlagen (${esc(pg.fehler)}). Speichern bleibt gesperrt, bis die Prüfung wieder läuft.`);

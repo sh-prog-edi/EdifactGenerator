@@ -984,23 +984,26 @@
   // Beispiel-MP-IDs passend zur Codevergabestelle des AHB: Lässt der UNB der Prüf-ID nur
   // GS1 (14) und DVGW (502) zu (MSCONS Gas, z. B. 13002/13007/13008/13009/13013), werden die
   // vorbelegten BDEW-Beispielnummern (99…) durch DVGW-Beispielnummern (98…) ersetzt — und
-  // umgekehrt. Eigene Eingaben bleiben unberührt (Fachaudit 21.12.2026, N-02).
+  // umgekehrt. Eigene Eingaben bleiben unberührt (Fachaudit 21.12.2026, N-02). Führt das AHB
+  // keinen UNB, entscheidet DE3055 im NAD+MS: 332 ohne 293 heißt Sparte Gas (UTILMD Gas, 17103).
   const BEISPIEL_MP = { "9900000000001": "9800000000001", "9900000000002": "9800000000002" };
   function beispielMpIds(meta) {
-    const unb = (meta.instanzen || []).find(i => i.seg === "UNB");
-    const codes = unb ? [].concat(...(unb.des || []).filter(d => d.de === "0007").map(d => (d.codes || []).map(c => c[0]))) : [];
-    if (!codes.length) return;
-    const nurDvgw = codes.indexOf("500") < 0 && codes.indexOf("502") >= 0;
-    const nurBdew = codes.indexOf("500") >= 0 && codes.indexOf("502") < 0;
-    ["absender", "empfaenger"].forEach(id => {
+    const alle = meta.instanzen || [];
+    const codesVon = d => ((d || {}).codes || []).map(c => c[0]);
+    const unb = ((alle.find(i => i.seg === "UNB") || {}).des || []).filter(d => d.de === "0007");
+    [["absender", "MS"], ["empfaenger", "MR"]].forEach(([id, qual], k) => {
       const el = $(id);
       if (!el) return;
-      const v = String(el.value || "").trim();
-      if (nurDvgw && BEISPIEL_MP[v]) el.value = BEISPIEL_MP[v];
-      else if (nurBdew) {
-        const zurueck = Object.keys(BEISPIEL_MP).find(k => BEISPIEL_MP[k] === v);
-        if (zurueck) el.value = zurueck;
+      let codes = codesVon(unb[k]);
+      if (!codes.length) {
+        const nad = alle.find(i => i.seg === "NAD" && codesVon(i.des.find(d => d.de === "3035")).includes(qual));
+        codes = nad ? codesVon(nad.des.find(d => d.de === "3055")).map(c => ({ "293": "500", "332": "502" }[c])) : [];
       }
+      const v = String(el.value || "").trim();
+      if (codes.includes("500")) {   // Strom oder beide Sparten: Vorgabe 99…
+        const zurueck = Object.keys(BEISPIEL_MP).find(x => BEISPIEL_MP[x] === v);
+        if (zurueck) el.value = zurueck;
+      } else if (codes.includes("502") && BEISPIEL_MP[v]) el.value = BEISPIEL_MP[v];
     });
   }
 
