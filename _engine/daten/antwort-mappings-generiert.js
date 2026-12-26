@@ -1109,7 +1109,7 @@ var antwortMappingsGeneriert = [
         "tupel": "ZG-T43",
         "beleg": "explizit",
         "positionen": {
-          "einzeln": true,
+          "quelleSeg": "IDE",
           "felder": [
             {
               "seg": "RFF",
@@ -1117,7 +1117,7 @@ var antwortMappingsGeneriert = [
               "qual": "ACW",
               "de": "1154",
               "quelle": {
-                "unh": true
+                "de": "7402"
               }
             }
           ]

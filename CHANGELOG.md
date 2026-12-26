@@ -4,6 +4,20 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **26.12.2026** – **Folgenachrichten auch aus anderen Nachrichtentypen.**
+  - Zur Anfrage Sperrung (ORDERS 17116) erscheinen jetzt die Bestätigung 19118 und die Ablehnung 19119 (ORDRSP)
+    sowie der Auftragsstatus 21039 (IFTSTA), zur Rechnung (INVOIC) die REMADV, zur REMADV COMDIS und Stornorechnung.
+    Der abweichende Nachrichtentyp steht vor den Marktrollen. In 202610 haben 351 statt 261 Prüf-IDs Folgenachrichten.
+  - **Verweise laut AHB:** Das AHB sagt im Hinweis, woher eine Nummer stammt („Dokumentennummer aus BGM DE1004 der
+    ORDERS“). Danach wird RFF+ON, RFF+AGI, RFF+AAV, DOC usw. vorbelegt, aus der Nachricht selbst oder aus einem
+    Verweis in ihr (Rechnungsnummer der REMADV → RFF+OI der Stornorechnung). Das gilt nur zwischen denselben beiden
+    Marktpartnern und gleichem BGM-Code. Auch im selben Nachrichtentyp ersetzt es die bisherige Übernahme gleicher RFF.
+  - Beträge, Mengen, Positionen und Freitext werden über Nachrichtentypen hinweg nicht einfach kopiert. Für Rechnung →
+    REMADV und Angebot → Bestellung gelten die Vorlagen, die „Antwort erzeugen“ im Validator nutzt.
+  - „Antwort erzeugen“ im Validator korrigiert: RFF+ACW der IFTSTA 21047 ist die Vorgangsnummer der UTILMD ([535]),
+    nicht die Nachrichtenreferenz aus dem UNH; RFF+ACW der ORDERS 17011 verweist auf die PRICAT ([578]) und kommt aus
+    dem gleichen Segment der QUOTES 15005.
+
 - **26.12.2026** – **Folgenachrichten: nur spätere Schritte, alle Abläufe zur Auswahl.**
   - Angeboten wird nur noch, was im Ablauf nach der Nachricht liegt. Bisher erschien zu 44168
     „Verpflichtungsanfrage / Aufforderung“ (Schritt 3) auch 44051 „Ende MSB“ (Schritt 1). Schritte mit gleicher

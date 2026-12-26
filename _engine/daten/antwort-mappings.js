@@ -21,7 +21,7 @@ var antwortMappings = [
         { seg: "RFF", qualDe: "1153", qual: "AAG", de: "1154", bereich: "kopf",
           quelle: { seg: "BGM", de: "1004" } },
         { seg: "RFF", qualDe: "1153", qual: "ACW", de: "1154", bereich: "kopf",
-          quelle: { unh: true } },
+          quelle: { seg: "RFF", qual: "ACW", de: "1154" } },   // PRICAT, auf der das Angebot beruht ([578])
       ],
       positionen: {
         quelleSeg: "LIN",

@@ -235,7 +235,7 @@ BDEW_Reader aus dem PDF gelesen) und schreibt `ebd-antwortcodes.js` und `ebd-pfa
 | `ergaenze_zeitscheiben.py` | Verwendungszeitraum (SG6 RFF + DTM+Z25/Z26) in den UTILMD-Regeldateien. |
 | `aktualisiere_utilmd_regeln.py` | Gleicht die kuratierten UTILMD-Regeldateien gegen den AHB ab. |
 | `korrigiere_prozess_meta.py` | Prozess-Meta (Transaktionsgrund, EBD-Nummer, Antwortcode) gegen AHB und EBD. |
-| `baue_prozessketten.py` | Folgenachrichten je Prüf-ID samt übernehmbarer Felder: Nachrichten desselben Sequenzdiagramms, ersatzweise desselben Abschnitts der Prozessbeschreibung („WiM Gas, Kap. B 3.3“), die nach der Quellnachricht liegen; alle Abläufe, in denen die Prüf-ID vorkommt. |
+| `baue_prozessketten.py` | Folgenachrichten je Prüf-ID samt übernehmbarer Felder: Nachrichten desselben Sequenzdiagramms, ersatzweise desselben Abschnitts der Prozessbeschreibung („WiM Gas, Kap. B 3.3“), die nach der Quellnachricht liegen, auch solche anderer Nachrichtentypen; alle Abläufe, in denen die Prüf-ID vorkommt. Verweise (`bezuege`) folgen den Hinweisen im AHB: „Dokumentennummer aus BGM DE1004 der ORDERS“. |
 
 ### Bedingungen
 

@@ -6,7 +6,8 @@
 //   - die Vorgangsnummer der Anmeldung steht als Referenz RFF+TN,
 //   - die Bestätigung trägt eine eigene, andere Vorgangsnummer,
 //   - Dokumentennummer und Erstellungsdatum sind NICHT übernommen.
-// Dazu die Auswahl des Ablaufs, wenn eine Prüf-ID in mehreren vorkommt (REMADV 33001).
+// Dazu die Auswahl des Ablaufs, wenn eine Prüf-ID in mehreren vorkommt (REMADV 33001), und
+// Folgenachrichten anderer Nachrichtentypen mit den Verweisen, die das AHB verlangt.
 const { chromium } = require('playwright');
 
 const ROOT = require('path').join(__dirname, '..');
@@ -271,6 +272,41 @@ const MALO = '51238696781';
     ]) {
       geprueft++;
       if (gut) ok++; else fehler.push(`${stand}: Ablaufauswahl – ${name}`);
+    }
+
+    // Anderer Nachrichtentyp: [Quelle, Prüf-ID, Ziel, erwartete Vorbelegung (Segment, Wert), darf nirgends stehen]
+    const kopf = (typ, bgm, rest) => `UNH+1+${typ}:D:09B:UN:1'BGM+${bgm}'NAD+MS+9900000000001::293'NAD+MR+9900000000002::293'${rest}UNT+9+1'`;
+    const MELO = 'DE00014545768S0000000000000003054';
+    for (const [quelltext, von, nach, soll, nicht] of [
+      [kopf('ORDERS', 'Z51+AUFTRAG1', `LOC+172+${MELO}'`), '17116', '19118', [['RFF', 'AUFTRAG1']]],
+      // Die Bestätigung des MSB an den NB verweist auf dessen Anfrage, nicht auf den Auftrag des LF
+      [kopf('ORDERS', 'Z51+AUFTRAG1', ''), '17115', '19118', [], 'AUFTRAG1'],
+      [kopf('ORDERS', '7+ANFRAGE1', `LOC+172+${MELO}'`), '17102', '13018', [['RFF', 'ANFRAGE1'], ['LOC', MELO]]],
+      [kopf('INVOIC', '380+RECHNUNG1', "MOA+77:119'MOA+9:100.5'"), '31001', '33001', [['DOC', 'RECHNUNG1'], ['MOA', '100.5']], '119'],
+      [kopf('REMADV', '239+AVIS1', "DOC+380+RECHNUNG1'MOA+9:100.5'"), '33002', '29001', [['DOC', 'RECHNUNG1']], 'AVIS1'],
+      [kopf('REMADV', '239+AVIS1', "DOC+380+RECHNUNG1'"), '33002', '31004', [['RFF', 'RECHNUNG1']], 'AVIS1'],
+      [kopf('QUOTES', '310+ANGEBOT1', "LIN+1++9990001000649:Z01'LIN+2++9990001000649:Z01'"), '15001', '17001', [['RFF', 'ANGEBOT1'], ['RFF', '2']]],
+      [kopf('UTILMD', 'E03+MELDUNG1', "IDE+24+VORGANG1'"), '55555', '21047', [['RFF', 'VORGANG1']], 'MELDUNG1'],
+    ]) {
+      const eintrag = await page.evaluate(([t, p, z]) => {
+        const st = EdiFolgenachrichten.standAusPfad();
+        const alle = EdiFolgenachrichten.ablaeufeFuer(st, p)
+          .map((_, i) => EdiFolgenachrichten.baueEintraege(st, p, t, i).eintraege.find(e => e.pid === z)).filter(Boolean);
+        const e = alle.find(x => !x.offen.length) || alle[0];
+        return e && { href: new URL(e.href, location.href).href, format: e.format };
+      }, [quelltext, von, nach]);
+      geprueft++;
+      if (!eintrag || !eintrag.format) { fehler.push(`${stand}: ${von} → ${nach} wird nicht angeboten`); continue; }
+      const seite = await browser.newPage();
+      seite.on('pageerror', e => fehler.push(`${stand} ${nach}: JS-Fehler ${e.message}`));
+      await seite.goto(eintrag.href, { waitUntil: 'load' });
+      const felder = await seite.evaluate(() => Array.from(document.querySelectorAll('#kopfFelder input, #kopfFelder select, #posListe input, #posListe select'))
+        .filter(el => el.value).map(el => [(el.closest('.segblock') || el).textContent.replace(/\s+/g, ' ').trim(), el.value]));
+      const mp = await seite.evaluate(() => ['absender', 'empfaenger'].map(id => document.getElementById(id).value));
+      await seite.close();
+      const fehlt = soll.filter(([seg, wert]) => !felder.some(([t, w]) => t.includes(seg) && w === wert));
+      if (!fehlt.length && mp.includes('9900000000002') && !(nicht && felder.some(f => f[1] === nicht))) ok++;
+      else fehler.push(`${stand}: ${von} → ${nach}: fehlt ${JSON.stringify(fehlt)}, MP-ID ${mp}, Felder ${JSON.stringify(felder.map(f => [f[0].slice(0, 30), f[1]])).slice(0, 600)}`);
     }
     await page.close();
   }
