@@ -584,5 +584,27 @@ ok(folgen("17116") == [("19118", "3")] and folgen("17115") == [("17116", "2"), (
 ok(ketten["17116"]["ziele"]["19118"]["bezuege"][0]["qual"] == "ON" and "bezuege" not in ketten["17115"]["ziele"]["17116"],
    "Verweise je Zielnachricht")
 
+# ---- Schaltregeln (Fachaudit 3, F3-18, F3-19, F3-32) ----
+import baue_form_meta as bfm  # noqa: E402
+import bedingungen as bdg  # noqa: E402
+
+sts7 = {n: f"Wenn SG4 STS+7++xxx+{c} (Transaktionsgrundergänzung) vorhanden" for n, c in (("96", "ZAP"), ("279", "ZW4 / ZAP"), ("479", "ZW3"), ("480", "ZW4"))}
+texte = {**sts7, "41": "Wenn IMD++SOR vorhanden", "50": "Wenn IMD++SOR nicht vorhanden", "167": "Wenn SG5 LOC+Z21 (Tranche) vorhanden"}
+def regeln(ausdruck):
+    return [(r["art"], r["seg"], r["codes"]) for r in bdg.schaltregeln(ausdruck, texte)[0]]
+ok(regeln("Muss [279] ∧ [572]") == [("code_vorhanden", "STS", ["ZW4", "ZAP"])], "F3-32: alle Codes der Aufzählung „ZW4 / ZAP“")
+ok(regeln("Muss [2061] ∧ ([479] ⊻ [480])") == [("code_vorhanden", "STS", ["ZW3", "ZW4"])], "Alternativen in Klammern: ZW3 oder ZW4")
+ok(regeln("Muss [41]") == [("code_vorhanden", "IMD", ["SOR"])] and regeln("Muss [50]") == [("code_fehlt", "IMD", ["SOR"])], "Rechnungsart IMD++SOR")
+ok(regeln("Muss [96] Soll [46]") == [] and regeln("Muss [167]") == [] and bdg.schaltregeln("Muss [167]", texte)[1], "keine Regel bei zwei Vorgaben oder nicht deutbarer Voraussetzung")
+def teil(sg, seg, sg_expr=None, expr="Muss"):
+    return {"sg": sg, "seg": seg, "expr": expr, "des": [], **({"sgExpr": sg_expr} if sg_expr else {}),
+            "bedingungen": "\n".join(f"[{n}] {t}" for n, t in texte.items() if f"[{n}]" in (sg_expr or "") + expr)}
+baum = [teil("SG5", "LOC", "Muss [2061]"), teil("SG5", "LOC", "Muss [2061] ∧ [96]"),
+        teil("SG8", "SEQ", "Muss [480]"), teil("SG9", "QTY", "Muss"), teil("SG10", "CCI", "Muss [479]"), teil("SG10", "CAV"),
+        teil("SG8", "SEQ", "Muss"), teil("SG10", "CCI", "Muss")]
+bfm.ergaenze_schalter(baum)
+ok([["/".join(r["codes"]) for r in i.get("schalter", [])] for i in baum] == [[], ["ZAP"], ["ZW4"], ["ZW4"], ["ZW4", "ZW3"], ["ZW4", "ZW3"], [], []],
+   "F3-18/F3-19: Regel gilt für Gruppe und Untergruppen, keine Umkehrung für „Muss [2061]“")
+
 print(f"LESER: {gesamt - fehler}/{gesamt} OK" if not fehler else f"LESER: {fehler}/{gesamt} FEHLER")
 sys.exit(1 if fehler else 0)

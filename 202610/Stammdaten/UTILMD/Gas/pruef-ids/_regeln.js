@@ -3104,7 +3104,8 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z19",
     "name": "SG6 RFF+Z19: Referenz auf die ID einer Messlokation",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Muss [636]"
    },
    {
     "id": "DTM_752",
@@ -3538,7 +3539,8 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z19",
     "name": "SG6 RFF+Z19: Referenz auf die ID einer Messlokation",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Muss [636]"
    },
    {
     "id": "DTM_752",
@@ -6293,7 +6295,8 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z19",
     "name": "SG6 RFF+Z19: Referenz auf die ID einer Messlokation",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Soll [26] ∧ [92] · Muss [636]"
    },
    {
     "id": "DTM_752",
@@ -6814,7 +6817,8 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z19",
     "name": "SG6 RFF+Z19: Referenz auf die ID einer Messlokation",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Muss [636]"
    },
    {
     "id": "DTM_752",
@@ -6905,7 +6909,8 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z19",
     "name": "SG6 RFF+Z19: Referenz auf die ID einer Messlokation",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Soll [202] ∧ [336] · Muss [636]"
    },
    {
     "id": "DTM_752",
@@ -6987,7 +6992,8 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z19",
     "name": "SG6 RFF+Z19: Referenz auf die ID einer Messlokation",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Muss [636]"
    },
    {
     "id": "DTM_752",
@@ -7087,7 +7093,8 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z19",
     "name": "SG6 RFF+Z19: Referenz auf die ID einer Messlokation",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Muss [636]"
    },
    {
     "id": "DTM_752",

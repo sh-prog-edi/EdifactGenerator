@@ -70,6 +70,9 @@
     const n = Number(lfd) || 1;
     return `${VORGANG_PRAEFIX}${dar}${n > 1 ? "-" + String(n).padStart(2, "0") : ""}`;
   }
+  // Eine Liste (IDE+Z01) braucht eine andere Nummer als ihre Vorgänge (IDE+24): Laut MIG ist
+  // die Nummer über beide hinweg eindeutig (Fachaudit 3, F3-15).
+  function listenNummer(dar) { return `${VORGANG_PRAEFIX}${dar}-L`; }
   function heuteDeutsch(ph) {
     const d = new Date(); const p = n => String(n).padStart(2, "0");
     const datum = `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()}`;
@@ -123,6 +126,8 @@
 
   // ---- MIG-Feldformate (Länge/Zeichenart) für Feld-Hinweise ---------------
   let MIG_CACHE;   // undefined = noch nicht ermittelt, null = nicht verfügbar
+  let MIG_GRUPPEN = {};
+  function migGruppen() { migFelder(); return MIG_GRUPPEN; }
   function migFelder() {
     if (MIG_CACHE !== undefined) return MIG_CACHE;
     MIG_CACHE = null;
@@ -142,6 +147,7 @@
         if (s && s[fmt] && s[fmt].felder) {
           MIG_CACHE = s[fmt].felder;
           MIG_Q_CACHE = s[fmt].felderQ || {};
+          MIG_GRUPPEN = s[fmt].gruppen || {};
         }
       }
     } catch (e) { /* ohne MIG-Daten keine Hinweise */ }
@@ -208,6 +214,58 @@
     return Grund.codevergabe(mpId, (CFG.formatConfig || {}).codevergabe);
   }
   function istMuss(expr) { return /^Muss\s*$/.test(expr || ""); }
+  // Pflicht nach dem AHB-Ausdruck: „Muss“ ohne Voraussetzung. Hinweise und feste Anzahlen („Muss
+  // [2061]“) zählen nicht als solche; eine Schaltregel („[480] wenn STS+7 ZW4“) ist an dieser Stelle
+  // schon erfüllt, sonst entfiele das Segment. Zwei Vorgaben („Muss [96] Soll [46]“): offen.
+  function pflichtNachAusdruck(expr, inst) {
+    const s = String(expr || "").trim();
+    if (!/^Muss\b/.test(s) || /\b(Soll|Kann)\b/.test(s)) return false;
+    const geschaltet = (inst.schalter || []).flatMap(r => String(r.nr).split("/"));
+    return (s.match(/\[(\w+)\]/g) || []).map(x => x.slice(1, -1)).every(nr => {
+      const text = (new RegExp(`^\\[${nr}\\] (.*)$`, "m").exec(inst.bedingungen || "") || [])[1] || "";
+      return geschaltet.includes(nr) || (global.EdiGrund || {}).ohneVoraussetzung(Number(nr), text);
+    });
+  }
+  // Dasselbe für ein Datenelement: „X [931]“ nennt nur ein Format, von „X (…) ⊻ (…)“ trifft immer
+  // eine Alternative zu, und ohne seinen Hauptwert entsteht das Segment nicht. Danach richtet sich
+  // der Zusatz „(optional)“ der Eingabefelder.
+  const HAUPTWERT = { DTM: "2380", LOC: "3225", MOA: "5004", PIA: "7140", PRI: "5118", QTY: "6060", RFF: "1154" };
+  function wertPflicht(deE, inst) {
+    const m = /^(?:X|M)\b(.*)$/.exec(String(deE.expr || "").trim());
+    return !!m && (HAUPTWERT[inst.seg] === deE.de || /⊻/.test(m[1]) || m[1].split("∨").some(t => pflichtNachAusdruck("Muss " + t.replace(/\[UB\d\]/g, ""), inst)));
+  }
+  // Schachtelung der Segmentgruppen einer Instanzliste: je Instanz ihr Block { eltern, pflicht }.
+  // `pflicht`: die Gruppe selbst ist unbedingt „Muss“ (ohne Gruppenstatus im AHB: ebenso).
+  const BLOECKE = new WeakMap();
+  function bloeckeVon(liste) {
+    if (BLOECKE.has(liste)) return BLOECKE.get(liste);
+    const gruppen = migGruppen(), stapel = [], karte = new Map();
+    liste.forEach(inst => {
+      if (!inst.sg) { stapel.length = 0; karte.set(inst, null); return; }
+      let i = stapel.map(b => b.sg).lastIndexOf(inst.sg);
+      if (inst.sgExpr || i < 0) {
+        const ebene = (gruppen[inst.sg] || {}).ebene || 1;
+        while (stapel.length && stapel[stapel.length - 1].ebene >= ebene) stapel.pop();
+        stapel.push({ sg: inst.sg, ebene, eltern: stapel[stapel.length - 1] || null, inst,
+                      pflicht: !inst.sgExpr || pflichtNachAusdruck(inst.sgExpr, inst) });
+      } else stapel.length = i + 1;
+      karte.set(inst, stapel[stapel.length - 1]);
+    });
+    BLOECKE.set(liste, karte);
+    return karte;
+  }
+  // Ist das Segment schon ohne Eingaben Pflicht (Beschriftung „optional“, Vorgabe in Auswahlfeldern)?
+  // Es muss samt allen übergeordneten Gruppen Muss sein (Fachaudit 3, F3-17).
+  function immerPflicht(inst) { return pflichtNachAusdruck(inst.expr, inst) && gruppeImmerPflicht(inst); }
+  function gruppeImmerPflicht(inst) {
+    let block = [...LISTEN].map(l => bloeckeVon(l).get(inst)).find(Boolean) || null;
+    for (; block; block = block.eltern) if (!block.pflicht) return false;
+    return true;
+  }
+  // Kopf, Positionen und Summenteil der angezeigten Prüf-ID
+  let LISTEN = [];
+  function setzeListen(meta) { const t = teile(meta); LISTEN = [t.kopf, t.pos, t.schluss]; }
+
   // HTML-Kodierung für alle Texte aus Meta- und Datendateien (AHB-Bezeichnungen,
   // Codetexte, Bedingungsausdrücke, EBD-Antwortcodes). Sie stammen wörtlich aus den
   // BDEW-Dokumenten und kommen über die Formatwache ins Repository — ein Text mit
@@ -325,7 +383,10 @@
       status: status !== undefined ? status : (((inst.des[stelle.status] || {}).codes || [])[0] || [])[0] || ""
     });
     if (!a.optionen.length) return "";
-    const option = o => `<option value="${escHtml(o.code)}" data-ebd="${escHtml(o.ebd)}"${o.v === a.vorgabe ? " selected" : ""}>${escHtml(o.t)}</option>`;
+    // Vorgewählt nur, wo die Antwort in jedem Fall anzugeben ist: IFTSTA 21000 führt STS+Z01 und
+    // STS+Z02, von denen laut [3]/[4] genau eines in der Nachricht steht.
+    const vorwahl = gruppeImmerPflicht(inst) ? a.vorgabe : "";
+    const option = o => `<option value="${escHtml(o.code)}" data-ebd="${escHtml(o.ebd)}"${o.v === vorwahl ? " selected" : ""}>${escHtml(o.t)}</option>`;
     // Mehrere EBD: nach EBD gegliedert, mit dessen Titel (REMADV 33002 nennt 27)
     const gruppen = [...new Set(a.optionen.map(o => o.ebd))];
     const liste = gruppen.length < 2 ? a.optionen.map(option).join("") : gruppen.map(g => {
@@ -465,9 +526,12 @@
     const s = gewaehlterSchritt(), hinweis = $('prozessschrittHinweis');
     if (!hinweis) return;
     if (!s) { hinweis.textContent = schrittText; return; }
-    const gesetzt = new Set(), gesperrt = new Map();     // gesperrt: Verweis -> nicht erfüllte Bedingungen
-    antwortstellen().forEach(({ inst, pfad, st }) => {
-      const verweise = verweiseDesSchritts(s, inst, st);
+    // gesperrt: Verweis -> nicht erfüllte Bedingungen; offen: EBD, das an mehreren Stellen passt, von
+    // denen je nach Bedingung nur eine entsteht (IFTSTA 21000: STS+Z01 oder STS+Z02)
+    const gesetzt = new Set(), offen = new Set(), gesperrt = new Map();
+    const stellen = antwortstellen().map(x => Object.assign(x, { verweise: verweiseDesSchritts(s, x.inst, x.st) }));
+    const passend = stellen.filter(x => x.verweise.length).length;
+    stellen.forEach(({ inst, pfad, st, verweise }) => {
       const quelle = $(`f_${pfad}_${st.code}`);
       if (!verweise.length || !quelle || !quelle.options) return;
       const option = verweise.map(v => Array.from(quelle.options).find(o => o.getAttribute("data-ebd") === v)).find(Boolean);
@@ -479,6 +543,7 @@
         return;
       }
       const ebd = option.getAttribute("data-ebd");
+      if (!quelle.value && passend > 1 && !gruppeImmerPflicht(inst)) { offen.add(ebd); return; }
       if (gewaehltesEbd(quelle) !== ebd && !waehleAntwort(quelle, quelle.value, ebd)) waehleAntwort(quelle, option.value, ebd);
       gesetzt.add(ebd);
     });
@@ -488,6 +553,7 @@
       : `${v} hat beim gewählten Status keinen zulässigen Code.`).join(" ");
     hinweis.textContent = (schrittText === SCHRITT_HINWEIS ? "" : schrittText) + `${s[0]}, Schritt ${s[1]}: ` + (gesetzt.size
       ? `${[...gesetzt].join(", ")} eingestellt, alle anderen bleiben wählbar.${sperre ? " " + sperre : ""}`
+      : offen.size ? `Bitte an der zutreffenden Stelle einen Antwortcode aus ${[...offen].join(", ")} wählen.`
       : sperre || `Diese Nachricht führt ${s[5].join(", ")} an keiner Stelle.`);
   }
   // Von Hand ein EBD gewählt, das nicht zum Schritt gehört: Schritt zurücknehmen.
@@ -557,8 +623,9 @@
     const id = `f_${pfad}`;
     const codes = deE.codes || [];
     const ersterCodierter = inst.des.find(d => (d.codes || []).length > 0);
-    const pflicht = istMuss(inst.expr) && (ersterCodierter === deE || !(deE.expr || "").trim() ||
+    const pflicht = immerPflicht(inst) && (ersterCodierter === deE || !(deE.expr || "").trim() ||
                     codes.some(c => (c[2] || "").trim() === "X"));
+    const eingabePflicht = pflicht || (immerPflicht(inst) && wertPflicht(deE, inst));
     // Wiederholte Gruppe C556 des STS-Segments (Transaktionsgrundergänzung und
     // Ergänzung für befristetes Lieferende): eigenes Auswahlfeld je Wiederholung,
     // denn jede trägt genau einen Code. Ihr MIG-Status ist „D" (bedingt), deshalb
@@ -593,11 +660,11 @@
     if (codes.length === 1) {
       return `<div class="fix">DE${escHtml(deE.de)} fest: <code>${escHtml(codes[0][0])}</code> ${codes[0][1] ? "– " + escHtml(codes[0][1].slice(0, 60)) : ""}${bedingungsSpan(deE)}</div>`;
     }
-    if (DATUM_DE.has(deE.de)) return datumFeldHtml(id, inst, deE, pflicht);
+    if (DATUM_DE.has(deE.de)) return datumFeldHtml(id, inst, deE, eingabePflicht);
     // Freitextfeld: MIG-Feldformat (Zeichenart + Länge) als Hinweis + maxlength
     const mig = migInfo(inst.seg, deE.de, inst);
     if (zweiWerteCav(inst) && deE.de === "7110")
-      return `<div class="field"><label>DE7110: Vor- und Nachkommastellen${pflicht ? "" : " (optional)"}${bedingungsSpan(deE)}</label>`
+      return `<div class="field"><label>DE7110: Vor- und Nachkommastellen${eingabePflicht ? "" : " (optional)"}${bedingungsSpan(deE)}</label>`
            + `<input id="${id}" placeholder="Vorkomma:Nachkomma, z. B. 8:3">`
            + `<div class="mighint">MIG: zwei Merkmalswerte DE7110 (je n..35), in der Nachricht CAV+:::8:3</div></div>`;
     const maxAttr = mig ? ` maxlength="${mig.laenge}"` : "";
@@ -605,8 +672,8 @@
     // Verweist das AHB der Prüf-ID auf eine Codeliste: Auswahl der zulässigen Codes mit Klartext
     const auswahl = codeauswahlFeld(pfad, id, inst, deE, maxAttr);
     if (auswahl)
-      return `<div class="field"><label for="${id}">DE${escHtml(deE.de)}: ${escHtml(deE.name || "")}${pflicht ? "" : " (optional)"}${bedingungsSpan(deE)}</label>${auswahl}${hinweis}</div>`;
-    return `<div class="field"><label>DE${escHtml(deE.de)}: ${escHtml(deE.name || "")}${pflicht ? "" : " (optional)"}${bedingungsSpan(deE)}</label><input id="${id}"${maxAttr}>${hinweis}</div>`;
+      return `<div class="field"><label for="${id}">DE${escHtml(deE.de)}: ${escHtml(deE.name || "")}${eingabePflicht ? "" : " (optional)"}${bedingungsSpan(deE)}</label>${auswahl}${hinweis}</div>`;
+    return `<div class="field"><label>DE${escHtml(deE.de)}: ${escHtml(deE.name || "")}${eingabePflicht ? "" : " (optional)"}${bedingungsSpan(deE)}</label><input id="${id}"${maxAttr}>${hinweis}</div>`;
   }
 
   // ---- Bedingungsausdrücke sichtbar machen -------------------------------
@@ -672,11 +739,13 @@
   }
 
   // Schaltregel einer bedingten Segmentgruppe: Attribut für aktualisiereAbhaengigkeiten()
-  // und lesbarer Hinweis ([Attribut, Hinweis-HTML]).
-  function schalterHtml(pfad, schalter) {
+  // und lesbarer Hinweis ([Attribut, Hinweis-HTML]). Die Regel gilt für die ganze Gruppe,
+  // der Hinweis steht nur am Segment, dessen Ausdruck die Bedingung trägt.
+  function schalterHtml(pfad, inst) {
+    const schalter = inst.schalter;
     if (!schalter || !schalter.length) return ["", ""];
     return [` data-instanz="${pfad}" data-schalter='${JSON.stringify(schalter).replace(/'/g, "&#39;")}'`,
-      `<div class="hint">Gilt, ${schalter.map(s => `wenn ${escHtml(s.sg ? s.sg + " " : "")}${escHtml(s.seg)}+${escHtml(s.qualifier)} den Code <code>${escHtml(s.code)}</code> ${s.art === "code_fehlt" ? "nicht enthält" : "enthält"} [${escHtml(s.nr)}]`).join(" und ")}.</div>`];
+      !/\[/.test(inst.sgExpr || inst.expr || "") ? "" : `<div class="hint">Gilt, ${schalter.map(s => `wenn ${escHtml(s.sg ? s.sg + " " : "")}${escHtml(s.seg + (s.qualifier ? "+" + s.qualifier : ""))} den Code <code>${escHtml(s.codes.join("/"))}</code> ${s.art === "code_fehlt" ? "nicht enthält" : "enthält"} [${escHtml(s.nr)}]`).join(" und ")}.</div>`];
   }
 
   function instanzHtml(pfad, inst) {
@@ -686,8 +755,8 @@
     // Der Bedingungsausdruck der Segmentgruppe steht im AHB an der Gruppe, nicht am
     // Segment (SG5 „Ruhende Marktlokation" = Muss [2061] ∧ [96], das LOC selbst nur
     // „Muss"). Ohne ihn bliebe genau die Bedingung unsichtbar, die den Anwendungsfall
-    // unterscheidet — deshalb wird er vorangestellt.
-    const gruppenAusdruck = (inst.sgExpr && inst.sgExpr !== inst.expr && hatBedingung(inst.sgExpr))
+    // unterscheidet — deshalb wird er vorangestellt, ebenso „Kann“ und „Soll“ der Gruppe.
+    const gruppenAusdruck = (inst.sgExpr && inst.sgExpr !== inst.expr && inst.sgExpr.trim() !== "Muss")
       ? `${inst.sg || "Segmentgruppe"}: ${inst.sgExpr} · ` : "";
     const kopfzeile = `${escHtml(inst.sg ? inst.sg + " " : "")}${escHtml(seg)} <span class="expr">${escHtml(gruppenAusdruck + (inst.expr || "") + (inst.section ? " · " + inst.section : ""))}</span>`;
     let inner = "";
@@ -708,7 +777,7 @@
     const status = statusKlasse(inst.expr);
     // Bedingte Segmentgruppen tragen ihre Schaltregel am Block; die Anzeige wird
     // von aktualisiereAbhaengigkeiten() gesteuert.
-    const [schalterAttr, schalterHinweis] = schalterHtml(pfad, inst.schalter);
+    const [schalterAttr, schalterHinweis] = schalterHtml(pfad, inst);
     return `<div class="segblock${status}"${schalterAttr}><h3>${kopfzeile}</h3>${schalterHinweis}${inner || '<div class="fix">keine variablen Angaben</div>'}</div>`;
   }
 
@@ -747,7 +816,7 @@
   function setzeZeitraumId(pfad, inst, nr) {
     const k = deIndex(inst, "1156");
     const el = k >= 0 ? $(`f_${pfad}_${k}`) : null;
-    if (el && !el.value) el.value = String(nr);
+    if (el && !el.value) el.dataset.vorgabe = el.value = String(nr);
   }
 
   function zeitraumBloecke(i) {
@@ -775,6 +844,12 @@
   }
   function removeZeitraum(i, nr) { const el = $(`zr${i}_${nr}`); if (el) el.remove(); }
 
+  // Listen (UTILMD 55065 …): Die Identifikation der Liste (IDE+Z01) samt ihren Angaben steht nur in der
+  // ersten Position, weitere Positionen beginnen mit dem Eintrag (IDE+24). Ohne Liste: 0.
+  function eintragStart(pos) {
+    const ide = code => pos.findIndex(i => i.seg === "IDE" && i.des.some(d => d.de === "7495" && (d.codes || []).some(c => c[0] === code)));
+    return ide("Z01") >= 0 ? Math.max(ide("24"), 0) : 0;
+  }
   function addPos() {
     const meta = aktuelleMeta;
     if (!meta) return;
@@ -782,17 +857,19 @@
     if (!pos.length) return;
     posCount++;
     const i = posCount;
-    const zg = zeitraumGruppe(pos);
+    const zg = zeitraumGruppe(pos), start = eintragStart(pos), eintrag = start > 0 && $('posListe').children.length > 0;
     const div = document.createElement('div');
+    if (eintrag) div.dataset.eintrag = "1";
     div.className = 'posblock'; div.id = `pos${i}`;
     let inner = `<h3>Position ${i}</h3>`;
     pos.forEach((inst, j) => {
+      if (eintrag && j < start) return;
       inner += instanzHtml(`p${i}_${j}`, inst);
       if (zg && j === zg.bis)
         inner += `<div id="zrWdh${i}"></div>`
           + `<button class="addrow" onclick="AhbFormEngine.addZeitraum(${i})">+ weiterer Verwendungszeitraum</button>`;
     });
-    inner += `<button class="addrow" onclick="AhbFormEngine.removePos(${i})">– Position entfernen</button>`;
+    if (!start || eintrag) inner += `<button class="addrow" onclick="AhbFormEngine.removePos(${i})">– Position entfernen</button>`;
     div.innerHTML = inner;
     $('posListe').appendChild(div);
     // Vorgangsnummer (IDE DE7402) je Position vorbelegen (wie UTILMD)
@@ -800,7 +877,8 @@
       if (inst.seg !== "IDE") return;
       const k = inst.des.findIndex(d => d.de === "7402");
       const el = k >= 0 ? $(`f_p${i}_${j}_${k}`) : null;
-      if (el && !el.value) el.value = vorgangsNummer(aktuelleRef || nachrichtRef(), i);
+      const liste = ((inst.des.find(d => d.de === "7495") || {}).codes || []).some(c => c[0] === "Z01");
+      if (el && !el.value) el.dataset.vorgabe = el.value = (liste ? listenNummer : vorgangsNummer)(aktuelleRef || nachrichtRef(), i);
     });
     if (zg) setzeZeitraumId(`p${i}_${zg.von}`, pos[zg.von], 1);
     // Weitere Position: Antwortcodes und Prozessschritt auch dort anwenden
@@ -1020,6 +1098,7 @@
       }
     }
     aktuellePruefi = pruefi; aktuelleMeta = meta;
+    setzeListen(meta);
     baueSchrittAuswahl();
     const { kopf, pos, schluss } = teile(meta);
     let html = "";
@@ -1301,7 +1380,7 @@
         const werte = Array.isArray(w) ? w : (w ? [w] : []);
         // fest vorgegebene Einzelcodes zählen ebenfalls als gewählt
         if (!werte.length && (deE.codes || []).length === 1) werte.push(deE.codes[0][0]);
-        if (werte.some(v => String(v).split(":")[0] === regel.code)) gefunden = true;
+        if (werte.some(v => regel.codes.includes(String(v).split(":")[0]))) gefunden = true;
       });
     });
     return gefunden;
@@ -1825,6 +1904,7 @@
       // Ohne Eingabe wird die Nummer nach demselben Namensaufbau gebildet wie die
       // Vorbelegung des Formulars (siehe vorgangsNummer) — sonst trüge eine Nachricht,
       // deren IDE nicht im Positionsteil vorbelegt wurde, einen abweichenden Aufbau.
+      if (!nr && q === "Z01") nr = listenNummer(ctx.dar || nachrichtRef());
       if (!nr) { ctx.vorgang = (ctx.vorgang || 0) + 1; nr = vorgangsNummer(ctx.dar || nachrichtRef(), ctx.vorgang); }
       out.push(`IDE+${q}+${edi(nr)}'`); return;
     },
@@ -1847,7 +1927,8 @@
       // DE7110 (CAV+ZH9:::<Wert>); die Zugeordnete-Marktpartner-CAV führen die
       // MP-ID frei im DE1131 und die Art im DE7110 (CAV+Z91:<MP-ID>::Z39 —
       // quellengeprüft am AHB S2.1, Entscheidungsliste Phase 2, Muster E4).
-      const c = g("7111"), id1131 = g("1131"), z = g("7110");
+      // DE3055 nennt die Stelle, die den Code vergibt (Gas: Lastprofil CAV+HK3::293).
+      const c = g("7111"), id1131 = g("1131"), stelle = g("3055"), z = g("7110");
       // „Vor- und Nachkommastellen des Zählwerks": C889 trägt hier ZWEI DE7110
       // (Vorkomma-, Nachkommastellen; MIG S2.2 0520/00297, G1.2 0520/00115,
       // Beispiel CAV+:::8:3). Eingabe im Feld als „8:3" (auch 8,3 / 8;3 / 8/3).
@@ -1858,13 +1939,13 @@
           errors.push(`CAV (${inst.section}): Vor- und Nachkommastellen als zwei Zahlen angeben, z. B. „8:3“ (ist „${String(z)}“).`);
           return;
         }
-        out.push(`CAV+${edi(c || "")}:${edi(id1131 || "")}::${m[1]}:${m[2]}'`); return;
+        out.push(`CAV+${edi(c || "")}:${edi(id1131 || "")}:${edi(stelle || "")}:${m[1]}:${m[2]}'`); return;
       }
       // Manche Merkmalswerte führt der AHB ohne DE7111, nur mit dem Wert im DE7110
       // (Gas „Zählergröße", Strom „Vor- und Nachkommastellen des Zählwerks",
       // „Empfänger der Vergütung zur Einspeisung") — diese CAV fielen bisher weg.
       if (!c && !z && !id1131) return;
-      const komp = [c, id1131 || "", "", z || ""].map(x => edi(String(x)));
+      const komp = [c, id1131 || "", stelle || "", z || ""].map(x => edi(String(x)));
       while (komp.length && !komp[komp.length - 1]) komp.pop();
       out.push(`CAV+${komp.join(":")}'`); return;
     },
@@ -2018,8 +2099,10 @@
       const { inst, g, out, errors, pflicht } = k;
       // Verarbeitungsinformation (INVOIC): 9649 + C012=7365 -> "GEI+Z01+Z01"
       const q = g("9649") || "Z01", c = g("7365");
-      if (!c && pflicht && inst.des.some(d => d.de === "7365")) {
-        errors.push(`GEI+${q}: Verarbeitungsindikator (DE7365) wählen.`); return;
+      // Ohne Indikator kein GEI: DE7365 ist in jedem GEI Pflicht (Fachaudit 3, F3-31)
+      if (!c && inst.des.some(d => d.de === "7365")) {
+        if (pflicht) errors.push(`GEI+${q}: Verarbeitungsindikator (DE7365) wählen.`);
+        return;
       }
       out.push(`GEI+${edi(q)}${c ? "+" + edi(c) : ""}'`); return;
     },
@@ -2087,7 +2170,8 @@
     // Bedingung erfüllt ist. Enthält sie trotzdem Eingaben, ist das ein Fehler:
     // die Kombination wäre nach AHB unzulässig.
     if (inst.schalter && inst.schalter.length && !schalterErfuellt(inst, ctx.meta || aktuelleMeta)) {
-      const befuellt = (inst.des || []).some((_, k) => {
+      const befuellt = (inst.des || []).some((d, k) => {
+        if ((d.codes || []).length) return false;     // Vorgabe eines Auswahlfelds
         const w = wert(pfad, k);
         return Array.isArray(w) ? w.length > 0 : !!w;
       });
@@ -2098,13 +2182,14 @@
         // Kombination in die Nachricht gelangt — der Hinweis macht das sichtbar.
         ctx.warn.push(
           `${inst.sg ? inst.sg + " " : ""}${seg}${inst.section ? " (" + inst.section + ")" : ""} wurde nicht übernommen: ` +
-          `zulässig nur, wenn ${r.sg ? r.sg + " " : ""}${r.seg}+${r.qualifier} den Code ${r.code} ` +
+          `zulässig nur, wenn ${r.sg ? r.sg + " " : ""}${r.seg}+${r.qualifier} den Code ${r.codes.join("/")} ` +
           `${r.art === "code_fehlt" ? "nicht enthält" : "enthält"} (Bedingung [${r.nr}]).`
         );
       }
       return;
     }
-    const pflicht = istMuss(inst.expr);
+    const geplant = ctx.plan && ctx.plan.get(pfad);     // weitere Verwendungszeiträume: vom Anwender angelegt
+    const pflicht = geplant ? geplant.pflicht : istMuss(inst.expr);
     // Segmente mit wiederholtem Datenelement (PIA DE7143 Verwendungszweck NB/LF/ÜNB,
     // FTX DE4440 ×n, CAV DE7110 ×2, CCI DE7036 ×2, IMD DE7008 ×2): die Formular-Meta
     // trägt dann je Datenelement seine Stelle im Segment (pos/sub laut MIG,
@@ -2129,6 +2214,51 @@
     const bau = Object.prototype.hasOwnProperty.call(SEGMENTBAU, seg) ? SEGMENTBAU[seg] : null;
     if (bau) return bau({ inst, pfad, ctx, g, out, errors, pflicht, seg });
     ctx.warn.push(`${seg} (${inst.section || ""}) wird von der Engine noch nicht emittiert.`);
+  }
+
+  // Hat der Anwender etwas eingetragen? Vorgaben des Formulars zählen nicht.
+  function eingetragen(el) {
+    if (!el) return false;
+    if (el.tagName === "SELECT") return Array.from(el.selectedOptions || []).some(o => o.value && !o.defaultSelected);
+    const v = String(el.value || "").trim();
+    return !!v && v !== el.dataset.vorgabe;
+  }
+  // Welche Segmentgruppen entstehen? Eine Gruppe ohne Eingabe entfällt, wenn der AHB sie nicht
+  // unbedingt verlangt („Soll“, „Kann“, „Muss [n]“ mit offener Voraussetzung). Ist sie begonnen,
+  // gelten ihre Pflichtangaben. Gruppen ohne Eingabefeld (nur feste Codes) bleiben wie bisher.
+  // Ergebnis je Pfad: { aus, pflicht }; `offen` sammelt entfallene Gruppen mit bedingtem Muss.
+  function planeGruppen(liste, praefix, meta, plan, offen) {
+    const karte = bloeckeVon(liste), stand = new Map();
+    liste.forEach((inst, j) => {
+      for (let b = karte.get(inst); b; b = b.eltern) {
+        const st = stand.get(b) || { felder: false, belegt: false };
+        inst.des.forEach((d, k) => {
+          const el = $(feldId(`${praefix}_${j}`, k));
+          if (el) { st.felder = true; st.belegt = st.belegt || (schalterErfuellt(inst, meta) && eingetragen(el)); }
+        });
+        stand.set(b, st);
+      }
+    });
+    const lage = b => {
+      if (!b) return { an: true, pflicht: true };
+      const st = stand.get(b);
+      if (!st.lage) {
+        const oben = lage(b.eltern);
+        const pflicht = oben.pflicht && (b.pflicht || st.belegt);
+        st.lage = { pflicht, an: oben.an && (pflicht || st.belegt || !st.felder) };
+        if (oben.pflicht && !st.lage.an && /^Muss\b/.test(b.inst.sgExpr || "") && schalterErfuellt(b.inst, meta))
+          offen.add(`${b.inst.seg}${qualifierText(b.inst)}${b.inst.section ? " (" + b.inst.section + ")" : ""}`);
+      }
+      return st.lage;
+    };
+    liste.forEach((inst, j) => {
+      const l = lage(karte.get(inst));
+      plan.set(`${praefix}_${j}`, { aus: !l.an, pflicht: l.pflicht && pflichtNachAusdruck(inst.expr, inst) });
+    });
+  }
+  function qualifierText(inst) {
+    const c = ((inst.des.find(d => d.de === QUALIFIER_DE[inst.seg]) || {}).codes || []).map(x => x[0]);
+    return c.length ? "+" + c.join("/") : "";
   }
 
   // Segmentgruppen, in denen der Ansprechpartner (CTA) laut AHB Pflicht ist (aus generate).
@@ -2275,7 +2405,20 @@
     const nachInstanz = (SICHT && typeof SICHT.zusatzSegmente === "function") ? SICHT.zusatzSegmente : null;
     // Instanzen, die die Sicht selbst bedient oder bewusst nicht erzeugt
     // (Objektgruppen ohne Datengrundlage), werden übersprungen.
-    const uebersprungen = pfad => SICHT && SICHT.unterdrueckt && SICHT.unterdrueckt.has(pfad);
+    // Ohne Sicht entscheidet planeGruppen, welche Segmentgruppen entstehen.
+    const offen = new Set();
+    if (!SICHT) {
+      ctx.plan = new Map();
+      planeGruppen(kopf, "k", meta, ctx.plan, offen);
+      planeGruppen(schluss, "s", meta, ctx.plan, offen);
+      Array.from((EL('posListe') || { children: [] }).children)
+        .forEach(div => {
+          const p = `p${div.id.replace('pos', '')}`;
+          planeGruppen(pos, p, meta, ctx.plan, offen);
+          if (div.dataset.eintrag) for (let j = eintragStart(pos) - 1; j >= 0; j--) ctx.plan.set(`${p}_${j}`, { aus: true });
+        });
+    }
+    const uebersprungen = pfad => SICHT ? SICHT.unterdrueckt && SICHT.unterdrueckt.has(pfad) : (ctx.plan.get(pfad) || {}).aus;
     // UNS+D an seiner AHB-Stelle innerhalb des Kopfes (MSCONS), sonst nach dem Kopf
     const unsImKopf = hatUNS && unsVorPositionen && unsStelle !== undefined && unsStelle < kopf.length;
     kopf.forEach((inst, j) => {
@@ -2289,7 +2432,12 @@
     if (hatUNS && unsVorPositionen && !unsImKopf) ctx.seg.push("UNS+D'");
     if (pos.length) emittierePositionen(pos, meta, ctx, uebersprungen, nachInstanz);
     if (hatUNS && !unsVorPositionen) ctx.seg.push("UNS+S'");
-    schluss.forEach((inst, j) => emittiere(inst, `s_${j}`, ctx));
+    schluss.forEach((inst, j) => { if (!uebersprungen(`s_${j}`)) emittiere(inst, `s_${j}`, ctx); });
+    if (offen.size) {
+      const namen = [...offen], mehr = namen.length - 8;
+      warn.push(`Ohne Eingabe weggelassen, laut AHB unter einer Bedingung Pflicht: ${namen.slice(0, 8).join(", ")}`
+        + (mehr > 0 ? ` und ${mehr} weitere.` : "."));
+    }
 
     // Abschlussprüfung (Audit 4, BSEC-01): Jedes Segment endet an genau EINEM nicht
     // freigestellten Apostroph. Steht eines mittendrin, hat eine Eingabe ein Segment-

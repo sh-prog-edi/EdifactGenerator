@@ -104,7 +104,9 @@ verweise('19009').forEach(v => keiner('19009', [STROM, `AJT+A01+${v}'`], `ORDRSP
       n++;
       const st = await stellen(), h = await hinweis(), da = st.filter(x => liste[i][5].some(v => x.ebd === v || x.ebd === (EBD[v] || {}).verweistAuf));
       if (st.some(x => x.nummer && x.ebd !== x.nummer)) probleme.push(`${stand} ${pruefi} Schritt ${i}: Code und EBD-Nummer verschieden`);
-      if (/eingestellt/.test(h) ? !da.length : !/gilt laut AHB nur: \[\d+\]|beim gewählten Status keinen/.test(h)) probleme.push(`${pruefi} Schritt ${i} (${liste[i][5]}): ${h}`);
+      // IFTSTA 21000 und 21005: Das EBD passt an zwei Stellen, von denen laut AHB nur eine entsteht.
+      const waehlbar = /an der zutreffenden Stelle/.test(h) && st.length === 2 && st.every(x => !x.code);
+      if (/eingestellt/.test(h) ? !da.length : !/gilt laut AHB nur: \[\d+\]|beim gewählten Status keinen/.test(h) && !waehlbar) probleme.push(`${pruefi} Schritt ${i} (${liste[i][5]}): ${h}`);
       if (!/eingestellt/.test(h)) gesperrt++;
     }
   }
@@ -155,7 +157,7 @@ verweise('19009').forEach(v => keiner('19009', [STROM, `AJT+A01+${v}'`], `ORDRSP
   const verschieden = [...new Map(paare.map(x => [x[1] + JSON.stringify(x[2]), x])).values()];
   for (const [q, z, l] of verschieden) for (const sp of ['S', 'G']) {
     const r = await antworte(q, z, sp, {}, stand), nummern = l.map(x => x[1]);
-    if (r.wahl !== '') { vor++; if (!nummern.includes(+r.wahl) || !/^Vorgewählt als Antwort auf \d{5}.*eingestellt/.test(r.hinweis)) falsch.push(`${q}→${z} ${sp}: ${r.hinweis}`); }
+    if (r.wahl !== '') { vor++; if (!nummern.includes(+r.wahl) || !/^Vorgewählt als Antwort auf \d{5}.*(eingestellt|an der zutreffenden Stelle)/.test(r.hinweis)) falsch.push(`${q}→${z} ${sp}: ${r.hinweis}`); }
     else if (/Bitte wählen/.test(r.hinweis)) { ein++; if (r.gruppe !== `Antwort auf ${q}` || !r.vorn.every(n => nummern.includes(n)) || new Set(r.vorn.map(n => String(D[z][n][5]))).size < 2 && !/weiteren? Prozess/.test(r.hinweis)) falsch.push(`${q}→${z} ${sp}: ${r.gruppe} ${r.vorn}`); }
     else { rest++; if (!/kein passendes EBD|nur in der Sparte/.test(r.hinweis)) falsch.push(`${q}→${z} ${sp}: ${r.hinweis}`); }
   }

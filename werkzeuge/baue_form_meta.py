@@ -136,59 +136,47 @@ def als_zeilenformat(daten: dict, fmt: str | None = None) -> dict:
     return {"meta": meta, "lines": zeilen}
 
 
-def ergaenze_schalter(instanzen: list[dict]) -> None:
-    """Trägt je Segmentinstanz die maschinell auswertbaren Bedingungen ein.
+#: Segmentgruppen innerhalb einer SEQ-Gruppe der UTILMD
+UNTERGRUPPEN = {"SG8": {"SG9", "SG10", "SG11"}}
 
-    Zusätzlich werden Alternativpaare erkannt: Stehen in derselben Segmentgruppe zwei
-    Instanzen desselben Segments, von denen genau eine an einen Codewert gebunden ist
-    (SG5 LOC+Z22 „Ruhende Marktlokation" ⇐ STS+7 mit ZAP), so gilt für die andere die
-    Umkehrung — sie ist zu füllen, solange dieser Code nicht gewählt ist. Ohne diese
-    Ableitung böte das Formular beide Lokationsangaben gleichzeitig an.
+
+def ergaenze_schalter(instanzen: list[dict]) -> None:
+    """Trägt je Segmentinstanz die maschinell auswertbaren Bedingungen ein (`bedingungen.schaltregeln`).
+
+    Die Bedingung einer Segmentgruppe gilt für die ganze Gruppe: Entfällt das CCI, entfällt auch sein CAV
+    (Fachaudit 3, F3-19). Umkehrungen („LOC+Z22 bei ZAP, also LOC+Z16 ohne ZAP“) entstehen nur für die
+    Lokation im SG5 und nur, wenn deren eigener Ausdruck eine nicht deutbare Voraussetzung trägt
+    (55001 LOC+Z16 [67]). Ohne eigene Voraussetzung ist die Lokation immer anzugeben (55670 „Muss [2061]“, F3-18).
     """
+    offen: set[int] = set()
     for inst in instanzen:
         texte = bedingungen.zerlege_bedingungstexte(inst.get("bedingungen", ""))
-        ausdruck = inst.get("sgExpr") or inst.get("expr") or ""
-        analyse = bedingungen.analysiere(ausdruck, texte)
-        # Nur eindeutig zuordenbare Bedingungen werden zu Schaltregeln: bezieht sich
-        # eine Bedingung auf die dritte oder eine noch tiefere Wiederholung innerhalb
-        # eines Segments (z. B. „STS+7++xxx+xxx+E01/E03"), lässt sich der Code nicht
-        # sicher von gleichnamigen Codes anderer Positionen unterscheiden.
-        # Nur Bedingungen, die einen Codewert *innerhalb* eines Segments benennen
-        # (Position 2, z. B. „STS+7++xxx+ZAP"), werden zu Schaltregeln. Aussagen über
-        # das bloße Vorhandensein eines Segments („Wenn SG7 STS+Z01 nicht vorhanden")
-        # lassen sich am Formular nicht zuverlässig prüfen — dort ist der Qualifier
-        # fest vorgegeben, unabhängig davon, ob der Anwender das Segment nutzt.
-        # Sie bleiben deshalb reiner Hinweistext.
-        regeln = [r for r in analyse["regeln"] if r.get("code") and r.get("position") == 2]
-        # Verknüpft der AHB-Ausdruck mehrere Bedingungen mit ODER (∨) oder liefern
-        # mehrere Bedingungen zugleich eine Regel, ist die Schaltlogik nicht mehr
-        # eindeutig. Dann bleibt es beim Hinweistext — ein zu Unrecht ausgeblendetes
-        # Pflichtsegment wäre schlimmer als gar keine Automatik.
-        if "∨" in ausdruck or "⊻" in ausdruck or len(regeln) > 1:
-            regeln = []
+        regeln, ungedeutet = bedingungen.schaltregeln(inst.get("sgExpr") or inst.get("expr") or "", texte)
         if regeln:
-            inst["schalter"] = [
-                {k: r[k] for k in ("art", "sg", "seg", "qualifier", "code", "nr")} for r in regeln
-            ]
+            inst["schalter"] = regeln
+        elif ungedeutet:
+            offen.add(id(inst))
 
-    # Alternativpaare innerhalb einer Segmentgruppe
-    gruppen: dict[tuple, list[dict]] = {}
+    lokationen = [i for i in instanzen if i.get("sg") == "SG5" and i["seg"] == "LOC"]
+    mit = [i for i in lokationen if i.get("schalter")]
+    ohne = [i for i in lokationen if id(i) in offen]
+    if len(lokationen) == 2 and len(mit) == len(ohne) == 1 \
+            and [r["art"] for r in mit[0]["schalter"]] == ["code_vorhanden"]:
+        ohne[0]["schalter"] = [{**mit[0]["schalter"][0], "art": "code_fehlt", "abgeleitet": True}]
+
+    kopf: dict[str, list[dict]] = {}     # Segmentgruppe -> Regeln ihres ersten Segments
     for inst in instanzen:
-        gruppen.setdefault((inst.get("sg"), inst["seg"]), []).append(inst)
-    for (_, _), gruppe in gruppen.items():
-        if len(gruppe) != 2:
-            continue
-        mit = [i for i in gruppe if i.get("schalter")]
-        ohne = [i for i in gruppe if not i.get("schalter")]
-        if len(mit) != 1 or len(ohne) != 1:
-            continue
-        quelle = mit[0]["schalter"]
-        if len(quelle) != 1 or quelle[0]["art"] != "code_vorhanden":
-            continue
-        gegen = dict(quelle[0])
-        gegen["art"] = "code_fehlt"
-        gegen["abgeleitet"] = True
-        ohne[0]["schalter"] = [gegen]
+        sg, eigene = inst.get("sg"), inst.get("schalter", [])
+        if inst.get("sgExpr"):
+            eltern = next((g for g, unter in UNTERGRUPPEN.items() if sg in unter), None)
+            kopf[sg] = kopf.get(eltern, []) + eigene
+            kopf.update({unter: kopf[sg] for unter in UNTERGRUPPEN.get(sg, ())})
+        else:
+            eigene = [r for r in eigene if r not in kopf.get(sg, [])]
+            kopf.setdefault(sg, [])
+        alle = kopf[sg] if inst.get("sgExpr") else kopf[sg] + eigene
+        if alle:
+            inst["schalter"] = list(alle)
 
 
 def baue(ordner: Path, formatstand: str) -> tuple[int, int]:

@@ -32,11 +32,7 @@ function laden(rel) {
     return fs.existsSync(p) ? require(p) : null;
 }
 function ladeVar(datei) {
-    // Die Datendateien sind JavaScript mit einer einzigen `var`-Zuweisung in einer Zeile.
-    const text = fs.readFileSync(datei, 'utf8');
-    const m = /^var\s+\w+\s*=\s*(\{.*\});\s*$/m.exec(text);
-    if (!m) return null;
-    try { return JSON.parse(m[1]); } catch (e) { return null; }
+    try { return require(datei); } catch (e) { return null; }
 }
 
 const ZIELE = [];
@@ -179,7 +175,12 @@ for (const [stand, rel, dir] of ZIELE) {
                 }
             }
             // Nur Antwortnachrichten tragen ein Cluster; Meldungen und Anfragen nicht.
-            if (['bestaetigung', 'ablehnung'].includes(pm.art) && !pm.antwortcluster)
+            // Sammelantworten („Antwort auf Anmeldung“) führen Codes beider Ausgänge und keins.
+            const lehntAb = ebdRefs.some(k => {
+                let e = ebds[k], t = 0; while (e && e.verweistAuf && t++ < 3) e = ebds[e.verweistAuf];
+                return e && Object.values(e.codes || {}).some(c => c.cluster === 'Ablehnung');
+            });
+            if (['bestaetigung', 'ablehnung'].includes(pm.art) && !pm.antwortcluster && !lehntAb)
                 melde('Prozess-Meta Cluster fehlt', stand, rel, pruefi, `Art „${pm.art}" ohne antwortcluster`);
         }
 
@@ -229,9 +230,9 @@ for (const [stand, rel, dir] of ZIELE) {
                 const ziel = felder[seg.abhaengig.feld];
                 if (!ziel)
                     melde('Abhängigkeit', stand, rel, pruefi, `${seg.id}: Bedingung verweist auf unbekanntes Feld ${seg.abhaengig.feld}`);
-                else if (ziel.options && !ziel.options.some(o => o.v === seg.abhaengig.code))
+                else if (ziel.options && !ziel.options.some(o => seg.abhaengig.codes.includes(o.v)))
                     melde('Abhängigkeit', stand, rel, pruefi,
-                          `${seg.id}: Code ${seg.abhaengig.code} ist in ${seg.abhaengig.feld} nicht wählbar `
+                          `${seg.id}: Code ${seg.abhaengig.codes.join("/")} ist in ${seg.abhaengig.feld} nicht wählbar `
                           + `(${(ziel.options || []).map(o => o.v).join(',') || 'keine Optionen'})`);
             }
         });
@@ -255,4 +256,4 @@ if (csvZiel) {
     fs.writeFileSync(csvZiel, zeilen.join('\n') + '\n', 'utf8');
     console.log(`\n-> ${csvZiel}`);
 }
-process.exit(0);
+process.exit(befunde.length ? 1 : 0);

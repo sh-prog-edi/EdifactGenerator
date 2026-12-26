@@ -150,10 +150,28 @@
     return s99 === s98 ? "" : s98 ? "Gas" : "Strom";
   }
 
+  // ---- AHB-Status „Muss [n]“ -----------------------------------------------
+  // Nummern ab 500 sind keine Voraussetzungen (Allgemeine Festlegungen Kap. 6.4): [500]–[899]
+  // Hinweis, [900]–[999] Format, [2000] ff. Wiederholbarkeit. „Muss [2061]“ („genau einmal je
+  // Vorgang“) und „Muss [567]“ („Hinweis: Neulieferant“) sind also Pflicht (Fachaudit 3, F3-02).
+  // Ausgenommen sind Hinweise, die die Pflicht selbst einschränken: „werden keine OBIS-Kennzahlen
+  // angegeben“, „Segment ist zu verwenden, wenn …“, „Wenn der gewünschte Änderungszeitpunkt …“
+  var HINWEIS_SCHRAENKT_EIN = /\bkeine? .{0,40}(angegeben|enthalten)|nur dann|Ausnahme|zu verwenden, wenn|^Hinweis: Wenn der gewünschte/;
+  var FESTE_ANZAHL = /^(?:Segment(?: bzw\. Segmentgruppe)?|Segmentgruppe) ist (?:genau|mind|nur|max|bis zu)|^Ist mindestens|^Pro .* ist |^Für die ID der |^Innerhalb dieser .* muss |ist mindestens einmal anzugeben/;
+  // „Für jede ID im SG5 LOC+Z17“: hängt vom Inhalt der Nachricht ab
+  var JE_VORKOMMEN = /^(?:Für jede[ns]?|Einmal für jede[ns]?|Je|Segment(?:gruppe)? ist (?:genau|mind\.|mindestens?n?) einmal für jede[ns]?)\b/;
+  function ohneVoraussetzung(nr, text) {
+    if (nr < 500) return false;
+    if (nr >= 900 && nr < 1000) return true;
+    if (!text) return false;
+    return nr < 900 ? !HINWEIS_SCHRAENKT_EIN.test(text) : !JE_VORKOMMEN.test(text) && FESTE_ANZAHL.test(text);
+  }
+
   var api = { STANDARD: STANDARD, servicezeichen: servicezeichen, teile: teile, zerlege: zerlege,
     genauEinEnde: genauEinEnde, esc: esc, codevergabe: codevergabe,
     codeMuster: codeMuster, codeErlaubt: codeErlaubt, ohneLeerzeichen: ohneLeerzeichen,
-    mitVorzeichen: mitVorzeichen, sparte: sparte };
+    mitVorzeichen: mitVorzeichen, sparte: sparte,
+    JE_VORKOMMEN: JE_VORKOMMEN, ohneVoraussetzung: ohneVoraussetzung };
   global.EdiGrund = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

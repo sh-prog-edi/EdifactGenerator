@@ -158,7 +158,8 @@ def soll_segmente(instanzen: list[dict], vorgabe_grund: str | None = None) -> di
         if seg in QUALIFIZIERT:
             de, sg, ersatz, ausgenommen, nur_in_gruppe = QUALIFIZIERT[seg]
             code = code_von(inst, de) if (inst.get("sg") or not nur_in_gruppe) else None
-            if code and code not in ausgenommen:
+            # Kommt der Qualifier mehrfach vor (RFF+Z18), gehört das Feld der Maske zur ersten Verwendung
+            if code and code not in ausgenommen and f"{seg}_{code}" not in soll:
                 soll[f"{seg}_{code}"] = {**gemeinsam, "art": seg, "code": code,
                                          "name": f"{sg} {seg}+{code}: {inst.get('section') or ersatz}"}
         elif seg == "STS" and code_von(inst, "9015") == "7":
@@ -280,42 +281,24 @@ def _setze_abhaengigkeiten(vorhanden: dict, soll: dict, bericht: dict) -> None:
             return kandidat if kandidat in vorhanden else None
         for kandidat in ("STS_7", "STS_7_grund", "STS_7_befristet"):
             segment = vorhanden.get(kandidat)
-            if segment and any(o["v"] == regel["code"] for o in segment.get("options", [])):
+            if segment and any(o["v"] in regel["codes"] for o in segment.get("options", [])):
                 return kandidat
         return None
 
-    for kennung, info in soll.items():
-        if kennung not in vorhanden or not info.get("schalter"):
-            continue
-        regel = info["schalter"][0]
-        feld = zielfeld(regel)
-        if feld is None:
-            continue
-        eintrag = {
-            "feld": feld,
-            "code": regel["code"],
+    for kennung, segment in vorhanden.items():
+        regel = next((r for r in (soll.get(kennung) or {}).get("schalter", []) if zielfeld(r)), None)
+        eintrag = regel and {
+            "feld": zielfeld(regel),
+            "codes": regel["codes"],
             "negiert": regel["art"] == "code_fehlt",
             "bedingung": regel["nr"],
         }
-        if vorhanden[kennung].get("abhaengig") != eintrag:
-            vorhanden[kennung]["abhaengig"] = eintrag
+        if segment.get("abhaengig") != eintrag:
+            if eintrag:
+                segment["abhaengig"] = eintrag
+            else:
+                del segment["abhaengig"]      # das AHB führt die Bedingung nicht (mehr)
             bericht["abhaengig"].append(kennung)
-
-
-# 4. Alternativpaare: hängt von zwei Lokationsangaben derselben Segmentgruppe genau
-#    eine an einem Code (LOC+Z22 ⇐ ZAP), gilt für die andere die Umkehrung. Ohne
-#    diesen Schritt böte das Formular beide gleichzeitig an.
-def _leite_alternativen_ab(regeln: dict, bericht: dict) -> None:
-    for praefix in ("LOC_", "DTM_", "RFF_"):
-        gruppe = [s for s in regeln["segments"] if s["id"].startswith(praefix)]
-        mit = [s for s in gruppe if (s.get("abhaengig") or {}).get("feld") in ("STS_7", "STS_7_grund")]
-        ohne = [s for s in gruppe if not s.get("abhaengig")]
-        if len(gruppe) == 2 and len(mit) == 1 and len(ohne) == 1 and not mit[0]["abhaengig"]["negiert"]:
-            gegen = dict(mit[0]["abhaengig"])
-            gegen["negiert"] = True
-            gegen["abgeleitet"] = True
-            ohne[0]["abhaengig"] = gegen
-            bericht["abhaengig"].append(ohne[0]["id"] + " (abgeleitet)")
 
 
 def bearbeite(pruefi: str, regeln: dict, soll: dict[str, dict], instanzen: list | None = None) -> dict:
@@ -332,7 +315,6 @@ def bearbeite(pruefi: str, regeln: dict, soll: dict[str, dict], instanzen: list 
     _hinterlege_ausdruecke(vorhanden, soll, bericht)
     _ergaenze_segmente(regeln, vorhanden, soll, bericht)
     _setze_abhaengigkeiten(vorhanden, soll, bericht)
-    _leite_alternativen_ab(regeln, bericht)
 
     bericht["geaendert"] = bool(bericht["optionen_korrigiert"] or bericht["ergaenzt"]
                                 or bericht["abhaengig"] or bericht.get("ahbExpr"))

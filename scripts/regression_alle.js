@@ -168,6 +168,7 @@ const BROWSER_TESTS = [
     'scripts/test_pruefbericht_export.js',
     'scripts/test_ablehnung_abgleich.js',
     'scripts/test_seiten_pflichtgruppen.js',
+    'scripts/test_masken_pflicht.js',
     'scripts/test_daten_escaping.js',
     'scripts/test_proto_schluessel.js',
     'scripts/test_sicherheit_seiten.js',

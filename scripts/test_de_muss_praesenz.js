@@ -50,8 +50,9 @@ const DOKUMENTIERT = [
   // Positionsgenaue Prüfung (Fachaudit 21.12.2026, M-05): MP-ID des zugeordneten
   // Marktpartners im CAV+Z91 (C889 DE1131) — Anwendereingabe.
   // Ebenso die übrigen zugeordneten Marktpartner, seit die Maske auch Gruppen mit
-  // „Muss [2061]“ anlegt (Fachaudit 3): ÜNB (Z90), grundzuständiger MSB (ZF0), MSB alt (ZB4).
-  /^CAV\+(Z91|Z90|ZF0|ZB4): Pflichtangabe DE1131/,
+  // „Muss [2061]“ anlegt (Fachaudit 3): ÜNB (Z90), grundzuständiger MSB (ZF0), MSB alt (ZB4),
+  // auftraggebender Marktpartner (Z88).
+  /^CAV\+(Z91|Z90|ZF0|ZB4|Z88): Pflichtangabe DE1131/,
 ];
 const istDokumentiert = f => DOKUMENTIERT.some(re => re.test(f.msg));
 

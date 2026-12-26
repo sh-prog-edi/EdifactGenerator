@@ -79,7 +79,9 @@ const ahbRulesByPrufId = {
     ],
     "abhaengig": {
      "feld": "STS_7",
-     "code": "ZAP",
+     "codes": [
+      "ZAP"
+     ],
      "negiert": true,
      "bedingung": "96"
     },
@@ -115,7 +117,9 @@ const ahbRulesByPrufId = {
     "ahbExpr": "Muss [2061] ∧ [96]",
     "abhaengig": {
      "feld": "STS_7",
-     "code": "ZAP",
+     "codes": [
+      "ZAP"
+     ],
      "negiert": false,
      "bedingung": "96"
     },
@@ -260,12 +264,6 @@ const ahbRulesByPrufId = {
     "name": "SG5 LOC+Z18: Netzlokation",
     "status": "Muss-bedingt",
     "ahbExpr": "Muss [96] ∧ [688] Soll [46] ∧ [688]",
-    "abhaengig": {
-     "feld": "STS_7",
-     "code": "ZAP",
-     "negiert": false,
-     "bedingung": "96"
-    },
     "rule": "AHB: Muss [96] ∧ [688] Soll [46] ∧ [688]"
    },
    {
@@ -275,7 +273,9 @@ const ahbRulesByPrufId = {
     "ahbExpr": "Muss [2003] ∧ [96]",
     "abhaengig": {
      "feld": "STS_7",
-     "code": "ZAP",
+     "codes": [
+      "ZAP"
+     ],
      "negiert": false,
      "bedingung": "96"
     },
@@ -300,7 +300,16 @@ const ahbRulesByPrufId = {
     "name": "SG5 LOC+Z17: Messlokation",
     "status": "Muss-bedingt",
     "ahbExpr": "Muss ([96] ⊻ [483]) ∧ [623]",
-    "rule": "AHB: Muss ([96] ⊻ [483]) ∧ [623]"
+    "rule": "AHB: Muss ([96] ⊻ [483]) ∧ [623]",
+    "abhaengig": {
+     "feld": "STS_7",
+     "codes": [
+      "ZAP",
+      "ZW7"
+     ],
+     "negiert": false,
+     "bedingung": "96/483"
+    }
    },
    {
     "id": "RFF_Z60",
@@ -525,7 +534,16 @@ const ahbRulesByPrufId = {
      "479",
      "480"
     ],
-    "rule": "Muss bei erzeugender (ZW3) oder verbrauchender (ZW4) Marktlokation."
+    "rule": "Muss bei erzeugender (ZW3) oder verbrauchender (ZW4) Marktlokation.",
+    "abhaengig": {
+     "feld": "STS_7",
+     "codes": [
+      "ZW3",
+      "ZW4"
+     ],
+     "negiert": false,
+     "bedingung": "479/480"
+    }
    },
    {
     "id": "LOC_Z21",
@@ -538,7 +556,9 @@ const ahbRulesByPrufId = {
     ],
     "abhaengig": {
      "feld": "STS_7",
-     "code": "ZW5",
+     "codes": [
+      "ZW5"
+     ],
      "negiert": false,
      "bedingung": "481"
     },
@@ -597,7 +617,9 @@ const ahbRulesByPrufId = {
     "ahbExpr": "Muss [2061] ∧ [96]",
     "abhaengig": {
      "feld": "STS_7",
-     "code": "ZAP",
+     "codes": [
+      "ZAP"
+     ],
      "negiert": false,
      "bedingung": "96"
     },
@@ -879,7 +901,16 @@ const ahbRulesByPrufId = {
      "479",
      "480"
     ],
-    "rule": "Muss bei erzeugender (ZW3) oder verbrauchender (ZW4) Marktlokation."
+    "rule": "Muss bei erzeugender (ZW3) oder verbrauchender (ZW4) Marktlokation.",
+    "abhaengig": {
+     "feld": "STS_7",
+     "codes": [
+      "ZW3",
+      "ZW4"
+     ],
+     "negiert": false,
+     "bedingung": "479/480"
+    }
    },
    {
     "id": "LOC_Z21",
@@ -892,7 +923,9 @@ const ahbRulesByPrufId = {
     ],
     "abhaengig": {
      "feld": "STS_7",
-     "code": "ZW5",
+     "codes": [
+      "ZW5"
+     ],
      "negiert": false,
      "bedingung": "481"
     },
@@ -933,7 +966,9 @@ const ahbRulesByPrufId = {
     "ahbExpr": "Muss [2061] ∧ [96]",
     "abhaengig": {
      "feld": "STS_7",
-     "code": "ZAP",
+     "codes": [
+      "ZAP"
+     ],
      "negiert": false,
      "bedingung": "96"
     },
@@ -1165,7 +1200,16 @@ const ahbRulesByPrufId = {
      "479",
      "480"
     ],
-    "rule": "Muss bei erzeugender (ZW3) oder verbrauchender (ZW4) Marktlokation."
+    "rule": "Muss bei erzeugender (ZW3) oder verbrauchender (ZW4) Marktlokation.",
+    "abhaengig": {
+     "feld": "STS_7",
+     "codes": [
+      "ZW3",
+      "ZW4"
+     ],
+     "negiert": false,
+     "bedingung": "479/480"
+    }
    },
    {
     "id": "LOC_Z21",
@@ -1178,7 +1222,9 @@ const ahbRulesByPrufId = {
     ],
     "abhaengig": {
      "feld": "STS_7",
-     "code": "ZW5",
+     "codes": [
+      "ZW5"
+     ],
      "negiert": false,
      "bedingung": "481"
     },
@@ -1215,7 +1261,9 @@ const ahbRulesByPrufId = {
     "ahbExpr": "Muss [2061] ∧ [96]",
     "abhaengig": {
      "feld": "STS_7",
-     "code": "ZAP",
+     "codes": [
+      "ZAP"
+     ],
      "negiert": false,
      "bedingung": "96"
     },
@@ -1514,7 +1562,9 @@ const ahbRulesByPrufId = {
     "ahbExpr": "Muss [483] ∧ [623]",
     "abhaengig": {
      "feld": "STS_7",
-     "code": "ZW7",
+     "codes": [
+      "ZW7"
+     ],
      "negiert": false,
      "bedingung": "483"
     },
@@ -1536,7 +1586,15 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z19",
     "name": "SG6 RFF+Z19: Referenz auf die ID der Messlokation",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "abhaengig": {
+     "feld": "STS_7",
+     "codes": [
+      "ZW7"
+     ],
+     "negiert": false,
+     "bedingung": "483"
+    }
    },
    {
     "id": "STS_7_befristet",
@@ -1918,9 +1976,12 @@ const ahbRulesByPrufId = {
     ],
     "abhaengig": {
      "feld": "STS_7",
-     "code": "ZW5",
-     "negiert": true,
-     "bedingung": "481"
+     "codes": [
+      "ZW3",
+      "ZW4"
+     ],
+     "negiert": false,
+     "bedingung": "479/480"
     },
     "rule": "Muss bei erzeugender (ZW3) oder verbrauchender (ZW4) Marktlokation."
    },
@@ -1935,7 +1996,9 @@ const ahbRulesByPrufId = {
     ],
     "abhaengig": {
      "feld": "STS_7",
-     "code": "ZW5",
+     "codes": [
+      "ZW5"
+     ],
      "negiert": false,
      "bedingung": "481"
     },
@@ -2419,7 +2482,9 @@ const ahbRulesByPrufId = {
     "ahbExpr": "Muss [2015] ∧ [96]",
     "abhaengig": {
      "feld": "STS_7",
-     "code": "ZAP",
+     "codes": [
+      "ZAP"
+     ],
      "negiert": false,
      "bedingung": "96"
     },
@@ -2490,7 +2555,8 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z38",
     "name": "SG6 RFF+Z38: Referenz auf die ID der Steuerbaren Ressource",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Soll [166] ∧ [699]"
    },
    {
     "id": "RFF_Z20",
@@ -3312,7 +3378,8 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z16",
     "name": "SG6 RFF+Z16: Referenz auf die Marktlokation der Tranche",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Muss [179] ∧ [291]"
    },
    {
     "id": "RFF_Z18",
@@ -3337,7 +3404,8 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z38",
     "name": "SG6 RFF+Z38: Referenz auf die ID der Steuerbaren Ressource",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Soll [166] ∧ [699]"
    },
    {
     "id": "RFF_Z19",
@@ -3349,13 +3417,15 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z14",
     "name": "SG6 RFF+Z14: Referenz auf das Smartmeter-Gateway",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Soll [166] ∧ [215]"
    },
    {
     "id": "RFF_MG",
     "name": "SG6 RFF+MG: Referenz auf die Gerätenummer",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Muss [78] ∧ [665] · Codes: MG [441]"
    },
    {
     "id": "RFF_AGK",
@@ -3598,7 +3668,9 @@ const ahbRulesByPrufId = {
     "ahbExpr": "Muss [11] ∧ [157]",
     "abhaengig": {
      "feld": "STS_7",
-     "code": "ZZB",
+     "codes": [
+      "ZZB"
+     ],
      "negiert": true,
      "bedingung": "157"
     },
@@ -3911,7 +3983,8 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z16",
     "name": "SG6 RFF+Z16: Referenz auf die Marktlokation der Tranche",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Muss [179] ∧ [291]"
    },
    {
     "id": "RFF_Z18",
@@ -3936,7 +4009,8 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z38",
     "name": "SG6 RFF+Z38: Referenz auf die ID der Steuerbaren Ressource",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Soll [166] ∧ [699]"
    },
    {
     "id": "RFF_Z19",
@@ -3955,7 +4029,8 @@ const ahbRulesByPrufId = {
     "id": "RFF_MG",
     "name": "SG6 RFF+MG: Referenz auf die Gerätenummer",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Muss [665] · Codes: MG [441]"
    },
    {
     "id": "RFF_AGK",
@@ -4836,13 +4911,15 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z14",
     "name": "SG6 RFF+Z14: Referenz auf das Smartmeter-Gateway",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Soll [166] ∧ [215]"
    },
    {
     "id": "RFF_MG",
     "name": "SG6 RFF+MG: Referenz auf die Gerätenummer",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Muss [665] · Codes: MG [441]"
    },
    {
     "id": "RFF_AGK",
@@ -4952,13 +5029,15 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z14",
     "name": "SG6 RFF+Z14: Referenz auf das Smartmeter-Gateway",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Soll [166] ∧ [215]"
    },
    {
     "id": "RFF_MG",
     "name": "SG6 RFF+MG: Referenz auf die Gerätenummer",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Muss [665] · Codes: MG [441]"
    },
    {
     "id": "RFF_AGK",
@@ -5079,13 +5158,15 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z14",
     "name": "SG6 RFF+Z14: Referenz auf das Smartmeter-Gateway",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Soll [166] ∧ [215]"
    },
    {
     "id": "RFF_MG",
     "name": "SG6 RFF+MG: Referenz auf die Gerätenummer",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Muss [665] · Codes: MG [441]"
    },
    {
     "id": "RFF_AGK",
@@ -5167,9 +5248,12 @@ const ahbRulesByPrufId = {
     ],
     "abhaengig": {
      "feld": "STS_7",
-     "code": "ZW1",
-     "negiert": true,
-     "bedingung": "477"
+     "codes": [
+      "ZW0",
+      "ZW2"
+     ],
+     "negiert": false,
+     "bedingung": "476/478"
     },
     "rule": "Muss bei erzeugender Marktlokation (STS-Ergänzung ZW3)."
    },
@@ -5198,7 +5282,9 @@ const ahbRulesByPrufId = {
     "ahbExpr": "Muss [2061] ∧ [477]",
     "abhaengig": {
      "feld": "STS_7",
-     "code": "ZW1",
+     "codes": [
+      "ZW1"
+     ],
      "negiert": false,
      "bedingung": "477"
     },
@@ -5348,7 +5434,16 @@ const ahbRulesByPrufId = {
     "name": "SG5 LOC+Z21: Tranche",
     "status": "Muss-bedingt",
     "ahbExpr": "Muss [2061] ∧ ([477] ⊻ [478])",
-    "rule": "AHB: Muss [2061] ∧ ([477] ⊻ [478])"
+    "rule": "AHB: Muss [2061] ∧ ([477] ⊻ [478])",
+    "abhaengig": {
+     "feld": "STS_7",
+     "codes": [
+      "ZW1",
+      "ZW2"
+     ],
+     "negiert": false,
+     "bedingung": "477/478"
+    }
    },
    {
     "id": "LOC_Z17",
@@ -5625,7 +5720,8 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z38",
     "name": "SG6 RFF+Z38: Referenz auf die ID der Steuerbaren Ressource",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Soll [166] ∧ [699]"
    },
    {
     "id": "RFF_Z19",
@@ -5807,13 +5903,29 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z46",
     "name": "SG6 RFF+Z46: Referenz auf Zeitraum. ID",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "abhaengig": {
+     "feld": "STS_7",
+     "codes": [
+      "ZW4"
+     ],
+     "negiert": false,
+     "bedingung": "480"
+    }
    },
    {
     "id": "RFF_AVC",
     "name": "SG6 RFF+AVC: Kundennummer beim Lieferanten",
     "status": "Kann",
-    "rule": "AHB: Kann"
+    "rule": "AHB: Kann",
+    "abhaengig": {
+     "feld": "STS_7",
+     "codes": [
+      "ZW4"
+     ],
+     "negiert": false,
+     "bedingung": "480"
+    }
    }
   ],
   "nutzdaten": [
@@ -5969,7 +6081,15 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z46",
     "name": "SG6 RFF+Z46: Referenz auf Zeitraum. ID",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "abhaengig": {
+     "feld": "STS_7",
+     "codes": [
+      "ZW4"
+     ],
+     "negiert": false,
+     "bedingung": "480"
+    }
    }
   ]
  },
@@ -6456,13 +6576,29 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z46",
     "name": "SG6 RFF+Z46: Referenz auf Zeitraum. ID",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "abhaengig": {
+     "feld": "STS_7",
+     "codes": [
+      "ZW4"
+     ],
+     "negiert": false,
+     "bedingung": "480"
+    }
    },
    {
     "id": "RFF_AVC",
     "name": "SG6 RFF+AVC: Kundennummer beim Lieferanten",
     "status": "Kann",
-    "rule": "AHB: Kann"
+    "rule": "AHB: Kann",
+    "abhaengig": {
+     "feld": "STS_7",
+     "codes": [
+      "ZW4"
+     ],
+     "negiert": false,
+     "bedingung": "480"
+    }
    }
   ]
  },
@@ -6788,7 +6924,8 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z16",
     "name": "SG6 RFF+Z16: Referenz auf die Marktlokation der Tranche",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Muss [179] ∧ [291]"
    },
    {
     "id": "RFF_Z18",
@@ -6813,7 +6950,8 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z38",
     "name": "SG6 RFF+Z38: Referenz auf die ID der Steuerbaren Ressource",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Soll [166] ∧ [699]"
    },
    {
     "id": "RFF_Z19",
@@ -6825,13 +6963,15 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z14",
     "name": "SG6 RFF+Z14: Referenz auf das Smartmeter-Gateway",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Soll [166] ∧ [215]"
    },
    {
     "id": "RFF_MG",
     "name": "SG6 RFF+MG: Referenz auf die Gerätenummer",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Muss [78] ∧ [665] · Codes: MG [441]"
    },
    {
     "id": "RFF_AGK",
@@ -6999,7 +7139,8 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z16",
     "name": "SG6 RFF+Z16: Referenz auf die Marktlokation der Tranche",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Muss [179] ∧ [291]"
    },
    {
     "id": "RFF_Z18",
@@ -7024,7 +7165,8 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z38",
     "name": "SG6 RFF+Z38: Referenz auf die ID der Steuerbaren Ressource",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Soll [166] ∧ [699]"
    },
    {
     "id": "RFF_Z19",
@@ -7036,13 +7178,15 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z14",
     "name": "SG6 RFF+Z14: Referenz auf das Smartmeter-Gateway",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Soll [166] ∧ [215]"
    },
    {
     "id": "RFF_MG",
     "name": "SG6 RFF+MG: Referenz auf die Gerätenummer",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Muss [78] ∧ [665] · Codes: MG [441]"
    },
    {
     "id": "RFF_AGK",
@@ -9705,7 +9849,8 @@ const ahbRulesByPrufId = {
     "id": "RFF_AVE",
     "name": "SG6 RFF+AVE: Referenz auf die ID der Bilanzierungsgebietssu mmenzeitreihe",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Muss [660]"
    }
   ]
  },
@@ -12080,7 +12225,9 @@ const ahbRulesByPrufId = {
     "rule": "AHB: Muss [483] ∧ [623]",
     "abhaengig": {
      "feld": "STS_7",
-     "code": "ZW7",
+     "codes": [
+      "ZW7"
+     ],
      "negiert": false,
      "bedingung": "483"
     }
@@ -12255,7 +12402,9 @@ const ahbRulesByPrufId = {
     "ahbExpr": "Muss [478]",
     "abhaengig": {
      "feld": "STS_7",
-     "code": "ZW2",
+     "codes": [
+      "ZW2"
+     ],
      "negiert": false,
      "bedingung": "478"
     },
@@ -13537,7 +13686,15 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z46",
     "name": "SG6 RFF+Z46: Referenz auf Zeitraum. ID",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "abhaengig": {
+     "feld": "STS_7",
+     "codes": [
+      "ZW4"
+     ],
+     "negiert": false,
+     "bedingung": "480"
+    }
    }
   ]
  },
@@ -14434,7 +14591,15 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z46",
     "name": "SG6 RFF+Z46: Referenz auf Zeitraum. ID",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "abhaengig": {
+     "feld": "STS_7",
+     "codes": [
+      "ZW4"
+     ],
+     "negiert": false,
+     "bedingung": "480"
+    }
    }
   ]
  },
@@ -15385,7 +15550,15 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z46",
     "name": "SG6 RFF+Z46: Referenz auf Zeitraum. ID",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "abhaengig": {
+     "feld": "STS_7",
+     "codes": [
+      "ZW4"
+     ],
+     "negiert": false,
+     "bedingung": "480"
+    }
    }
   ]
  },
@@ -16143,7 +16316,15 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z46",
     "name": "SG6 RFF+Z46: Referenz auf Zeitraum. ID",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "abhaengig": {
+     "feld": "STS_7",
+     "codes": [
+      "ZW4"
+     ],
+     "negiert": false,
+     "bedingung": "480"
+    }
    }
   ]
  },
@@ -17338,13 +17519,15 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z14",
     "name": "SG6 RFF+Z14: Referenz auf das Smartmeter-Gateway",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Soll [166] ∧ [215]"
    },
    {
     "id": "RFF_MG",
     "name": "SG6 RFF+MG: Referenz auf die Gerätenummer",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Muss [665] · Codes: MG [204]"
    },
    {
     "id": "RFF_AGK",
@@ -18189,13 +18372,15 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z14",
     "name": "SG6 RFF+Z14: Referenz auf das Smartmeter-Gateway",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Soll [166] ∧ [215]"
    },
    {
     "id": "RFF_MG",
     "name": "SG6 RFF+MG: Referenz auf die Gerätenummer",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Muss [665] · Codes: MG [204]"
    },
    {
     "id": "RFF_AGK",
@@ -18912,7 +19097,8 @@ const ahbRulesByPrufId = {
     "id": "RFF_MG",
     "name": "SG6 RFF+MG: Referenz auf die Gerätenummer",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Muss [665] · Codes: MG [204]"
    },
    {
     "id": "RFF_AGK",
@@ -19764,7 +19950,8 @@ const ahbRulesByPrufId = {
     "id": "RFF_MG",
     "name": "SG6 RFF+MG: Referenz auf die Gerätenummer",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Muss [665] · Codes: MG [204]"
    },
    {
     "id": "RFF_AGK",
@@ -20474,13 +20661,15 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z14",
     "name": "SG6 RFF+Z14: Referenz auf das Smartmeter-Gateway",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Soll [166] ∧ [215]"
    },
    {
     "id": "RFF_MG",
     "name": "SG6 RFF+MG: Referenz auf die Gerätenummer",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Muss [665] · Codes: MG [204]"
    },
    {
     "id": "RFF_AGK",
@@ -21325,13 +21514,15 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z14",
     "name": "SG6 RFF+Z14: Referenz auf das Smartmeter-Gateway",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Soll [166] ∧ [215]"
    },
    {
     "id": "RFF_MG",
     "name": "SG6 RFF+MG: Referenz auf die Gerätenummer",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Muss [665] · Codes: MG [204]"
    },
    {
     "id": "RFF_AGK",
@@ -21411,13 +21602,7 @@ const ahbRulesByPrufId = {
     "id": "LOC_Z16",
     "name": "SG5 LOC+Z16: ID der Marktlokation",
     "status": "Muss",
-    "ahbExpr": "Muss [2061]",
-    "abhaengig": {
-     "feld": "STS_7",
-     "code": "ZW5",
-     "negiert": true,
-     "bedingung": "481"
-    }
+    "ahbExpr": "Muss [2061]"
    },
    {
     "id": "STS_7_grund",
@@ -21440,7 +21625,9 @@ const ahbRulesByPrufId = {
     "ahbExpr": "Muss [481] ∧ [718] ∧ [2001]",
     "abhaengig": {
      "feld": "STS_7",
-     "code": "ZW5",
+     "codes": [
+      "ZW5"
+     ],
      "negiert": false,
      "bedingung": "481"
     },
@@ -21527,7 +21714,15 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z20",
     "name": "SG6 RFF+Z20: Referenz auf die ID der Tranche",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "abhaengig": {
+     "feld": "STS_7",
+     "codes": [
+      "ZW5"
+     ],
+     "negiert": false,
+     "bedingung": "481"
+    }
    }
   ]
  },
@@ -21594,13 +21789,7 @@ const ahbRulesByPrufId = {
     "id": "LOC_Z16",
     "name": "SG5 LOC+Z16: ID der Marktlokation",
     "status": "Muss",
-    "ahbExpr": "Muss [2061]",
-    "abhaengig": {
-     "feld": "STS_7",
-     "code": "ZW5",
-     "negiert": true,
-     "bedingung": "481"
-    }
+    "ahbExpr": "Muss [2061]"
    },
    {
     "id": "RFF_TN",
@@ -21628,7 +21817,9 @@ const ahbRulesByPrufId = {
     "ahbExpr": "Muss [481] ∧ [2001]",
     "abhaengig": {
      "feld": "STS_7",
-     "code": "ZW5",
+     "codes": [
+      "ZW5"
+     ],
      "negiert": false,
      "bedingung": "481"
     },
@@ -21715,7 +21906,15 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z20",
     "name": "SG6 RFF+Z20: Referenz auf die ID der Tranche",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "abhaengig": {
+     "feld": "STS_7",
+     "codes": [
+      "ZW5"
+     ],
+     "negiert": false,
+     "bedingung": "481"
+    }
    }
   ]
  },
@@ -21757,13 +21956,7 @@ const ahbRulesByPrufId = {
     "id": "LOC_Z16",
     "name": "SG5 LOC+Z16: ID der Marktlokation",
     "status": "Muss",
-    "ahbExpr": "Muss [2061]",
-    "abhaengig": {
-     "feld": "STS_7",
-     "code": "ZW5",
-     "negiert": true,
-     "bedingung": "481"
-    }
+    "ahbExpr": "Muss [2061]"
    },
    {
     "id": "DTM_Z25",
@@ -21881,7 +22074,9 @@ const ahbRulesByPrufId = {
     "ahbExpr": "Muss [2061] ∧ [481]",
     "abhaengig": {
      "feld": "STS_7",
-     "code": "ZW5",
+     "codes": [
+      "ZW5"
+     ],
      "negiert": false,
      "bedingung": "481"
     },
@@ -21934,13 +22129,7 @@ const ahbRulesByPrufId = {
     "id": "LOC_Z16",
     "name": "SG5 LOC+Z16: ID der Marktlokation",
     "status": "Muss",
-    "ahbExpr": "Muss [2061]",
-    "abhaengig": {
-     "feld": "STS_7",
-     "code": "ZW5",
-     "negiert": true,
-     "bedingung": "481"
-    }
+    "ahbExpr": "Muss [2061]"
    },
    {
     "id": "STS_E01",
@@ -22001,7 +22190,9 @@ const ahbRulesByPrufId = {
     "ahbExpr": "Muss [2061] ∧ [481]",
     "abhaengig": {
      "feld": "STS_7",
-     "code": "ZW5",
+     "codes": [
+      "ZW5"
+     ],
      "negiert": false,
      "bedingung": "481"
     },
@@ -22140,13 +22331,7 @@ const ahbRulesByPrufId = {
     "id": "LOC_Z16",
     "name": "SG5 LOC+Z16: ID der Marktlokation",
     "status": "Muss",
-    "ahbExpr": "Muss [2061]",
-    "abhaengig": {
-     "feld": "STS_7",
-     "code": "ZW5",
-     "negiert": true,
-     "bedingung": "481"
-    }
+    "ahbExpr": "Muss [2061]"
    },
    {
     "id": "DTM_Z25",
@@ -22268,7 +22453,9 @@ const ahbRulesByPrufId = {
     "ahbExpr": "Muss [2061] ∧ [481]",
     "abhaengig": {
      "feld": "STS_7",
-     "code": "ZW5",
+     "codes": [
+      "ZW5"
+     ],
      "negiert": false,
      "bedingung": "481"
     },
@@ -22321,13 +22508,7 @@ const ahbRulesByPrufId = {
     "id": "LOC_Z16",
     "name": "SG5 LOC+Z16: ID der Marktlokation",
     "status": "Muss",
-    "ahbExpr": "Muss [2061]",
-    "abhaengig": {
-     "feld": "STS_7",
-     "code": "ZW5",
-     "negiert": true,
-     "bedingung": "481"
-    }
+    "ahbExpr": "Muss [2061]"
    },
    {
     "id": "STS_E01",
@@ -22386,7 +22567,9 @@ const ahbRulesByPrufId = {
     "ahbExpr": "Muss [2061] ∧ [481]",
     "abhaengig": {
      "feld": "STS_7",
-     "code": "ZW5",
+     "codes": [
+      "ZW5"
+     ],
      "negiert": false,
      "bedingung": "481"
     },
@@ -23562,7 +23745,8 @@ const ahbRulesByPrufId = {
     "id": "RFF_Z16",
     "name": "SG6 RFF+Z16: Referenz auf die Marktlokation der Tranche",
     "status": "Muss",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "ahbExpr": "Muss [179] ∧ [291]"
    },
    {
     "id": "RFF_Z18",

@@ -111,7 +111,9 @@ const AUFBAU_FEHLER =
 
   // ---- 4. Gegenprobe: fehlerfreie Golden-55016 bleibt fehlerfrei ----------
   const golden = require(`${ROOT}/202604/Stammdaten/UTILMD/Strom/golden/messages.json`);
-  const gut = String(golden['55016'].nachricht || golden['55016']).replace(/\n/g, '');
+  const gut = String(golden['55016'].nachricht || golden['55016']).replace(/\n/g, '')
+    // Ohne Eingabe fehlt der Golden-Nachricht die Marktlokation, die [480] bei ZW4 verlangt
+    .replace("RFF+Z13:55016'", "LOC+Z16+51238696781'RFF+Z13:55016'").replace("UNT+9+", "UNT+10+");
   const erg2 = await page.evaluate(async ([t]) => {
     document.getElementById('eingabe').value = t;
     await starte(); await new Promise(r => setTimeout(r, 700));

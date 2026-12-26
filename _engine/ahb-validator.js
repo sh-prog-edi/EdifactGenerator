@@ -474,6 +474,7 @@
     ["S06", /^Antwortcode .* passt hier nicht — laut AHB/,     "Antwortcode laut AHB-Bedingung nicht zulässig"],
     ["R24", /^NAD\+M[SR] DE3055 .* passt nicht zur Codevergabestelle/, "NAD-Codevergabestelle passt nicht zum UNB"],
     ["R25", /^MOA\+12 ".*": bei DOC\+\w+ ist der Betrag/,     "REMADV-Überweisungsbetrag mit falschem Vorzeichen"],
+    ["R26", /^IDE\+\w+ ".*": dieselbe Nummer steht schon/,     "Vorgangs- oder Listennummer doppelt"],
     ["S07", /^EBD-Verweis .* passt nicht zum Inhalt/,          "EBD-Verweis passt nicht zum Nachrichteninhalt"],
     ["C01", /^NAD DE3207/,                                     "Ländercode unbekannt"],
     ["C02", /^DE7140 fehlt/,                                   "DE7140 fehlt"],
@@ -1345,6 +1346,15 @@
       + `${minus ? "mit (-1) multipliziert" : "unverändert"} anzugeben.`);
   }
 
+  // Die Nummer im IDE DE7402 ist über Liste (IDE+Z01) und Vorgänge (IDE+24) hinweg eindeutig (MIG, F3-15).
+  function pruefeVorgangsnummer(pk, i, seg) {
+    if (seg.tag !== "IDE") return;
+    const nr = deWert(pk, seg, "7402");
+    if (nr && pk.vorgangsnummern.has(nr))
+      pk.F(i, `IDE+${qualWert(pk, seg)} "${nr}": dieselbe Nummer steht schon im IDE+${pk.vorgangsnummern.get(nr)} — laut MIG ist sie je Liste und Vorgang eindeutig.`);
+    else if (nr) pk.vorgangsnummern.set(nr, qualWert(pk, seg));
+  }
+
   // Segmentreihenfolge (Fachaudit 21.12.2026, H-03): Die Instanzen der Prüfgrundlage
   // stehen in AHB- und damit MIG-Reihenfolge. Ein Segment darf hinter dem vorigen nur
   // dann auf eine frühere Instanz zurückspringen,
@@ -1478,6 +1488,7 @@
     pruefeNadIdentitaet(pk, i, seg);
     pruefeVergabestelle(pk, i, seg, inst);
     pruefeUeberweisungsbetrag(pk, i, seg, inst);
+    pruefeVorgangsnummer(pk, i, seg);
     pruefeMig(pk, i, seg);
     pruefeCodelisten(pk, i, seg, inst, pruefeErlaubteCodes(pk, i, seg, inst, kand));
     if (seg.tag === "STS") pruefeSts(pk, i, seg);
@@ -1562,33 +1573,23 @@
     return m ? m[1].trim() : null;
   }
 
-  // Nummern ab 500 sind keine Voraussetzungen (Allgemeine Festlegungen Kap. 6.4): [500]–[899]
-  // Hinweis, [900]–[999] Format, [2000] ff. Wiederholbarkeit. „Muss [2061]“ („genau einmal je
-  // Vorgang“) und „Muss [567]“ („Hinweis: Neulieferant“) sind also Pflicht (Fachaudit 3, F3-02).
-  // Ergebnis: NEUTRAL, bei „für jede ID im SG5 LOC+Z17“ true/false je nach Vorkommen, sonst null.
+  // Bedingungsnummer ab 500 (EdiGrund.ohneVoraussetzung): NEUTRAL, bei „für jede ID im SG5
+  // LOC+Z17“ true/false je nach Vorkommen, sonst null.
   const NEUTRAL = "neutral";
-  // Hinweise, die die Pflicht selbst einschränken: „werden keine OBIS-Kennzahlen angegeben“,
-  // „Segment ist zu verwenden, wenn …“, „Wenn der gewünschte Änderungszeitpunkt …“
-  const HINWEIS_SCHRAENKT_EIN = /\bkeine? .{0,40}(angegeben|enthalten)|nur dann|Ausnahme|zu verwenden, wenn|^Hinweis: Wenn der gewünschte/;
-  const JE_VORKOMMEN = /^(?:Für jede[ns]?|Einmal für jede[ns]?|Je|Segment(?:gruppe)? ist (?:genau|mind\.|mindestens?n?) einmal für jede[ns]?)\b/;
   const JE_UNKLAR = /Bedingung|Anfrage|Ansicht|Objektcode|Kundenanlage|Code|welche|im PIA|SMGW|so oft/;
-  const FEST = /^(?:Segment(?: bzw\. Segmentgruppe)?|Segmentgruppe) ist (?:genau|mind|nur|max|bis zu)|^Ist mindestens|^Pro .* ist |^Für die ID der |^Innerhalb dieser .* muss |ist mindestens einmal anzugeben/;
 
   function nichtVoraussetzung(pk, nr, text) {
-    if (nr >= 900 && nr < 1000) return NEUTRAL;
-    if (!text) return null;
-    if (nr < 900) return HINWEIS_SCHRAENKT_EIN.test(text) ? null : NEUTRAL;
-    if (JE_VORKOMMEN.test(text)) {
-      const m = !JE_UNKLAR.test(text) && /\b([A-Z]{3})\+([A-Z0-9]{1,3}(?: ?\/ ?[A-Z0-9]{2,3})*)(?!\+)\b/.exec(text);
-      if (!m || !QUAL_DE[m[1]]) return null;
-      return m[2].split("/").some(q => segCheck(pk, { tag: m[1], qual: q.trim() }, pk.vorgangBereich));
-    }
-    return FEST.test(text) ? NEUTRAL : null;
+    if (Grund.ohneVoraussetzung(nr, text)) return NEUTRAL;
+    if (nr < 1000 || !text || !Grund.JE_VORKOMMEN.test(text)) return null;
+    const m = !JE_UNKLAR.test(text) && /\b([A-Z]{3})\+([A-Z0-9]{1,3}(?: ?\/ ?[A-Z0-9]{2,3})*)(?!\+)\b/.exec(text);
+    if (!m || !QUAL_DE[m[1]]) return null;
+    return m[2].split("/").some(q => segCheck(pk, { tag: m[1], qual: q.trim() }, pk.vorgangBereich));
   }
 
   function evalPflicht(pk, node) {
     if (!node) return null;
     if (node.c !== undefined) {
+      if (pk.geschaltet && node.c in pk.geschaltet) return pk.geschaltet[node.c];
       const bd = (pk.ctx.bedingungen || {})[node.c];
       if (bd && bd.check && bd.check.tag) return segCheck(pk, bd.check);   // [2061] führt nur eine Zählregel
       return Number(node.c) >= 500 ? nichtVoraussetzung(pk, Number(node.c), String((bd && bd.text) || "").replace(/\s+/g, " ")) : null;
@@ -1735,16 +1736,29 @@
   function schalterErfuellt(pk, inst) {
     const regeln = inst.schalter || [];
     if (!regeln.length) return null;
-    return regeln.every(r => {
-      let da = false;
-      for (let i = pk.a; i <= pk.b; i++) {
-        const seg = pk.parsed.segmente[i];
-        if (!seg || seg.tag !== r.seg) continue;
-        const treffer = (seg.elemente || []).some((el, k) => k > 0 && el.some(x => x === r.code));
-        if (treffer) { da = true; break; }
-      }
-      return r.art === "code_fehlt" ? !da : da;
-    });
+    return regeln.every(r => regelErfuellt(pk, r));
+  }
+  function regelErfuellt(pk, r) {
+    const [von, bis] = pk.vorgangBereich || [pk.a, pk.b];
+    const da = pk.segs.slice(von, bis + 1).some(seg => seg.tag === r.seg
+      && (seg.elemente || []).some((el, k) => k > 0 && el.some(x => r.codes.includes(x))));
+    return r.art === "code_fehlt" ? !da : da;
+  }
+  // Damit sind auch die Bedingungsnummern der Regeln entschieden: { "480": true }. Eine Regel für
+  // „[479] ⊻ [480]“ steht bei der ersten Nummer, die übrigen zählen als nicht erfüllt.
+  // Bei mehreren Vorgängen ohne Bezug auf einen davon bleibt die Nummer offen.
+  function geschalteteNummern(pk, inst) {
+    const werte = {};
+    if (pk.vorgangNr > 1 && !pk.vorgangBereich) return werte;
+    (inst.schalter || []).filter(r => !r.abgeleitet).forEach(r =>
+      String(r.nr).split("/").forEach((nr, k) => { werte[nr] = k === 0 && regelErfuellt(pk, r); }));
+    return werte;
+  }
+
+  // Fehlendes Pflichtsegment; `gruppe`: Es eröffnet eine Segmentgruppe, die ganz fehlt.
+  function fehlt(pk, inst, text, gruppe) {
+    pk.fehlendeMuss.push(text);
+    pk.fehlendeStellen.push({ inst, text, gruppe: !!gruppe });
   }
 
   function validiereNachricht(pk, a, b) {
@@ -1773,6 +1787,7 @@
     // Die Ketten-Aktivierung wertet damit je Vorgang aus (Audit G4, 07.12.2026).
     pk.matchVorgang = pk.instanzen.map(() => new Set());
     pk.vorgangNr = 0;
+    pk.vorgangsnummern = new Map();
     pk.cursor = 0;
     pk.letzterIdx = -1;
     pk.oeffner = gruppenOeffner(pk.instanzen);
@@ -1973,6 +1988,7 @@
       if (inst.sg && !aktiveBloecke.has(blockVon[idx])) return;
       if (inst.sg && bediente.has(signatur(inst)) && !pk.matchZahl[idx]) return;
       if (schalterErfuellt(pk, inst) === false) return;   // Bedingung trifft nicht zu
+      pk.geschaltet = geschalteteNummern(pk, inst);
       const klasse = pflichtKlasse(pk, inst.expr);
       if (klasse && !pk.matchZahl[idx]) {
         const qde = QUAL_DE[inst.seg];
@@ -2002,7 +2018,7 @@
           return;
         }
         const grpKlasse = sgExpr ? pflichtKlasse(pk, sgExpr) : "hart";
-        if (klasse === "hart" && grpKlasse === "hart") { pk.fehlendeMuss.push(label); return; }
+        if (klasse === "hart" && grpKlasse === "hart") { fehlt(pk, inst, label); return; }
         // Maßgeblichen Bedingungsausdruck bestimmen: die konditionale Ebene
         // (bevorzugt die Gruppe, sonst das Segment selbst) auswerten.
         const condExpr = grpKlasse === "bedingt" ? sgExpr
@@ -2010,7 +2026,7 @@
         const erg = bedingungErfuellt(pk, condExpr) !== null
           ? bedingungErfuellt(pk, condExpr)
           : bedingungErfuellt(pk, klasse === "bedingt" ? inst.expr : sgExpr); // true/false/null
-        if (erg === true) pk.fehlendeMuss.push(`${label} — Bedingung erfüllt (${condExpr})`);
+        if (erg === true) fehlt(pk, inst, `${label} — Bedingung erfüllt (${condExpr})`);
         else if (erg === false) { /* Bedingung trifft nicht zu: Segment nicht erforderlich */ }
         else {
           const txt = bedingungsText(pk, condExpr);
@@ -2073,6 +2089,7 @@
         if (aktiv.has(blk)) return;                // Gruppe ist vorhanden
         if (bedient.has(signatur(inst))) return;   // gleichwertige Variante vorhanden
         if (schalterErfuellt(pk, inst) === false) return;
+        pk.geschaltet = geschalteteNummern(pk, inst);
         // Pflicht der Gruppe UND ihres eröffnenden Segments: Im AHB kann der
         // Gruppenstatus „Muss" lauten, das Segment selbst aber bedingt sein — so
         // in Gas 44002 die SG6 („Muss", erfüllt durch RFF+Z13) mit RFF+Z18
@@ -2087,20 +2104,20 @@
         const label = `${inst.seg}${ec.length === 1 ? "+" + ec[0] : ""}` +
           `${inst.section ? " (" + inst.section + ")" : ""}`;
         if (klasse === "hart")
-          pk.fehlendeMuss.push(`${label}${zusatz} — die Segmentgruppe ${inst.sg} fehlt vollständig (AHB: Muss)`);
+          fehlt(pk, inst, `${label}${zusatz} — die Segmentgruppe ${inst.sg} fehlt vollständig (AHB: Muss)`, true);
         else {
           const ergG = kG === "hart" ? true : bedingungErfuellt(pk, inst.sgExpr);
           const ergS = kS === "hart" ? true : bedingungErfuellt(pk, inst.expr);
           if (ergG === true && ergS === true) {
             const ausdruck = [kG === "bedingt" ? inst.sgExpr : "", kS === "bedingt" ? inst.expr : ""]
               .filter(Boolean).join("; ");
-            pk.fehlendeMuss.push(`${label}${zusatz} — die Segmentgruppe ${inst.sg} fehlt vollständig, ` +
-              `Bedingung erfüllt (${ausdruck})`);
+            fehlt(pk, inst, `${label}${zusatz} — die Segmentgruppe ${inst.sg} fehlt vollständig, ` +
+              `Bedingung erfüllt (${ausdruck})`, true);
           }
         }
       });
     });
-    pk.vorgangBereich = null;
+    pk.vorgangBereich = pk.geschaltet = null;
   }
 
   function validiere(parsed, ctx) {
@@ -2196,6 +2213,7 @@
       pk.sparteEmpfaenger = nadMr ? ({ "293": "Strom", "332": "Gas" }[wert(nadMr, 1, 2)] || null) : null;
     }
     pk.fehlendeMuss = [];
+    pk.fehlendeStellen = [];      // dazu die Stellen der Prüfgrundlage: { inst, text, gruppe }
     pk.bedingteMuss = [];
     for (const [a, b] of nachrichten) {
       validiereNachricht(pk, a, b);
@@ -2216,7 +2234,7 @@
     const fehlerSumme = zeilen.reduce((n, z) => n + z.meldungen.length, 0) +
       pk.global_.meldungen.length + pk.fehlendeMuss.length;
     return {
-      zeilen, global: pk.global_, fehlendeMuss: pk.fehlendeMuss, bedingteMuss: pk.bedingteMuss,
+      zeilen, global: pk.global_, fehlendeMuss: pk.fehlendeMuss, fehlendeStellen: pk.fehlendeStellen, bedingteMuss: pk.bedingteMuss,
       zusammenfassung: {
         segmente: zeilen.length,
         fehler: fehlerSumme,
