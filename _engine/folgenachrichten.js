@@ -13,7 +13,8 @@
 //   - gleiche Segmente mit gleichem Qualifier werden wertgleich übernommen
 //     (Marktlokation, Termine, Transaktionsgrund …),
 //   - die Vorgangsnummer der Quelle (SG4 IDE) wird zur Referenz RFF+TN der Antwort,
-//     während die Antwort ihre eigene neue Vorgangsnummer erhält.
+//     während die Antwort ihre eigene neue Vorgangsnummer erhält,
+//   - die Verweise, die das AHB verlangt (RFF+ON der ORDRSP: Dokumentennummer der ORDERS).
 // Nachrichten- und Dokumentennummer sowie das Erstellungsdatum werden bewusst NICHT
 // übernommen — sie gehören zur neuen Nachricht.
 //
@@ -22,6 +23,10 @@
 // Angeboten werden nur Schritte, die im Ablauf nach der Quellnachricht liegen. Kommt die
 // Prüf-ID in mehreren Abläufen vor (REMADV 33001 etwa in 17), wählt der Anwender
 // den Ablauf; er bestimmt auch, welche Marktrollen Absender und Empfänger haben.
+//
+// Der Nachrichtentyp darf wechseln (ORDERS → ORDRSP → IFTSTA). Positionen (Angebot →
+// Bestellung, Rechnung → Avis) füllen die Vorlagen aus _engine/daten/antwort-mappings.js,
+// die auch „Antwort erzeugen“ im Validator nutzt.
 //
 // Datengrundlage: _engine/daten/prozessketten.js (Anwendungsübersicht der
 // Prüfidentifikatoren + GPKE-Auslöser + AHB-Datenbasis) und
@@ -60,6 +65,7 @@
   const WERTPOSITION = {
     LOC: [1, 0], DTM: [0, 1], RFF: [0, 1], NAD: [1, 0], IDE: [1, 0],
     QTY: [0, 1], MOA: [0, 1], FTX: [3, 0], LIN: [0, 0], PIA: [1, 0],
+    BGM: [1, 0], DOC: [1, 0], CNI: [0, 0],
   };
 
   // EDIFACT führt Zeitpunkte als CCYYMMDDHHMM+ZZ (Code 303) bzw. CCYYMMDD (102).
@@ -109,6 +115,51 @@
       ergebnis.push(eintrag);
     });
     return ergebnis;
+  }
+
+  // ---- Verweise auf die Quellnachricht -----------------------------------
+  // Eine Nummer der Quelle kennen nur ihre beiden Partner: Auf den Sperrauftrag des Lieferanten
+  // (17115) verweist die Antwort des Netzbetreibers, nicht die des Messstellenbetreibers.
+  function gleichePartner(mp, absender, empfaenger) {
+    return !!(absender && empfaenger)
+      && ((absender === mp.absender && empfaenger === mp.empfaenger)
+        || (absender === mp.empfaenger && empfaenger === mp.absender));
+  }
+
+  // Von Hand gepflegte Vorlagen für ganze Positionen (Angebot → Bestellung, Rechnung → Avis),
+  // dieselben wie bei „Antwort erzeugen“ im Validator.
+  function vorlage(quellFormat, pruefi, zielPid) {
+    for (const m of global.antwortMappings || [])
+      if (m.quelleFormat === quellFormat)
+        for (const z of m.ziele)
+          if ((z.pruefiFest || (z.pruefiMap || {})[pruefi]) === zielPid) return z;
+    return null;
+  }
+
+  //: Datenelemente neben dem eigentlichen Wert (WERTPOSITION): Art der Rechnung, Artikelnummer
+  const NEBENWERT = { "BGM 1001": 0, "LIN 7140": 2 };
+
+  function vorlagewerte(parsed, regeln, seg) {
+    const ergebnis = [];
+    (regeln || []).forEach(f => {
+      const q = f.quelle || {};
+      const s = seg || (parsed.segmente || []).find(x => x.tag === q.seg && (!q.qual || (x.elemente[0] || [])[0] === q.qual));
+      const wert = f.wertFest !== undefined ? f.wertFest
+        : !s ? "" : NEBENWERT[`${s.tag} ${q.de}`] !== undefined ? (s.elemente[NEBENWERT[`${s.tag} ${q.de}`]] || [""])[0]
+        : wertAus(s, { seg: s.tag });
+      if (!wert) return;
+      const eintrag = { seg: f.seg, qualDe: f.qualDe, qual: f.qual, de: f.de, wert: String(wert) };
+      if (f.bereich) eintrag.bereich = f.bereich;
+      ergebnis.push(eintrag);
+    });
+    return ergebnis;
+  }
+
+  function vorlagePositionen(parsed, v) {
+    const p = v.positionen || {};
+    const positionen = p.einzeln ? [vorlagewerte(parsed, p.felder)]
+      : (parsed.segmente || []).filter(s => p.quelleSeg && s.tag === p.quelleSeg).map(s => vorlagewerte(parsed, p.felder, s));
+    return positionen.filter(x => x.length);
   }
 
   // ---- Marktpartnerrollen -------------------------------------------------
@@ -303,6 +354,7 @@
     const mp = marktpartner(parsed);
     const basis = basisPfad();
 
+    const quellFormat = (zielseite(stand, pruefi) || {}).format;
     const karte = rollenKarte(kette, mp);
     const scheiben = zeitscheiben(parsed);
 
@@ -328,12 +380,17 @@
       if (!abs.id) offen.push("absender");
       if (!emp.id) offen.push("empfaenger");
 
+      const unterSich = gleichePartner(mp, abs.id, emp.id);
+      const verweise = unterSich ? feldwerte(parsed, s.bezuege) : [];
+      const v = unterSich ? vorlage(quellFormat, pruefi, s.pid) : null;
+
       const payload = {
         pruefi: s.pid,
         absender: abs.id || "",
         empfaenger: emp.id || "",
-        felder: felder,
-        positionen: [],
+        felder: felder.concat(verweise, v ? vorlagewerte(parsed, v.felder)
+          .filter(f => !verweise.some(x => x.seg === f.seg && x.qual === f.qual && x.de === f.de)) : []),
+        positionen: v ? vorlagePositionen(parsed, v) : [],
       };
       if (offen.length) payload.offen = offen;
       // Antwort auf die Quelle: ihre Merkmale entscheiden mit, welcher Prozessschritt es ist
@@ -354,10 +411,12 @@
 
       eintraege.push({
         pid: s.pid, label: s.label, von: s.von, an: s.an, herkunft: s.herkunft,
+        format: ziel.format !== quellFormat ? ziel.format : "",   // nur wenn es ein anderer Nachrichtentyp ist
         zeitscheiben: zeiten,
         vonRolle: abs.rolle || s.von, anRolle: emp.rolle || s.an,
         absender: abs.id || "", empfaenger: emp.id || "", offen: offen,
         uebernommen: felder.length, moeglich: (s.felder || []).length,
+        verweis: verweise.length > 0,
         // Zielseite aus den Daten nur als relativer .html-Pfad (Audit 4, BSEC-02), ohne
         // führenden Schrägstrich und ohne „//“ (Audit 5, CSEC-02)
         href: (/^[A-Za-z0-9_][A-Za-z0-9_\/.\-]*\.html(\?stand=\d{6})?$/.test(String(ziel.seite))
@@ -443,11 +502,13 @@
       g.zeilen.forEach(e => {
         h += `<div class="edi-fn-zeile">`
           + `<a class="edi-fn-link" href="${esc(e.href)}" target="_blank" rel="noopener">${esc(e.pid)} – ${esc(e.label)}</a>`
-          + `<span class="edi-fn-richtung">${esc(e.vonRolle)} → ${esc(e.anRolle)}`
+          + `<span class="edi-fn-richtung">${e.format ? `<b>${esc(e.format)}</b> · ` : ""}${esc(e.vonRolle)} → ${esc(e.anRolle)}`
           + (e.offen.length ? ` <span class="edi-fn-offen">(${e.offen.length === 2 ? "beide Marktpartner" : e.offen[0] === "absender" ? "Absender" : "Empfänger"} offen)</span>` : "")
           + `</span>`
           + `<span class="edi-fn-felder" title="${esc(e.herkunft)}">`
-          + `${e.uebernommen} von ${e.moeglich} Feldern übernommen</span>`
+          + (e.moeglich ? `${e.uebernommen} von ${e.moeglich} Feldern übernommen` : "")
+          + (e.verweis ? `${e.moeglich ? ", " : ""}Verweis gesetzt` : "")
+          + `</span>`
           + (e.zeitscheiben && e.zeitscheiben.length
               ? `<span class="edi-fn-zeit">Verwendungszeitraum: `
                 + e.zeitscheiben.map(z => `${z.code} ${esc(z.ab)}${z.bis ? " – " + esc(z.bis) : " (offen)"}`).join(" · ")
@@ -458,7 +519,7 @@
 
     h += `<div class="edi-fn-fuss">Übernommen werden die Marktpartner gemäß ihrer Rolle im `
       + `Prozessschritt, dazu Marktlokation, Termine und Transaktionsgrund sowie die `
-      + `Vorgangsnummer als Referenz RFF+TN. Rollen, die die Quellnachricht nicht führt `
+      + `Vorgangsnummer als Referenz RFF+TN und die Verweise laut AHB (etwa RFF+ON). Rollen, die die Quellnachricht nicht führt `
       + `(etwa der alte Lieferant), sowie sonstige nicht ableitbare Angaben bleiben leer.</div>`;
     return h;
   }

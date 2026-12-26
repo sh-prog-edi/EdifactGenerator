@@ -16,6 +16,8 @@ Zwei Quellen:
    Folgenachrichten sind nur Schritte, die im Ablauf NACH der Quellnachricht liegen
    (`folgt_auf`). Steht eine Prüf-ID in mehreren Abläufen, führt die Kette alle
    (`ablaeufe`), je Paar aus Absender und Empfänger; das Formular bietet sie zur Auswahl an.
+   Der Nachrichtentyp spielt keine Rolle: Auf die Anfrage zur Sperrung (ORDERS 17116) folgen
+   die Bestätigung (ORDRSP 19118) und der Auftragsstatus (IFTSTA 21039).
 
 2. **GPKE-Auslöser**: Einige Use-Cases folgen einem anderen, ohne dass die
    Anwendungsübersicht sie verknüpft. Der Use-Case „Abrechnungsdaten
@@ -53,11 +55,16 @@ NEU_JE_NACHRICHT = {"UNH", "UNB", "UNT", "UNZ", "BGM"}
 #: über den Richtungstausch gesetzt, nicht als Feld kopiert.
 NICHT_UEBERNEHMEN = {("DTM", "137"), ("NAD", "MS"), ("NAD", "MR")}
 
+#: Nur innerhalb desselben Nachrichtentyps: Beträge, Mengen und Positionen gehören zu ihrer Position, Freitext
+#: zur Nachricht, und DTM+9 ist in der MSCONS das Ablesedatum, in der INVOIC das Bearbeitungsdatum.
+NUR_GLEICHES_FORMAT = {"MOA", "QTY", "LIN", "PIA", "PRI", "FTX", ("DTM", "9"), ("RFF", "ACW"), ("RFF", "AFL")}
+
 #: Datenelement, das in einem Segment den eigentlichen Wert trägt (kein Qualifier).
 WERT_DE = {
     "LOC": "3225", "DTM": "2380", "RFF": "1154", "NAD": "3039", "IDE": "7402",
     "QTY": "6060", "MOA": "5004", "PIA": "7140", "SEQ": "1050", "FTX": "4440",
     "AGR": "7365", "CCI": "7036", "CAV": "7111", "LIN": "1082", "PRI": "5118",
+    "DOC": "1004",
 }
 
 #: Qualifier-Datenelement je Segment.
@@ -160,6 +167,7 @@ def lies_uebersicht(schritte: list[dict]) -> list[dict]:
             "pid": z["pruefi"], "reaktion": z["reaktion_auf"], "seq": seq, "schritt": schritt, "bezug": bezug,
             "bez": z["beschreibung"], "von": z["von"], "an": z["an"], "aktion": z["aktion"], "ahb": z["ahb"],
             "prozess": z["prozessbeschreibung"], "zeile": nr,
+            "sparten": {s for s in ("strom", "gas") if z[f"sparte_{s}"]},
         })
     return daten
 
@@ -221,8 +229,80 @@ def wertfeld(inst: dict) -> str | None:
     return de
 
 
-def feldzuordnung(quelle: dict, ziel: dict) -> list[dict]:
-    """Felder, die sich aus der Quellnachricht übernehmen lassen."""
+#: Nummern, auf die ein AHB verweist: Dokumentennummer (BGM) und Vorgangsnummer (IDE, IFTSTA: CNI)
+NUMMERN = {"1004": "BGM", "7402": "IDE", "1490": "CNI"}
+FORMATE = r"(?:COMDIS|IFTSTA|INVOIC|MSCONS|ORDCHG|ORDERS|ORDRSP|PRICAT|QUOTES|REMADV|REQOTE|UTILMD|UTILTS)\b"
+
+
+def bgm_codes(eintrag: dict) -> set[str]:
+    return {c[0] for i in eintrag["instanzen"] if i["seg"] == "BGM"
+            for d in i["des"] if d["de"] == "1001" for c in d.get("codes") or []}
+
+
+def herkunft(inst: dict) -> dict[tuple[str, str], set[str]]:
+    """Woher die Nummer in einem Bezugssegment stammt, laut Hinweis im AHB:
+    „Wert aus BGM+Z10 DE1004 der ORDERS, …“ -> {("ORDERS", "BGM"): {"Z10"}}; leere Menge: jeder BGM-Code."""
+    ergebnis: dict[tuple[str, str], set[str]] = {}
+    if inst["seg"] not in ("RFF", "DOC"):
+        return ergebnis
+    for text in (inst.get("bedingungen") or "").splitlines():
+        if "vorherigen Stammdaten" in text:
+            continue   # irgendeine frühere UTILMD, nicht die des Ablaufs
+        text = re.sub(r"vorher per \w+ ", "", text)       # „… aus der vorher per REMADV abgelehnten INVOIC-Nachricht“
+        m = re.search(rf"\bAus ({FORMATE}) (?:BGM|IDE|CNI) DE ?(1004|7402|1490)", text)
+        if m:
+            fmt, de = m[1], m[2]
+        elif m := re.search(rf"\bDE ?(1004|7402|1490)\b.*? ({FORMATE})", text):
+            fmt, de = m[2], m[1]
+        elif m := re.search(rf"Dokumentennummer der ({FORMATE})", text):
+            fmt, de = m[1], "1004"
+        else:
+            continue
+        codes = re.search(r"BGM\+([A-Z0-9/]+)", text)
+        ergebnis.setdefault((fmt, NUMMERN[de]), set()).update(codes[1].split("/") if codes else ())
+    return ergebnis
+
+
+def bezuege(quelle: dict, quellformat: str, ziel: dict) -> list[dict]:
+    """Verweise auf die Quellnachricht oder auf eine Nachricht, die auch die Quelle nennt.
+
+    RFF+ON der ORDRSP ist die Dokumentennummer der ORDERS; die REMADV nennt in DOC die Rechnung, auf die sich
+    dann auch COMDIS und Stornorechnung beziehen. Beides sagt der Hinweis im AHB (`herkunft`)."""
+    vorhanden: list[tuple[tuple[str, str], set[str], dict]] = []
+    for seg, de in (("BGM", "1004"), ("IDE", "7402"), ("CNI", "1490")):
+        if any(i["seg"] == seg and any(d["de"] == de for d in i["des"]) for i in quelle["instanzen"]):
+            vorhanden.append(((quellformat, seg), bgm_codes(quelle), {"seg": seg, "de": de}))
+    for inst in quelle["instanzen"]:
+        woher = herkunft(inst)
+        if len(woher) == 1:   # mehrere mögliche Quellen: Die Nummer ist nicht eindeutig
+            (nummer, codes), = woher.items()
+            vorhanden.append((nummer, codes, wertadresse(inst)))
+
+    felder: list[dict] = []
+    gesehen: set[tuple] = set()
+    for inst in ziel["instanzen"]:
+        adresse = wertadresse(inst) if inst["seg"] in ("RFF", "DOC") else None
+        if not adresse or (schluessel := tuple(adresse.values())) in gesehen:
+            continue
+        for nummer, codes in herkunft(inst).items():
+            treffer = next((a for n, c, a in vorhanden if n == nummer and (not c or not codes or c & codes)), None)
+            if treffer:
+                gesehen.add(schluessel)
+                felder.append({**adresse, "quelle": treffer})
+                break
+    return felder
+
+
+def wertadresse(inst: dict) -> dict:
+    """Adresse des Wertfelds: {seg, de} und, soweit vorhanden, Qualifier."""
+    adresse = {"seg": inst["seg"], "de": WERT_DE[inst["seg"]]}
+    if q := qualifier_von(inst):
+        adresse.update({"qualDe": QUAL_DE[inst["seg"]], "qual": q})
+    return adresse
+
+
+def feldzuordnung(quelle: dict, ziel: dict, anderes_format: bool = False) -> list[dict]:
+    """Felder, die sich aus der Quellnachricht übernehmen lassen (ohne Verweise, siehe `bezuege`)."""
     quell_index: dict[tuple, dict] = {}
     for inst in quelle["instanzen"]:
         q = qualifier_von(inst)
@@ -257,16 +337,13 @@ def feldzuordnung(quelle: dict, ziel: dict) -> list[dict]:
         if inst["seg"] == "IDE":
             continue
 
-        if (inst["seg"], q) in NICHT_UEBERNEHMEN:
+        if (inst["seg"], q) in NICHT_UEBERNEHMEN or herkunft(inst):
+            continue
+        if anderes_format and (inst["seg"] in NUR_GLEICHES_FORMAT or (inst["seg"], q) in NUR_GLEICHES_FORMAT):
             continue
 
         if schluessel in quell_index and schluessel not in gesehen:
-            eintrag = {"seg": inst["seg"], "de": w,
-                       "quelle": {"seg": inst["seg"], "de": w}}
-            if q:
-                eintrag.update({"qualDe": QUAL_DE[inst["seg"]], "qual": q})
-                eintrag["quelle"].update({"qualDe": QUAL_DE[inst["seg"]], "qual": q})
-            felder.append(eintrag)
+            felder.append({**wertadresse(inst), "quelle": wertadresse(inst)})
             gesehen.add(schluessel)
     return felder
 
@@ -327,8 +404,10 @@ def baue_ablauf(zeilen: list[dict], nach_seq: dict[str, list[dict]], ziele: dict
     if starts:
         start = min(starts, key=reihenfolge)
         for z in sorted(nach_seq[seq], key=reihenfolge):
-            if z["ahb"] != zeile["ahb"] or z["prozess"] != zeile["prozess"]:
-                continue   # andere Sparte / anderer Nachrichtentyp / gleichnamiges Diagramm (Sperren: Strom und Gas)
+            if z["prozess"] != zeile["prozess"]:
+                continue   # gleichnamiges Diagramm eines anderen Prozesses (Sperren: Strom und Gas)
+            if z["sparten"] and zeile["sparten"] and not z["sparten"] & zeile["sparten"]:
+                continue   # Diagramm für beide Sparten (Mehr-/Mindermengen), Schritt der anderen
             if z["reaktion"] == quelle:
                 ergaenze(z, f"Anwendungsübersicht: Reaktion auf {quelle}")
                 continue
@@ -361,6 +440,7 @@ def baue(formatstand: str, zeilen: list[dict]) -> dict:
     uebersicht = lies_uebersicht(zeilen)
     meta = lade_meta(formatstand)
     nach_seq: dict[str, list[dict]] = defaultdict(list)
+    formate = {z["pid"]: z["ahb"].split()[0] for z in uebersicht}   # „UTILMD AHB Strom“ -> UTILMD
     je_quelle: dict[str, dict[tuple, list[dict]]] = defaultdict(lambda: defaultdict(list))
     for z in uebersicht:
         if z["seq"]:
@@ -376,8 +456,11 @@ def baue(formatstand: str, zeilen: list[dict]) -> dict:
         ziele: dict[str, dict] = {}
         for ziel in dict.fromkeys(s["pid"] for a in ablaeufe for s in a["schritte"]):
             codes, hat_bis = zeitraum_merkmale(meta[ziel])
+            von, nach = (formate[p] for p in (quelle, ziel))
             ziele[ziel] = {"zeitraum": bool(codes), "zeitraumCodes": codes, "zeitraumBis": hat_bis,
-                           "felder": feldzuordnung(meta[quelle], meta[ziel])}
+                           "felder": feldzuordnung(meta[quelle], meta[ziel], von != nach)}
+            if verweise := bezuege(meta[quelle], von, meta[ziel]):
+                ziele[ziel]["bezuege"] = verweise
         erste = next(iter(gruppen.values()))[0]
         ketten[quelle] = {"label": erste["bez"], "ahb": erste["ahb"], "ablaeufe": ablaeufe, "ziele": ziele}
     return ketten
@@ -411,4 +494,6 @@ if __name__ == "__main__":
     for a in (k or {}).get("ablaeufe", []):
         print(f"\n{beispiel} ({juengster}): {a['prozess']}, {a['seq']}, {a['quelleVon']} -> {a['quelleAn']}")
         for s in a["schritte"]:
-            print(f"   {s['schritt']:4s} {s['pid']} {s['label'][:36]:38s} {s['von']}->{s['an']:6s} Felder: {len(k['ziele'][s['pid']]['felder'])}")
+            z = k["ziele"][s["pid"]]
+            print(f"   {s['schritt']:4s} {s['pid']} {s['label'][:36]:38s} {s['von']}->{s['an']:6s} "
+                  f"Felder: {len(z['felder'])}, Verweise: {len(z.get('bezuege', []))}")

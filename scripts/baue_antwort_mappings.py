@@ -52,9 +52,10 @@ TUPEL = {
         ],
     },
     "ZG-T43": {
-        "positionen": {"einzeln": True, "felder": [
+        # IFTSTA 21047, Hinweis [535]: „Aus UTILMD IDE DE7402“
+        "positionen": {"quelleSeg": "IDE", "felder": [
             {"seg": "RFF", "qualDe": "1153", "qual": "ACW", "de": "1154",
-             "quelle": {"unh": True}},
+             "quelle": {"de": "7402"}},
         ]},
     },
     "ZG-T45": {

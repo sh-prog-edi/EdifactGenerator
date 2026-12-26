@@ -19,6 +19,7 @@ an denen die Leser in der Vergangenheit Fehler hatten:
   T16 APERAK und CONTRL
   T17 MIG-Leser: Ausgabe aus den Zwischendaten, ohne sie bleibt der bisherige Eintrag
   T18 Anwendungsübersicht: Bezeichnungen, Abschnitte ohne Sequenzdiagramm, Folge- und Antwortnachrichten
+  T19 Folgenachrichten anderer Nachrichtentypen und ihre Verweise laut AHB-Hinweis
 
 Aufruf:  python3 scripts/test_leser.py   (Exit 0 = alles grün)
 """
@@ -422,7 +423,7 @@ import saeubere_beschreibungen as sbe  # noqa: E402
 def schritt(pruefi, text, von, an, nr="", seq="", kapitel="", prozess="WiM Gas", reaktion="", aktion="", zg="", ahb="UTILMD AHB Gas"):
     return {"ahb": ahb, "beschreibung": text, "pruefi": pruefi, "reaktion_auf": reaktion, "prozessbeschreibung": prozess,
             "kapitel": kapitel, "sequenzdiagramm": seq, "prozessschritt": nr, "aktion": aktion, "von": von, "an": an,
-            "zuordnung_geschaeftsvorfall": zg}
+            "zuordnung_geschaeftsvorfall": zg, "sparte_strom": "", "sparte_gas": ""}
 
 
 for prozess, kapitel, soll in [("WiM Gas", "Kap. B 3.3 Nr. 11a", ("WiM Gas, Kap. B 3.3", "11a")),
@@ -488,6 +489,55 @@ ok(set(ketten["44112"]["ziele"]) == {"44115", "44120"}, "Felder je Zielnachricht
 paare = bam.lies_paare(uebersicht, "202610", {"44016": "UTILMD"}, {("UTILMD", "202610"): {"44016", "44017"}}, [])
 ok(paare == [("UTILMD", "UTILMD", "44016", "44017", "ZG-T1", "Bestätigung Kündigung", "202610", "heuristik")],
    "Antwortnachricht aus der Schrittfolge")
+
+print("T19 Verweise und Folgenachrichten anderer Nachrichtentypen")
+
+
+def rff(qual, hinweis="", seg="RFF"):
+    return {"seg": seg, "bedingungen": hinweis, "des": ([{"de": "1153", "codes": [[qual, "", "X"]]}] if seg == "RFF" else [])
+            + [{"de": "1154" if seg == "RFF" else "1004", "codes": []}]}
+
+
+def bgm(*codes):
+    return {"seg": "BGM", "des": [{"de": "1001", "codes": [[c, "", "X"] for c in codes]}, {"de": "1004", "codes": []}]}
+
+
+for hinweis, soll in [
+        ("[529] Hinweis: Dokumentennummer aus BGM DE1004 der ORDERS", {("ORDERS", "BGM"): set()}),
+        ("Hinweis: Wert aus BGM+7/Z28 DE1004 der ORDERS, mit der …", {("ORDERS", "BGM"): {"7", "Z28"}}),
+        ("Hinweis: Wert aus BGM+Z93 (Bestellung eines Angebots) DE1004 der QUOTES mit der …", {("QUOTES", "BGM"): {"Z93"}}),
+        ("Hinweis: Aus UTILMD IDE DE7402", {("UTILMD", "IDE"): set()}),
+        ("Hinweis: BGM DE1004 aus der vorher per REMADV abgelehnten INVOIC-Nachricht", {("INVOIC", "BGM"): set()}),
+        ("Hinweis: Dokumentennummer der PRICAT", {("PRICAT", "BGM"): set()}),
+        ("Hinweis: Wert aus SG4 IDE+24 DE7402 der UTILMD mit dem der Sender der MSCONS die vorherigen Stammdaten …", {}),
+        ("[950] Format: Marktlokations-ID", {})]:
+    ok(bpk.herkunft(rff("ON", hinweis)) == soll, f"Herkunft „{hinweis[:60]}“")
+bestellung = {"instanzen": [bgm("Z51"), rff("Z18")]}
+antwort = {"instanzen": [bgm("Z51"), rff("ON", "Dokumentennummer aus BGM DE1004 der ORDERS")]}
+verweis_on = {"seg": "RFF", "de": "1154", "qualDe": "1153", "qual": "ON"}
+ok(bpk.bezuege(bestellung, "ORDERS", antwort) == [{**verweis_on, "quelle": {"seg": "BGM", "de": "1004"}}], "ORDERS → ORDRSP: RFF+ON aus BGM")
+ok(bpk.bezuege(bestellung, "ORDCHG", antwort) == [], "anderer Nachrichtentyp als im Hinweis: kein Verweis")
+ok(bpk.bezuege(bestellung, "ORDERS", {"instanzen": [rff("ON", "Wert aus BGM+Z10 DE1004 der ORDERS")]}) == [], "anderer BGM-Code: kein Verweis")
+ok(bpk.bezuege(antwort, "ORDRSP", antwort) == [{**verweis_on, "quelle": verweis_on}], "Verweis der Quelle auf dieselbe Nachricht wird weitergegeben")
+ok(bpk.bezuege({"instanzen": [bgm("239"), rff("", "BGM DE1004 aus der abgelehnten INVOIC-Nachricht", "DOC")]}, "REMADV",
+               {"instanzen": [rff("OI", "BGM DE1004 aus INVOIC-Nachricht, die storniert werden soll")]})
+   == [{**verweis_on, "qual": "OI", "quelle": {"seg": "DOC", "de": "1004"}}], "REMADV → Stornorechnung: Rechnungsnummer aus DOC")
+menge = {"instanzen": [{"seg": "FTX", "des": [{"de": "4440"}]}, rff("Z18")]}
+ok(len(bpk.feldzuordnung(menge, menge)) == 2 and len(bpk.feldzuordnung(menge, menge, True)) == 1, "Freitext nur im selben Nachrichtentyp")
+
+wechsel = [schritt("17115", "Auftrag", "LF", "NB", nr="1", seq="Sperren", ahb="ORDERS AHB"),
+           schritt("17116", "Anfrage", "NB", "MSB", nr="2", seq="Sperren", ahb="ORDERS AHB"),
+           schritt("19118", "Bestätigung", "MSB", "NB", nr="3", seq="Sperren", ahb="ORDRSP AHB"),
+           schritt("31005", "nur Gas", "MSB", "NB", nr="4", seq="Sperren", ahb="INVOIC AHB")]
+for zeile, (strom, gas) in zip(wechsel, [("x", "x"), ("x", ""), ("x", ""), ("", "x")]):
+    zeile.update(sparte_strom=strom, sparte_gas=gas)
+bpk.lade_meta = lambda stand: {"17115": bestellung, "17116": bestellung, "19118": antwort, "31005": antwort}
+ketten = bpk.baue("202610", wechsel)
+bpk.lade_meta = alt_meta
+ok(folgen("17116") == [("19118", "3")] and folgen("17115") == [("17116", "2"), ("19118", "3"), ("31005", "4")],
+   "Schritte anderer Nachrichtentypen, aber nicht der anderen Sparte")
+ok(ketten["17116"]["ziele"]["19118"]["bezuege"][0]["qual"] == "ON" and "bezuege" not in ketten["17115"]["ziele"]["17116"],
+   "Verweise je Zielnachricht")
 
 print(f"LESER: {gesamt - fehler}/{gesamt} OK" if not fehler else f"LESER: {fehler}/{gesamt} FEHLER")
 sys.exit(1 if fehler else 0)
