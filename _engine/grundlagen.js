@@ -129,9 +129,31 @@
     return k !== v && NUMMER_RE.test(k) ? k : null;
   }
 
+  // Betrag aus der Ausgangsnachricht mit umgekehrtem Vorzeichen, wenn ihr BGM DE1001 in `codes` steht:
+  // Der Überweisungsbetrag zu einer selbst ausgestellten Rechnung ist negativ (REMADV-AHB [3]).
+  function mitVorzeichen(wert, segmente, codes) {
+    var bgm = (segmente || []).find(function (s) { return s.tag === "BGM"; });
+    if (codes.indexOf(((bgm && bgm.elemente[0]) || [""])[0]) < 0 || !/[1-9]/.test(wert)) return wert;
+    return wert.charAt(0) === "-" ? wert.slice(1) : "-" + wert;
+  }
+  // Sparte einer Nachricht aus der Codevergabestelle des Absenders bzw. Empfängers: „Strom“, „Gas“ oder "".
+  // GS1-Nummern (9, 14) sagen nichts darüber; ihr Anfang (99 BDEW, 98 DVGW) entscheidet dann.
+  function sparte(segmente) {
+    var stellen = [], nummern = [];
+    (segmente || []).forEach(function (s) {
+      var teile = s.tag === "UNB" ? [s.elemente[1], s.elemente[2]] : s.tag === "NAD" && /^M[SR]$/.test((s.elemente[0] || [])[0]) ? [s.elemente[1]] : [];
+      teile.forEach(function (t) { if (t) { nummern.push(String(t[0] || "")); stellen.push(s.tag === "UNB" ? t[1] : t[2]); } });
+    });
+    var strom = function (x) { return x === "500" || x === "293"; }, gas = function (x) { return x === "502" || x === "332"; };
+    if (stellen.some(strom) !== stellen.some(gas)) return stellen.some(gas) ? "Gas" : "Strom";
+    var s99 = nummern.some(function (n) { return /^99/.test(n); }), s98 = nummern.some(function (n) { return /^98/.test(n); });
+    return s99 === s98 ? "" : s98 ? "Gas" : "Strom";
+  }
+
   var api = { STANDARD: STANDARD, servicezeichen: servicezeichen, teile: teile, zerlege: zerlege,
     genauEinEnde: genauEinEnde, esc: esc, codevergabe: codevergabe,
-    codeMuster: codeMuster, codeErlaubt: codeErlaubt, ohneLeerzeichen: ohneLeerzeichen };
+    codeMuster: codeMuster, codeErlaubt: codeErlaubt, ohneLeerzeichen: ohneLeerzeichen,
+    mitVorzeichen: mitVorzeichen, sparte: sparte };
   global.EdiGrund = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

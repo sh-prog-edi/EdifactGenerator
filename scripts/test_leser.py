@@ -515,15 +515,60 @@ for hinweis, soll in [
 bestellung = {"instanzen": [bgm("Z51"), rff("Z18")]}
 antwort = {"instanzen": [bgm("Z51"), rff("ON", "Dokumentennummer aus BGM DE1004 der ORDERS")]}
 verweis_on = {"seg": "RFF", "de": "1154", "qualDe": "1153", "qual": "ON"}
-ok(bpk.bezuege(bestellung, "ORDERS", antwort) == [{**verweis_on, "quelle": {"seg": "BGM", "de": "1004"}}], "ORDERS → ORDRSP: RFF+ON aus BGM")
-ok(bpk.bezuege(bestellung, "ORDCHG", antwort) == [], "anderer Nachrichtentyp als im Hinweis: kein Verweis")
-ok(bpk.bezuege(bestellung, "ORDERS", {"instanzen": [rff("ON", "Wert aus BGM+Z10 DE1004 der ORDERS")]}) == [], "anderer BGM-Code: kein Verweis")
-ok(bpk.bezuege(antwort, "ORDRSP", antwort) == [{**verweis_on, "quelle": verweis_on}], "Verweis der Quelle auf dieselbe Nachricht wird weitergegeben")
+ok(bpk.bezuege(bestellung, "ORDERS", antwort, "ORDRSP") == [{**verweis_on, "quelle": {"seg": "BGM", "de": "1004"}, "eigen": True}], "ORDERS → ORDRSP: RFF+ON aus BGM")
+ok(bpk.bezuege(bestellung, "ORDCHG", antwort, "ORDRSP") == [], "anderer Nachrichtentyp als im Hinweis: kein Verweis")
+ok(bpk.bezuege(bestellung, "ORDERS", {"instanzen": [rff("ON", "Wert aus BGM+Z10 DE1004 der ORDERS")]}, "ORDRSP") == [], "anderer BGM-Code: kein Verweis")
+ok(bpk.bezuege(antwort, "ORDRSP", antwort, "ORDRSP") == [{**verweis_on, "quelle": verweis_on}], "Verweis der Quelle auf dieselbe Nachricht wird weitergegeben")
 ok(bpk.bezuege({"instanzen": [bgm("239"), rff("", "BGM DE1004 aus der abgelehnten INVOIC-Nachricht", "DOC")]}, "REMADV",
-               {"instanzen": [rff("OI", "BGM DE1004 aus INVOIC-Nachricht, die storniert werden soll")]})
+               {"instanzen": [rff("OI", "BGM DE1004 aus INVOIC-Nachricht, die storniert werden soll")]}, "INVOIC")
    == [{**verweis_on, "qual": "OI", "quelle": {"seg": "DOC", "de": "1004"}}], "REMADV → Stornorechnung: Rechnungsnummer aus DOC")
 menge = {"instanzen": [{"seg": "FTX", "des": [{"de": "4440"}]}, rff("Z18")]}
-ok(len(bpk.feldzuordnung(menge, menge)) == 2 and len(bpk.feldzuordnung(menge, menge, True)) == 1, "Freitext nur im selben Nachrichtentyp")
+ok(len(bpk.feldzuordnung(menge, menge, "UTILMD")) == 2 and len(bpk.feldzuordnung(menge, menge, "UTILMD", True)) == 1, "Freitext nur im selben Nachrichtentyp")
+
+print("T20 Folgenachrichten: Bezug und Bedeutung (Fachaudit 3)")
+
+
+def ein(seg, qual="", section="", hinweis="", sg="", expr="Muss"):
+    q, w = bpk.QUAL_DE.get(seg), bpk.WERT_DE[seg]
+    return {"seg": seg, "sg": sg, "section": section, "bedingungen": hinweis, "expr": expr,
+            "des": ([{"de": q, "codes": [[qual, "", "X"]]}] if qual else []) + [{"de": w, "codes": []}]}
+
+
+def uebernimmt(quelle, ziel):
+    return [(f["seg"], f.get("qual")) for f in bpk.feldzuordnung({"instanzen": quelle}, {"instanzen": ziel}, "UTILMD")]
+
+
+ok(uebernimmt([ein("MOA", "203"), ein("MOA", "77")], [ein("MOA", "77")]) == [("MOA", "77")], "F3-09: Betrag nur bei gleichem Qualifier")
+ok(uebernimmt([ein("QTY", "31", "Jahresmenge")], [ein("QTY", "Z16", "Gemeinderabatt")]) == [], "F3-11: Jahresmenge ist kein Gemeinderabatt")
+obis, artikel = ein("PIA", "5", "OBIS-Kennzahl der Marktlokation"), ein("PIA", "5", "Artikel-ID")
+ok(uebernimmt([artikel], [obis]) == [] and uebernimmt([obis, artikel], [obis]) == [] and uebernimmt([obis], [obis, artikel]) == [("PIA", "5")],
+   "F3-11: PIA nur bei gleicher Bezeichnung und wenn die Quelle nur diese führt")
+alt, neu = (ein("NAD", "VY", "Beteiligter Marktpartner", f"[{n}] Hinweis: {t}") for n, t in ((566, "Altlieferant"), (567, "Neulieferant")))
+ok(uebernimmt([alt], [neu]) == [] and uebernimmt([neu], [neu]) == [("NAD", "VY")], "F3-12: Altlieferant wird nicht Neulieferant")
+malo, melo = (ein("LOC", "172", "Meldepunkt", f"[{n}] Hinweis: Verwendung der ID der {t}") for n, t in ((504, "Marktlokation"), (505, "Messlokation")))
+ok(uebernimmt([malo], [melo]) == [] and uebernimmt([malo], [ein("LOC", "172")]) == [("LOC", "172")], "LOC+172: Marktlokation wird nicht Messlokation")
+ok(uebernimmt([ein("DOC"), ein("IDE", "24"), ein("DTM", "171")], [ein("DOC"), ein("IDE", "24"), ein("DTM", "171")]) == [], "F3-08: eigene Nummern werden neu vergeben")
+ok(bpk.feldzuordnung({"instanzen": [ein("DTM", "93", sg="SG4")]}, {"instanzen": [ein("DTM", "93", sg="SG4")]}, "UTILMD")[0]["nurPartner"],
+   "F3-24: Termine des Vorgangs nur zwischen denselben Partnern")
+liste = {"instanzen": [bgm("Z05"), ein("IDE", "Z01"), ein("IDE", "24")]}
+antwort_liste = {"instanzen": [ein("IDE", "Z01"), {**rff("TN", "[631] Hinweis: Es ist die Listennummer aus der Clearingliste zu verwenden"), "section": "Liste"},
+                               ein("IDE", "24"), {**rff("TN"), "section": "Vorgang"}]}
+ok([(f["abschnitt"], f["quelle"]["qual"]) for f in bpk.bezuege(liste, "UTILMD", antwort_liste, "UTILMD")] == [("Liste", "Z01"), ("Vorgang", "24")],
+   "F3-14: Listennummer aus IDE+Z01, Vorgangsnummer aus IDE+24")
+ok(bpk.herkunft(rff("ACE", "[514] Hinweis: Dokumentennummer der Lieferschein-MSCONS")) == {("MSCONS", "BGM"): {"270"}}
+   and bpk.herkunft(rff("ACE", "[524] Hinweis: Wert aus BGM DE1004 der MSCONS, die den Gegenvorschlag enthält")) == {}, "Lieferschein; F3-25: Gegenvorschlag")
+utilmd = {"instanzen": [bgm("E01"), ein("IDE", "24"), rff("TN")]}
+ablauf = [schritt(p, "", von, an, nr=n, seq="Lieferbeginn", ahb="UTILMD AHB") for p, von, an, n in
+          [("55001", "LFN", "NB", "1"), ("55010", "NB", "LFA", "3"), ("55011", "LFA", "NB", "4"), ("55002", "NB", "LFN", "5"), ("21047", "NB", "LFN", "6")]]
+bpk.lade_meta = lambda stand: {**{z["pruefi"]: utilmd for z in ablauf[:4]}, "21047": {"instanzen": [bgm("Z33"), rff("ACW", "Aus UTILMD IDE DE7402")]}}
+ablauf[4]["ahb"] = "IFTSTA AHB"
+ketten = bpk.baue("202610", ablauf)
+bpk.lade_meta = alt_meta
+ok({(q, s["pid"]): s.get("bezug") for q in ("55001", "55010", "55011", "55002") if q in ketten for a in ketten[q]["ablaeufe"] for s in a["schritte"]}
+   == {("55001", "55010"): None, ("55001", "55011"): None, ("55001", "55002"): "antwort", ("55001", "21047"): None,
+       ("55010", "55011"): "antwort", ("55010", "55002"): None, ("55010", "21047"): None,
+       ("55011", "55002"): None, ("55011", "21047"): None, ("55002", "21047"): "verweis"},
+   "F3-05/F3-06: Bezug nur auf die letzte Nachricht zwischen denselben Partnern")
 
 wechsel = [schritt("17115", "Auftrag", "LF", "NB", nr="1", seq="Sperren", ahb="ORDERS AHB"),
            schritt("17116", "Anfrage", "NB", "MSB", nr="2", seq="Sperren", ahb="ORDERS AHB"),

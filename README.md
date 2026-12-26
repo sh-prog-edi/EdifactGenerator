@@ -333,6 +333,7 @@ node scripts/test_engine_pages.js      # alle Generator-Seiten laden und erzeuge
 node scripts/test_html_escaping.js     # keine unmaskierten Fremdwerte in der Ausgabe
 node scripts/test_edi_escaping.js      # Release-Zeichen in freien Eingabefeldern
 node scripts/test_folgenachrichten.js  # Folgeschritte über Use-Case-Grenzen
+node scripts/test_antwort_angebote.js  # „Antwort erzeugen“: Sparte, Vorzeichen, Verweise
 node scripts/test_vorgangsnummer.js    # Vorgangsnummer (SG4 IDE): einheitlicher Namensaufbau
 node scripts/test_abhaengige_segmente.js  # Segmente, die einander bedingen
 node scripts/test_antwortcodes.js      # Antwortcode-Auswahl je Prüfschritt

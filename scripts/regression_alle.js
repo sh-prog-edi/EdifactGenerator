@@ -146,6 +146,7 @@ const BROWSER_TESTS = [
     'scripts/test_edi_escaping.js',
     'scripts/test_edifact_injektion.js',
     'scripts/test_folgenachrichten.js',
+    'scripts/test_antwort_angebote.js',
     'scripts/test_vorgangsnummer.js',
     'scripts/test_abhaengige_segmente.js',
     'scripts/test_antwortcodes.js',

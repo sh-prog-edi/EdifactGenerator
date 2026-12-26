@@ -473,6 +473,7 @@
     ["S05", /^Antwortcode .* gehört (?:im EBD|in der Codeliste)/, "Antwortcode falscher Cluster"],
     ["S06", /^Antwortcode .* passt hier nicht — laut AHB/,     "Antwortcode laut AHB-Bedingung nicht zulässig"],
     ["R24", /^NAD\+M[SR] DE3055 .* passt nicht zur Codevergabestelle/, "NAD-Codevergabestelle passt nicht zum UNB"],
+    ["R25", /^MOA\+12 ".*": bei DOC\+\w+ ist der Betrag/,     "REMADV-Überweisungsbetrag mit falschem Vorzeichen"],
     ["S07", /^EBD-Verweis .* passt nicht zum Inhalt/,          "EBD-Verweis passt nicht zum Nachrichteninhalt"],
     ["C01", /^NAD DE3207/,                                     "Ländercode unbekannt"],
     ["C02", /^DE7140 fehlt/,                                   "DE7140 fehlt"],
@@ -1326,6 +1327,24 @@
         + `dieselbe MP-ID, erwartet ${soll} (Allg. Festlegungen Kap. 2.13).`);
   }
 
+  // REMADV: Der Überweisungsbetrag (SG5 MOA+12) hat bei einer selbst ausgestellten Rechnung (DOC+389/Z25)
+  // das umgekehrte Vorzeichen des geforderten Betrags (MOA+9), sonst ist er gleich ([3]/[4], F3-10).
+  const MINUS_RE = /Bei SG5 DOC\+([A-Z0-9]+(?: \/ [A-Z0-9]+)*) ist der Wert aus derselben SG5 MOA\+9 mit \(-1\) multipliziert/;
+  function pruefeUeberweisungsbetrag(pk, i, seg, inst) {
+    const m = seg.tag === "MOA" && MINUS_RE.exec(String(inst.bedingungen || ""));
+    if (!m) return;
+    let gefordert = "", beleg = "";
+    for (let k = i - 1; k >= pk.a && !beleg; k--) {
+      const s = pk.segs[k];
+      if (s.tag === "MOA" && qualWert(pk, s) === "9") gefordert = deWert(pk, s, "5004");
+      if (s.tag === "DOC") beleg = deWert(pk, s, "1001");
+    }
+    const betrag = deWert(pk, seg, "5004"), minus = m[1].split(" / ").includes(beleg);
+    if (!beleg || gefordert === "" || betrag === "" || Number(betrag) === (minus ? -1 : 1) * Number(gefordert)) return;
+    pk.F(i, `MOA+12 "${betrag}": bei DOC+${beleg} ist der Betrag aus MOA+9 ("${gefordert}") `
+      + `${minus ? "mit (-1) multipliziert" : "unverändert"} anzugeben.`);
+  }
+
   // Segmentreihenfolge (Fachaudit 21.12.2026, H-03): Die Instanzen der Prüfgrundlage
   // stehen in AHB- und damit MIG-Reihenfolge. Ein Segment darf hinter dem vorigen nur
   // dann auf eine frühere Instanz zurückspringen,
@@ -1458,6 +1477,7 @@
     pruefeDtm(pk, i, seg, inst);
     pruefeNadIdentitaet(pk, i, seg);
     pruefeVergabestelle(pk, i, seg, inst);
+    pruefeUeberweisungsbetrag(pk, i, seg, inst);
     pruefeMig(pk, i, seg);
     pruefeCodelisten(pk, i, seg, inst, pruefeErlaubteCodes(pk, i, seg, inst, kand));
     if (seg.tag === "STS") pruefeSts(pk, i, seg);

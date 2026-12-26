@@ -5,8 +5,10 @@
 //
 // Feldadressierung Ziel: seg + optional qualDe/qual (Qualifier-DE und -Code der
 // Ziel-Instanz) + de (zu setzendes DE). bereich: kopf | pos | schluss.
-// Quelle: seg/qual/de wie im Validator-Decoder; unh:true = UNH-Referenz (0062);
+// Quelle: seg/qual/de wie im Validator-Decoder;
 // konv: 'datum303' wandelt CCYYMMDDHHMM+00 in das Formularformat TT.MM.JJJJ HH:MM.
+// minusBei: BGM-Codes der Quelle, bei denen der Betrag mit (-1) multipliziert wird (REMADV-AHB [3]).
+// sparten: Quell-Prüf-IDs, zu denen die Antwort laut Anwendungsübersicht nur in dieser Sparte gehört.
 var antwortMappings = [
   {
     quelleFormat: "QUOTES",
@@ -44,7 +46,7 @@ var antwortMappings = [
         felder: [
           { seg: "BGM", de: "1001", bereich: "kopf", wertFest: "481" },
           { seg: "MOA", qualDe: "5025", qual: "12", de: "5004", bereich: "schluss",
-            quelle: { seg: "MOA", qual: "9", de: "5004" } },
+            quelle: { seg: "MOA", qual: "9", de: "5004", minusBei: ["389", "Z25"] } },
         ],
         positionen: {
           einzeln: true,  // eine Position (SG5) je Quellrechnung
@@ -54,7 +56,7 @@ var antwortMappings = [
             { seg: "MOA", qualDe: "5025", qual: "9", de: "5004",
               quelle: { seg: "MOA", qual: "9", de: "5004" } },
             { seg: "MOA", qualDe: "5025", qual: "12", de: "5004",
-              quelle: { seg: "MOA", qual: "9", de: "5004" } },
+              quelle: { seg: "MOA", qual: "9", de: "5004", minusBei: ["389", "Z25"] } },
             { seg: "DTM", qualDe: "2005", qual: "137", de: "2380",
               quelle: { seg: "DTM", qual: "137", de: "2380", konv: "datum303" } },
           ],
@@ -63,7 +65,10 @@ var antwortMappings = [
       {
         label: "Abweisung (REMADV 33002) erzeugen",
         zielFormat: "REMADV",
-        pruefiFest: "33002",
+        // Rechnungen, auf die laut Anwendungsübersicht 33002 antwortet (31001-31003 in Strom: 33003/33004)
+        pruefiMap: { "31001": "33002", "31002": "33002", "31003": "33002", "31004": "33002", "31005": "33002",
+                     "31006": "33002", "31007": "33002", "31008": "33002", "31010": "33002", "31011": "33002" },
+        sparten: { "31001": "Gas", "31002": "Gas", "31003": "Gas" },
         tauscheRichtung: true,
         hinweis: "Antwortcode (AJT) im Formular wählen.",
         felder: [
@@ -89,6 +94,7 @@ var antwortMappings = [
         zielFormat: "REMADV",
         // Rechnungen, auf die laut Anwendungsübersicht 33003 antwortet
         pruefiMap: { "31001": "33003", "31002": "33003", "31003": "33003", "31009": "33003" },
+        sparten: { "31001": "Strom", "31002": "Strom", "31003": "Strom" },
         tauscheRichtung: true,
         hinweis: "Antwortcode (AJT) im Formular wählen.",
         felder: [
@@ -114,6 +120,7 @@ var antwortMappings = [
         zielFormat: "REMADV",
         // Rechnungen, auf die laut Anwendungsübersicht 33004 antwortet
         pruefiMap: { "31001": "33004", "31002": "33004", "31003": "33004", "31009": "33004" },
+        sparten: { "31001": "Strom", "31002": "Strom", "31003": "Strom" },
         tauscheRichtung: true,
         hinweis: "Antwortcode (AJT) im Formular wählen.",
         felder: [

@@ -9,12 +9,12 @@
 // und die nachgelagerten Abrechnungsdaten (55218/55126).
 //
 // Übernommen wird, was die Quellnachricht hergibt:
-//   - Absender und Empfänger werden getauscht (MS wird MR und umgekehrt),
-//   - gleiche Segmente mit gleichem Qualifier werden wertgleich übernommen
-//     (Marktlokation, Termine, Transaktionsgrund …),
-//   - die Vorgangsnummer der Quelle (SG4 IDE) wird zur Referenz RFF+TN der Antwort,
-//     während die Antwort ihre eigene neue Vorgangsnummer erhält,
-//   - die Verweise, die das AHB verlangt (RFF+ON der ORDRSP: Dokumentennummer der ORDERS).
+//   - die Marktpartner, deren Rolle im Prozessschritt genau so heißt wie in der Quelle,
+//   - gleiche Segmente mit gleichem Qualifier und gleicher Bedeutung laut AHB
+//     (Marktlokation, Termine …),
+//   - die Verweise, die das AHB verlangt (RFF+TN: Vorgangsnummer der Anfrage, RFF+ON der
+//     ORDRSP: Dokumentennummer der ORDERS). Die Nummer der Quelle selbst nur, wenn sich die
+//     Folgenachricht auf die Quelle bezieht: 55011 antwortet auf 55010, nicht auf 55001.
 // Nachrichten- und Dokumentennummer sowie das Erstellungsdatum werden bewusst NICHT
 // übernommen — sie gehören zur neuen Nachricht.
 //
@@ -37,6 +37,8 @@
 
   function ketten() { return global.prozessketten || null; }
   function registry() { return global.validatorRegistry || []; }
+  // Gemeinsame Grundfunktionen (_engine/grundlagen.js)
+  function grund() { return global.EdiGrund || (typeof require === "function" ? require("./grundlagen.js") : null); }
 
   // ---- Nachricht zerlegen (unabhängig vom Validator nutzbar) -------------
   // Segmentstruktur wie im zentralen Validator: `elemente` enthält die Datenelemente
@@ -49,8 +51,7 @@
       try { return global.AhbValidator.parse(text); } catch (e) { /* eigener Weg unten */ }
     }
     // Ohne Validator: dieselbe Grundfunktion (UNA-Servicezeichen, „??'" — Audit 4 BSEC-05)
-    const Grund = global.EdiGrund || (typeof require === "function" ? require("./grundlagen.js") : null);
-    return { segmente: Grund.zerlege(text).segmente.map(s => ({ tag: s.tag, elemente: s.elemente })) };
+    return { segmente: grund().zerlege(text).segmente.map(s => ({ tag: s.tag, elemente: s.elemente })) };
   }
 
   // Wert eines Datenelements: Segmente tragen ihre Elemente als Liste von
@@ -58,14 +59,14 @@
   function segmentPasst(seg, adresse) {
     if (seg.tag !== adresse.seg) return false;
     if (!adresse.qual) return true;
-    return seg.elemente.some(el => el.some(k => k === adresse.qual));
+    return (seg.elemente[0] || [])[0] === adresse.qual;
   }
 
   //: Position des Wert-Datenelements innerhalb des Segments, je Segmenttyp.
   const WERTPOSITION = {
     LOC: [1, 0], DTM: [0, 1], RFF: [0, 1], NAD: [1, 0], IDE: [1, 0],
     QTY: [0, 1], MOA: [0, 1], FTX: [3, 0], LIN: [0, 0], PIA: [1, 0],
-    BGM: [1, 0], DOC: [1, 0], CNI: [0, 0],
+    BGM: [1, 0], DOC: [1, 0], CNI: [0, 0], PRI: [0, 1],
   };
 
   // EDIFACT führt Zeitpunkte als CCYYMMDDHHMM+ZZ (Code 303) bzw. CCYYMMDD (102).
@@ -112,6 +113,8 @@
       const eintrag = { seg: f.seg, qualDe: f.qualDe, qual: f.qual, de: f.de, wert: String(wert) };
       // Ohne Bereichsangabe sucht die Engine in Kopf-, Positions- und Summenteil.
       if (f.bereich) eintrag.bereich = f.bereich;
+      // Zwei gleiche Verweise in einer Nachricht (RFF+TN zur Liste und zum Vorgang)
+      if (f.abschnitt) eintrag.abschnitt = f.abschnitt;
       ergebnis.push(eintrag);
     });
     return ergebnis;
@@ -144,10 +147,11 @@
     (regeln || []).forEach(f => {
       const q = f.quelle || {};
       const s = seg || (parsed.segmente || []).find(x => x.tag === q.seg && (!q.qual || (x.elemente[0] || [])[0] === q.qual));
-      const wert = f.wertFest !== undefined ? f.wertFest
+      let wert = f.wertFest !== undefined ? f.wertFest
         : !s ? "" : NEBENWERT[`${s.tag} ${q.de}`] !== undefined ? (s.elemente[NEBENWERT[`${s.tag} ${q.de}`]] || [""])[0]
         : wertAus(s, { seg: s.tag });
       if (!wert) return;
+      if (q.minusBei) wert = grund().mitVorzeichen(wert, parsed.segmente, q.minusBei);
       const eintrag = { seg: f.seg, qualDe: f.qualDe, qual: f.qual, de: f.de, wert: String(wert) };
       if (f.bereich) eintrag.bereich = f.bereich;
       ergebnis.push(eintrag);
@@ -186,12 +190,6 @@
     return (k >= 0 ? s.slice(0, k) : s).trim();
   }
 
-  function synonyme(rolle) {
-    const b = basis(rolle);
-    const tab = global.prozessRollen || {};
-    return tab[b] || [b];
-  }
-
   function rollenKarte(kette, mp) {
     const karte = {};
     // Sender und Empfänger der Quellnachricht: einige Sequenzdiagramme benennen die
@@ -208,29 +206,15 @@
     return karte;
   }
 
-  // Auflösung in drei Stufen; jede greift nur bei Eindeutigkeit:
-  //   1. gleiche Bezeichnung, 2. gleiches Basiskürzel, 3. verwandte Rolle (LF/LFN …).
-  // Liefert { id, rolle, art } — id ist null, wenn die Rolle unbekannt oder
-  // mehrdeutig ist; das Feld bleibt dann im Formular leer.
+  // Nur genau dieselbe Bezeichnung ist derselbe Marktpartner: „LF (entspricht LFN)“ und „LF (entspricht
+  // LFA)“, „MSB am Objekt Marktlokation“ und „… Messlokation“ sind es nicht (Fachaudit 3, F3-07).
+  // Liefert { id, rolle } — id ist null, wenn die Quelle die Rolle nicht führt; das Feld bleibt dann leer.
   function loeseRolle(karte, rolle) {
-    const leer = { id: null, rolle: rolle || "", art: "offen" };
-    if (!rolle) return leer;
-    if (karte[rolle]) return { id: karte[rolle], rolle: rolle, art: "exakt" };
-
+    let id = karte[rolle] || null;
     // Bezug auf die Ursprungsnachricht statt auf eine Marktrolle
-    if (/^Sender\b/i.test(rolle) && karte.__ms) return { id: karte.__ms, rolle: rolle, art: "bezug" };
-    if (/^Empfänger\b/i.test(rolle) && karte.__mr) return { id: karte.__mr, rolle: rolle, art: "bezug" };
-
-    const schluessel = Object.keys(karte).filter(k => k.slice(0, 2) !== "__" && karte[k]);
-    const b = basis(rolle);
-    let treffer = schluessel.filter(k => basis(k) === b);
-    if (treffer.length === 1) return { id: karte[treffer[0]], rolle: rolle, art: "basis" };
-    if (treffer.length > 1) return leer;    // mehrdeutig, etwa NBA und NBN
-
-    const gruppe = synonyme(rolle);
-    treffer = schluessel.filter(k => gruppe.indexOf(basis(k)) >= 0);
-    if (treffer.length === 1) return { id: karte[treffer[0]], rolle: rolle, art: "verwandt" };
-    return leer;
+    if (!id && /^Sender\b/i.test(rolle)) id = karte.__ms || null;
+    if (!id && /^Empfänger\b/i.test(rolle)) id = karte.__mr || null;
+    return { id, rolle: rolle || "" };
   }
 
   function rollenText(rolle) {
@@ -363,26 +347,18 @@
       const ziel = zielseite(stand, schritt.pid);
       if (!ziel) return;
       const s = Object.assign({}, ziele[schritt.pid], schritt);
-      const felder = feldwerte(parsed, s.felder);
-
-      // Rollenzuordnung; ohne hinterlegte Rollen greift die frühere Regel
-      // (Antwort läuft in Gegenrichtung).
-      let abs, emp;
-      if (s.vonRolle || s.anRolle) {
-        abs = loeseRolle(karte, s.vonRolle);
-        emp = loeseRolle(karte, s.anRolle);
-      } else {
-        abs = { id: s.tauscheRichtung ? mp.empfaenger : mp.absender, rolle: s.von, exakt: true };
-        emp = { id: s.tauscheRichtung ? mp.absender : mp.empfaenger, rolle: s.an, exakt: true };
-      }
+      const abs = loeseRolle(karte, s.vonRolle);
+      const emp = loeseRolle(karte, s.anRolle);
 
       const offen = [];
       if (!abs.id) offen.push("absender");
       if (!emp.id) offen.push("empfaenger");
 
       const unterSich = gleichePartner(mp, abs.id, emp.id);
-      const verweise = unterSich ? feldwerte(parsed, s.bezuege) : [];
-      const v = unterSich ? vorlage(quellFormat, pruefi, s.pid) : null;
+      const moeglich = (s.felder || []).filter(f => unterSich || !f.nurPartner);
+      const felder = feldwerte(parsed, moeglich);
+      const verweise = unterSich ? feldwerte(parsed, (s.bezuege || []).filter(f => s.bezug || !f.eigen)) : [];
+      const v = unterSich && s.bezug ? vorlage(quellFormat, pruefi, s.pid) : null;
 
       const payload = {
         pruefi: s.pid,
@@ -394,13 +370,13 @@
       };
       if (offen.length) payload.offen = offen;
       // Antwort auf die Quelle: ihre Merkmale entscheiden mit, welcher Prozessschritt es ist
-      if (s.tauscheRichtung && global.EdiAntwortcodes)
+      if (unterSich && s.bezug === "antwort" && global.EdiAntwortcodes)
         payload.quelle = global.EdiAntwortcodes.ausgangsnachricht(parsed.segmente, pruefi);
       // Verwendungszeitraum der Daten: nur für Zielnachrichten, die SG6 RFF+Z49/Z53
       // führen. Ohne DTM+Z26 ist nur ein (offener) Zeitraum darstellbar — dann wird
       // allein die gültige Zeitscheibe ab Lieferbeginn vorbelegt.
       let zeiten = null;
-      if (s.zeitraum && scheiben) {
+      if (s.zeitraum && scheiben && unterSich) {
         zeiten = scheibenFuer(s.zeitraumCodes, scheiben) || [];
         // Ohne DTM+Z26 lässt sich nur ein offener Zeitraum abbilden
         if (s.zeitraumBis === false) zeiten = zeiten.slice(-1).map(z => { const k = Object.assign({}, z); delete k.bis; return k; });
@@ -415,7 +391,7 @@
         zeitscheiben: zeiten,
         vonRolle: abs.rolle || s.von, anRolle: emp.rolle || s.an,
         absender: abs.id || "", empfaenger: emp.id || "", offen: offen,
-        uebernommen: felder.length, moeglich: (s.felder || []).length,
+        uebernommen: felder.length, moeglich: moeglich.length,
         verweis: verweise.length > 0,
         // Zielseite aus den Daten nur als relativer .html-Pfad (Audit 4, BSEC-02), ohne
         // führenden Schrägstrich und ohne „//“ (Audit 5, CSEC-02)
@@ -427,11 +403,7 @@
     return { kette: kette, eintraege: eintraege, rollen: karte };
   }
 
-  // HTML-Escaping: gemeinsame Grundfunktion (_engine/grundlagen.js)
-  function esc(s) {
-    var Grund = global.EdiGrund || (typeof require === "function" ? require("./grundlagen.js") : null);
-    return Grund.esc(s);
-  }
+  function esc(s) { return grund().esc(s); }
 
   // Folgenachrichten nach Empfänger bündeln — in der Reihenfolge ihres ersten
   // Auftretens im Sequenzdiagramm. Gebündelt wird nach der Marktpartner-ID, denn
@@ -518,8 +490,9 @@
     });
 
     h += `<div class="edi-fn-fuss">Übernommen werden die Marktpartner gemäß ihrer Rolle im `
-      + `Prozessschritt, dazu Marktlokation, Termine und Transaktionsgrund sowie die `
-      + `Vorgangsnummer als Referenz RFF+TN und die Verweise laut AHB (etwa RFF+ON). Rollen, die die Quellnachricht nicht führt `
+      + `Prozessschritt, dazu Marktlokation und Termine sowie die `
+      + `Verweise laut AHB (etwa RFF+TN, RFF+ON). Die Nummer der Quellnachricht steht nur in Nachrichten, `
+      + `die sich auf sie beziehen. Rollen, die die Quellnachricht nicht führt `
       + `(etwa der alte Lieferant), sowie sonstige nicht ableitbare Angaben bleiben leer.</div>`;
     return h;
   }

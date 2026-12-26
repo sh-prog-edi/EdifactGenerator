@@ -852,7 +852,7 @@
       if (sel && typeof sel.onchange === "function") sel.onchange();
     });
   function instPasst(inst, f) {
-    if (inst.seg !== f.seg) return false;
+    if (inst.seg !== f.seg || (f.abschnitt && inst.section !== f.abschnitt)) return false;
     if (f.qual && f.qualDe) {
       const deE = inst.des.find(d => d.de === f.qualDe);
       const codes = deE ? (deE.codes || []).map(c => c[0]) : [];
@@ -958,7 +958,8 @@
     }
 
     const positionen = v.positionen || [];
-    for (let i = 0; i < positionen.length; i++) {
+    // Führt die Prüf-ID keinen Positionsteil, legt addPos() nichts an (Fachaudit 3, F3-21)
+    for (let i = 0; pos.length && i < positionen.length; i++) {
       while (posCount < i + 1) addPos();
       for (const f of positionen[i]) {
         let gesetzt = false;

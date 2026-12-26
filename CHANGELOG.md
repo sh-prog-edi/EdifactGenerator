@@ -4,6 +4,23 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **26.12.2026** – **Folgenachrichten und Antworten nach dem dritten Fachaudit berichtigt (F3-05 bis F3-14, F3-21, F3-23 bis F3-26).**
+  - **Verweise:** Die Nummer der Quelle steht nur noch in Nachrichten, die sich laut Anwendungsübersicht auf sie beziehen:
+    55011 nennt die Vorgangsnummer der 55010, nicht der Anmeldung 55001; die Bearbeitungsstandsmeldung 21047 die der
+    Rückmeldung. Neu sind RFF+AAV (17101 → 44035), RFF+ACW/ADY der IFTSTA, RFF+ON der ORDRSP ohne Hinweis im AHB und die
+    Verweise der INSRPT; deren eigene Vorgangsnummer (DOC) wird nicht mehr kopiert. Antworten auf Listen nennen im Kopf
+    die Listennummer (IDE+Z01) und im Vorgang die Vorgangsnummer.
+  - **Marktpartner:** Übernommen wird eine MP-ID nur noch bei genau gleicher Rolle. „LF (entspricht LFN)“ und
+    „LF (entspricht LFA)“ oder die Messstellenbetreiber zweier Lokationen gelten nicht mehr als derselbe Partner;
+    das Feld bleibt leer. Nach dem Lieferbeginn ist der „LF“ der nachgelagerten Use-Cases der LFN.
+  - **Werte:** Sie werden nur bei gleichem Qualifier und gleicher Bedeutung laut AHB übernommen (Rechnungsbetrag statt
+    Positionsbetrag, keine OBIS-Kennzahl als Artikel-ID, kein Altlieferant als Neulieferant). Termine des Vorgangs
+    gehen nur an die Partner der Quelle.
+  - **Antwort erzeugen:** REMADV 33001 zu selbst ausgestellten Rechnungen (BGM+389, Z25) trägt den Überweisungsbetrag mit
+    umgekehrtem Vorzeichen. Angebote richten sich nach der Sparte (33003/33004 nur Strom, 33002 zu 31001–31003 nur Gas).
+    21009/21010 → 21011/21012 nennen BGM DE1004 und CNI DE1490. QUOTES 15002–15004 → ORDERS bleibt nicht mehr hängen.
+  - **Validator:** Er prüft das Vorzeichen des Überweisungsbetrags in der REMADV. Neue Befundkennung EG-R25.
+
 - **26.12.2026** – **Validator: Lücken aus dem dritten Fachaudit geschlossen (F3-02, F3-03, F3-04, F3-29).**
   - **Pflicht trotz Hinweis oder Wiederholbarkeit:** „Muss [2061]“ (genau einmal je Vorgang) und „Muss [567]“ (Hinweis)
     sind unbedingte Pflicht; bisher galt jede Klammer als Bedingung, und fehlende Segmente blieben unbemerkt. „Für jede

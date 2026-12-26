@@ -50,8 +50,7 @@ import jsdaten  # noqa: E402  (gemeinsames Lesen/Schreiben der Daten-Dateien)
 def lade(pfad: Path, variable: str | None = None) -> tuple[str, dict, str]:
     """Einen `var X = {…};`-Block lesen.
 
-    Die Datei kann MEHRERE solche Bloecke fuehren (prozessketten.js hat
-    `prozessRollen` und `prozessketten`). Zeilenweise suchen, nicht ueber
+    Die Datei kann MEHRERE solche Bloecke fuehren. Zeilenweise suchen, nicht ueber
     Zeilengrenzen — ein DOTALL-Muster fasst sonst alle Bloecke zu einem
     zusammen und das JSON laesst sich nicht lesen. Ohne `variable` gewinnt der
     groesste Block.
