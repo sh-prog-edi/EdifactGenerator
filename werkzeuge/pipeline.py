@@ -45,9 +45,8 @@ ARBEITSORDNER = Path(os.environ.get("EDIGEN_ARBEITSORDNER", REPO.parent.parent))
 #: Werkzeug-Reihenfolge des Extraktionslaufs (werkzeuge/LIESMICH.md, erweitert um
 #: den Feldauswahl-Abgleich und den Registry-Neubau).
 SCHRITTE: list[tuple[str, list[str]]] = [
-    # Zwischendaten aus den PDF (BDEW_Reader) mit Vorrang; die DOCX-Leser danach nur für den Rest
+    # Zwischendaten aus den PDF (BDEW_Reader); alle weiteren Schritte lesen daraus
     ("bdew_pdf",                 ["werkzeuge/lies_bdew_pdf.py"]),
-    ("extrahiere_alle",          ["werkzeuge/extrahiere_alle.py"]),
     # Segmentaufbau aller Formate (ahbdaten -> _engine/daten/mig-aufbau.js); vor der
     # Formular-Meta, die daraus die Stellen wiederholter Datenelemente nimmt
     ("mig_aufbau",               ["werkzeuge/baue_mig_aufbau.py"]),
@@ -55,7 +54,7 @@ SCHRITTE: list[tuple[str, list[str]]] = [
     # Vorstufe: liest den STS-Aufbau aus den MIG (ahbdaten/sts_struktur.json + sts-struktur.js)
     ("lies_sts_struktur",        ["werkzeuge/lies_sts_struktur.py"]),
     ("teile_sts_positionen",     ["werkzeuge/teile_sts_positionen.py"]),
-    # MIG-Leser (jüngste Fassung je Format aus dem Spiegel, werkzeuge/spiegel.py)
+    # Feldformate und NAD-Aufbau aus den MIG
     ("mig_formate",              ["scripts/mig_formate_extractor.py"]),
     ("lies_nad_aufbau",          ["werkzeuge/lies_nad_aufbau.py"]),
     ("saeubere_beschreibungen",  ["werkzeuge/saeubere_beschreibungen.py"]),
@@ -98,12 +97,11 @@ SPIEGEL = "eem/edi_energy_de/FV*"
 REGELWERK = _REGELWERK.as_posix()
 EINGABEN: dict[str, list[str]] = {
     "bdew_pdf":                [f"{SPIEGEL}/*.pdf"],
-    "extrahiere_alle":         [f"{SPIEGEL}/AHB_*.docx", "ahbdaten/FV*/**/ahb/*.json"],
     "baue_form_meta":          ["ahbdaten/FV*/**/ahb/*.json"],
-    "lies_sts_struktur":       [f"{SPIEGEL}/MIG_*.docx", "ahbdaten/FV*/**/mig.json"],
+    "lies_sts_struktur":       ["ahbdaten/FV*/**/mig.json"],
     "teile_sts_positionen":    ["ahbdaten/sts_struktur.json"],
-    "mig_formate":             [f"{SPIEGEL}/MIG_*.docx", "ahbdaten/FV*/**/mig.json"],
-    "lies_nad_aufbau":         [f"{SPIEGEL}/MIG_UTILMD_*.docx", "ahbdaten/FV*/Stammdaten/UTILMD/*/mig.json"],
+    "mig_formate":             ["ahbdaten/FV*/**/mig.json"],
+    "lies_nad_aufbau":         ["ahbdaten/FV*/Stammdaten/UTILMD/*/mig.json"],
     "saeubere_beschreibungen": [f"{REGELWERK}/Anwendungsuebersicht_*.xlsx"],
     "pakete":                  ["ahbdaten/FV*/**/ahb/*.json"],
     "ebd_daten":               ["ahbdaten/FV*/Codelisten/EBD/ebd.json"],

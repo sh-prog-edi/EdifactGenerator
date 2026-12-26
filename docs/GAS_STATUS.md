@@ -4,7 +4,7 @@ Stand: 02.08.2026 · Quellen: AHB UTILMD Gas G1.1 (Formatstand 202604) und G1.2 
 dazu die zugehörigen MIG. Umgesetzt sind **88 Prüf-IDs im Formatstand 202604** und
 **89 im Formatstand 202610** — jeweils der vollständige AHB.
 
-Die Extraktion läuft heute maschinell über `werkzeuge/extrahiere_alle.py` (DOCX-Fassung);
+Die Extraktion läuft heute maschinell aus dem PDF (`werkzeuge/lies_bdew_pdf.py`);
 die unten beschriebenen Textauszüge stammen aus der ersten Aufbauphase.
 
 ## Erledigt

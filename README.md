@@ -109,7 +109,7 @@ dieselben Formatstände über die zentrale Registry ab (`_engine/daten/validator
 - **Zuletzt hinzugekommen** (Dezember 2026, Einzelheiten im [`CHANGELOG.md`](CHANGELOG.md)):
   Prüfung der Tagesgrenzen UB1–UB3 auch in Alternativ-Ausdrücken, Zuordnung der Segmente
   zu ihrer SEQ-Gruppe (Validator und Generator), feste Befundkennungen und
-  Prüfbericht-Export, EBD-Codelisten (S_/G_) automatisch aus der DOCX, Codelisten und
+  Prüfbericht-Export, EBD-Codelisten (S_/G_) automatisch aus dem EBD-Dokument, Codelisten und
   Allgemeine Festlegungen unter Beobachtung der Formatwache, APERAK je Formatstand,
   EBD-Prüfschritte auch für E_0406/E_0407, Regeln zur Übertragungsdatei (EG-R19–R21),
   ganz fehlende Pflicht-Segmentgruppen (EG-A11, je Vorgang) mit Eingabefeldern und
@@ -394,19 +394,19 @@ Bedingungstexte, Codebezeichnungen und die Fragen der Entscheidungsbäume.
 
 Diese Inhalte unterliegen den Rechten des BDEW und stehen **nicht** unter der MIT-Lizenz;
 sie ist die Lizenz des Codes dieses Repositorys. Die Original-Dokumente selbst
-(PDF/DOCX) sind nicht Teil des Repositorys, kostenpflichtige XML-/JSON-Fassungen werden
+(PDF, XLSX) sind nicht Teil des Repositorys, kostenpflichtige XML-/JSON-Fassungen werden
 nicht verwendet. Wer das Repository nachnutzt oder weiterverbreitet, sollte die
 Nutzungsbedingungen des BDEW für die jeweilige Fassung prüfen.
 
 ### Abhängigkeit von der Zugänglichkeit der BDEW-Dokumente
 
 Dieses freie Projekt **steht und fällt mit der Zugänglichkeit der vom BDEW frei
-bereitgestellten Dokumente** — in erster Linie der maschinell gut auswertbaren
-**DOCX-Lesefassungen**, aus denen die gesamte Datenbasis (Formulare, Bedingungen,
-Feldformate, Entscheidungsbäume, Codelisten) erzeugt wird. Sollten künftige Fassungen nur
-noch als PDF erscheinen und diese für eine verlässliche maschinelle Extraktion zu schlecht
-auslesbar sein, kann die Datenbasis für neue Formatstände **im schlechtesten Fall nicht
-mehr nachgeführt werden**; der jeweils letzte erfolgreich extrahierte Stand bliebe dann
+bereitgestellten Dokumente** — in erster Linie der **PDF**, aus denen der
+[BDEW_Reader](https://github.com/sh-prog-edi/BDEW_Reader) die gesamte Datenbasis (Formulare, Bedingungen,
+Feldformate, Entscheidungsbäume, Codelisten) liest; dazu die Anwendungsübersicht als XLSX für
+Bezeichnungen und Prozessketten. Ändert sich der Aufbau der PDF so, dass sie nicht mehr verlässlich
+auszulesen sind, bleibt die Datenbasis auf dem letzten Stand, und die Formatwache meldet es. Lässt sich
+der Leser nicht nachziehen, wäre dieser Stand **im schlechtesten Fall**
 der Endstand des Projekts.
 
 Die **kostenpflichtigen XML-/JSON-Fassungen** des BDEW sind kein selbstverständlicher

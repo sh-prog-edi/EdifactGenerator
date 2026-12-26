@@ -4,20 +4,20 @@
 #   pruefen        täglich: Plattform gegen werkzeuge/quellen.lock.json abgleichen
 #   aufbereiten    bei Fehlerkorrektur: Spiegel im Runner nachbauen, neue Fassung
 #                  übernehmen, PDF lesen (BDEW_Reader), Pipeline + Golden-Update + Smoke —
-#                  OHNE Schreibrechte
-#                  und ohne Secrets; Ergebnis ist ein Patch (Artefakt „vorschlag“)
+#                  OHNE Schreibrechte und ohne Secrets; Ergebnis ist ein Patch (Artefakt „vorschlag“)
 #   vorschlagen    Patch prüfen und daraus den Pull Request anlegen — einziger Job mit
 #                  Schreibrechten. Wächter (Stand main): nur erlaubte Pfade, nur
 #                  Änderungen bestehender Dateien, kein Code außerhalb der Daten,
 #                  keine HTML-/Skriptmuster in neuen Texten
 #   formatwechsel  bei neuer Version: Issue anlegen (neuer Formatstand-Ordner nötig)
-#   fehler         schlägt ein Job fehl: Issue anlegen
+#   fehler         schlägt ein Job fehl: Issue anlegen; ist ein PDF nicht lesbar, nennt es
+#                  das Dokument (die Daten bleiben dann auf dem bisherigen Stand)
 #
 # Sicherheit (Sicherheitsaudit SEC-02/SEC-04, 08.12.2026): Die fremden BDEW-Dokumente
 # werden nur in Jobs ohne Schreib-Token verarbeitet (persist-credentials: false).
 # Actions sind auf Commit-SHA gepinnt, Python-Pakete mit Hashes
 # (werkzeuge/requirements-formatwache.txt). Der BDEW_Reader (eigenes Repository) kommt mit
-# festem Commit; seine einzige Abhängigkeit pdfplumber steht in derselben Liste.
+# festem Commit; seine Abhängigkeiten pdfplumber und pypdfium2 stehen in derselben Liste.
 # Neuer Stand des BDEW_Reader: im Job „aufbereiten“ ref und Kommentar ändern, danach Nulllauf.
 # Sicherheitsaudit 2 (NSEC-01/02/07): Der Schreib-Job vertraut keinem Ergebnis des Jobs
 # „aufbereiten“ außer dem Patch selbst, und den prüft er strukturell
@@ -25,7 +25,7 @@
 # selbst; die PR-Beschreibung bekommt einen eigenen, geprüften Kopf.
 #
 # Die BDEW-Dokumente entstehen nur im Runner-Arbeitsordner ($RUNNER_TEMP) und
-# kommen nie ins Repository (.gitignore: *.docx, *.pdf).
+# kommen nie ins Repository (.gitignore: *.pdf, *.xlsx).
 #
 # Kein automatisches Zusammenführen (Sicherheitsaudit 3, ASEC-03): Jeder Vorschlag
 # bleibt als Pull Request offen, bis ein Mensch ihn prüft und zusammenführt. Die frühere
@@ -153,6 +153,7 @@ jobs:
       contents: read
     outputs:
       weiter: ${{ steps.offen.outputs.weiter }}
+      unlesbar: ${{ steps.pdf.outputs.unlesbar }}
     env:
       ZWEIG: ${{ inputs.nulllauf && format('formatwache/nulllauf-{0}', github.run_id) || format('formatwache/fk-{0}', needs.pruefen.outputs.kennung) }}
       NULLLAUF: ${{ inputs.nulllauf }}
@@ -191,7 +192,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           repository: sh-prog-edi/BDEW_Reader
-          ref: 2cf074a7e052a631eff1891dbe2b513641c731d2  # v0.23.0
+          ref: 57a72c5a1e1e67a4956f9926df1dae7dd2f15707  # v0.24.0
           path: bdew-reader
           persist-credentials: false
 
@@ -216,7 +217,7 @@ jobs:
         if: steps.offen.outputs.weiter == 'true'
         run: python3 werkzeuge/mako_wache.py spiegel
 
-      - name: Fehlerkorrekturen übernehmen (Lock, Änd-IDs, dokumentenstand.js)
+      - name: Fehlerkorrekturen übernehmen (Lock, dokumentenstand.js)
         if: steps.offen.outputs.weiter == 'true'
         run: |
           if [ "$NULLLAUF" = "true" ]; then
@@ -226,13 +227,20 @@ jobs:
             python3 werkzeuge/mako_wache.py uebernehmen
           fi
 
-      - name: PDF lesen (BDEW_Reader)
+      - name: PDF lesen (BDEW_Reader), Änd-IDs der übernommenen Fassungen
         if: steps.offen.outputs.weiter == 'true'
+        id: pdf
         # Eigener Schritt, damit Dauer und Ausgabe sichtbar sind; die Pipeline erkennt danach,
         # dass die PDF schon gelesen sind.
+        # Ist ein PDF nicht lesbar, endet der Lauf hier: kein Vorschlag, Bericht in der
+        # Zusammenfassung, Issue aus dem Job „fehler“.
         run: |
-          python3 werkzeuge/lies_bdew_pdf.py
+          rc=0
+          python3 werkzeuge/lies_bdew_pdf.py || rc=$?
           test -s ausgabe/wache/pdf.md
+          { echo '```text'; head -c 50000 ausgabe/wache/pdf.md | tr -d '`'; echo; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          [ "$rc" -eq 0 ] || exit "$rc"
+          python3 werkzeuge/mako_wache.py aenderungen
 
       - name: Pipeline
         if: steps.offen.outputs.weiter == 'true'
@@ -263,14 +271,14 @@ jobs:
             echo "## Review-Checkliste"
             echo
             echo "- [ ] Jede Golden-Abweichung lässt sich einer Änd-ID oben zuordnen"
-            echo "      (sonst Leser-/Pipeline-Effekt, vgl. Protokoll 84.1 — z. B. Layoutwechsel tabs ↔ nested)."
+            echo "      (sonst Leser-/Pipeline-Effekt, vgl. Protokoll 84.1)."
             echo "- [ ] Aus den PDF gelesen: keine Befunde (sonst Stelle im PDF ansehen, ggf. BDEW_Reader nachbessern)."
             echo "- [ ] Bedingungen mit Prüflogik-Overlay geprüft (werden nie automatisch nachgezogen)."
             echo "- [ ] EBD-Korrektur? Bäume und Codelisten laufen in der Pipeline — Änderungen an ebd-antwortcodes.js im Diff prüfen."
             echo "- [ ] Neue Codelisten-Version (nicht nur Korrektur)? Präfix in scripts/codelisten_extractor.py nachziehen."
             echo "- [ ] MIG-Korrektur? Wird in der Pipeline gelesen — Änderungen an mig-formate.js / nad-aufbau.js im Diff prüfen."
             echo "- [ ] \`dokumentenstand.js aenderungen[]\` und \`docs/QUELLEN_MANIFEST.json\` nachgeführt"
-            echo "      (\`python3 werkzeuge/lies_aenderungshistorie.py <DOCX> --stand TT.MM.JJJJ --js\`)."
+            echo "      (\`python3 werkzeuge/lies_aenderungshistorie.py --stand TT.MM.JJJJ --formatstand 202610 --js\`)."
             echo
             cat ausgabe/wache/befund.md
           } > ausgabe/wache/pr.md
@@ -426,8 +434,20 @@ jobs:
           GH_REPO: ${{ github.repository }}
           KENNUNG: ${{ needs.pruefen.outputs.kennung }}
           LAUF: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          # aus dem Job, der die fremden Dokumente verarbeitet: unten auf Dateinamen begrenzt
+          UNLESBAR: ${{ needs.aufbereiten.outputs.unlesbar }}
         run: |
+          namen=$(printf '%s' "$UNLESBAR" | tr -cd 'A-Za-z0-9._,-' | head -c 1000)
+          if [ -n "$namen" ]; then
+            titel="Formatwache: PDF nicht lesbar (bis fileId ${KENNUNG:-unbekannt})"
+            text=$(printf 'Diese PDF konnte der BDEW_Reader nicht lesen:\n\n```text\n%s\n```\n\nDie Daten bleiben auf dem bisherigen Stand, auch für die übrigen neuen Fassungen. Den Grund nennt die Zusammenfassung des Laufs, Job „aufbereiten“. Danach den BDEW_Reader nachbessern und `ref` im Workflow anheben.\n\nLauf: %s' "${namen//,/$'\n'}" "$LAUF")
+          else
+            titel="Formatwache: Lauf fehlgeschlagen (bis fileId ${KENNUNG:-unbekannt})"
+            text="Lauf: $LAUF"
+          fi
+          # Die Formatwache läuft mehrmals täglich: ein offenes Issue je Ursache genügt
+          if gh issue list --state open --label formatwache --limit 200 --json title --jq '.[].title' | grep -qxF "$titel"; then
+            echo "Issue ist schon offen: $titel"; exit 0
+          fi
           gh label create formatwache --color 1D76DB 2>/dev/null || true
-          gh issue create --label formatwache \
-            --title "Formatwache: Lauf fehlgeschlagen (bis fileId ${KENNUNG:-unbekannt})" \
-            --body "Lauf: $LAUF"
+          gh issue create --label formatwache --title "$titel" --body "$text"

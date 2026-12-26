@@ -7,7 +7,7 @@ Erster Schritt der Pipeline. Nimmt je Formatstand die maßgeblichen PDF aus dem 
 (`eem/edi_energy_de/<FV>/`, Auswahl: spiegel.aktuelle_dokumente), schreibt das Manifest und
 ruft das Sammelkommando `formatstand` des BDEW_Reader auf (https://github.com/sh-prog-edi/BDEW_Reader,
 eigenes Repository). Ergebnis: je Prüf-ID eine Datei mit `meta.vorrang`, dazu MIG, EBD und
-Codelisten je Formatstand. Die DOCX-Leser ergänzen danach nur, was dort fehlt.
+Codelisten je Formatstand und die Änd-IDs aller Dokumente (`aenderungen.json`).
 
 Ort des BDEW_Reader: Umgebungsvariable BDEW_READER (Ordner des Repositorys) oder installiertes
 Paket `bdew_reader`. Ohne beides wird der Schritt mit Hinweis übersprungen, `ahbdaten/` bleibt.
@@ -15,7 +15,8 @@ Paket `bdew_reader`. Ohne beides wird der Schritt mit Hinweis übersprungen, `ah
 Sind PDF und Leser dieselben wie beim letzten Lauf, wird nicht neu gelesen (--erzwingen).
 
 Aufruf:  python3 werkzeuge/lies_bdew_pdf.py [--erzwingen] [--jobs N] [--nur-manifest]
-Exit:    0 in Ordnung oder Befunde (Bericht: ausgabe/wache/pdf.md), 2 ein PDF ist nicht lesbar
+Exit:    0 in Ordnung oder Befunde (Bericht: ausgabe/wache/pdf.md), 2 ein PDF ist nicht lesbar —
+         dann bleibt `ahbdaten/`, wie es war; Bericht und Job-Ausgabe `unlesbar` nennen das Dokument
 """
 
 from __future__ import annotations
@@ -31,6 +32,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import zwischendaten  # noqa: E402
+from mako_wache import github_output  # noqa: E402
 from spiegel import ARBEITSORDNER, REPO, STAENDE, UEBERSICHT_VERSION, aktuelle_dokumente, merkmale  # noqa: E402
 
 ARBEIT = ARBEITSORDNER / "ausgabe" / "bdew_pdf"
@@ -41,8 +43,9 @@ ARTEN = (("AHB_", "ahb"), ("MIG_", "mig"), ("EBD", "ebd"), ("codeliste", "codeli
          ("allgemeinefestlegungen", "af"), ("anwendungsbersicht", "pid"))
 #: ab 0.20 Ablage nach zwischendaten.py, ab 0.21 Wortlaut der Pakettabelle (lies_pakete.py),
 #: ab 0.22 Verweise und Hinweise der EBD-Codelisten (baue_ebd_daten.py),
-#: ab 0.23 AHB von APERAK und CONTRL (service_ahb.py)
-MINDESTENS = (0, 23)
+#: ab 0.23 AHB von APERAK und CONTRL (service_ahb.py),
+#: ab 0.24 Änderungshistorie aller Dokumente (lies_aenderungshistorie.py)
+MINDESTENS = (0, 24)
 #: Die Anwendungsübersicht 3.3 nennt kein EBD je Prozessschritt; es kommt aus dieser Fassung
 OHNE_EBD = {"3.3"}
 
@@ -85,24 +88,6 @@ def baue_manifest() -> dict:
     return {"schema": "bdew-reader/manifest/1", "formatstaende": staende}
 
 
-def abweichende_fassungen() -> list[str]:
-    """Dokumente, deren DOCX im Spiegel eine andere Fassung ist als das PDF — dann fehlt eine der beiden Dateien."""
-    zeilen = []
-    for stand, fv in STAENDE.items():
-        pdf, docx = aktuelle_dokumente(stand, "pdf"), aktuelle_dokumente(stand, "docx")
-        for linie in sorted(set(docx)):
-            d = merkmale(docx[linie].name)
-            if linie not in pdf:
-                if pdf:
-                    zeilen.append(f"{fv} {linie}: kein PDF im Spiegel (DOCX fileId {d['fileId']})")
-                continue
-            p = merkmale(pdf[linie].name)
-            if any(d[k] != p[k] for k in ("version", "stand", "fehlerkorrektur", "ausserordentlich")):
-                zeilen.append(f"{fv} {linie}: DOCX {d['version']} Stand {d['stand']} (fileId {d['fileId']}), "
-                              f"PDF {p['version']} Stand {p['stand']} (fileId {p['fileId']})")
-    return zeilen
-
-
 def leser() -> tuple[dict, str] | None:
     """(Umgebung, Version) für den Aufruf des BDEW_Reader; None, wenn er nicht gefunden wird."""
     umgebung = dict(os.environ)
@@ -125,20 +110,30 @@ def leser() -> tuple[dict, str] | None:
     return umgebung, version
 
 
-def bericht_md(bericht: dict, version: str, abweichend: list[str]) -> str:
-    z = [f"## Aus den PDF gelesen (BDEW_Reader {version})", ""]
+def unlesbar(bericht: dict) -> dict[str, list[str]]:
+    """{Dokumentname: Befunde} der Dokumente, die der BDEW_Reader nicht lesen konnte."""
+    return {d["name"]: d["befunde"] for d in reversed(bericht["dokumente"]) if d["ergebnis"] == "nicht lesbar"}
+
+
+def bericht_md(bericht: dict, version: str) -> str:
+    z = []
+    if defekt := unlesbar(bericht):
+        z = ["## PDF nicht lesbar — Daten bleiben auf dem bisherigen Stand", ""]
+        for name in sorted(defekt):
+            z += [f"* {name}", *(f"  * {b}" for b in defekt[name][:12])]
+        z.append("")
+    if bericht["formatstaende"]:
+        z += [f"## Aus den PDF gelesen (BDEW_Reader {version})", ""]
     for fv, s in bericht["formatstaende"].items():
         n = sum(d["formatstand"] == fv for d in bericht["dokumente"])
         z.append(f"* {fv}: {n} Dokumente, {s['pruefis']} Prüf-IDs")
         z += [f"  * Befund: {b}" for b in s["befunde"]]
-    auffaellig = {d["name"]: d for d in bericht["dokumente"] if d["ergebnis"] != "in Ordnung"}
+    auffaellig = {d["name"]: d for d in bericht["dokumente"] if d["ergebnis"] not in ("in Ordnung", "nicht lesbar")}
     if auffaellig:
         z += ["", "Dokumente mit Befunden der Leser — Stellen im PDF ansehen:", ""]
         for name, d in auffaellig.items():
             z.append(f"* {name}: {d['ergebnis']}")
             z += [f"  * {b}" for b in d["befunde"][:12]]
-    if abweichend:
-        z += ["", "PDF und DOCX im Spiegel sind nicht dieselbe Fassung:", "", *(f"* {a}" for a in abweichend)]
     return "\n".join(z) + "\n"
 
 
@@ -181,11 +176,13 @@ def main() -> int:
                            "--arbeit", str(ARBEIT), "--jobs", str(a.jobs), "--bericht", str(bericht)], env=umgebung).returncode
     if bericht.exists():
         AUSGABE.mkdir(parents=True, exist_ok=True)
-        text = bericht_md(json.loads(bericht.read_text(encoding="utf-8")), version, abweichende_fassungen())
+        inhalt = json.loads(bericht.read_text(encoding="utf-8"))
+        text = bericht_md(inhalt, version)
+        github_output(unlesbar=",".join(sorted(unlesbar(inhalt))))
         (AUSGABE / "pdf.md").write_text(text, encoding="utf-8", newline="\n")
         print("\n" + text)
     if code not in (0, 1) or not bericht.exists():
-        print("ABBRUCH: BDEW_Reader hat keine Zwischendaten geschrieben.")
+        print("ABBRUCH: BDEW_Reader hat keine Zwischendaten geschrieben — ahbdaten/ bleibt auf dem bisherigen Stand.")
         return 2
     STAND.write_text(json.dumps(stand, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
     return 0

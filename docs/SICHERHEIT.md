@@ -142,7 +142,7 @@ ist mit einer Gegenprobe belegt: Der zugehörige Test wird rot, wenn die Korrekt
   die Seiten haben keine zustandsändernden Aktionen, Clickjacking wirkt kaum.
 - **Python-Pakete der Formatwache** (`werkzeuge/requirements-formatwache.txt`, mit Hashes)
   erneuert Dependabot nicht. Von Hand: `pip-compile --generate-hashes` (pip-tools) mit
-  Python 3.13 und den vier direkten Paketen (python-docx, openpyxl, defusedxml, pdfplumber).
+  Python 3.13 und den drei direkten Paketen (openpyxl, defusedxml, pdfplumber).
 - **BDEW_Reader** (eigenes Repository) führt der Job „aufbereiten“ mit festem Commit aus (`ref` im
   Workflow). Er läuft wie die übrigen Leser ohne Schreibrechte und Secrets; ein neuer Stand wirkt erst,
   wenn `ref` geändert wird. Seine Ausgabe geht durch dieselben Wächter.

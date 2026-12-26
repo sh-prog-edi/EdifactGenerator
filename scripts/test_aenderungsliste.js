@@ -40,7 +40,7 @@ try {
   fs.writeFileSync(path.join(tmp, REGISTRY), reg);
   // 2. Lock: Eintrag angehängt
   const lock = JSON.parse(fs.readFileSync(path.join(tmp, LOCK), 'utf8'));
-  lock.dateien.push({ ordner: 'eem/edi_energy_de/FV2610', datei: 'AHB_TEST_1.0_99999.docx', fileId: 99999,
+  lock.dateien.push({ ordner: 'eem/edi_energy_de/FV2610', datei: 'AHB_TEST_1.0_99999.pdf', fileId: 99999,
                       sha256: 'b'.repeat(64) });
   fs.writeFileSync(path.join(tmp, LOCK), JSON.stringify(lock, null, 1) + '\n');
   // 3. Golden: eine lange Nachricht an einer Stelle geändert; Backticks und @ im Wert
@@ -55,7 +55,7 @@ try {
   ok(/^Geänderte Werte: 2 geändert, 4 neu, 0 entfernt \(3 Datei/.test(aus), `Kopfzeile mit Summen (${aus.split('\n')[0]})`);
   ok(aus.includes(`alt: "${alt}"`) && aus.includes('neu: "//angreifer.example/x.html"') && /validatorRegistry\[\d+\]\.seite/.test(aus),
     'Registry: Pfad und beide Werte der geänderten Seite');
-  ok(/\+ dateien\[\d+\]\.fileId = 99999/.test(aus) && aus.includes('AHB_TEST_1.0_99999.docx'),
+  ok(/\+ dateien\[\d+\]\.fileId = 99999/.test(aus) && aus.includes('AHB_TEST_1.0_99999.pdf'),
     'Lock: angehängter Eintrag mit fileId und Dateiname');
   ok(/\[Zeichen \d+\]/.test(aus) && aus.includes('@​jemand') && !/@jemand/.test(aus),
     'Golden: geänderte Stelle mit Position, @ entschärft');

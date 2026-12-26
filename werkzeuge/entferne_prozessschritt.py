@@ -21,7 +21,7 @@ angeboten (Protokoll Abschnitt 86).
 
 ### Warum hier ausnahmsweise entfernt wird
 
-Bei Code-Wertemengen gilt die Regel „nur hinzufügen" (siehe `ergaenze_codes.py`):
+Bei Code-Wertemengen gilt die Regel „nur hinzufügen":
 Ein überzähliger Code wird nur angeboten. Bei einem Prozessschritt ist es
 umgekehrt — ein angebotener Schritt, den der Prozess nicht kennt, führt zu einer
 Nachricht, die der Empfänger zurückweist. Hier ist das Stehenlassen das Risiko.

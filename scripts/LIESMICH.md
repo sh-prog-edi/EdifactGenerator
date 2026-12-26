@@ -11,7 +11,7 @@ Skripte liegen.
 |---|---|
 | `regression_alle.js` | Startet alle Prüfungen (Node-Tests, Golden-Ziele, Browser-Tests); `--schnell` ohne Browser, `--golden-update`. |
 | `test_*.js` | Einzeltests; jeder wird von `regression_alle.js` gestartet. |
-| `test_leser.py` | Lesertests der DOCX-Leser und von `ahb_form_meta` mit selbst erzeugten Tabellen (über `test_leser.js`). |
+| `test_leser.py` | Lesertests der Werkzeuge, die aus den Zwischendaten lesen, mit selbst gebauten Beispielen (über `test_leser.js`). |
 | `test_stellenquote.js` | Jede Formular-Meta führt für mindestens 99 % der Datenelemente die Stelle im Segment (Audit N-01). |
 | `test_seitenhilfe.js` | Gemeinsame Bausteine der Werkzeugseiten (`_engine/seitenhilfe.js`, `EdiGrund.codevergabe`) und Wächter gegen Kopien in Seiten und Engine (Audit N-03). |
 | `test_fach_ausgabe.js` | Browser: fachliche Ausgaberegeln der Generatorseiten — MSCONS UNS+D an der AHB-Stelle (vor SG5), Datumsformat 304 mit Sekunden (IFTSTA, UTILTS, MSCONS), CONTRL-Syntaxfehlermeldung in der Nachricht mit UCI DE0083 = 4. |
