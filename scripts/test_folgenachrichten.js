@@ -6,6 +6,7 @@
 //   - die Vorgangsnummer der Anmeldung steht als Referenz RFF+TN,
 //   - die Bestätigung trägt eine eigene, andere Vorgangsnummer,
 //   - Dokumentennummer und Erstellungsdatum sind NICHT übernommen.
+// Dazu die Auswahl des Ablaufs, wenn eine Prüf-ID in mehreren vorkommt (REMADV 33001).
 const { chromium } = require('playwright');
 
 const ROOT = require('path').join(__dirname, '..');
@@ -199,7 +200,8 @@ const MALO = '51238696781';
       const stand2 = EdiFolgenachrichten.standAusPfad();
       const e = EdiFolgenachrichten.baueEintraege(stand2, '55017', n);
       const pk = window.prozessketten[stand2];
-      const ohne = p => !((pk[p] || {}).schritte || []).some(s => s.pid === '55001');
+      const bietet = (p, ziel) => ((pk[p] || {}).ablaeufe || []).some(a => a.schritte.some(s => s.pid === ziel));
+      const ohne = p => !bietet(p, '55001');
       return {
         nachricht: n,
         eintraege: e ? e.eintraege.map(x => ({
@@ -208,7 +210,7 @@ const MALO = '51238696781';
         })) : [],
         kuendigungOhneBruecke: ohne('55016'),
         ablehnungOhneBruecke: ohne('55018'),
-        gasBruecke: ((pk['44017'] || {}).schritte || []).some(s => s.pid === '44001'),
+        gasBruecke: bietet('44017', '44001'),
       };
     });
     const brueckeFuer = p => kuendigung.eintraege.find(x => x.pid === p) || {};
@@ -227,6 +229,48 @@ const MALO = '51238696781';
     for (const [name, gut] of brueckenPruefungen) {
       geprueft++;
       if (gut) ok++; else fehler.push(`${stand}: Kündigungsbrücke – ${name}`);
+    }
+
+    // Mehrere Abläufe: Auswahlfeld; der Ablauf bestimmt Folgenachrichten und Marktrollen,
+    // die Wahl übersteht das erneute Erzeugen der Nachricht.
+    const auswahl = await page.evaluate(() => {
+      const stand2 = EdiFolgenachrichten.standAusPfad();
+      const nachricht = "UNH+1+REMADV:D:05A:UN:2.9e'BGM+239+1'NAD+MS+9900000000001::293'NAD+MR+9900000000002::293'UNT+5+1'";
+      const div = document.body.appendChild(document.createElement('div'));
+      const zeige = pruefi => EdiFolgenachrichten.zeige(div, { stand: stand2, pruefi, nachricht });
+      const lage = () => ({
+        kopf: div.querySelector('.edi-fn-kopf').textContent,
+        rollen: (div.querySelector('.edi-fn-rollen') || {}).textContent || '',
+        links: Array.from(div.querySelectorAll('.edi-fn-link')).map(a => a.textContent.slice(0, 5)),
+      });
+      zeige('33001');
+      const wahl = div.querySelector('select.edi-fn-ablauf');
+      const optionen = Array.from(wahl.options);
+      const vorher = lage();
+      const ziel = optionen.find(o => o.textContent === 'Netznutzungsabrechnung');
+      wahl.value = ziel.value;
+      wahl.dispatchEvent(new Event('change'));
+      const nachher = lage();
+      zeige('33001');
+      const erneut = lage();
+      const texte = optionen.map(o => o.parentNode.label + '|' + o.textContent);
+      const e = { n: EdiFolgenachrichten.ablaeufeFuer(stand2, '33001').length, optionen: texte.length,
+                  eindeutig: new Set(texte).size, gruppen: div.querySelectorAll('optgroup').length, vorher, nachher, erneut };
+      zeige('55001');
+      e.einzeln = !div.querySelector('select');
+      div.remove();
+      return e;
+    });
+    for (const [name, gut] of [
+      ['33001 bietet jeden Ablauf an', auswahl.n > 10 && auswahl.optionen === auswahl.n && auswahl.gruppen > 3],
+      ['jede Auswahl ist unterscheidbar', auswahl.eindeutig === auswahl.n],
+      ['Wahl ändert Ablauf und Marktrollen', /Netznutzungsabrechnung/.test(auswahl.nachher.kopf) && auswahl.vorher.kopf !== auswahl.nachher.kopf
+        && /LF \(Lieferant\) = 9900000000001/.test(auswahl.nachher.rollen)],
+      ['Wahl bleibt beim erneuten Erzeugen', JSON.stringify(auswahl.nachher) === JSON.stringify(auswahl.erneut)],
+      ['ein Ablauf: kein Auswahlfeld', auswahl.einzeln],
+    ]) {
+      geprueft++;
+      if (gut) ok++; else fehler.push(`${stand}: Ablaufauswahl – ${name}`);
     }
     await page.close();
   }

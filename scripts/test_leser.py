@@ -435,12 +435,27 @@ uebersicht = [
     schritt("44042", "Anmeldung MSB", "MSBN", "NB", kapitel="Kap. B 3.3 Nr. 1"),
     schritt("44112", "Änderung vom NB", "NB", "LF", kapitel="Kap. B 3.3 Nr. 12"),
     schritt("44043", "Bestätigung Anmeldung MSB", "NB", "MSBN", kapitel="Kap. B 3.3 Nr. 3b"),
+    schritt("44044", "Ablehnung Anmeldung MSB", "NB", "MSBN", kapitel="Kap. B 3.3 Nr. 3a"),
     schritt("44051", "Ende MSB", "MSBA", "NB", kapitel="Kap. B 4.3 Nr. 1"),
     schritt("44142", "Antwort auf Anfrage", "NB", "LF", prozess="Marktraumumstellung"),
     schritt("44140", "Anfrage an NB", "LF", "NB", prozess="Marktraumumstellung"),
     schritt("44016", "Kündigung", "LFN", "LFA", nr="1", seq="Kündigung"),
     schritt("44017", "Bestätigung Kündigung", "LFA", "LFN", nr="2", seq="Kündigung", zg="ZG-T1"),
-    schritt("", "API-Aufruf", "LF", "NB", nr="1", seq="Kündigung")]
+    schritt("", "API-Aufruf", "LF", "NB", nr="1", seq="Kündigung"),
+    schritt("44022", "Anfrage nach Stornierung", "Beteiligte", "Beteiligte", kapitel="GeLi Kap. 1.8", prozess="GeLi"),
+    schritt("44023", "Bestätigung Stornierung", "Empfänger", "Sender", kapitel="GeLi Kap. 1.8", prozess="GeLi"),
+    schritt("44024", "Ablehnung Stornierung", "Empfänger", "Sender", kapitel="GeLi Kap. 1.8", prozess="GeLi"),
+    schritt("44112", "Änderung vom NB", "NB", "MSB", nr="2", seq="Stammdaten"),
+    schritt("44112", "Änderung vom NB", "NB", "LF", nr="1", seq="Stammdaten"),
+    schritt("44115", "Antwort auf Änderung", "LF", "NB", nr="1b", seq="Stammdaten"),
+    schritt("44120", "Änderung vom LF", "LF", "NB", nr="3", seq="Stammdaten"),
+    schritt("44120", "Änderung vom LF", "LF", "NB", nr="3", seq="Stammdaten", prozess="anderer Prozess")]
+
+
+def folgen(pid, nr=0):
+    return [(s["pid"], s["schritt"]) for s in ketten[pid]["ablaeufe"][nr]["schritte"]]
+
+
 alt_ordner, alt_meta = zd.ORDNER, bpk.lade_meta
 with tempfile.TemporaryDirectory() as t:
     zd.ORDNER = Path(t)
@@ -454,11 +469,22 @@ with tempfile.TemporaryDirectory() as t:
     ketten = bpk.baue("202610", zd.anwendungsuebersicht("FV2610")["prozessschritte"])
 zd.ORDNER, bpk.lade_meta = alt_ordner, alt_meta
 ok(umgestellt == 0 and namen["44042"] == "Anmeldung MSB" and ohne == {}, "Bezeichnungen aus den Zwischendaten, ohne Datei keine")
-ok([(s["pid"], s["schritt"], s["herkunft"]) for s in ketten["44042"]["schritte"]]
-   == [("44043", "3b", "Anwendungsübersicht: WiM Gas, Kap. B 3.3, Schritt 3b"), ("44112", "12", "Anwendungsübersicht: WiM Gas, Kap. B 3.3, Schritt 12")]
-   and ketten["44042"]["seq"] == "WiM Gas, Kap. B 3.3", "ohne Sequenzdiagramm: nur Nachrichten desselben Abschnitts, Schritte als Zahl sortiert")
+a = ketten["44042"]["ablaeufe"][0]
+ok([(s["pid"], s["schritt"], s["herkunft"]) for s in a["schritte"]]
+   == [("44044", "3a", "Anwendungsübersicht: WiM Gas, Kap. B 3.3, Schritt 3a"), ("44043", "3b", "Anwendungsübersicht: WiM Gas, Kap. B 3.3, Schritt 3b"),
+       ("44112", "12", "Anwendungsübersicht: WiM Gas, Kap. B 3.3, Schritt 12")]
+   and a["seq"] == "WiM Gas, Kap. B 3.3", "ohne Sequenzdiagramm: nur Nachrichten desselben Abschnitts, Schritte als Zahl sortiert")
 ok("44051" not in ketten and "44142" not in ketten, "allein im Abschnitt oder ohne Kapitel: keine Folgenachrichten")
-ok(ketten["44016"]["schritte"][0]["herkunft"] == "Anwendungsübersicht: Sequenzdiagramm „Kündigung“, Schritt 2", "Sequenzdiagramm wie bisher")
+ok(ketten["44016"]["ablaeufe"][0]["schritte"][0]["herkunft"] == "Anwendungsübersicht: Sequenzdiagramm „Kündigung“, Schritt 2",
+   "Sequenzdiagramm wie bisher")
+ok(folgen("44043") == [("44112", "12")] and folgen("44044") == [("44112", "12")], "nur spätere Schritte, 3a und 3b sind Alternativen")
+ok(folgen("44022") == [("44023", ""), ("44024", "")] and "44023" not in ketten and "44024" not in ketten,
+   "ohne Schrittnummer gilt die Reihenfolge der Übersicht")
+ok([(x["seq"], x["quelleAn"]) for x in ketten["44112"]["ablaeufe"]] == [("Stammdaten", "MSB"), ("Stammdaten", "LF")]
+   and folgen("44112", 0) == [("44120", "3")] and folgen("44112", 1) == [("44115", "1b"), ("44120", "3")],
+   "mehrere Abläufe je Empfänger; 1b in Gegenrichtung ist die Antwort auf 1")
+ok(folgen("44115") == [("44112", "2"), ("44120", "3")] and "44120" not in ketten, "gleichnamiges Diagramm eines anderen Prozesses zählt nicht mit")
+ok(set(ketten["44112"]["ziele"]) == {"44115", "44120"}, "Felder je Zielnachricht einmal, nicht je Ablauf")
 paare = bam.lies_paare(uebersicht, "202610", {"44016": "UTILMD"}, {("UTILMD", "202610"): {"44016", "44017"}}, [])
 ok(paare == [("UTILMD", "UTILMD", "44016", "44017", "ZG-T1", "Bestätigung Kündigung", "202610", "heuristik")],
    "Antwortnachricht aus der Schrittfolge")

@@ -4,6 +4,18 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **26.12.2026** – **Folgenachrichten: nur spätere Schritte, alle Abläufe zur Auswahl.**
+  - Angeboten wird nur noch, was im Ablauf nach der Nachricht liegt. Bisher erschien zu 44168
+    „Verpflichtungsanfrage / Aufforderung“ (Schritt 3) auch 44051 „Ende MSB“ (Schritt 1). Schritte mit gleicher
+    Nummer sind Alternativen (3a Ablehnung, 3b Bestätigung) und zählen nicht als Folge, außer der spätere läuft
+    in Gegenrichtung (5a Änderung, 5b Antwort).
+  - Kommt eine Prüf-ID in mehreren Abläufen vor, wählt man den Ablauf im Feld „Ablauf“, gruppiert nach
+    Prozessbeschreibung; bisher galt stillschweigend der letzte. Er bestimmt auch die Marktrollen von Absender und
+    Empfänger. In 202610 betrifft das 70 Prüf-IDs, die Zahlungsbestätigung 33001 (REMADV) hat 17 Abläufe.
+  - Gleichnamige Sequenzdiagramme verschiedener Prozesse (Sperren: GPKE Teil 2 und AWH Sperrprozesse Gas) sind getrennt.
+  - Am Ende eines Ablaufs gibt es keine Folgenachrichten mehr: 75 Prüf-IDs in 202604 und 81 in 202610, meist
+    Antworten wie „Bestätigung Kündigung MSB“.
+
 - **26.12.2026** – **Anwendungsübersicht aus dem PDF, XLSX entfällt.** Braucht BDEW_Reader ab 0.25.0.
   - Bezeichnungen, Folgenachrichten und Antwortnachrichten entstehen aus den Zwischendaten
     (`ahbdaten/<FV>/anwendungsuebersicht.json`). Damit kommt die gesamte Datenbasis aus den PDF. Beide Quellen

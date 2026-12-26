@@ -13,6 +13,9 @@ Zwei Quellen:
    Sequenzdiagramm, gilt der Abschnitt der Prozessbeschreibung („WiM Gas, Kap. B 3.3");
    die Nummer dahinter („Nr. 3a") ist der Schritt. Zeilen ohne beides haben keine
    Folgenachrichten: Sie gehören zu keinem erkennbaren Ablauf.
+   Folgenachrichten sind nur Schritte, die im Ablauf NACH der Quellnachricht liegen
+   (`folgt_auf`). Steht eine Prüf-ID in mehreren Abläufen, führt die Kette alle
+   (`ablaeufe`), je Paar aus Absender und Empfänger; das Formular bietet sie zur Auswahl an.
 
 2. **GPKE-Auslöser**: Einige Use-Cases folgen einem anderen, ohne dass die
    Anwendungsübersicht sie verknüpft. Der Use-Case „Abrechnungsdaten
@@ -145,7 +148,7 @@ def lies_uebersicht(schritte: list[dict]) -> list[dict]:
     """Zeilen der Anwendungsübersicht mit fünfstelligem Prüfidentifikator; `seq` ist das Sequenzdiagramm
     oder ersatzweise der Abschnitt der Prozessbeschreibung, `bezug` dasselbe für die Herkunftsangabe."""
     daten = []
-    for z in schritte:
+    for nr, z in enumerate(schritte):
         if not re.fullmatch(r"\d{5}", z["pruefi"]):
             continue
         seq, schritt = z["sequenzdiagramm"], z["prozessschritt"]
@@ -156,14 +159,33 @@ def lies_uebersicht(schritte: list[dict]) -> list[dict]:
         daten.append({
             "pid": z["pruefi"], "reaktion": z["reaktion_auf"], "seq": seq, "schritt": schritt, "bezug": bezug,
             "bez": z["beschreibung"], "von": z["von"], "an": z["an"], "aktion": z["aktion"], "ahb": z["ahb"],
+            "prozess": z["prozessbeschreibung"], "zeile": nr,
         })
     return daten
 
 
-def reihenfolge(z: dict) -> tuple:
-    """Schritte in der Reihenfolge des Ablaufs: 1, 3a, 3b, 10; Zeilen ohne Schritt zuerst."""
+def schrittnummer(z: dict) -> tuple[int, str] | None:
+    """„3a“ → (3, "a"); None ohne Nummer."""
     m = re.match(r"(\d+)(.*)", z["schritt"])
-    return (int(m[1]), m[2], z["pid"]) if m else (0, z["schritt"], z["pid"])
+    return (int(m[1]), m[2]) if m else None
+
+
+def reihenfolge(z: dict) -> tuple:
+    """Schritte in der Reihenfolge des Ablaufs: 1, 3a, 3b, 10; Zeilen ohne Schritt zuerst, wie gedruckt."""
+    return (*(schrittnummer(z) or (0, "")), z["zeile"])
+
+
+def folgt_auf(z: dict, quelle: dict) -> bool:
+    """Liegt der Schritt `z` im Ablauf nach `quelle`?
+
+    Gleiche Nummer mit Buchstaben heißt meist Alternative (3a Ablehnung, 3b Bestätigung); läuft der spätere
+    Buchstabe in Gegenrichtung, ist er die Antwort (5a Änderung, 5b Antwort auf Änderung). Ohne Nummern
+    (Stornierung, Bestandsliste) gilt die Reihenfolge der Übersicht, ebenfalls ohne Alternativen."""
+    parallel = z["von"] == quelle["von"] and z["an"] == quelle["an"]
+    a, b = schrittnummer(quelle), schrittnummer(z)
+    if a is None or b is None:
+        return z["zeile"] > quelle["zeile"] and not parallel
+    return b[0] > a[0] or (b[0] == a[0] and b[1] > a[1] and z["von"] != quelle["von"])
 
 
 def lade_meta(formatstand: str) -> dict[str, dict]:
@@ -276,90 +298,88 @@ def zeitraum_merkmale(eintrag: dict) -> tuple[list[str], bool]:
     return sorted(codes), hat_bis
 
 
+def baue_ablauf(zeilen: list[dict], nach_seq: dict[str, list[dict]], ziele: dict) -> dict | None:
+    """Ein Ablauf der Quellnachricht. `zeilen`: ihre Zeilen mit gleichem Diagramm, Absender und Empfänger;
+    `ziele`: die im Generator vorhandenen Prüf-IDs. None ohne Folgenachrichten."""
+    zeile = zeilen[0]
+    quelle, seq = zeile["pid"], zeile["seq"]
+    # Startschritte bekommen die späteren Schritte des Ablaufs; Reaktionszeilen nur dann eine (reine
+    # GPKE-)Kette, wenn ein GPKE-Folgen-Eintrag sie als Auslöser nennt (etwa die Bestätigung der
+    # Anmeldung 55002 — „Nachbedingung im Erfolgsfall“).
+    starts = [z for z in zeilen if z["reaktion"] in ("", "x")]
+    ist_bestaetigung = any(z["bez"].startswith("Bestätigung") for z in zeilen)
+    schritte: list[dict] = []
+    gesehen: set[str] = {quelle}
+
+    def ergaenze(z: dict, herkunft: str) -> None:
+        if z["pid"] in gesehen or z["pid"] not in ziele:
+            return
+        gesehen.add(z["pid"])
+        schritte.append({
+            "pid": z["pid"], "label": z["bez"], "von": z["von"], "an": z["an"],
+            "vonRolle": rolle(z["von"]), "anRolle": rolle(z["an"]),
+            "schritt": z["schritt"], "aktion": z["aktion"], "herkunft": herkunft,
+            # Rückfallebene für den Fall, dass die Rollen nicht auflösbar sind:
+            # Antworten auf die Quelle laufen in Gegenrichtung.
+            "tauscheRichtung": rolle(z["von"]) != rolle(zeile["von"]),
+        })
+
+    if starts:
+        start = min(starts, key=reihenfolge)
+        for z in sorted(nach_seq[seq], key=reihenfolge):
+            if z["ahb"] != zeile["ahb"] or z["prozess"] != zeile["prozess"]:
+                continue   # andere Sparte / anderer Nachrichtentyp / gleichnamiges Diagramm (Sperren: Strom und Gas)
+            if z["reaktion"] == quelle:
+                ergaenze(z, f"Anwendungsübersicht: Reaktion auf {quelle}")
+                continue
+            # Antwort auf eine *andere* Nachricht des Diagramms — gehört nicht in diese Kette
+            if re.fullmatch(r"\d{5}", z["reaktion"] or ""):
+                continue
+            if folgt_auf(z, start):
+                ergaenze(z, f"Anwendungsübersicht: {z['bezug']}" + (f", Schritt {z['schritt']}" if z["schritt"] else ""))
+
+    for folge_seq, beleg, ausloeser in GPKE_FOLGEN.get(seq, []):
+        if not ("start" in ausloeser and starts or "bestaetigung" in ausloeser and ist_bestaetigung):
+            continue
+        for z in sorted(nach_seq.get(folge_seq, []), key=reihenfolge):
+            if z["ahb"] == zeile["ahb"] and z["schritt"] == "1":
+                ergaenze(z, beleg)
+
+    if not schritte:
+        return None
+    return {
+        "seq": seq, "prozess": zeile["prozess"],
+        # Rollen der Quellnachricht: daraus wird die Marktpartner-Zuordnung
+        # der Folgenachrichten abgeleitet (NAD+MS -> von, NAD+MR -> an).
+        "quelleVon": rolle(zeile["von"]), "quelleAn": rolle(zeile["an"]),
+        "schritte": schritte,
+    }
+
+
 def baue(formatstand: str, zeilen: list[dict]) -> dict:
+    """{Prüf-ID: {label, ahb, ablaeufe, ziele}}; `ziele` hält je Folgenachricht, was nicht vom Ablauf abhängt."""
     uebersicht = lies_uebersicht(zeilen)
     meta = lade_meta(formatstand)
     nach_seq: dict[str, list[dict]] = defaultdict(list)
+    je_quelle: dict[str, dict[tuple, list[dict]]] = defaultdict(lambda: defaultdict(list))
     for z in uebersicht:
-        nach_seq[z["seq"]].append(z)
+        if z["seq"]:
+            nach_seq[z["seq"]].append(z)
+            if z["pid"] in meta:
+                je_quelle[z["pid"]][(z["ahb"], z["prozess"], z["seq"], z["von"], z["an"])].append(z)
 
     ketten: dict[str, dict] = {}
-    for zeile in uebersicht:
-        quelle = zeile["pid"]
-        if quelle not in meta:
+    for quelle, gruppen in je_quelle.items():
+        ablaeufe = [a for g in gruppen.values() if (a := baue_ablauf(g, nach_seq, meta))]
+        if not ablaeufe:
             continue
-        seq = zeile["seq"]
-        if not seq:
-            continue
-        # Startschritte eines Sequenzdiagramms bekommen eine Kette mit den übrigen
-        # Schritten des Diagramms; Reaktionszeilen nur dann eine (reine GPKE-)Kette,
-        # wenn ein GPKE-Folgen-Eintrag sie als Auslöser nennt (etwa die Bestätigung
-        # der Anmeldung 55002 — „Nachbedingung im Erfolgsfall“).
-        ist_start = zeile["reaktion"] in ("", "x")
-        ist_bestaetigung = zeile["bez"].startswith("Bestätigung")
-        folgen = [
-            (folge_seq, beleg)
-            for folge_seq, beleg, ausloeser in GPKE_FOLGEN.get(seq, [])
-            if ("start" in ausloeser and ist_start)
-            or ("bestaetigung" in ausloeser and ist_bestaetigung)
-        ]
-        if not ist_start and not folgen:
-            continue
-
-        schritte: list[dict] = []
-        gesehen: set[str] = set()
-
-        def ergaenze(z: dict, herkunft: str) -> None:
-            ziel = z["pid"]
-            if ziel == quelle or ziel in gesehen or ziel not in meta:
-                return
-            felder = feldzuordnung(meta[quelle], meta[ziel])
-            zeitraum_codes, hat_bis = zeitraum_merkmale(meta[ziel])
-            gesehen.add(ziel)
-            schritte.append({
-                "zeitraum": bool(zeitraum_codes), "zeitraumCodes": zeitraum_codes,
-                "zeitraumBis": hat_bis,
-                "pid": ziel, "label": z["bez"], "von": z["von"], "an": z["an"],
-                "vonRolle": rolle(z["von"]), "anRolle": rolle(z["an"]),
-                "schritt": z["schritt"], "aktion": z["aktion"], "herkunft": herkunft,
-                # Rückfallebene für den Fall, dass die Rollen nicht auflösbar sind:
-                # Antworten auf die Quelle laufen in Gegenrichtung.
-                "tauscheRichtung": rolle(z["von"]) != rolle(zeile["von"]),
-                "felder": felder,
-            })
-
-        if ist_start:
-            for z in sorted(nach_seq[seq], key=reihenfolge):
-                if z["ahb"] != zeile["ahb"]:
-                    continue   # andere Sparte / anderer Nachrichtentyp desselben Diagramms
-                if z["reaktion"] == quelle:
-                    ergaenze(z, f"Anwendungsübersicht: Reaktion auf {quelle}")
-                    continue
-                if z["pid"] == quelle:
-                    continue
-                # Antwort auf eine *andere* Nachricht des Diagramms — gehört nicht in diese Kette
-                if re.fullmatch(r"\d{5}", z["reaktion"] or ""):
-                    continue
-                # Parallelvariante desselben Schritts in derselben Richtung (etwa die
-                # Anmeldung der erzeugenden statt der verbrauchenden Marktlokation)
-                if z["schritt"] == zeile["schritt"] and z["von"] == zeile["von"] and z["an"] == zeile["an"]:
-                    continue
-                ergaenze(z, f"Anwendungsübersicht: {z['bezug']}" + (f", Schritt {z['schritt']}" if z["schritt"] else ""))
-
-        for folge_seq, beleg in folgen:
-            for z in sorted(nach_seq.get(folge_seq, []), key=reihenfolge):
-                if z["ahb"] != zeile["ahb"] or z["schritt"] != "1":
-                    continue
-                ergaenze(z, beleg)
-
-        if schritte:
-            ketten[quelle] = {
-                "seq": seq, "label": zeile["bez"], "ahb": zeile["ahb"],
-                # Rollen der Quellnachricht: daraus wird die Marktpartner-Zuordnung
-                # der Folgenachrichten abgeleitet (NAD+MS -> von, NAD+MR -> an).
-                "quelleVon": rolle(zeile["von"]), "quelleAn": rolle(zeile["an"]),
-                "schritte": schritte,
-            }
+        ziele: dict[str, dict] = {}
+        for ziel in dict.fromkeys(s["pid"] for a in ablaeufe for s in a["schritte"]):
+            codes, hat_bis = zeitraum_merkmale(meta[ziel])
+            ziele[ziel] = {"zeitraum": bool(codes), "zeitraumCodes": codes, "zeitraumBis": hat_bis,
+                           "felder": feldzuordnung(meta[quelle], meta[ziel])}
+        erste = next(iter(gruppen.values()))[0]
+        ketten[quelle] = {"label": erste["bez"], "ahb": erste["ahb"], "ablaeufe": ablaeufe, "ziele": ziele}
     return ketten
 
 
@@ -382,14 +402,13 @@ if __name__ == "__main__":
         nachsatz="if (typeof module !== 'undefined') module.exports = prozessketten;\n"
                  "if (typeof module !== 'undefined') module.exports.rollen = prozessRollen;\n")
     for stand, ketten in alles.items():
-        schritte = sum(len(k["schritte"]) for k in ketten.values())
-        felder = sum(len(s["felder"]) for k in ketten.values() for s in k["schritte"])
-        print(f"{stand}: {len(ketten)} Ketten, {schritte} Folgenachrichten, {felder} Feldzuordnungen")
+        ablaeufe = [a for k in ketten.values() for a in k["ablaeufe"]]
+        print(f"{stand}: {len(ketten)} Ketten, {len(ablaeufe)} Abläufe, {sum(len(a['schritte']) for a in ablaeufe)} Folgenachrichten")
     # Beispielausgabe einer Kette nur auf Wunsch: python baue_prozessketten.py 55001
     beispiel = sys.argv[1] if len(sys.argv) > 1 else None
     juengster = max(alles)
     k = alles[juengster].get(beispiel) if beispiel else None
-    if k:
-        print(f"\n{beispiel} ({juengster}):", k["seq"])
-        for s in k["schritte"]:
-            print(f"   {s['pid']} {s['label'][:36]:38s} {s['von']}->{s['an']:6s} Felder: {len(s['felder'])}")
+    for a in (k or {}).get("ablaeufe", []):
+        print(f"\n{beispiel} ({juengster}): {a['prozess']}, {a['seq']}, {a['quelleVon']} -> {a['quelleAn']}")
+        for s in a["schritte"]:
+            print(f"   {s['schritt']:4s} {s['pid']} {s['label'][:36]:38s} {s['von']}->{s['an']:6s} Felder: {len(k['ziele'][s['pid']]['felder'])}")
