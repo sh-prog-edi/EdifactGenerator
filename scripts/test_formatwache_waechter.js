@@ -168,13 +168,13 @@ const faelle = [
   // ASEC-04: quellen.lock.json — nur neue Einträge mit plausibler fileId anhängen
   ['harmlos: Lock-Eintrag für neue Fassung angehängt', 'durch', d => {
     const l = JSON.parse(lies(d, LOCK)); const max = Math.max(...l.dateien.map(e => e.fileId));
-    l.dateien.push({ ordner: 'eem/edi_energy_de/FV2610', datei: `AHB_TEST_1.0_${max + 1}.docx`, fileId: max + 1,
+    l.dateien.push({ ordner: 'eem/edi_energy_de/FV2610', datei: `AHB_TEST_1.0_${max + 1}.pdf`, fileId: max + 1,
                      sha256: 'a'.repeat(64), uebernommen: '2026-12-08' });
     schreibe(d, LOCK, JSON.stringify(l, null, 1) + '\n');
   }],
   ['ASEC-04: Lock-Eintrag mit fileId 999999999', 'ab', d => {
     const l = JSON.parse(lies(d, LOCK));
-    l.dateien.push({ ordner: 'eem/edi_energy_de/FV2610', datei: 'x_999999999.docx', fileId: 999999999, sha256: 'a'.repeat(64) });
+    l.dateien.push({ ordner: 'eem/edi_energy_de/FV2610', datei: 'x_999999999.pdf', fileId: 999999999, sha256: 'a'.repeat(64) });
     schreibe(d, LOCK, JSON.stringify(l, null, 1) + '\n');
   }],
   ['ASEC-04: bestehender Lock-Eintrag geändert', 'ab', d => {
@@ -195,27 +195,27 @@ const faelle = [
   // BSEC-03 (Audit 4): mit befund.json nur gemeldete Fehlerkorrekturen ins Lock
   ['harmlos: Lock-Eintrag für gemeldete Korrektur (befund)', 'durch', d => {
     const l = JSON.parse(lies(d, LOCK)); const max = Math.max(...l.dateien.map(e => e.fileId));
-    l.dateien.push({ ordner: 'eem/edi_energy_de/FV2610', datei: `AHB_TEST_1.0_${max + 7}.docx`, fileId: max + 7,
+    l.dateien.push({ ordner: 'eem/edi_energy_de/FV2610', datei: `AHB_TEST_1.0_${max + 7}.pdf`, fileId: max + 7,
                      sha256: 'a'.repeat(64), uebernommen: '2026-12-09' });
     schreibe(d, LOCK, JSON.stringify(l, null, 1) + '\n');
     schreibe(d, DOKSTAND, lies(d, DOKSTAND).replace(/hoechsteMakoFileId: \d+/, `hoechsteMakoFileId: ${max + 7}`));
   }, 'lockMax+7'],
   ['BSEC-03: Lock-Eintrag ohne Meldung im befund', 'ab', d => {
     const l = JSON.parse(lies(d, LOCK)); const max = Math.max(...l.dateien.map(e => e.fileId));
-    l.dateien.push({ ordner: 'eem/edi_energy_de/FV2610', datei: `AHB_TEST_1.0_${max + 400}.docx`, fileId: max + 400,
+    l.dateien.push({ ordner: 'eem/edi_energy_de/FV2610', datei: `AHB_TEST_1.0_${max + 400}.pdf`, fileId: max + 400,
                      sha256: 'a'.repeat(64) });
     schreibe(d, LOCK, JSON.stringify(l, null, 1) + '\n');
   }, 'lockMax+7'],
   ['BSEC-03: Dateiname passt nicht zur fileId', 'ab', d => {
     const l = JSON.parse(lies(d, LOCK)); const max = Math.max(...l.dateien.map(e => e.fileId));
-    l.dateien.push({ ordner: 'eem/edi_energy_de/FV2610', datei: 'AHB_TEST_1.0_1.docx', fileId: max + 7,
+    l.dateien.push({ ordner: 'eem/edi_energy_de/FV2610', datei: 'AHB_TEST_1.0_1.pdf', fileId: max + 7,
                      sha256: 'a'.repeat(64) });
     schreibe(d, LOCK, JSON.stringify(l, null, 1) + '\n');
   }, 'lockMax+7'],
   // CSEC-01 (Audit 5): Liste aus der Job-Ausgabe; ungültige Liste bricht ab
   ['BSEC-03: Lock-Eintrag für gemeldete Korrektur (alter Weg befund.json)', 'durch', d => {
     const l = JSON.parse(lies(d, LOCK)); const max = Math.max(...l.dateien.map(e => e.fileId));
-    l.dateien.push({ ordner: 'eem/edi_energy_de/FV2610', datei: `AHB_TEST_1.0_${max + 7}.docx`, fileId: max + 7,
+    l.dateien.push({ ordner: 'eem/edi_energy_de/FV2610', datei: `AHB_TEST_1.0_${max + 7}.pdf`, fileId: max + 7,
                      sha256: 'a'.repeat(64), uebernommen: '2026-12-09' });
     schreibe(d, LOCK, JSON.stringify(l, null, 1) + '\n');
   }, 'befund:lockMax+7'],
@@ -224,7 +224,7 @@ const faelle = [
   '1;2'],
   ['CSEC-01: leere Liste — kein neuer Lock-Eintrag', 'ab', d => {
     const l = JSON.parse(lies(d, LOCK)); const max = Math.max(...l.dateien.map(e => e.fileId));
-    l.dateien.push({ ordner: 'eem/edi_energy_de/FV2610', datei: `AHB_TEST_1.0_${max + 7}.docx`, fileId: max + 7,
+    l.dateien.push({ ordner: 'eem/edi_energy_de/FV2610', datei: `AHB_TEST_1.0_${max + 7}.pdf`, fileId: max + 7,
                      sha256: 'a'.repeat(64) });
     schreibe(d, LOCK, JSON.stringify(l, null, 1) + '\n');
   }, ''],
@@ -244,7 +244,7 @@ const faelle = [
   'lockMax+7'],
   ['DSEC-01: Lock-fileId als Kommazahl (12371.0)', 'ab', d => {
     const l = JSON.parse(lies(d, LOCK)); const max = Math.max(...l.dateien.map(e => e.fileId));
-    l.dateien.push({ ordner: 'eem/edi_energy_de/FV2610', datei: `AHB_TEST_1.0_${max + 7}.docx`, fileId: max + 7,
+    l.dateien.push({ ordner: 'eem/edi_energy_de/FV2610', datei: `AHB_TEST_1.0_${max + 7}.pdf`, fileId: max + 7,
                      sha256: 'a'.repeat(64), uebernommen: '2026-12-09' });
     schreibe(d, LOCK, JSON.stringify(l, null, 1).replace(`"fileId": ${max + 7}`, `"fileId": ${max + 7}.0`) + '\n');
   }, 'lockMax+7'],

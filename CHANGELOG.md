@@ -4,6 +4,19 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **26.12.2026** – **Änd-IDs aus dem PDF, DOCX entfällt.** Braucht BDEW_Reader ab 0.24.0.
+  - Die Formatwache nennt zu jeder übernommenen Fassung die Änd-IDs, jetzt auch bei MIG, Codelisten und
+    Allgemeinen Festlegungen. Einträge über einen Seitenwechsel sind vollständig; beim DOCX fehlte dann der Rest.
+  - `lies_aenderungshistorie.py` liest aus den Zwischendaten (`ahbdaten/<FV>/aenderungen.json`) statt aus Dateien,
+    mit Auswahl nach Dokument, Stand und Formatstand.
+  - Das DOCX wird weder geladen noch gelesen. Entfallen sind sechs Werkzeuge (`extrahiere_alle.py`,
+    `tabs_ahb_reader.py`, `nested_ahb_reader.py`, `ergaenze_codes.py`, `ziehe_bedingungstexte_nach.py`,
+    `bedingungs_delta_live.py`), die DOCX-Wege in drei MIG-Lesern, 156 Einträge im Lock und drei Python-Pakete.
+    Die XLSX der Anwendungsübersicht bleibt für Bezeichnungen und Prozessketten.
+  - Ist ein PDF nicht lesbar, bleiben alle Daten auf dem bisherigen Stand; die Formatwache legt ein Issue mit
+    dem Dateinamen an, einmal je Ursache.
+  - `mako_wache.py lock-pdf` nimmt zu einem neuen Formatstand auch AHB und MIG in neuer Version auf.
+
 - **25.12.2026** – **APERAK und CONTRL aus dem PDF.**
   Prüfgrundlagen, Fehlercodes und Bedingungen beider Servicenachrichten entstehen aus den Zwischendaten
   (`ahb_dokument.json`, `mig_dokument.json`) statt aus dem DOCX. Braucht BDEW_Reader ab 0.23.0.

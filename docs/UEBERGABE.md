@@ -171,7 +171,8 @@ in die CONTRL-Formular-Metas überträgt. Für APERAK steht die AHB-Auswertung n
 81 Bedingungstexte berichtigt, darunter **40 Versatzfehler** der bisherigen
 PDF-Klartext-Strecke (die Datenbasis trug den Text einer anderen Nummer) und
 Änd-ID **27545** ([215] jetzt `CAV+MME/ MRL`). Golden unverändert — die Texte
-sind Anzeigeschicht. Werkzeug dafür: `werkzeuge/ziehe_bedingungstexte_nach.py`.
+sind Anzeigeschicht. Werkzeug dafür war `ziehe_bedingungstexte_nach.py`
+(entfallen am 26.12.2026, die Texte kommen seither aus dem PDF).
 
 **Beim Weiterarbeiten drei Fallstricke aus 84.1–84.3 beachten:**
 

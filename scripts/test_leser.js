@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Lesertests (Audit CQ-05): ruft scripts/test_leser.py auf. Ohne Python oder
-// python-docx wird der Test übersprungen (Hinweis), sonst zählt der Exit-Code.
+// Lesertests (Audit CQ-05): ruft scripts/test_leser.py auf. Ohne Python wird der Test
+// übersprungen (Hinweis), sonst zählt der Exit-Code.
 'use strict';
 const path = require('path');
 const { spawnSync } = require('child_process');

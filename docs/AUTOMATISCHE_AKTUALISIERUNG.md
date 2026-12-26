@@ -1,6 +1,6 @@
 # Automatische Aktualisierung bei neuen BDEW-Fassungen (Formatwache)
 
-Stand: 24.12.2026
+Stand: 26.12.2026
 
 Ziel: Jede neue Fassung auf der BDEW-MaKo-Plattform wird **ohne Zutun** erkannt.
 Das gilt für eine Fehlerkorrektur derselben Version (z. B. UTILMD AHB Strom 2.2,
@@ -19,9 +19,10 @@ täglich 04:23 UTC                         .github/workflows/format-wache.yml
   │                   └─ Konsultation / XML / fremde Dokumente                       → nur Bericht
   │
   └─ aktualisieren  mako_wache.py spiegel        Spiegel exakt nach Lock im Runner (SHA-256)
-                    mako_wache.py uebernehmen    neue PDF/DOCX/XLSX laden, ins Lock, Änd-IDs lesen,
+                    mako_wache.py uebernehmen    neue PDF und XLSX laden, ins Lock,
                                                  dokumentenstand.js (hoechsteMakoFileId)
                     lies_bdew_pdf.py             alle PDF mit BDEW_Reader lesen → ahbdaten/
+                    mako_wache.py aenderungen    Änd-IDs der übernommenen Fassungen in den Bericht
                     pipeline.py --ohne-regression
                     npm run golden:update + mako_wache.py golden-bericht
                     Smoke-Regression (muss grün sein)
@@ -40,15 +41,21 @@ gültigen PDF: AHB, MIG, EBD, Anwendungsübersicht, Codelisten und Allgemeine Fe
 `lies_bdew_pdf.py` liest sie mit dem [BDEW_Reader](https://github.com/sh-prog-edi/BDEW_Reader)
 (fester Commit im Workflow) und erzeugt daraus alle Zwischendaten. Damit folgen auch die zulässigen
 Codes, die Prozessschritte und der Versionsvergleich jeder Fehlerkorrektur. Befunde der Leser stehen im
-Pull Request; ist ein PDF nicht lesbar, bricht der Lauf ab. Aus dem DOCX kommen noch
-die Änd-IDs; aus der XLSX die Bezeichnungen und Prozessketten. Paketdefinitionen, Entscheidungsbäume,
-APERAK und CONTRL stammen seit 25.12.2026 aus dem PDF.
+Pull Request. Seit 26.12.2026 wird das DOCX weder geladen noch gelesen; auch die Änd-IDs kommen aus dem
+PDF, damit gibt es sie für alle Dokumente, nicht nur für die mit einer DOCX-Lesefassung. Aus der XLSX der
+Anwendungsübersicht kommen noch die Bezeichnungen und Prozessketten.
 
-**Zurückgezogene Dateien.** Veröffentlicht der BDEW dieselbe Fassung unter neuer fileId (APERAK AHB 1.1:
-12148 → 12372), gilt das als Fehlerkorrektur, nicht als neue Version. Der Spiegel meldet die alte Datei
+**Ein PDF ist nicht lesbar.** Der Lauf bricht ab, bevor sich Daten ändern: kein Pull Request, alle Daten
+bleiben auf dem bisherigen Stand, auch für die übrigen neuen Fassungen. Der Job „fehler“ legt das Issue
+„Formatwache: PDF nicht lesbar“ mit dem Dateinamen an (einmal, solange es offen ist); den Grund nennt die
+Zusammenfassung des Laufs. Danach den BDEW_Reader nachbessern, `ref` im Workflow anheben, Nulllauf. Der
+nächste Lauf übernimmt die Fassung dann.
+
+**Zurückgezogene Dateien.** Veröffentlicht der BDEW dieselbe Fassung unter neuer fileId (so beim APERAK AHB 1.1
+im Dezember 2026), gilt das als Fehlerkorrektur, nicht als neue Version. Der Spiegel meldet die alte Datei
 dann als ersetzt.
 
-**Warum ein Lock.** `extrahiere_alle.py` wählt aus dem, was im Spiegel liegt. Ein
+**Warum ein Lock.** Die Pipeline wählt aus dem, was im Spiegel liegt. Ein
 Spiegel mit anderer Dateimenge ergäbe eine andere Extraktion, und der Pull Request
 enthielte Änderungen, die nichts mit der Fehlerkorrektur zu tun haben.
 `quellen.lock.json` hält den Spiegel deshalb fest: Ordner, Name, fileId und
@@ -61,9 +68,10 @@ SHA-256. Die Dokumente selbst kommen nie ins Repository.
    python3 edigen/EdifactGenerator/werkzeuge/mako_wache.py lock-aus-spiegel
    ```
    Das Skript erfasst `eem/edi_energy_de/FV*/` und `wdb/Wissensdatenbank/Wissensdatenbank/**`,
-   nur DOCX/XLSX mit fileId im Namen. Dateien ohne fileId werden aufgelistet und
+   PDF und XLSX mit fileId im Namen. Dateien ohne fileId werden aufgelistet und
    bleiben draußen (die CI könnte sie nicht laden).
-   Danach `mako_wache.py lock-pdf`: nimmt je Formatstand die gültigen PDF auf.
+   Danach `mako_wache.py lock-pdf`: nimmt je Formatstand die gültigen PDF aller Dokumente auf, die das
+   Lock in irgendeiner Version kennt (auch nach dem Eintrag eines neuen Formatstands).
    **Vorher** die Korrekturfassungen vom 19.11.2026 in den Spiegel legen, sonst
    erkennt die Wache sie beim ersten Lauf als neu. Das ist auch eine Möglichkeit:
    Dann übernimmt der erste Lauf sie automatisch.
@@ -76,8 +84,8 @@ SHA-256. Die Dokumente selbst kommen nie ins Repository.
 5. **Nulllauf** (Actions → Formatwache → Run workflow → „nulllauf"): Er baut den
    Spiegel aus dem Lock nach und fährt die Pipeline **ohne** neue Fassung. Danach
    darf **kein** Pull Request entstehen. Entsteht doch einer, ist der Repo-Stand
-   nicht vollständig aus den Dokumenten reproduzierbar (z. B. Ergebnisse gezielter
-   Skripte wie `ergaenze_codes.py`, die `baue_form_meta.py` überschreibt). Dann jede
+   nicht vollständig aus den Dokumenten reproduzierbar (z. B. Änderungen von Hand,
+   die `baue_form_meta.py` überschreibt). Dann jede
    automatische Übernahme vermeiden, bis der Nulllauf leer ist.
 
 ## Was automatisch läuft — und was noch nicht
@@ -89,15 +97,15 @@ SHA-256. Die Dokumente selbst kommen nie ins Repository.
 | Zulässige Codes, Prozessschritte, Versionsvergleich (`erlaubte-codes.js`, `ebd-schritte.js`, `vergleich/`) | **ja** (seit 24.12.2026) | aus den PDF-Zwischendaten; vorher blieben sie bei einer Fehlerkorrektur auf dem alten Stand |
 | AHB (Formular-Meta, Regeln, Zeitscheiben, Bedingungstexte, Prozess-Meta, Folgenachrichten) | ja | `pipeline.py` |
 | Anwendungsübersicht (Bezeichnungen, Prozessschritte) | ja | `saeubere_beschreibungen.py`/`baue_prozessketten.py` lesen jetzt die jüngste Fassung je Version statt fester fileIds 12258/12260 |
-| Änd-IDs je Dokument | ja (als Bericht) | `lies_aenderungshistorie.py --stand` |
+| Änd-IDs je Dokument | ja (als Bericht) | seit 26.12.2026 aus dem PDF, für alle Dokumente: `mako_wache.py aenderungen`; Auswahl von Hand mit `lies_aenderungshistorie.py --stand` |
 | Golden-Abweichungen je Prüf-ID | ja (als Bericht) | Prüfliste: jede Abweichung ↔ eine Änd-ID |
 | **EBD** (`ebd-antwortcodes.js`, `ebd-pfade.js`) | **ja** | `baue_ebd_daten.py` in der Pipeline, aus den Zwischendaten (PDF, seit 25.12.2026; vorher eine eigene Kette aus dem DOCX). |
 | **Codelisten** (`codelisten.js`: Artikelnummern/Artikel-IDs, Konfigurationen, OBIS …) | **ja** (seit 06.12.2026) | Die Formatwache beobachtet die Codelisten-PDF in `wdb/…/regelwerk/codelisten/` (Lock-Einträge `.pdf`); eine Korrektur wird mit demselben Namensschema `CL_<Name>_<Version>_<fileId>.pdf` daneben gelegt. Pipeline-Schritt `codelisten`: `scripts/codelisten_extractor.py` nimmt je Liste die höchste fileId und erzeugt die Textfassung mit `pdftotext -layout` (Paket **poppler-utils** im Workflow). Eine **neue Version** (z. B. Konfigurationen 1.5) ist ein Formatwechsel-Befund: Präfix im Extractor nachziehen |
 | **Allgemeine Festlegungen** (PDF) | **nur Meldung** | Werden beobachtet und übernommen (`regelwerk/af/`); `_engine/daten/af-regeln.js` ist von Hand abgeleitet — der Pull Request enthält dazu den Hinweis „Von Hand prüfen“ |
 | Servicenachrichten und Antwortdaten (`aperak-ahb.js`, `contrl-ahb.js`, `uci-fehlercodes.js`, `antwort-mappings-generiert.js`, `validator-registry.js`) | **ja** (seit 06.12.2026) | Pipeline-Schritte `aperak_ahb`, `contrl_ahb`, `contrl_fehlercodes`, `service_bedingungen`, `antwort_mappings`; seit 25.12.2026 aus den Zwischendaten (PDF). `aperak-ahb.js` je Formatstand (FV2604 APERAK 1.0, FV2610 APERAK 1.1) |
-| MIG-Leser (`mig-formate.js`, `nad-aufbau.js`, `sts-struktur.js`) | ja | seit 05.12.2026: `werkzeuge/spiegel.py` wählt je Format die jüngste Fassung (höchste fileId) aus `eem/edi_energy_de/FV…`; `mig_formate_extractor.py` und `lies_nad_aufbau.py` laufen in der Pipeline |
+| MIG-Leser (`mig-formate.js`, `nad-aufbau.js`, `sts-struktur.js`) | ja | aus den Zwischendaten (`mig.json`); fehlt ein Format dort, bleibt der bisherige Eintrag |
 | **Formularstruktur** (`_form-meta.js` aus den AHB) | **ja** | `baue_form_meta.py` liest die Prüf-IDs je Ordner aus der vorhandenen `_form-meta.js` und baut alle 36 Dateien aus `ahbdaten/` neu (Stand 05.12.2026: 965 Prüf-IDs). Prüf-IDs ohne AHB-Daten behalten ihren Eintrag; neue Prüf-IDs der AHB werden nur gemeldet, nicht aufgenommen |
-| Auswahlregel AHB/EBD (`extrahiere_alle.py`) | **ja** | höchste fileId wie `spiegel.py` (seit 05.12.2026). Umstellung brachte FV2604 APERAK 1.0, IFTSTA 2.0h, MSCONS 3.1g, ORDRSP 1.1a, PARTIN 1.0f, UTILMD G1.1 und FV2610 REQOTE 1.2 auf die Korrekturfassung |
+| Auswahl der Fassung (`spiegel.aktuelle_dokumente`) | **ja** | höchste Version, dann Fehlerkorrektur bzw. außerordentliche Fassung vor der Ausgangsfassung, dann höchste fileId |
 | Bedingungstexte (Wortlaut geänderter Bedingungen) | **ja** | `ergaenze_bedingungstexte.py` Schritt 3: weicht der AHB-Wortlaut wesentlich ab, steht der neue Text im Block „Aktualisierung aus der AHB-Extraktion“ am Ende der `_bedingungen.js` (bei jedem Lauf neu geschrieben). Der Block steht in jeder Datei, seine Texte als reine Daten — sonst lehnt der Strukturwächter den Vorschlag ab (behoben 24.12.2026). Bisher kamen nur fehlende Bedingungen hinzu |
 | Bedingungen mit Prüflogik-Overlay | **nein**, bewusst | Logik-Übersetzung bleibt Review-Sache |
 | `dokumentenstand.js aenderungen[]`, `QUELLEN_MANIFEST.json` | teilweise | `hoechsteMakoFileId`/`aktualisiert` automatisch, Rest per Checkliste |

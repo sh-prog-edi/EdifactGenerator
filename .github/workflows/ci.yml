@@ -9,7 +9,7 @@
 # Sicherheit (Sicherheitsaudit SEC-04, 08.12.2026): nur Leserechte, kein gespeichertes
 # Token im Arbeitsordner, Actions auf Commit-SHA gepinnt, Python-Pakete mit Hashes.
 # Python (Code-Qualitäts-Audit N-02, 21.12.2026): die Lesertests laufen auch hier; fehlt
-# python-docx in CI, schlägt test_leser.js fehl statt still zu überspringen.
+# Python in CI, schlägt test_leser.js fehl statt still zu überspringen.
 name: CI
 
 on:

@@ -3,21 +3,21 @@
 """
 test_leser.py — Tests der Leser, aus denen die Zwischendaten entstehen (Audit CQ-05).
 
-Ohne BDEW-Dokumente: Die Tests bauen kleine DOCX-Tabellen in den Layouts der AHB
-(klassisch mit Tabstops, verschachtelt, Pakettabelle) und prüfen genau die Fälle,
+Ohne BDEW-Dokumente: Die Tests prüfen an kleinen, selbst gebauten Zwischendaten genau die Fälle,
 an denen die Leser in der Vergangenheit Fehler hatten:
 
-  T1  klassisches Layout: Codes und Ausdrücke in den richtigen Prüf-ID-Spalten
-  T2  Seitenumbruch mitten in einer Bedingungszelle (REMADV [537])
-  T3  über den Zeilenumbruch getrennter Codewert („GABi-" + „RLMmT")
-  T4  verschachteltes Layout: Code- und Namensspalte, Gruppenstatus
   T5  Pakettabelle: Voraussetzung und aneinandergereihte Bedingungstexte
   T6  ahb_form_meta mit Stellenangabe: wiederholtes DE (zweites C556) bleibt getrennt
   T7  ahb_form_meta ohne Stellenangabe: derselbe Code erneut = neues Vorkommen
   T8  ahb_form_meta: über zwei Zeilen umbrochener Gruppenausdruck
-  T9  extrahiere_alle: Zwischendaten mit Vorrang werden nicht überschrieben
   T10 ahb_form_meta ohne Stellenangabe: Stellen aus dem MIG-Aufbau (N-01)
-  T11 Vorrang gegen Tabellenfassung: nur eine jüngere Fehlerkorrektur ersetzt (N-01)
+  T11 Vorrang gegen Bestände aus Tabellenfassungen: nur ein jüngerer Stand ersetzt (N-01)
+  T12 baue_erlaubte_codes: AHB-Ausdruck als Menge
+  T13 lies_bdew_pdf: Auswahl der PDF, Manifest, Bericht bei unlesbarem PDF
+  T14 Ablage der Zwischendaten
+  T15 baue_ebd_daten: Entscheidungsbäume und Codelisten
+  T16 APERAK und CONTRL
+  T17 MIG-Leser: Ausgabe aus den Zwischendaten, ohne sie bleibt der bisherige Eintrag
 
 Aufruf:  python3 scripts/test_leser.py   (Exit 0 = alles grün)
 """
@@ -33,23 +33,9 @@ WURZEL = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(WURZEL / "werkzeuge"))
 sys.path.insert(0, str(WURZEL / "scripts"))
 
-try:
-    import docx
-    from docx.enum.text import WD_TAB_ALIGNMENT
-    from docx.shared import Emu
-except ImportError:  # pragma: no cover
-    # In CI (GitHub Actions setzt CI=true) sind die Pakete installiert; fehlen sie dort,
-    # ist das ein Fehler und kein stilles Überspringen (Audit N-02).
-    print("python-docx fehlt (pip install -r werkzeuge/requirements.txt) — Lesertests "
-          + ("nicht ausführbar" if os.environ.get("CI") else "übersprungen"))
-    sys.exit(1 if os.environ.get("CI") else 0)
-
 import ahb_form_meta  # noqa: E402
-import extrahiere_alle  # noqa: E402
 import lies_pakete  # noqa: E402
-import nested_ahb_reader  # noqa: E402
 import spiegel  # noqa: E402
-import tabs_ahb_reader  # noqa: E402
 from baue_form_meta import als_zeilenformat  # noqa: E402
 
 gesamt = fehler = 0
@@ -63,127 +49,9 @@ def ok(bedingung: bool, text: str) -> None:
     print(("  OK  " if bedingung else " FAIL ") + text)
 
 
-# ---------------------------------------------------------------- Hilfen DOCX
-NAME_TAB = 400_000          # Bezeichnungsspalte (EMU)
-SPALTEN = [2_000_000, 2_600_000]   # zwei Prüf-ID-Spalten
-
-
-def absatz(zelle, text: str, tabs: list[int], erster: bool = False):
-    p = zelle.paragraphs[0] if erster else zelle.add_paragraph()
-    for t in tabs:
-        p.paragraph_format.tab_stops.add_tab_stop(Emu(t), WD_TAB_ALIGNMENT.LEFT)
-    p.add_run(text)
-    return p
-
-
-def tabs_dokument(pfad: Path) -> None:
-    d = docx.Document()
-    t = d.add_table(rows=0, cols=3)
-    kopf = t.add_row().cells
-    kopf[0].text = "EDIFACT Struktur"
-    absatz(kopf[1], "Beschreibung\tAnmeldung\tAbmeldung", SPALTEN, erster=True)
-    absatz(kopf[1], "Prüfidentifikator\t11001\t11002", SPALTEN)
-    kopf[2].text = "Bedingung"
-
-    def zeile(struktur: str, inhalt: list[tuple[str, list[int]]], bedingung: str = ""):
-        z = t.add_row().cells
-        z[0].text = struktur
-        for k, (text, tabs) in enumerate(inhalt):
-            absatz(z[1], text, tabs, erster=(k == 0))
-        z[2].text = bedingung
-
-    zeile("Nachrichten-Kopfsegment", [])
-    zeile("UNH\t00001", [("\tMuss\tMuss", [NAME_TAB] + SPALTEN)])
-    zeile("BGM\t00002", [("\tMuss\tMuss", [NAME_TAB] + SPALTEN)])
-    zeile("BGM\t1001", [("E01\tAnmeldung\tX\t", [NAME_TAB] + SPALTEN),
-                        ("E02\tAbmeldung\t\tX [1]", [NAME_TAB] + SPALTEN)],
-          "[1] Wenn die Abmeldung zum Monats-")
-    # Seitenumbruch: Folgezeile trägt nur den Rest der Bedingung
-    zeile("", [], "ende erfolgt")
-    zeile("Referenzen", [])
-    zeile("SG1\tRFF\t00003", [("\tMuss\tMuss", [NAME_TAB] + SPALTEN)])
-    zeile("SG1\tRFF\t1153", [("GABi-\tBilanzkreis\tX\tX", [NAME_TAB] + SPALTEN),
-                             ("RLMmT", [NAME_TAB] + SPALTEN)])
-    d.save(str(pfad))
-
-
-def nested_dokument(pfad: Path) -> None:
-    d = docx.Document()
-    t = d.add_table(rows=0, cols=3)
-
-    def innen(zelle, zeilen: list[list[str]]):
-        zelle.text = ""
-        it = zelle.add_table(rows=0, cols=len(zeilen[0]))
-        for werte in zeilen:
-            r = it.add_row().cells
-            for c, w in zip(r, werte):
-                c.text = w
-
-    kopf = t.add_row().cells
-    innen(kopf[0], [["EDIFACT Struktur"]])
-    innen(kopf[1], [["Beschreibung", "Lieferbeginn", "Lieferende"],
-                    ["Kommunikation von", "NB an LF", "LF an NB"],
-                    ["Prüfidentifikator", "22001", "22002"]])
-    kopf[2].text = "Bedingung"
-
-    z = t.add_row().cells
-    z[0].text = "Vorgang"
-    z = t.add_row().cells
-    z[0].text = "SG4"
-    innen(z[1], [["", "Muss", "Kann"]])
-    z = t.add_row().cells
-    innen(z[0], [["SG4", "IDE", "00010"]])
-    innen(z[1], [["", "Muss", "Muss"]])
-    z = t.add_row().cells
-    innen(z[0], [["SG4", "IDE", "7495"]])
-    innen(z[1], [["24", "Vorgang", "X", "X [5]"]])
-    z[2].text = "[5] Wenn vorhanden"
-    d.save(str(pfad))
-
-
 # ---------------------------------------------------------------- Tests
 with tempfile.TemporaryDirectory() as tmp:
     tmp = Path(tmp)
-
-    print("T1–T3 klassisches Layout (tabs_ahb_reader)")
-    tabs_dokument(tmp / "tabs.docx")
-    erg = tabs_ahb_reader.read_document(tmp / "tabs.docx")
-    ok(set(erg) == {"11001", "11002"}, f"beide Prüf-IDs gelesen ({sorted(erg)})")
-    a = erg.get("11001", {"lines": [], "meta": {}})
-    b = erg.get("11002", {"lines": [], "meta": {}})
-    ok(a["meta"].get("description") == "Anmeldung" and b["meta"].get("description") == "Abmeldung",
-       "Beschreibung je Prüf-ID")
-    codes_a = [z["value_pool_entry"] for z in a["lines"] if z["data_element"] == "1001"]
-    codes_b = [z["value_pool_entry"] for z in b["lines"] if z["data_element"] == "1001"]
-    ok(codes_a == ["E01"] and codes_b == ["E02"], f"Codes in der richtigen Spalte ({codes_a} / {codes_b})")
-    e02 = next((z for z in b["lines"] if z["value_pool_entry"] == "E02"), {})
-    ok(e02.get("ahb_expression") == "X [1]" and e02.get("name") == "Abmeldung", "Ausdruck und Name zu E02")
-    ok("Monats-\nende erfolgt" in e02.get("conditions", ""),
-       f"T2 Seitenumbruch: Bedingungsrest angehängt ({e02.get('conditions')!r})")
-    ok(all(z["section_name"] == "Nachrichten-Kopfsegment" for z in a["lines"] if z["segment_code"] == "BGM"),
-       "Abschnittsname übernommen")
-    ok(next((z["segment_id"] for z in a["lines"] if z["data_element"] == "1001"), None) == "00002",
-       "Datenelement erbt die Segment-ID")
-    rff = next((z for z in a["lines"] if z["data_element"] == "1153"), {})
-    ok(rff.get("value_pool_entry") == "GABi-RLMmT",
-       f"T3 umbrochener Code zusammengesetzt ({rff.get('value_pool_entry')!r})")
-    ok(rff.get("segment_group_key") == "SG1", "Segmentgruppe zum Datenelement")
-
-    print("T4 verschachteltes Layout (nested_ahb_reader)")
-    nested_dokument(tmp / "nested.docx")
-    erg = nested_ahb_reader.read_document(tmp / "nested.docx")
-    ok(set(erg) == {"22001", "22002"}, f"beide Prüf-IDs gelesen ({sorted(erg)})")
-    c = erg.get("22001", {"lines": [], "meta": {}})
-    e = erg.get("22002", {"lines": [], "meta": {}})
-    ok(c["meta"].get("direction") == "NB an LF" and e["meta"].get("direction") == "LF an NB",
-       "Kommunikationsrichtung je Prüf-ID")
-    sg = [z for z in e["lines"] if z["segment_code"] is None and z["segment_group_key"] == "SG4"]
-    ok(len(sg) == 1 and sg[0]["ahb_expression"] == "Kann", "Gruppenstatus SG4 je Prüf-ID")
-    code = next((z for z in e["lines"] if z["data_element"] == "7495"), {})
-    ok(code.get("value_pool_entry") == "24" and code.get("name") == "Vorgang"
-       and code.get("ahb_expression") == "X [5]", f"Code-, Namens- und Ausdrucksspalte ({code})")
-    ok(code.get("section_name") == "Vorgang" and code.get("segment_id") == "00010",
-       "Abschnitt und geerbte Segment-ID")
 
     print("T5 Paketdefinitionen (lies_pakete)")
     pk = lies_pakete.pakete_aus({"pakete": {"1P": "--", "2P": "[301] ⊻ [315]"},
@@ -257,14 +125,6 @@ with tempfile.TemporaryDirectory() as tmp:
     inst = next((i for i in meta_aus(gruppe) if i["seg"] == "DOC"), {})
     ok(inst.get("sgExpr") == "Muss [517] ⊻ [518]", f"Gruppenausdruck zusammengesetzt ({inst.get('sgExpr')!r})")
 
-    print("T9 Vorrang der Zwischendaten")
-    datei = tmp / "vorrang.json"
-    datei.write_text(json.dumps({"meta": {"vorrang": True}, "lines": []}), encoding="utf-8", newline="\n")
-    ok(extrahiere_alle.hat_vorrang(datei), "meta.vorrang erkannt")
-    datei.write_text(json.dumps({"meta": {}, "lines": []}), encoding="utf-8", newline="\n")
-    ok(not extrahiere_alle.hat_vorrang(datei), "ohne Vorrang überschreibbar")
-    ok(not extrahiere_alle.hat_vorrang(tmp / "fehlt.json"), "fehlende Datei: kein Vorrang")
-
     print("T10 Stellen aus dem MIG-Aufbau ohne Stellenangabe")
     cav_ohne = [dict(x) for x in cav]
     for x in cav_ohne:
@@ -286,11 +146,6 @@ ooox = "AHB_ORDCHG_1.1_20261001_99991231_20261001_ooox_12179.docx"
 strukt = "UTILMD AHB Strom 2.2 Fehlerkorrektur Stand 19.11.2026"
 ok(spiegel.fassung(xoxx) == ("20261119", False) and spiegel.fassung(ooox) == ("", False)
    and spiegel.fassung(strukt) == ("20261119", True), "Stand aus Dateiname bzw. „Stand TT.MM.JJJJ“")
-ok(not spiegel.tabellenfassung_gilt(xoxx, strukt), "gleich alte Fehlerkorrektur ersetzt nicht")
-ok(not spiegel.tabellenfassung_gilt(ooox, "ORDCHG AHB 1.1 Stand 01.04.2026"), "reguläre Fassung ersetzt nicht")
-ok(spiegel.tabellenfassung_gilt(neuer, strukt), "jüngere Fehlerkorrektur ersetzt")
-ok(spiegel.tabellenfassung_gilt(xoxx, xoxx) and spiegel.tabellenfassung_gilt(xoxx, None),
-   "ohne strukturierte Fassung gilt die Tabellenfassung")
 bisher = spiegel.herkunft({"quelle": strukt, "vorrang": True})
 ok(spiegel.behalte_vorrang(spiegel.herkunft({"quelle": xoxx}), bisher), "Formular-Meta: Vorrang bleibt")
 ok(not spiegel.behalte_vorrang(spiegel.herkunft({"quelle": neuer}), bisher), "Formular-Meta: Korrektur gilt")
@@ -340,9 +195,7 @@ with tempfile.TemporaryDirectory() as t:
                       "FV2610": ["AHB_ORDERS_1.1b_20261001_99991231_20261001_oooo_12185.pdf",
                                  "AHB_ORDERS_1.1b_20261119_99991231_20261119_xoxo_12346.pdf",
                                  "AHB_ORDERS_1.1b_20261119_99991231_20261119_xoxx_12347.docx",
-                                 "AHB_UTILTS_1.1_20261001_99991231_20261001_ooox_12231.docx",
                                  "AHB_APERAK_1.1_20261001_99991231_20261001_oooo_12371.pdf",
-                                 "AHB_APERAK_1.1_20270201_99991231_20270201_xoxx_12999.docx",
                                  "anwendungsbersichtderprfidentifikatoren_4.0_20261119_99991231_20261119_xoxo_12349.pdf",
                                  "codelistederstandardlastprofile_1.1_20151001_99991231_20150522_xoxo_9089.pdf",
                                  "codelistederstandardlastprofile_1.1_20151001_99991231_20151001_oooo_9092.pdf",
@@ -351,15 +204,18 @@ with tempfile.TemporaryDirectory() as t:
         for n in namen:
             (Path(t) / fv / n).write_bytes(n.encode())
     manifest = bp.baue_manifest()["formatstaende"]
-    abweichend = bp.abweichende_fassungen()
     spiegel.SPIEGEL = alt_spiegel
 ok([(d["art"], d["name"].rsplit("_", 1)[1]) for d in manifest["FV2610"]["dokumente"]]
    == [("ahb", "20261001.pdf"), ("ahb", "20261119.pdf"), ("pid", "12349.pdf"), ("codeliste", "9089.pdf")],
    "je Dokument die maßgebliche Fassung, Fehlerkorrektur vor höherer fileId, fremde Dokumente nicht")
 ok(manifest["FV2604"]["ebd_je_schritt_aus"] == "FV2610" and "ebd_je_schritt_aus" not in manifest["FV2610"],
    "Anwendungsübersicht 3.3: EBD je Prozessschritt aus dem nächsten Formatstand")
-ok(len(abweichend) == 2 and "AHB_APERAK: DOCX 1.1 Stand 20270201" in abweichend[0] and "AHB_UTILTS: kein PDF" in abweichend[1],
-   "Hinweis, wenn PDF und DOCX nicht dieselbe Fassung sind")
+md = bp.bericht_md({"formatstaende": {}, "dokumente": [
+    {"formatstand": fv, "name": n, "ergebnis": e, "befunde": b} for fv, n, e, b in (
+        ("FV2604", "a.pdf", "nicht lesbar", ["a.pdf: nicht lesbar (PdfiumError: …)"]), ("FV2610", "a.pdf", "nicht lesbar", []),
+        ("FV2610", "b.pdf", "Befunde", ["S. 3: …"]), ("FV2610", "c.pdf", "in Ordnung", []))]}, "0.24.0")
+ok(md.startswith("## PDF nicht lesbar — Daten bleiben auf dem bisherigen Stand\n\n* a.pdf") and md.count("a.pdf\n") == 1
+   and "b.pdf: Befunde" in md and "c.pdf" not in md, "unlesbares PDF steht oben im Bericht, einmal je Dokument")
 
 # ---------------------------------------------------------------- Ablage der Zwischendaten
 print("T14 Ablage der Zwischendaten")
@@ -502,6 +358,58 @@ ok(aenderungen == {"geändert": ["5"], "ergänzt": ["4", "500"], "entfernt": ["9
    and '"500": { text: "Hinweis: Für Folgeprozesse.", art: "hinweis" },' in neu and neu.endswith("};\n// Rest\n"),
    "Bedingungskatalog nach dem AHB, Prüflogik bleibt")
 ok(ksb.katalog(neu, "APERAK", aperak)[0] == neu, "zweiter Lauf ändert nichts")
+
+# ---------------------------------------------------------------- MIG-Leser
+print("T17 MIG-Leser aus den Zwischendaten")
+import lies_nad_aufbau  # noqa: E402
+import lies_sts_struktur  # noqa: E402
+import mig_formate_extractor  # noqa: E402
+
+
+def de(nr, status="M", codes=(), fmt="an..3"):
+    return {"art": "D", "id": nr, "name": f"DE {nr}", "status": status, "format": fmt, "codes": [[c, f"Text {c}"] for c in codes]}
+
+
+def gruppe(nr, *komponenten, status="R"):
+    return {"art": "C", "id": nr, "name": f"Gruppe {nr}", "status": status, "komponenten": list(komponenten)}
+
+
+mig = {"quelle": "UTILMD MIG Strom S2.2", "gruppen": {"SG4": {"status": "M"}}, "segmente": [
+    {"tag": "STS", "nummer": "00035", "name": "Transaktionsgrund", "status": "M", "maxWdh": "1", "gruppen": ["SG4"],
+     "beispiel": "STS+7++E01+ZW4'", "elemente": [gruppe("C601", de("9015", codes=["7"])), gruppe("C555", de("4405", "N"), status="N"),
+                                                 gruppe("C556", de("9013", codes=["E01"])), gruppe("C556", de("9013", codes=["ZW4"]))]},
+    {"tag": "NAD", "nummer": "00040", "name": "Anschrift", "status": "M", "maxWdh": "1", "gruppen": ["SG4"], "beispiel": "NAD+DP'",
+     "elemente": [de("3035", codes=["DP", "Z63"]), gruppe("C058", de("3124", fmt="an..35"), status="D")]}]}
+with tempfile.TemporaryDirectory() as t:
+    alt_ordner, zd.ORDNER = zd.ORDNER, Path(t)
+    datei = zd.mig_datei("FV2610", "UTILMD_STROM")
+    datei.parent.mkdir(parents=True)
+    datei.write_text(json.dumps(mig), encoding="utf-8", newline="\n")
+    sts = lies_sts_struktur.aus_zwischendaten("FV2610", "UTILMD_STROM")
+    nad = lies_nad_aufbau.aus_zwischendaten("202610", "UTILMD_STROM")
+    _, felder, wdh, gruppen, _ = mig_formate_extractor.aus_zwischendaten("202610", "UTILMD_STROM")
+    fehlt = [lies_sts_struktur.aus_zwischendaten("FV2604", "UTILMD_STROM"), lies_nad_aufbau.aus_zwischendaten("202604", "UTILMD_STROM"),
+             mig_formate_extractor.aus_zwischendaten("202604", "UTILMD_STROM")]
+    # ohne Zwischendaten behält die Ausgabe den bisherigen Eintrag
+    ziel = Path(t) / "sts-struktur.js"
+    bisher_sts = {"202604": {"UTILMD_STROM": {"quelle": "bisher", "segmente": []}}}
+    ziel.write_text("var stsStruktur = " + json.dumps(bisher_sts) + ";\n", encoding="utf-8", newline="\n")
+    alt_argv, alt_cwd = sys.argv, os.getcwd()
+    sys.argv = ["lies_sts_struktur.py", "--ziel", str(ziel)]
+    os.chdir(t)
+    with contextlib.redirect_stdout(io.StringIO()):
+        lies_sts_struktur.main()
+    os.chdir(alt_cwd)
+    sys.argv, zd.ORDNER = alt_argv, alt_ordner
+    neu_sts = lies_sts_struktur.jsdaten.lies_daten(ziel, name="stsStruktur")
+ok([[d["codes"] for d in k["des"] if d["de"] == "9013"] for k in sts["segmente"][0]["komposita"]]
+   == [[], [], [{"E01": "Text E01"}], [{"ZW4": "Text ZW4"}]], "STS: Wiederholungen des C556 getrennt")
+ok(set(nad) == {"DP", "Z63"} and nad["DP"]["1"]["gruppe"] == "C058" and nad["DP"]["1"]["st"] == "D", "NAD: Aufbau je Qualifier")
+ok(felder["NAD 3124"] == {"st": "M", "fmt": "an..35"} and felder["STS 4405"] == {"st": "N"} and wdh["STS"] == 1
+   and gruppen["SG4"] == {"ebene": 1, "st": "M"}, "MIG-Formate je Segment und Datenelement")
+ok(fehlt == [None, None, None], "ohne Zwischendaten kein Ergebnis")
+ok(neu_sts["202604"] == bisher_sts["202604"] and neu_sts["202610"]["UTILMD_STROM"]["quelle"] == mig["quelle"],
+   "fehlende Zwischendaten: bisheriger Eintrag bleibt")
 
 print(f"LESER: {gesamt - fehler}/{gesamt} OK" if not fehler else f"LESER: {fehler}/{gesamt} FEHLER")
 sys.exit(1 if fehler else 0)

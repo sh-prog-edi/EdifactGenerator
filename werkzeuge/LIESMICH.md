@@ -24,7 +24,7 @@ sprechen von dort aus mehrere Geschwisterordner an:
 
 ```
 <Arbeitsordner>/
-├── eem/edi_energy_de/<FV>/     Spiegel der Originaldokumente (DOCX/PDF)
+├── eem/edi_energy_de/<FV>/     Spiegel der Originaldokumente (PDF)
 ├── ahbdaten/                   Zwischenergebnisse der Extraktion (JSON)
 └── edigen/EdifactGenerator/    dieses Repository
     └── werkzeuge/              diese Skripte
@@ -42,11 +42,12 @@ ahbdaten/
 │   │   ├── ahb/55001.json          je Prüfidentifikator
 │   │   ├── mig.json                Segmentaufbau des Formats
 │   │   └── mig_dokument.json       MIG, wie es im Dokument steht
-│   └── Codelisten/
-│       ├── codelisten.json         eigenständige Codelisten
-│       └── EBD/ebd.json            EBD-Dokument
+│   ├── Codelisten/
+│   │   ├── codelisten.json         eigenständige Codelisten
+│   │   └── EBD/ebd.json            EBD-Dokument
+│   └── aenderungen.json            Änderungshistorie (Änd-IDs) aller Dokumente
 ├── FV2604/ …
-└── sts_struktur.json, extraktionsbericht.json, bdew_pdf_stand.json    übergreifend
+└── sts_struktur.json, bdew_pdf_stand.json    übergreifend
 ```
 
 Einen Bestand in der Ablage bis 25.12.2026 (`ahbdaten/<FV>/<Prüfi>.json`, `mig/`, `ebd/` … daneben)
@@ -62,15 +63,12 @@ oder Code mit `ahb_expression`, `conditions`, `data_element`, `index`, `name`,
   Segment, 0-basiert hinter dem Segmentkennzeichen. Ist sie gesetzt, übernimmt
   `ahb_form_meta` sie als `pos`/`sub`; sonst ermittelt der Aufbau die Stelle wie
   bisher. So bleiben gleichnamige Datenelemente (C556, C240, C889 …) getrennt.
-- `meta.vorrang: true` — die Datei stammt aus einer strukturierten Vorlage und hat
-  Vorrang vor der Tabellenextraktion: `extrahiere_alle` überschreibt sie nicht. Solche Dateien
-  schreibt `lies_bdew_pdf.py` aus den PDF; die DOCX-Leser ergänzen nur, was dort fehlt.
+- `meta.vorrang: true` — die Datei stammt aus dem PDF (`lies_bdew_pdf.py`). Ohne diese Angabe
+  stammt sie aus einem Bestand vor dem 26.12.2026, als DOCX-Leser fehlende Prüf-IDs ergänzten.
 - Die Formular-Meta führt je Prüf-ID `quelle`, `stand` und ggf. `vorrang`. Läuft die
-  Pipeline ohne Zwischendaten mit Vorrang (frischer Klon ohne BDEW_Reader), bleiben solche
-  Einträge – ebenso `mig-formate.js`, `sts-struktur.js`, `nad-aufbau.js` und die
-  Bedingungstexte – erhalten, solange die Tabellenfassung nicht jünger ist. Eine
-  Fehlerkorrektur mit jüngerem Stand ersetzt sie (`spiegel.tabellenfassung_gilt`,
-  `spiegel.behalte_vorrang`). Ohne Stellenangabe setzt `ahb_form_meta` die Stellen
+  Pipeline ohne Zwischendaten (frischer Klon ohne BDEW_Reader), bleiben die Einträge ebenso erhalten
+  wie `mig-formate.js`, `sts-struktur.js`, `nad-aufbau.js` und die Bedingungstexte
+  (`spiegel.behalte_vorrang`). Ohne Stellenangabe setzt `ahb_form_meta` die Stellen
   aus `_engine/daten/mig-aufbau.js`; `scripts/test_stellenquote.js` verlangt ≥ 99 %.
 - Fehlt die Anwendungsübersicht, behält `baue_form_meta` die bisherigen Bezeichnungen.
 - `erlaubte_codes` (optional) — je Bedingung die Codes der Codeliste, auf die sie verweist
@@ -89,11 +87,13 @@ oder Code mit `ahb_expression`, `conditions`, `data_element`, `index`, `name`,
   der Pakettabelle; Grundlage für `lies_pakete` und `baue_vergleichsdaten`.
 - `mig.json` (optional) — der Segmentaufbau des Formats: je
   Segment Kennzeichen, Status, Wiederholbarkeit, Beispiel, Gruppenpfad und die Elemente
-  mit Komponenten (Status, Format, Codes). Liegt er vor, lesen `baue_mig_aufbau`,
-  `lies_sts_struktur`, `lies_nad_aufbau` und `mig_formate_extractor` daraus; sonst
-  lesen die drei letzten die MIG-DOCX, und `mig-aufbau.js` bleibt unverändert.
+  mit Komponenten (Status, Format, Codes). Daraus lesen `baue_mig_aufbau`,
+  `lies_sts_struktur`, `lies_nad_aufbau` und `mig_formate_extractor`; fehlt er, bleibt der
+  bisherige Eintrag.
+- `aenderungen.json` — je Dokument Name, Prüfsumme und die Einträge der Änderungshistorie (Änd-ID, Ort,
+  Bisher, Neu, Grund, Status, Seite); Grundlage für `lies_aenderungshistorie` und `mako_wache aenderungen`.
 
-Aufruf also z. B. `python3 edigen/EdifactGenerator/werkzeuge/extrahiere_alle.py`
+Aufruf also z. B. `python3 edigen/EdifactGenerator/werkzeuge/baue_form_meta.py`
 bzw. — wie in der Chronik notiert — `python3 werkzeuge/…` aus einem Ordner, in dem
 `werkzeuge/` verlinkt ist.
 
@@ -113,7 +113,6 @@ Die Einzelschritte in Pipeline-Reihenfolge (weiterhin auch einzeln lauffähig):
 
 ```bash
 python3 werkzeuge/lies_bdew_pdf.py              # alle PDF beider Formatstände -> ahbdaten/ (BDEW_Reader)
-python3 werkzeuge/extrahiere_alle.py            # DOCX der AHB: ergänzt, was in den PDF-Daten fehlt
 python3 werkzeuge/baue_mig_aufbau.py            # Segmentaufbau aller Formate -> _engine/daten/mig-aufbau.js
 python3 werkzeuge/baue_form_meta.py             # _form-meta.js je Generator-Ordner   (!)
 python3 werkzeuge/teile_sts_positionen.py       # STS-Datenelemente auf ihre Position
@@ -160,10 +159,21 @@ python3 werkzeuge/lies_bdew_pdf.py                         # rund 80 PDF, 15 bis
   Welche Fassung gilt, entscheidet `spiegel.aktuelle_dokumente`: höchste Version, dann Fehlerkorrektur
   bzw. außerordentliche Fassung vor der Ausgangsfassung, dann höchste fileId.
 * Sind PDF und BDEW_Reader unverändert, wird nicht neu gelesen (`--erzwingen`).
-* `ausgabe/wache/pdf.md` nennt Befunde der Leser und Dokumente, deren DOCX eine andere Fassung ist als
-  das PDF. Ist ein PDF nicht lesbar, bricht der Lauf ab und `ahbdaten/` bleibt, wie es war.
+* `ausgabe/wache/pdf.md` nennt Befunde der Leser. Ist ein PDF nicht lesbar, steht es dort oben mit Grund,
+  der Lauf bricht ab, und `ahbdaten/` bleibt, wie es war. In der Formatwache entsteht daraus ein Issue.
 * Fehlt der BDEW_Reader, wird der Schritt übersprungen.
 * Neuer Formatstand: nach dem Eintrag in `formatstaende.json` einmal `mako_wache.py lock-pdf`.
+
+### Änderungshistorie (Änd-IDs)
+
+BDEW_Reader liest am Ende jedes Dokuments die Tabelle „Änderungshistorie“, bei AHB, MIG, EBD, Codelisten,
+Allgemeinen Festlegungen und Anwendungsübersicht:
+
+```bash
+python3 werkzeuge/lies_aenderungshistorie.py --stand 19.11.2026                        # Übersicht
+python3 werkzeuge/lies_aenderungshistorie.py "UTILMD AHB Strom" --formatstand 202610   # ein Dokument
+python3 werkzeuge/lies_aenderungshistorie.py --stand 19.11.2026 --formatstand 202610 --js   # für dokumentenstand.js
+```
 
 ## Entscheidungsbaum-Diagramme (EBD)
 
@@ -196,9 +206,6 @@ BDEW_Reader aus dem PDF gelesen) und schreibt `ebd-antwortcodes.js` und `ebd-pfa
 |---|---|
 | `zwischendaten.py` | Ablage der Zwischendaten `ahbdaten/`: Orte je Prüf-ID, MIG, EBD und Codelisten; stellt einen früheren Bestand um. |
 | `lies_bdew_pdf.py` | Erster Schritt der Pipeline: wählt je Formatstand die maßgeblichen PDF aus dem Spiegel, schreibt das Manifest und lässt den BDEW_Reader `ahbdaten/` erzeugen; Bericht `ausgabe/wache/pdf.md`. |
-| `extrahiere_alle.py` | Klammer: bestimmt je AHB-DOCX das Tabellenlayout und ruft den passenden Leser. |
-| `tabs_ahb_reader.py` | Klassisches Layout mit tabulatorgetrennten Spalten. |
-| `nested_ahb_reader.py` | Verschachtelte Tabellen (ab FV2604/FV2610), liest über das Roh-XML. **Die Fassungen EINES Dokuments können verschiedene Layouts haben** — UTILMD AHB Strom 2.2 liegt als Korrekturfassung 19.11.2026 verschachtelt vor (189 Prüf-IDs), als Ursprungsfassung 01.04.2026 nicht (0 Prüf-IDs, braucht `tabs_ahb_reader`). Zwei Fassungen mit zwei verschiedenen Lesern zu vergleichen heißt, Leserunterschiede für Dokumentänderungen zu halten (Protokoll 84.1). |
 
 ### Generator-Daten erzeugen
 
@@ -207,22 +214,19 @@ BDEW_Reader aus dem PDF gelesen) und schreibt `ebd-antwortcodes.js` und `ebd-pfa
 | `baue_form_meta.py` | Formular-Meta je Generator-Ordner (siehe Warnung oben). |
 | `saeubere_beschreibungen.py` | Bezeichnungen je Prüf-ID aus der Anwendungsübersicht, ohne Trennartefakte. |
 | `teile_sts_positionen.py` | Ordnet die Datenelemente der STS-Segmente ihrer Position zu (C556 mehrfach). |
-| `lies_sts_struktur.py` | Liest den Aufbau des STS-Segments aus den MIG-DOCX → `sts-struktur.js`. |
+| `lies_sts_struktur.py` | Liest den Aufbau des STS-Segments aus den MIG (Zwischendaten) → `sts-struktur.js`. |
 | `baue_seiten.py` | Erzeugt die Generatorseiten (IFTSTA … UTILTS) und die UTILMD-Vollformulare aus `_vorlagen/generator.vorlage` bzw. `_vorlagen/vollformular.vorlage` mit den Angaben aus `_vorlagen/generatorseiten.json`; `--pruefen` meldet Abweichungen (Regression: `test_seiten_vorlage.js`). |
 | `baue_mig_aufbau.py` | Segmentaufbau aller Formate (Element → Datenelementfolge, ungenutzte Stellen, Codes späterer Vorkommen) aus den MIG-Zwischendaten → `_engine/daten/mig-aufbau.js`; Grundlage für den Decoder des Validators, `ahb_form_meta` und `baue_contrl_regeln`. |
 | `baue_erlaubte_codes.py` | Zulässige Codes der Codelisten je Prüf-ID und Datenelement (Artikelnummern, Artikel-ID, Konfigurationen, Verwendungszwecke, OBIS) aus `erlaubte_codes` der Zwischendaten → `_engine/daten/erlaubte-codes.js`. Wertet den AHB-Ausdruck als Menge aus (∧ Schnitt, ⊻/∨ Vereinigung); Prüfung im Validator (EG-C07, EG-C08). Klartexte aus `codebezeichnungen` der Zwischendaten für die Auswahl im Formular; fehlen sie dort, bleiben die bisherigen stehen. |
 | `baue_ebd_schritte.py` | Prozessschritte (Sequenzdiagramm, Schritt, Rollen) mit ihrem EBD je Prüf-ID, aus `prozessschritte` der Zwischendaten nach `_engine/daten/ebd-schritte.js`; für das Auswahlfeld „Prozessschritt“ im Formular. Dazu, auf welche Prüf-ID welcher Schritt antwortet (`ebdAntwortAuf`), für die Vorwahl bei Antworten. |
 | `baue_vergleichsdaten.py` | Inhalt der AHB (Segmente, Status, Codes, Bedingungen, Pakete, Seiten), Prozessschritte, MIG, EBD und eigenständige Codelisten je Formatstand nach `_engine/daten/vergleich/`, Grundlage von `versionsvergleich.html`. Nur aus Zwischendaten der PDF (`meta.layout: "pdf"`, `ahbdaten/ebd`, `mig_dokument`, `codelisten`); sonst bleiben die Dateien unverändert. |
-| `lies_nad_aufbau.py` | Liest den qualifierabhängigen NAD-Aufbau (benutzte Gruppen, Wiederholungen je DE3035-Qualifier) aus den MIG-Segmentlayouts → `nad-aufbau.js`. |
+| `lies_nad_aufbau.py` | Liest den qualifierabhängigen NAD-Aufbau (benutzte Gruppen, Wiederholungen je DE3035-Qualifier) aus den MIG (Zwischendaten) → `nad-aufbau.js`. |
 | `lies_contrl_fehlercodes.py` | Liest die CONTRL-Codelisten DE0083/DE0085 **je Segment** (UCI/UCM/UCS/UCD) aus dem MIG CONTRL (Zwischendaten) → `uci-fehlercodes.js`. Ersetzt die frühere handgepflegte Teilliste (Protokoll Abschnitt 74). |
 | `service_ahb.py` | Gemeinsames Modul: AHB von APERAK und CONTRL aus den Zwischendaten (`ahb_dokument.json`, PDF), Segmente je Anwendungsfall. |
 | `baue_aperak_regeln.py` | Baut die Prüfgrundlagen der APERAK (`_form-meta.js`, `APERAK_Anerkennungsmeldung.js`, `APERAK_Fehlermeldung.js`) je Formatstand aus dem AHB APERAK — die Statusspalten Fehlermeldung/Anerkennungsmeldung getrennt, mit Gruppenstatus (z. B. SG2 RFF+TN „Soll [16]“). Läuft vor `lies_aperak_ahb.py`. |
 | `lies_aperak_ahb.py` | Liest die APERAK-Fehlercodes (SG4 ERC DE9321) samt Pflicht-Ortsangaben (aus den Bedingungen am FTX+Z02) und Bedingungen aus dem AHB APERAK → `aperak-ahb.js` (Protokoll Abschnitt 78). |
 | `entferne_prozessschritt.py` | Nimmt eine Folgenachricht aus `prozessketten.js`, wenn die Anwendungsübersicht den Prozessschritt streicht. Entfernt nur genau benannte Einträge (Prüf-ID, Sequenz, Richtung) und bricht ab, wenn nicht **genau einer** passt. Anders als bei Codes wird hier entfernt: Ein angebotener Schritt, den der Prozess nicht kennt, führt zu einer zurückgewiesenen Nachricht — Stehenlassen ist hier das Risiko (Protokoll Abschnitt 86.5). Zwischenschritt; ein voller Pipeline-Lauf erzeugt dasselbe Ergebnis aus der neuen Anwendungsübersicht. |
-| `ergaenze_codes.py` | Ergänzt fehlende Code-Werte aus der AHB-DOCX in `_form-meta.js` und die dazugehörigen Bedingungstexte in `_bedingungen.js`. **Nur hinzufügen, nie entfernen** (Begründung im Kopfkommentar: das Risiko ist einseitig) und **anhängen statt einsortieren**, damit die Vorbelegung und die Golden-Stände unverändert bleiben. Der Abschnitt gehört in den Vergleichsschlüssel — SG10 CAV 7111 trägt je Abschnitt verschiedene Wertemengen. `--extrakt` speichert die Extraktion zwischen (das Lesen der DOCX dauert Minuten), `--bericht`, `--trocken`, `--selbsttest` (Protokoll Abschnitt 85). |
-| `ziehe_bedingungstexte_nach.py` | Zieht Bedingungstexte in `_bedingungen.js` aus der AHB-DOCX nach (über `nested_ahb_reader`). Ersetzt **nur beweisbare** Fälle: Versatz (der Live-Text gehört zu einer anderen Nummer), Abschneidung, Schreibweise — letztere nur, wenn die DOCX nicht schlechter ist, denn sie bricht Wörter um. Bedingungen mit Prüflogik-Overlay nie automatisch; einzelne offene Fälle mit `--auch <nr>` freigeben. `--bericht` schreibt die Gegenüberstellung, `--trocken` ändert nichts, `--selbsttest` läuft ohne BDEW-Dokumente (Protokoll Abschnitt 84). |
-| `bedingungs_delta_live.py` | Reine Gegenüberstellung: Neuextraktion einer AHB-DOCX gegen die Texte in `_bedingungen.js`, ohne etwas zu ändern. Grundlage für die Beurteilung, bevor nachgezogen wird. |
-| `lies_aenderungshistorie.py` | Liest die Tabelle „Änderungshistorie“ einer konsolidierten Lesefassung (DOCX und XLSX) → Änd-ID, Ort, Bisher/Neu, Grund, Status. Gibt Tabelle, JSON oder fertige Einträge für `dokumentenstand.js aenderungen[]` aus (Protokoll Abschnitt 83). **`--stand TT.MM.JJJJ` ist Pflicht, wenn nur die neue Korrektur gemeint ist**: Manche Historien sind kumulativ (Anwendungsübersicht), andere enthalten nur das Delta (MSCONS-AHB) — maßgeblich ist allein das Feld Status. Selbsttest ohne BDEW-Dokumente: `python3 werkzeuge/lies_aenderungshistorie.py --selbsttest`. |
+| `lies_aenderungshistorie.py` | Änd-IDs aller Dokumente aus `ahbdaten/<FV>/aenderungen.json`: Übersicht, JSON oder fertige Einträge für `dokumentenstand.js aenderungen[]`. **`--stand TT.MM.JJJJ` ist Pflicht, wenn nur die neue Korrektur gemeint ist**: Manche Historien sind kumulativ (Anwendungsübersicht), andere enthalten nur das Delta (MSCONS-AHB) — maßgeblich ist allein das Feld Status. Selbsttest ohne BDEW-Dokumente: `--selbsttest`. |
 | `lies_contrl_ahb.py` | Anwendungsfälle des AHB CONTRL → `contrl-ahb.js`: Zulässigkeit der Codes **je Anwendungsfall**, AHB-Status samt Bedingungen je Segment/Segmentgruppe/DE und die Fließtextregeln zu einzelnen Fehlercodes (Protokoll Abschnitt 75). |
 | `baue_contrl_regeln.py` | Baut aus `contrl-ahb.js` die Segmentregeln der drei CONTRL-Anwendungsfälle (`<Formatstand>/Servicenachrichten/CONTRL/pruef-ids/CONTRL_*.js`), die die AHB-Übersicht der CONTRL-Seite anzeigt. `--pruefen` meldet veraltete Dateien (Regression: `test_contrl_regeln.js`). |
 | `ergaenze_zeitscheiben.py` | Verwendungszeitraum (SG6 RFF + DTM+Z25/Z26) in den UTILMD-Regeldateien. |
@@ -280,10 +284,9 @@ in die Git-Historie gerät (Selbsttest: `python3 werkzeuge/regeln_io.py <Repo>`)
 
 ## Welche Fassung gilt? (`spiegel.py`)
 
-`werkzeuge/spiegel.py` ist der gemeinsame Ort für die Dokumentauswahl: je Formatstand und
-Dateimuster die **jüngste Fassung = höchste fileId** im Spiegel `eem/edi_energy_de/FV…`.
-Die MIG-Leser (`mig_formate_extractor.py`, `lies_nad_aufbau.py`, `lies_sts_struktur.py`)
-nutzen ihn; `python3 werkzeuge/spiegel.py` zeigt die aktuelle Auswahl je Format.
+`werkzeuge/spiegel.py` ist der gemeinsame Ort für die Dokumentauswahl: je Formatstand und Dokument die
+höchste Version, dann Fehlerkorrektur bzw. außerordentliche Fassung vor der Ausgangsfassung, dann die
+höchste fileId (`aktuelle_dokumente`). `lies_bdew_pdf.py` nimmt daraus die PDF.
 
 ## Formatwache (automatische Übernahme neuer Fassungen)
 

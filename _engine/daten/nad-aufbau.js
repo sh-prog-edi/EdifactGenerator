@@ -1,6 +1,6 @@
 // nad-aufbau.js - qualifierabhängiger Aufbau der NAD-Segmente laut BDEW-MIG.
 // Maschinell erzeugt (werkzeuge/lies_nad_aufbau.py) aus den Segmentlayouts der
-// MIG-DOCX (UTILMD Strom/Gas, beide Formatstände) - nicht von Hand pflegen.
+// MIG (UTILMD Strom/Gas, beide Formatstände) - nicht von Hand pflegen.
 // Je Qualifier (DE3035): Elemente hinter dem Qualifier mit Datenelementgruppe,
 // BDEW-Status und Status je Wiederholung (M/R/D/N/O/C).
 var nadAufbau = {
