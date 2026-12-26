@@ -19,6 +19,10 @@
 //
 // Felder, die sich aus der Quellnachricht nicht ableiten lassen, bleiben leer.
 //
+// Angeboten werden nur Schritte, die im Ablauf nach der Quellnachricht liegen. Kommt die
+// Prüf-ID in mehreren Abläufen vor (REMADV 33001 etwa in 17), wählt der Anwender
+// den Ablauf; er bestimmt auch, welche Marktrollen Absender und Empfänger haben.
+//
 // Datengrundlage: _engine/daten/prozessketten.js (Anwendungsübersicht der
 // Prüfidentifikatoren + GPKE-Auslöser + AHB-Datenbasis) und
 // _engine/daten/validator-registry.js (Zielseite je Formatstand und Prüf-ID).
@@ -283,9 +287,17 @@
     return k[stand][pruefi];
   }
 
-  function baueEintraege(stand, pruefi, nachricht) {
+  // Abläufe, zu denen mindestens eine Folgenachricht eine Zielseite hat
+  function ablaeufeFuer(stand, pruefi) {
     const kette = schritteFuer(stand, pruefi);
+    return kette ? kette.ablaeufe.filter(a => a.schritte.some(s => zielseite(stand, s.pid))) : [];
+  }
+
+  // `nr`: Stelle des Ablaufs in ablaeufeFuer(), ohne Angabe der erste
+  function baueEintraege(stand, pruefi, nachricht, nr) {
+    const kette = ablaeufeFuer(stand, pruefi)[nr || 0];
     if (!kette) return null;
+    const ziele = schritteFuer(stand, pruefi).ziele;
     const parsed = zerlege(nachricht);
     if (!parsed) return null;
     const mp = marktpartner(parsed);
@@ -295,9 +307,10 @@
     const scheiben = zeitscheiben(parsed);
 
     const eintraege = [];
-    kette.schritte.forEach(s => {
-      const ziel = zielseite(stand, s.pid);
+    kette.schritte.forEach(schritt => {
+      const ziel = zielseite(stand, schritt.pid);
       if (!ziel) return;
+      const s = Object.assign({}, ziele[schritt.pid], schritt);
       const felder = feldwerte(parsed, s.felder);
 
       // Rollenzuordnung; ohne hinterlegte Rollen greift die frühere Regel
@@ -382,8 +395,26 @@
     return gruppen;
   }
 
-  function html(stand, pruefi, nachricht) {
-    const ergebnis = baueEintraege(stand, pruefi, nachricht);
+  // Auswahl des Ablaufs, gruppiert nach Prozessbeschreibung; leer, wenn es nur einen gibt.
+  // Absender und Empfänger stehen dabei, wenn sie allein den Unterschied machen.
+  function auswahlHtml(ablaeufe, nr) {
+    if (ablaeufe.length < 2) return "";
+    const gleich = a => ablaeufe.filter(b => b.prozess === a.prozess && b.seq === a.seq).length > 1;
+    const gruppen = [];
+    ablaeufe.forEach((a, i) => {
+      let g = gruppen.find(x => x.prozess === a.prozess);
+      if (!g) gruppen.push(g = { prozess: a.prozess, optionen: "" });
+      g.optionen += `<option value="${i}"${i === nr ? " selected" : ""}>${esc(a.seq)}`
+        + (gleich(a) ? ` (${esc(a.quelleVon)} → ${esc(a.quelleAn)})` : "") + `</option>`;
+    });
+    return `<label class="edi-fn-wahl">Ablauf (${ablaeufe.length} möglich) <select class="edi-fn-ablauf">`
+      + gruppen.map(g => `<optgroup label="${esc(g.prozess)}">${g.optionen}</optgroup>`).join("")
+      + `</select></label>`;
+  }
+
+  function html(stand, pruefi, nachricht, nr) {
+    const ablaeufe = ablaeufeFuer(stand, pruefi);
+    const ergebnis = baueEintraege(stand, pruefi, nachricht, nr);
     if (!ergebnis || !ergebnis.eintraege.length) {
       return `<div class="fix">Für Prüf-ID ${pruefi} ist kein Folgeprozess hinterlegt.</div>`;
     }
@@ -391,7 +422,7 @@
     let h = `<div class="edi-fn-kopf">Folgenachrichten zum Prozess „${esc(k.seq)}“ `
           + `<span class="edi-fn-quelle">(aus ${esc(pruefi)}`
           + (k.quelleVon ? `, ${esc(k.quelleVon)} → ${esc(k.quelleAn)}` : "")
-          + `)</span></div>`;
+          + `)</span></div>` + auswahlHtml(ablaeufe, nr || 0);
 
     // Rollenspiegel: welche Marktpartner-ID die Quellnachricht welcher Rolle zuweist
     const bekannt = Object.keys(ergebnis.rollen || {})
@@ -439,6 +470,8 @@
     s.textContent = [
       ".edi-fn-kopf{font-weight:700;color:var(--heading,#004b6c);margin:4px 0 8px;}",
       ".edi-fn-quelle{font-weight:400;color:var(--muted,#5f6b78);}",
+      ".edi-fn-wahl{display:block;font-size:12px;color:var(--muted,#5f6b78);margin:0 0 8px;}",
+      ".edi-fn-ablauf{display:block;width:100%;max-width:100%;margin-top:2px;}",
       ".edi-fn-zeile{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;padding:5px 0;",
       "border-bottom:1px solid var(--border,#e3e8ee);}",
       ".edi-fn-link{flex:1 1 100%;}",
@@ -458,12 +491,22 @@
     document.head.appendChild(s);
   }
 
+  const gewaehlt = {};   // "Formatstand Prüf-ID" -> Stelle des gewählten Ablaufs
+
   function zeige(container, opts) {
     css();
     const el = typeof container === "string" ? document.getElementById(container) : container;
     if (!el) return;
-    el.innerHTML = html(opts.stand, opts.pruefi, opts.nachricht);
+    // Die Wahl gilt weiter, wenn die Nachricht neu erzeugt wird
+    const schluessel = `${opts.stand} ${opts.pruefi}`;
+    el.innerHTML = html(opts.stand, opts.pruefi, opts.nachricht, gewaehlt[schluessel]);
     el.style.display = "";
+    const wahl = el.querySelector(".edi-fn-ablauf");
+    if (wahl) wahl.addEventListener("change", () => {
+      gewaehlt[schluessel] = Number(wahl.value);
+      zeige(el, opts);
+      el.querySelector(".edi-fn-ablauf").focus();
+    });
   }
 
   // Formatstand der Seite: Stand-Modul (Phase 3, ?stand=…), sonst Seitenpfad.
@@ -478,7 +521,7 @@
   function zeigeAutomatisch(pruefi, nachricht, nachElementId) {
     if (!pruefi || !nachricht) return;
     const stand = standAusPfad();
-    if (!stand || !schritteFuer(stand, String(pruefi))) {
+    if (!stand || !ablaeufeFuer(stand, String(pruefi)).length) {
       const alt = document.getElementById("folgeNachrichten");
       if (alt) alt.style.display = "none";
       return;
@@ -504,7 +547,7 @@
   }
 
   global.EdiFolgenachrichten = {
-    zeige, zeigeAutomatisch, html, baueEintraege, zerlege, schritteFuer, standAusPfad,
+    zeige, zeigeAutomatisch, html, baueEintraege, zerlege, schritteFuer, ablaeufeFuer, standAusPfad,
     loeseRolle, rollenKarte, rollenText,
   };
 })(typeof window !== "undefined" ? window : this);
