@@ -102,10 +102,10 @@ EINGABEN: dict[str, list[str]] = {
     "teile_sts_positionen":    ["ahbdaten/sts_struktur.json"],
     "mig_formate":             ["ahbdaten/FV*/**/mig.json"],
     "lies_nad_aufbau":         ["ahbdaten/FV*/Stammdaten/UTILMD/*/mig.json"],
-    "saeubere_beschreibungen": [f"{REGELWERK}/Anwendungsuebersicht_*.xlsx"],
+    "saeubere_beschreibungen": ["ahbdaten/FV*/anwendungsuebersicht.json"],
     "pakete":                  ["ahbdaten/FV*/**/ahb/*.json"],
     "ebd_daten":               ["ahbdaten/FV*/Codelisten/EBD/ebd.json"],
-    "baue_prozessketten":      [f"{REGELWERK}/Anwendungsuebersicht_*.xlsx"],
+    "baue_prozessketten":      ["ahbdaten/FV*/anwendungsuebersicht.json"],
     "codelisten":              [f"{REGELWERK}/codelisten/*.pdf", f"{REGELWERK}/codelisten/*.txt",
                                 "regelwerk/codelisten/*.pdf", "regelwerk/codelisten/*.txt"],
     "erlaubte_codes":          ["ahbdaten/FV*/**/ahb/*.json"],
@@ -116,6 +116,7 @@ EINGABEN: dict[str, list[str]] = {
     "contrl_ahb":              ["ahbdaten/FV*/Servicenachrichten/CONTRL/ahb_dokument.json"],
     "contrl_fehlercodes":      ["ahbdaten/FV*/Servicenachrichten/CONTRL/mig_dokument.json"],
     "service_bedingungen":     ["ahbdaten/FV*/Servicenachrichten/*/ahb_dokument.json"],
+    "antwort_mappings":        ["ahbdaten/FV*/anwendungsuebersicht.json"],
 }
 
 

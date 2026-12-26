@@ -177,6 +177,12 @@ const faelle = [
     l.dateien.push({ ordner: 'eem/edi_energy_de/FV2610', datei: 'x_999999999.pdf', fileId: 999999999, sha256: 'a'.repeat(64) });
     schreibe(d, LOCK, JSON.stringify(l, null, 1) + '\n');
   }],
+  ['Lock-Eintrag für ein Archiv (XLSX)', 'ab', d => {
+    const l = JSON.parse(lies(d, LOCK)); const max = Math.max(...l.dateien.map(e => e.fileId));
+    l.dateien.push({ ordner: 'eem/edi_energy_de/FV2610', datei: `AHB_TEST_1.0_${max + 1}.xlsx`, fileId: max + 1,
+                     sha256: 'a'.repeat(64), uebernommen: '2026-12-26' });
+    schreibe(d, LOCK, JSON.stringify(l, null, 1) + '\n');
+  }],
   ['ASEC-04: bestehender Lock-Eintrag geändert', 'ab', d => {
     const l = JSON.parse(lies(d, LOCK)); l.dateien[0].datei = '../../x.js';
     schreibe(d, LOCK, JSON.stringify(l, null, 1) + '\n');

@@ -1,6 +1,6 @@
 // antwort-mappings-generiert.js - AUTOMATISCH ERZEUGT (scripts/baue_antwort_mappings.py).
-// Quelle: EDI@Energy 'Anwendungsübersicht der Prüfidentifikatoren', Blatt
-// 'Prüf-ID Prozessschritt' (Spalte 'Reaktion auf Prüfidentifikator') und
+// Quelle: EDI@Energy 'Anwendungsübersicht der Prüfidentifikatoren', Tabelle
+// 'Prüfidentifikator zu Prozessschritt' (Spalte 'Reaktion auf Prüfidentifikator') und
 // 'Tupel-Übersicht' (Referenz-Segmente). Stände:
 //   202604: Anwendungsübersicht der Prüfidentifikatoren 3.3 (Formatstand 202604)
 //   202610: Anwendungsübersicht der Prüfidentifikatoren 4.0 (Formatstand 202610)
@@ -2093,7 +2093,7 @@ var antwortMappingsGeneriert = [
         }
       },
       {
-        "label": "Antwort auf Änderung der \nMarktlokationsstruktur (UTILMD 44176) erzeugen",
+        "label": "Antwort auf Änderung der Marktlokationsstruktur (UTILMD 44176) erzeugen",
         "zielFormat": "UTILMD",
         "pruefiMap": {
           "44175": "44176"
@@ -2121,7 +2121,7 @@ var antwortMappingsGeneriert = [
         }
       },
       {
-        "label": "Ablehnung der Anfrage der \nMarktlokationsstruktur (UTILMD 44182) erzeugen",
+        "label": "Ablehnung der Anfrage der Marktlokationsstruktur (UTILMD 44182) erzeugen",
         "zielFormat": "UTILMD",
         "pruefiMap": {
           "44180": "44182"
@@ -3350,7 +3350,7 @@ var antwortMappingsGeneriert = [
         }
       },
       {
-        "label": "Ablehnung Zuordnung des LF zur MaLo/ Tranche (UTILMD 55609) erzeugen",
+        "label": "Ablehnung Zuordnung des LF zur MaLo/Tranche (UTILMD 55609) erzeugen",
         "zielFormat": "UTILMD",
         "pruefiMap": {
           "55607": "55609"

@@ -574,24 +574,6 @@
    "sha256": "c4c5a21911ca3dbf86e255b0dab277eeb6ab98f12e6041d46fcdb1c814a88483"
   },
   {
-   "ordner": "wdb/Wissensdatenbank/Wissensdatenbank/regelwerk",
-   "datei": "Anwendungsuebersicht_3.3_LF_12258.xlsx",
-   "fileId": 12258,
-   "sha256": "92461683a8386b976cf2f9c6e1421ba92d260166b0a0d73dcbed82e17457a44d"
-  },
-  {
-   "ordner": "wdb/Wissensdatenbank/Wissensdatenbank/regelwerk",
-   "datei": "Anwendungsuebersicht_4.0_LF_12260.xlsx",
-   "fileId": 12260,
-   "sha256": "4c5624faf24204fa6d52ffe24766b22383bca8bafbcdffe075c2f5f9d9a139b6"
-  },
-  {
-   "ordner": "wdb/Wissensdatenbank/Wissensdatenbank/regelwerk",
-   "datei": "Anwendungsuebersicht_4.0_LF_12350.xlsx",
-   "fileId": 12350,
-   "sha256": "e07c7b631fa1c13a14beb892762bf85e7aed5f95303e02d930fb746a81a88ddb"
-  },
-  {
    "ordner": "wdb/Wissensdatenbank/Wissensdatenbank/regelwerk/af",
    "datei": "AllgFestlegungen_6.1c_11916.pdf",
    "fileId": 11916,

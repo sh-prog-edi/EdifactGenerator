@@ -19,7 +19,7 @@ täglich 04:23 UTC                         .github/workflows/format-wache.yml
   │                   └─ Konsultation / XML / fremde Dokumente                       → nur Bericht
   │
   └─ aktualisieren  mako_wache.py spiegel        Spiegel exakt nach Lock im Runner (SHA-256)
-                    mako_wache.py uebernehmen    neue PDF und XLSX laden, ins Lock,
+                    mako_wache.py uebernehmen    neue PDF laden, ins Lock,
                                                  dokumentenstand.js (hoechsteMakoFileId)
                     lies_bdew_pdf.py             alle PDF mit BDEW_Reader lesen → ahbdaten/
                     mako_wache.py aenderungen    Änd-IDs der übernommenen Fassungen in den Bericht
@@ -41,9 +41,9 @@ gültigen PDF: AHB, MIG, EBD, Anwendungsübersicht, Codelisten und Allgemeine Fe
 `lies_bdew_pdf.py` liest sie mit dem [BDEW_Reader](https://github.com/sh-prog-edi/BDEW_Reader)
 (fester Commit im Workflow) und erzeugt daraus alle Zwischendaten. Damit folgen auch die zulässigen
 Codes, die Prozessschritte und der Versionsvergleich jeder Fehlerkorrektur. Befunde der Leser stehen im
-Pull Request. Seit 26.12.2026 wird das DOCX weder geladen noch gelesen; auch die Änd-IDs kommen aus dem
-PDF, damit gibt es sie für alle Dokumente, nicht nur für die mit einer DOCX-Lesefassung. Aus der XLSX der
-Anwendungsübersicht kommen noch die Bezeichnungen und Prozessketten.
+Pull Request. Seit 26.12.2026 lädt und liest die Formatwache nur noch PDF: Auch die Änd-IDs, die
+Bezeichnungen, die Prozessketten und die Antwortnachrichten kommen daraus. DOCX und XLSX, die der BDEW
+zusätzlich veröffentlicht, zählt sie als „nicht ausgewertet“.
 
 **Ein PDF ist nicht lesbar.** Der Lauf bricht ab, bevor sich Daten ändern: kein Pull Request, alle Daten
 bleiben auf dem bisherigen Stand, auch für die übrigen neuen Fassungen. Der Job „fehler“ legt das Issue
@@ -68,7 +68,7 @@ SHA-256. Die Dokumente selbst kommen nie ins Repository.
    python3 edigen/EdifactGenerator/werkzeuge/mako_wache.py lock-aus-spiegel
    ```
    Das Skript erfasst `eem/edi_energy_de/FV*/` und `wdb/Wissensdatenbank/Wissensdatenbank/**`,
-   PDF und XLSX mit fileId im Namen. Dateien ohne fileId werden aufgelistet und
+   PDF mit fileId im Namen. Dateien ohne fileId werden aufgelistet und
    bleiben draußen (die CI könnte sie nicht laden).
    Danach `mako_wache.py lock-pdf`: nimmt je Formatstand die gültigen PDF aller Dokumente auf, die das
    Lock in irgendeiner Version kennt (auch nach dem Eintrag eines neuen Formatstands).
@@ -96,7 +96,7 @@ SHA-256. Die Dokumente selbst kommen nie ins Repository.
 | **PDF aller Dokumente → Zwischendaten** | **ja** (seit 24.12.2026) | `lies_bdew_pdf.py` mit dem BDEW_Reader; neuer Stand des Lesers über `ref` im Workflow, danach Nulllauf |
 | Zulässige Codes, Prozessschritte, Versionsvergleich (`erlaubte-codes.js`, `ebd-schritte.js`, `vergleich/`) | **ja** (seit 24.12.2026) | aus den PDF-Zwischendaten; vorher blieben sie bei einer Fehlerkorrektur auf dem alten Stand |
 | AHB (Formular-Meta, Regeln, Zeitscheiben, Bedingungstexte, Prozess-Meta, Folgenachrichten) | ja | `pipeline.py` |
-| Anwendungsübersicht (Bezeichnungen, Prozessschritte) | ja | `saeubere_beschreibungen.py`/`baue_prozessketten.py` lesen jetzt die jüngste Fassung je Version statt fester fileIds 12258/12260 |
+| Anwendungsübersicht (Bezeichnungen, Prozessschritte, Folge- und Antwortnachrichten) | ja | seit 26.12.2026 aus dem PDF: `saeubere_beschreibungen.py`, `baue_prozessketten.py`, `baue_antwort_mappings.py` |
 | Änd-IDs je Dokument | ja (als Bericht) | seit 26.12.2026 aus dem PDF, für alle Dokumente: `mako_wache.py aenderungen`; Auswahl von Hand mit `lies_aenderungshistorie.py --stand` |
 | Golden-Abweichungen je Prüf-ID | ja (als Bericht) | Prüfliste: jede Abweichung ↔ eine Änd-ID |
 | **EBD** (`ebd-antwortcodes.js`, `ebd-pfade.js`) | **ja** | `baue_ebd_daten.py` in der Pipeline, aus den Zwischendaten (PDF, seit 25.12.2026; vorher eine eigene Kette aus dem DOCX). |

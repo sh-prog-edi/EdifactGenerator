@@ -9,6 +9,7 @@ zwischendaten.py — Ablage der Zwischendaten `ahbdaten/`: Formatstand / Gruppie
     ahbdaten/FV2610/Stammdaten/UTILMD/Strom/mig_dokument.json  MIG, wie es im Dokument steht
     ahbdaten/FV2610/Codelisten/codelisten.json                 eigenständige Codelisten
     ahbdaten/FV2610/Codelisten/EBD/ebd.json                    EBD-Dokument
+    ahbdaten/FV2610/anwendungsuebersicht.json                  Anwendungsübersicht der Prüfidentifikatoren
     ahbdaten/FV2610/aenderungen.json                           Änderungshistorie (Änd-IDs) aller Dokumente
 
 Dieselbe Gliederung wie die Datenordner des Repositorys (`202610/Stammdaten/UTILMD/Strom`). Alle
@@ -103,13 +104,24 @@ def aenderungen_datei(fv: str) -> Path:
     return ORDNER / fv / "aenderungen.json"
 
 
+def uebersicht_datei(fv: str) -> Path:
+    return ORDNER / fv / "anwendungsuebersicht.json"
+
+
+def anwendungsuebersicht(fv: str) -> dict | None:
+    """Anwendungsübersicht der Prüfidentifikatoren (BDEW_Reader, Kommando pid): `dokument` und
+    `prozessschritte` in der Reihenfolge des Dokuments, leere Zellen als ""; None ohne Datei."""
+    datei = uebersicht_datei(fv)
+    return json.loads(datei.read_text(encoding="utf-8")) if datei.exists() else None
+
+
 def stelle_um() -> int:
     """Bestand in der Ablage bis 25.12.2026 in die neue verschieben. Liefert die Zahl der Dateien;
     was schon am neuen Ort liegt oder nicht zuzuordnen ist, bleibt stehen und wird genannt."""
     ziele: list[tuple[Path, Path | None]] = []
     for fv in STAENDE.values():
         for datei in sorted((ORDNER / fv).glob("*.json")):
-            if datei == aenderungen_datei(fv):
+            if datei in (aenderungen_datei(fv), uebersicht_datei(fv)):
                 continue
             quelle = (json.loads(datei.read_text(encoding="utf-8")).get("meta") or {}).get("quelle", "")
             ziele.append((datei, neue_pruefi_datei(fv, quelle, datei.stem) if formatname(quelle) else None))

@@ -27,10 +27,10 @@ from pathlib import Path
 
 import bedingungen
 
-from spiegel import behalte_vorrang, herkunft, REPO, STAENDE, uebersicht_vorhanden
+from spiegel import behalte_vorrang, herkunft, REPO, STAENDE
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import jsdaten  # noqa: E402  (gemeinsames Lesen/Schreiben der Daten-Dateien)
-from zwischendaten import pruefi_datei, pruefi_dateien  # noqa: E402
+from zwischendaten import pruefi_datei, pruefi_dateien, uebersicht_datei  # noqa: E402
 
 GENERATOR = REPO
 SKRIPT = GENERATOR / "scripts" / "ahb_form_meta.py"
@@ -236,10 +236,10 @@ def baue(ordner: Path, formatstand: str) -> tuple[int, int]:
 
     # Prüf-IDs ohne AHB-Daten (Quelle fehlt oder nicht lesbar) behalten ihren
     # bisherigen Eintrag, statt still aus dem Formular zu verschwinden.
-    # Ohne Anwendungsübersicht (Formatwache, frischer Klon) überspringt die Pipeline
-    # saeubere_beschreibungen; dann bleiben die bisherigen Bezeichnungen, statt auf die
-    # Tabellentexte mit Silbentrennung zurückzufallen (Audit N-01).
-    if not uebersicht_vorhanden():
+    # Ohne Anwendungsübersicht (frischer Klon) setzt saeubere_beschreibungen nichts; dann
+    # bleiben die bisherigen Bezeichnungen, statt auf die Spaltenköpfe des AHB zurückzufallen
+    # (Audit N-01).
+    if not uebersicht_datei(STAENDE[formatstand]).exists():
         for pruefi, eintrag in meta.items():
             if bisher.get(pruefi, {}).get("beschreibung"):
                 eintrag["beschreibung"] = bisher[pruefi]["beschreibung"]

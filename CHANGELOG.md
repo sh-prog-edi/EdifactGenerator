@@ -4,6 +4,20 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **26.12.2026** – **Anwendungsübersicht aus dem PDF, XLSX entfällt.** Braucht BDEW_Reader ab 0.25.0.
+  - Bezeichnungen, Folgenachrichten und Antwortnachrichten entstehen aus den Zwischendaten
+    (`ahbdaten/<FV>/anwendungsuebersicht.json`). Damit kommt die gesamte Datenbasis aus den PDF. Beide Quellen
+    stimmen in allen 1.371 und 1.351 Zeilen überein; nur einige Texte sind sauberer („Verpflichtungsanfrage“).
+  - **Folgenachrichten ohne Sequenzdiagramm korrigiert.** Nennt die Übersicht nur ein Kapitel, galten bisher alle
+    solchen Zeilen eines AHB als ein Ablauf; zu „Anfrage nach Stornierung“ (55022) erschien „Stammdaten auf eine
+    ORDERS“ (55074). Jetzt gehören Nachrichten desselben Kapitels zusammen („WiM Gas, Kap. B 3.3“), die Nummer
+    dahinter ist der Schritt. Betroffen sind 39 Prüf-IDs in 202604 und 9 in 202610; 15 und 2 davon haben keine
+    Folgenachrichten mehr.
+  - „nicht-tranchiert“ (Prozessschritte, Versionsvergleich) und in 202604 „nicht-unterbrechbare
+    Verbrauchseinrichtung“ stehen wie im Dokument mit Bindestrich.
+  - Die Formatwache lädt nur noch PDF, das Lock lässt nichts anderes zu. Die Prüfung auf Zip-Bomben und drei
+    Python-Pakete entfallen. `openpyxl` braucht nur noch `baue_gpke_uebersicht.py`, das eine Excel-Datei schreibt.
+
 - **26.12.2026** – **Änd-IDs aus dem PDF, DOCX entfällt.** Braucht BDEW_Reader ab 0.24.0.
   - Die Formatwache nennt zu jeder übernommenen Fassung die Änd-IDs, jetzt auch bei MIG, Codelisten und
     Allgemeinen Festlegungen. Einträge über einen Seitenwechsel sind vollständig; beim DOCX fehlte dann der Rest.

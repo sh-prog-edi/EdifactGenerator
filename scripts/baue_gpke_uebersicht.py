@@ -1,12 +1,19 @@
 # Erzeugt die prozessweise GPKE-Übersicht (Initial-/Antwortnachrichten) als XLSX.
 # Quellen: GPKE Teil 1-4 (BNetzA, BK6-24-174 bzw. BK6-22-024, Reihenfolge der
 # Use-Cases) + EDI@Energy "Anwendungsübersicht der Prüfidentifikatoren 3.3"
-# (kons. 29.06.2026, BDEW-MAKO fileId 12258, Tabelle 1).
+# (kons. 29.06.2026, Tabelle 1, aus den Zwischendaten von lies_bdew_pdf.py).
+# Von Hand: braucht openpyxl (werkzeuge/requirements.txt), läuft nicht in der Pipeline.
 import re
+import sys
+from pathlib import Path
+
 import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 
-QUELLE = "regelwerk/Anwendungsuebersicht_3.3_LF_12258.xlsx"
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "werkzeuge"))
+from zwischendaten import anwendungsuebersicht  # noqa: E402
+
+FORMATSTAND = "FV2604"
 ZIEL = "GPKE_Prozess-Nachrichten-Uebersicht.xlsx"
 
 # Use-Case-Reihenfolge gemäß GPKE-Inhaltsverzeichnissen (BK6-24-174 / BK6-22-024)
@@ -89,27 +96,26 @@ def nachrichtentyp(ahb, api):
     return m.group(1) if m else (a.split(" ")[0] if a else "--")
 
 
-wb = openpyxl.load_workbook(QUELLE, read_only=True)
-ws = wb["Prüf-ID Prozessschritt"]
-rows = list(ws.iter_rows(values_only=True))
-kopf = [norm(x) for x in rows[0]]
+uebersicht = anwendungsuebersicht(FORMATSTAND)
+if uebersicht is None:
+    sys.exit(f"Keine Anwendungsübersicht für {FORMATSTAND} in ahbdaten/ — zuerst werkzeuge/lies_bdew_pdf.py ausführen.")
 
 zeilen = []
-for r in rows[1:]:
-    pb = norm(r[5])
+for r in uebersicht["prozessschritte"]:
+    pb = r["prozessbeschreibung"]
     if not pb.startswith("GPKE"):
         continue
     teil = pb[:11].strip()          # "GPKE Teil 2/3/4"
-    sd = norm(r[7]) or ("Stornierung (Kap. 5)" if "Kap. 5" in norm(r[6]) else norm(r[6]))
+    sd = r["sequenzdiagramm"] or ("Stornierung (Kap. 5)" if "Kap. 5" in r["kapitel"] else r["kapitel"])
     zeilen.append({
         "teil": teil, "sd": sd,
-        "schritt": norm(r[8]) or "–",
-        "aktion": norm(r[9]) if norm(r[9]) not in ("--", "") else norm(r[2]),
-        "von": norm(r[10]), "an": norm(r[11]),
-        "typ": nachrichtentyp(r[1], norm(r[19]) not in ("", "--")),
-        "ahb": norm(r[1]), "fall": norm(r[2]),
-        "pruefi": norm(r[3]), "reaktion": norm(r[4]),
-        "weg": norm(r[18]), "api": norm(r[19]),
+        "schritt": r["prozessschritt"] or "–",
+        "aktion": r["aktion"] or r["beschreibung"],
+        "von": r["von"], "an": r["an"],
+        "typ": nachrichtentyp(r["ahb"], r["api_kennung"]),
+        "ahb": r["ahb"] or "--", "fall": r["beschreibung"],
+        "pruefi": r["pruefi"] or "--", "reaktion": r["reaktion_auf"] or "--",
+        "weg": r["uebertragungsweg"] or "--", "api": r["api_kennung"] or "--",
     })
 
 # Prozess-Reihenfolge je Teil bestimmen

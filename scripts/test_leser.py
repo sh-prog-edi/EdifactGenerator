@@ -18,6 +18,7 @@ an denen die Leser in der Vergangenheit Fehler hatten:
   T15 baue_ebd_daten: Entscheidungsbäume und Codelisten
   T16 APERAK und CONTRL
   T17 MIG-Leser: Ausgabe aus den Zwischendaten, ohne sie bleibt der bisherige Eintrag
+  T18 Anwendungsübersicht: Bezeichnungen, Abschnitte ohne Sequenzdiagramm, Folge- und Antwortnachrichten
 
 Aufruf:  python3 scripts/test_leser.py   (Exit 0 = alles grün)
 """
@@ -410,6 +411,57 @@ ok(felder["NAD 3124"] == {"st": "M", "fmt": "an..35"} and felder["STS 4405"] == 
 ok(fehlt == [None, None, None], "ohne Zwischendaten kein Ergebnis")
 ok(neu_sts["202604"] == bisher_sts["202604"] and neu_sts["202610"]["UTILMD_STROM"]["quelle"] == mig["quelle"],
    "fehlende Zwischendaten: bisheriger Eintrag bleibt")
+
+# ---------------------------------------------------------------- Anwendungsübersicht
+print("T18 Anwendungsübersicht")
+import baue_antwort_mappings as bam  # noqa: E402
+import baue_prozessketten as bpk  # noqa: E402
+import saeubere_beschreibungen as sbe  # noqa: E402
+
+
+def schritt(pruefi, text, von, an, nr="", seq="", kapitel="", prozess="WiM Gas", reaktion="", aktion="", zg="", ahb="UTILMD AHB Gas"):
+    return {"ahb": ahb, "beschreibung": text, "pruefi": pruefi, "reaktion_auf": reaktion, "prozessbeschreibung": prozess,
+            "kapitel": kapitel, "sequenzdiagramm": seq, "prozessschritt": nr, "aktion": aktion, "von": von, "an": an,
+            "zuordnung_geschaeftsvorfall": zg}
+
+
+for prozess, kapitel, soll in [("WiM Gas", "Kap. B 3.3 Nr. 11a", ("WiM Gas, Kap. B 3.3", "11a")),
+                               ("HKN-R", "Kap. 2.4 Fall 2 Nr. 4", ("HKN-R, Kap. 2.4 Fall 2", "4")),
+                               ("Marktraumumstellung", "Teil II 2.2.3 10a", ("Marktraumumstellung, Teil II 2.2.3", "10a")),
+                               ("WiM Gas", "Kap. A 8", ("WiM Gas, Kap. A 8", "")),
+                               ("GPKE Teil 4", "GPKE Teil 4 Kap. 5", ("GPKE Teil 4 Kap. 5", "")), ("Marktraumumstellung", "", ("", ""))]:
+    ok(bpk.abschnitt(prozess, kapitel) == soll, f"Abschnitt {kapitel or '(ohne Kapitel)'}: {soll}")
+uebersicht = [
+    schritt("44042", "Anmeldung MSB", "MSBN", "NB", kapitel="Kap. B 3.3 Nr. 1"),
+    schritt("44112", "Änderung vom NB", "NB", "LF", kapitel="Kap. B 3.3 Nr. 12"),
+    schritt("44043", "Bestätigung Anmeldung MSB", "NB", "MSBN", kapitel="Kap. B 3.3 Nr. 3b"),
+    schritt("44051", "Ende MSB", "MSBA", "NB", kapitel="Kap. B 4.3 Nr. 1"),
+    schritt("44142", "Antwort auf Anfrage", "NB", "LF", prozess="Marktraumumstellung"),
+    schritt("44140", "Anfrage an NB", "LF", "NB", prozess="Marktraumumstellung"),
+    schritt("44016", "Kündigung", "LFN", "LFA", nr="1", seq="Kündigung"),
+    schritt("44017", "Bestätigung Kündigung", "LFA", "LFN", nr="2", seq="Kündigung", zg="ZG-T1"),
+    schritt("", "API-Aufruf", "LF", "NB", nr="1", seq="Kündigung")]
+alt_ordner, alt_meta = zd.ORDNER, bpk.lade_meta
+with tempfile.TemporaryDirectory() as t:
+    zd.ORDNER = Path(t)
+    bpk.lade_meta = lambda stand: {z["pruefi"]: {"instanzen": []} for z in uebersicht if z["pruefi"]}
+    datei = zd.uebersicht_datei("FV2610")
+    datei.parent.mkdir()
+    datei.write_text(json.dumps({"dokument": {"version": "4.0"}, "prozessschritte": uebersicht}), encoding="utf-8", newline="\n")
+    with contextlib.redirect_stdout(io.StringIO()):
+        umgestellt = zd.stelle_um()
+    namen, ohne = sbe.lade_bezeichnungen("202610"), sbe.lade_bezeichnungen("202604")
+    ketten = bpk.baue("202610", zd.anwendungsuebersicht("FV2610")["prozessschritte"])
+zd.ORDNER, bpk.lade_meta = alt_ordner, alt_meta
+ok(umgestellt == 0 and namen["44042"] == "Anmeldung MSB" and ohne == {}, "Bezeichnungen aus den Zwischendaten, ohne Datei keine")
+ok([(s["pid"], s["schritt"], s["herkunft"]) for s in ketten["44042"]["schritte"]]
+   == [("44043", "3b", "Anwendungsübersicht: WiM Gas, Kap. B 3.3, Schritt 3b"), ("44112", "12", "Anwendungsübersicht: WiM Gas, Kap. B 3.3, Schritt 12")]
+   and ketten["44042"]["seq"] == "WiM Gas, Kap. B 3.3", "ohne Sequenzdiagramm: nur Nachrichten desselben Abschnitts, Schritte als Zahl sortiert")
+ok("44051" not in ketten and "44142" not in ketten, "allein im Abschnitt oder ohne Kapitel: keine Folgenachrichten")
+ok(ketten["44016"]["schritte"][0]["herkunft"] == "Anwendungsübersicht: Sequenzdiagramm „Kündigung“, Schritt 2", "Sequenzdiagramm wie bisher")
+paare = bam.lies_paare(uebersicht, "202610", {"44016": "UTILMD"}, {("UTILMD", "202610"): {"44016", "44017"}}, [])
+ok(paare == [("UTILMD", "UTILMD", "44016", "44017", "ZG-T1", "Bestätigung Kündigung", "202610", "heuristik")],
+   "Antwortnachricht aus der Schrittfolge")
 
 print(f"LESER: {gesamt - fehler}/{gesamt} OK" if not fehler else f"LESER: {fehler}/{gesamt} FEHLER")
 sys.exit(1 if fehler else 0)

@@ -1,10 +1,10 @@
 # Erzeugt _engine/daten/antwort-mappings-generiert.js aus der EDI@Energy
-# "Anwendungsübersicht der Prüfidentifikatoren" (Blatt "Prüf-ID Prozessschritt").
+# "Anwendungsübersicht der Prüfidentifikatoren" (Tabelle 1, Zwischendaten aus dem PDF).
 #
 # Logik: Jede Zeile, deren Spalte "Reaktion auf Prüfidentifikator" eine konkrete
 # Prüf-ID nennt, ist eine Antwortnachricht. Die Referenz-Vorbelegung ergibt sich
 # aus dem ZG-Tupel (Spalte "Zuordnung zu einem Geschäftsvorfall", Definition im
-# Blatt "Tupel-Übersicht"):
+# Tabelle "Tupel-Übersicht"):
 #   ZG-T1  SG6 RFF+TN   <- Vorgangsnummer (IDE DE7402) je Vorgang (UTILMD->UTILMD)
 #   ZG-T2  SG6 RFF+AAV  <- Dokumentennummer der Anfrage (BGM DE1004, ORDERS->UTILMD)
 #   ZG-T14 SG1 RFF+ON   <- Auftragsnummer der ORDERS (BGM DE1004, ORDERS->ORDRSP)
@@ -13,38 +13,16 @@
 #   ZG-T45 SG15 RFF+ACW <- UNH-Referenz + RFF+ADY <- BGM DE1004 (IFTSTA->IFTSTA)
 # Bereits kuratierte Paare (antwort-mappings.js) werden übersprungen.
 import json
-import os
 import re
 from collections import OrderedDict
 from pathlib import Path
 
-import openpyxl
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "werkzeuge"))
-from spiegel import UEBERSICHT_VERSION  # noqa: E402
+from spiegel import STAENDE  # noqa: E402
+from zwischendaten import anwendungsuebersicht  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-# Arbeitsordner: der Ordner oberhalb des Repositorys (siehe werkzeuge/LIESMICH.md),
-# überschreibbar per Umgebungsvariable EDIGEN_ARBEITSORDNER.
-ARBEITSORDNER = Path(os.environ.get("EDIGEN_ARBEITSORDNER", ROOT.parent.parent))
-# Ablage der Formatwache (mako_wache.py); früherer Ort als Rückfall.
-REGELWERK = ARBEITSORDNER / "wdb/Wissensdatenbank/Wissensdatenbank/regelwerk"
-if not REGELWERK.exists():
-    REGELWERK = ARBEITSORDNER / "regelwerk"
-
-
-def _juengste_uebersicht(version: str) -> Path:
-    """Jüngste Fassung (höchste fileId) — Fehlerkorrekturen greifen ohne Codeänderung."""
-    kandidaten = sorted(REGELWERK.glob(f"Anwendungsuebersicht_{version}_LF_*.xlsx"),
-                        key=lambda p: int(p.stem.rsplit("_", 1)[-1]))
-    return kandidaten[-1] if kandidaten else REGELWERK / f"Anwendungsuebersicht_{version}_LF_fehlt.xlsx"
-
-
-QUELLEN = [
-    (stand, _juengste_uebersicht(version),
-     f"Anwendungsübersicht der Prüfidentifikatoren {version} (Formatstand {stand})")
-    for stand, version in UEBERSICHT_VERSION.items()
-]
 ZIEL = ROOT / "_engine/daten/antwort-mappings-generiert.js"
 
 # ZG-Tupel -> Vorbelegungs-Rezept (Feldadressierung wie in antwort-mappings.js)
@@ -133,10 +111,6 @@ def kuratierte_paare():
 ANTWORT_RE = re.compile(r"^(Antwort|Bestätigung|Ablehnung|Zustimmung|Abweisung|Rückmeldung)", re.I)
 
 
-def _text(r, i):
-    return str(r[i] or "").strip()
-
-
 class _Paarleser:
     """Gemeinsamer Zustand für die expliziten und die heuristischen Antwortpaare."""
 
@@ -166,46 +140,46 @@ class _Paarleser:
     def explizit(self, rows, paare, explizite_ziele):
         """Explizite Paare (Spalte 'Reaktion auf Prüfidentifikator')."""
         for r in rows:
-            antwort = _text(r, 3)                   # Prüfidentifikator (der Antwortzeile)
-            quellen = re.findall(r"\b\d{5}\b", str(r[4] or ""))
+            antwort = r["pruefi"]                   # Prüfidentifikator (der Antwortzeile)
+            quellen = re.findall(r"\b\d{5}\b", r["reaktion_auf"])
             if not quellen or not re.fullmatch(r"\d{5}", antwort):
                 continue
-            zg = _text(r, 13)
-            ziel_fmt = self.ziel_ok(_text(r, 1), antwort, zg, ", ".join(quellen))
+            zg = r["zuordnung_geschaeftsvorfall"]
+            ziel_fmt = self.ziel_ok(r["ahb"], antwort, zg, ", ".join(quellen))
             if ziel_fmt is None:
                 continue
             explizite_ziele.add(antwort)
             for q in quellen:
                 q_fmt = self.quellformat(q, antwort)
                 if q_fmt is not None:
-                    paare.append((q_fmt, ziel_fmt, q, antwort, zg, _text(r, 2), self.stand, "explizit"))
+                    paare.append((q_fmt, ziel_fmt, q, antwort, zg, r["beschreibung"], self.stand, "explizit"))
 
     def heuristisch(self, grp, paare):
         """Antwortzeile in Schritt n antwortet auf die Zeile in Schritt n-1 mit
         gespiegelter Kommunikationsrichtung."""
         for r in grp:
-            antwort, beschr, aktion, zg, schritt = (_text(r, 3), _text(r, 2), _text(r, 9),
-                                                    _text(r, 13), _text(r, 8))
+            antwort, beschr, aktion, zg, schritt = (r["pruefi"], r["beschreibung"], r["aktion"],
+                                                    r["zuordnung_geschaeftsvorfall"], r["prozessschritt"])
             if not re.fullmatch(r"\d{5}", antwort) or not schritt.isdigit() or zg not in TUPEL:
                 continue
             if not (aktion.startswith("Antwort") or ANTWORT_RE.match(beschr)):
                 continue
-            ziel_fmt = self.ziel_ok(_text(r, 1), antwort, zg, "Schrittfolge")
+            ziel_fmt = self.ziel_ok(r["ahb"], antwort, zg, "Schrittfolge")
             if ziel_fmt is None:
                 continue
-            von, an = _text(r, 10), _text(r, 11)
+            von, an = r["von"], r["an"]
             for r2 in grp:
-                q, s2 = _text(r2, 3), _text(r2, 8)
+                q, s2 = r2["pruefi"], r2["prozessschritt"]
                 if not re.fullmatch(r"\d{5}", q) or not s2.isdigit() or int(s2) != int(schritt) - 1:
                     continue
-                if _text(r2, 10) != an or _text(r2, 11) != von:
+                if r2["von"] != an or r2["an"] != von:
                     continue  # Kommunikationsrichtung muss gespiegelt sein
                 q_fmt = self.quellformat(q, antwort, ", Heuristik")
                 if q_fmt is not None:
                     paare.append((q_fmt, ziel_fmt, q, antwort, zg, beschr, self.stand, "heuristik"))
 
 
-def lies_paare(datei, stand, pruefi_format, format_pruefis, protokoll):
+def lies_paare(rows, stand, pruefi_format, format_pruefis, protokoll):
     """Antwortpaare aus einer Anwendungsübersicht.
 
     Ergebnis: (quelleFmt, zielFmt, quelle, ziel, zg, label, stand, beleg) mit
@@ -215,9 +189,6 @@ def lies_paare(datei, stand, pruefi_format, format_pruefis, protokoll):
     mit vertauschter Kommunikationsrichtung; nur in Gruppen ohne explizite
     Zuordnung).
     """
-    wb = openpyxl.load_workbook(datei, read_only=True, data_only=True)
-    ws = wb["Prüf-ID Prozessschritt"]
-    rows = list(ws.iter_rows(values_only=True))[1:]
     paare = []
     explizite_ziele = set()
     leser = _Paarleser(stand, pruefi_format, format_pruefis, protokoll)
@@ -226,11 +197,11 @@ def lies_paare(datei, stand, pruefi_format, format_pruefis, protokoll):
     # Heuristische Paare aus der Schrittabfolge (nur wo nichts Explizites existiert)
     gruppen = OrderedDict()
     for r in rows:
-        pb, seq = _text(r, 5), _text(r, 7)
+        pb, seq = r["prozessbeschreibung"], r["sequenzdiagramm"]
         if pb and seq:
             gruppen.setdefault((pb, seq), []).append(r)
     for grp in gruppen.values():
-        if any(_text(r, 3) in explizite_ziele for r in grp):
+        if any(r["pruefi"] in explizite_ziele for r in grp):
             continue  # Gruppe hat explizite Zuordnungen - Heuristik überspringen
         leser.heuristisch(grp, paare)
     return paare
@@ -240,8 +211,13 @@ def main():
     kuratiert = kuratierte_paare()
     protokoll = []
     alle = []
-    for stand, datei, _ in QUELLEN:
-        alle += lies_paare(datei, stand, pruefi_format, format_pruefis, protokoll)
+    quellen = {stand: anwendungsuebersicht(fv) for stand, fv in STAENDE.items()}
+    if fehlt := [stand for stand, u in quellen.items() if u is None]:
+        # Die Datei fasst alle Formatstände zusammen: ohne einen davon bliebe sie unvollständig
+        print(f"Keine Anwendungsübersicht in den Zwischendaten für {', '.join(fehlt)} — {ZIEL.name} bleibt unverändert.")
+        return
+    for stand, uebersicht in quellen.items():
+        alle += lies_paare(uebersicht["prozessschritte"], stand, pruefi_format, format_pruefis, protokoll)
 
     # Explizite Paare gewinnen: Heuristik-Paare mit gleichem Ziel entfernen
     explizit = {(z_fmt, a) for _, z_fmt, _, a, *_, beleg in alle if beleg == "explizit"}
@@ -288,12 +264,13 @@ def main():
 
     kopf = (
         "// antwort-mappings-generiert.js - AUTOMATISCH ERZEUGT (scripts/baue_antwort_mappings.py).\n"
-        "// Quelle: EDI@Energy 'Anwendungsübersicht der Prüfidentifikatoren', Blatt\n"
-        "// 'Prüf-ID Prozessschritt' (Spalte 'Reaktion auf Prüfidentifikator') und\n"
+        "// Quelle: EDI@Energy 'Anwendungsübersicht der Prüfidentifikatoren', Tabelle\n"
+        "// 'Prüfidentifikator zu Prozessschritt' (Spalte 'Reaktion auf Prüfidentifikator') und\n"
         "// 'Tupel-Übersicht' (Referenz-Segmente). Stände:\n"
     )
-    for stand, _, name in QUELLEN:
-        kopf += f"//   {stand}: {name}\n"
+    for stand, uebersicht in quellen.items():
+        kopf += (f"//   {stand}: Anwendungsübersicht der Prüfidentifikatoren {uebersicht['dokument']['version']} "
+                 f"(Formatstand {stand})\n")
     kopf += (
         "// Feldadressierung wie antwort-mappings.js; zusätzlich staende (nur dort\n"
         "// anbieten) und tupel (Beleg: ZG-Tupel der Anwendungsübersicht).\n"

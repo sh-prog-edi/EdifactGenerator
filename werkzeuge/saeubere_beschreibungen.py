@@ -4,9 +4,9 @@
 saeubere_beschreibungen.py — setzt die Bezeichnung je Prüf-ID in den `_form-meta.js`
 aus der Anwendungsübersicht.
 
-Die Bezeichnungen der AHB-Extraktion tragen Trennartefakte aus dem DOCX-Zeilenumbruch
+Die AHB drucken die Bezeichnungen in schmalen Spaltenköpfen, oft gekürzt oder getrennt
 („Bestätigun g Anmeldung", „Informations meldung"). Die Anwendungsübersicht führt
-denselben Text sauber als Zellwert. Da die Formular-Metas nach der Konsolidierung die
+denselben Text in einer breiten Spalte. Da die Formular-Metas nach der Konsolidierung die
 einzige Datenhaltung der AHB-Struktur sind, wird die Bezeichnung dort korrigiert —
 Formular, Vollformular und Validator zeigen dann denselben, lesbaren Text.
 """
@@ -16,35 +16,21 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-import openpyxl
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import jsdaten  # noqa: E402  (gemeinsames Lesen/Schreiben der Daten-Dateien)
-from spiegel import STAENDE, UEBERSICHT_VERSION, juengste_uebersicht  # noqa: E402
+from spiegel import STAENDE  # noqa: E402
+from zwischendaten import anwendungsuebersicht  # noqa: E402
 
 GENERATOR = Path("edigen/EdifactGenerator")
-#: Anwendungsübersicht je Formatstand, jüngste Fassung (spiegel.juengste_uebersicht).
-UEBERSICHT = {fs: juengste_uebersicht(v) for fs, v in UEBERSICHT_VERSION.items()}
 
 
 def lade_bezeichnungen(formatstand: str) -> dict[str, str]:
-    pfad = UEBERSICHT.get(formatstand)
-    if not pfad or not pfad.exists():
-        return {}
-    wb = openpyxl.load_workbook(pfad, read_only=True, data_only=True)
-    ws = wb["Prüf-ID Prozessschritt"]
-    zeilen = list(ws.iter_rows(values_only=True))
-    kopf = zeilen[0]
-    i_pid = next((i for i, k in enumerate(kopf) if k and str(k).startswith("Prüfidentifikator")), None)
-    i_bez = next((i for i, k in enumerate(kopf) if k and str(k).startswith("Beschreibung des")), None)
-    if i_pid is None or i_bez is None:
-        return {}
+    """{Prüf-ID: Bezeichnung}; nennt die Übersicht mehrere, gilt die erste."""
     namen: dict[str, str] = {}
-    for z in zeilen[1:]:
-        pid = str(z[i_pid] or "").strip()
-        bez = " ".join(str(z[i_bez] or "").split())
-        if re.fullmatch(r"\d{5}", pid) and bez:
-            namen.setdefault(pid, bez)
+    for z in (anwendungsuebersicht(STAENDE[formatstand]) or {}).get("prozessschritte", []):
+        if re.fullmatch(r"\d{5}", z["pruefi"]) and z["beschreibung"]:
+            namen.setdefault(z["pruefi"], z["beschreibung"])
     return namen
 
 
