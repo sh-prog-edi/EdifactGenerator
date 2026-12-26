@@ -59,6 +59,30 @@ async function erzeuge(page, seite, pruefi, stand) {
     ok(iE13 >= 0 && gas.slice(iE13 + 1, iE13 + 4).some(z => /^CAV\+:::G\d/.test(z)),
        `${stand} UTILMD Gas 44043: CAV „Zählergröße" (nur DE7110) unter CCI+++E13`);
   }
+  // Fachaudit 3: Die UTILMD-Maske bietet auch Gruppen an, deren „Muss“ nur einen Hinweis oder eine
+  // Wiederholbarkeit trägt; fehlt eine Gruppe ohne Feld, verweist sie auf das Vollformular.
+  const maske = async pid => page.evaluate(p => {
+    document.getElementById('prufId').value = p; renderForm(); generateEdifact();
+    return { gruppen: [...document.querySelectorAll('.pflichtgruppe h4')].map(h => h.textContent).join(' | '),
+             link: (document.querySelector('#errorBox a[href^="vollformular.html"]') || { href: '' }).href };
+  }, pid);
+  await page.goto('file://' + path.join(ROOT, 'Stammdaten/UTILMD/Strom/index.html') + '?stand=202610', { waitUntil: 'load' });
+  for (const [pid, gruppe] of [['55001', 'NAD+Z04'], ['55062', 'SEQ+Z22'], ['55043', 'NAD+Z07']]) {
+    const m = await maske(pid);
+    ok(m.gruppen.includes(gruppe), `UTILMD-Maske ${pid}: Felder für ${gruppe}`);
+  }
+  const { link } = await maske('55126');
+  ok(/stand=202610#antwort=/.test(link), 'UTILMD-Maske 55126: Verweis auf das Vollformular');
+  await page.goto(link, { waitUntil: 'load' });
+  ok(await page.evaluate(() => document.getElementById('pruefi').value) === '55126', 'Vollformular öffnet mit derselben Prüf-ID');
+  // Beispiel-MP-IDs passend zur Sparte auch ohne UNB-Angabe im AHB
+  for (const [seite, pid, soll] of [['Stammdaten/UTILMD/Gas/vollformular.html', '44001', '98 98'], ['Bestellvorgang/ORDERS/index.html', '17103', '98 98'],
+    ['Bestellvorgang/ORDERS/index.html', '17001', '99 99'], ['Stammdaten/UTILMD/Strom/vollformular.html', '55194', '99 98']]) {
+    await page.goto('file://' + path.join(ROOT, seite) + '?stand=202610', { waitUntil: 'load' });
+    const ist = await page.evaluate(p => { const e = document.getElementById('pruefi'); e.value = p; e.onchange();
+      return ['absender', 'empfaenger'].map(id => document.getElementById(id).value.slice(0, 2)).join(' '); }, pid);
+    ok(ist === soll, `${pid}: Beispiel-MP-IDs ${soll} (ist ${ist})`);
+  }
   await browser.close();
   console.log(fails ? `\n${fails} Test(s) FEHLGESCHLAGEN` : '\nAlle Tests bestanden.');
   process.exit(fails ? 1 : 0);

@@ -130,6 +130,7 @@ const NODE_TESTS = [
     'scripts/test_stellenquote.js',
     'scripts/test_seitenhilfe.js',
     'scripts/test_reihenfolge_kalender.js',
+    'scripts/test_pflicht_hinweis.js',
     'scripts/test_pflicht_de.js',
     'scripts/test_mig_laenge.js',
     'scripts/test_erlaubte_codes.js',
