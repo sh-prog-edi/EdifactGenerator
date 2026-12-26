@@ -21,7 +21,7 @@ Warum ein Lock statt „alles von der Plattform holen":
 Befehle:
     lock-aus-spiegel   EINMALIG lokal: Lock aus dem vorhandenen Arbeitsordner
                        (eem/edi_energy_de/FV*/ + wdb/Wissensdatenbank/Wissensdatenbank/**,
-                       PDF und XLSX mit fileId im Namen) erzeugen.
+                       PDF mit fileId im Namen) erzeugen.
     pruefen            Plattform gegen Lock: neue Fassungen erkennen und einordnen
                        (Fehlerkorrektur / neue Version = Formatwechsel / unbeachtet).
                        Exit 0 = nichts zu tun, 10 = Fehlerkorrektur, 20 = Formatwechsel.
@@ -55,7 +55,6 @@ import subprocess
 import sys
 import time
 import urllib.request
-import zipfile
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -78,15 +77,14 @@ EXIT_NICHTS, EXIT_KORREKTUR, EXIT_FORMATWECHSEL = 0, 10, 20
 
 DATEITYPEN = {
     "application/pdf": "pdf",
-    # Lesefassungen als Word-Datei: erkannt, aber nicht ausgewertet
+    # Lesefassungen als Word- und Excel-Datei: erkannt, aber nicht ausgewertet
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
     "text/xml": "xml",
     "XSD": "xsd",
 }
-#: Nur diese Dateiarten verarbeitet die Pipeline; aus der XLSX der Anwendungsübersicht kommen
-#: Bezeichnungen und Prozessketten.
-AUSWERTBAR = {"xlsx", "pdf"}
+#: Nur diese Dateiart verarbeitet die Pipeline.
+AUSWERTBAR = {"pdf"}
 # Die PDF sind das maßgebliche Dokument: Aus ihnen liest BDEW_Reader AHB, MIG, EBD,
 # Codelisten, Anwendungsübersicht und Allgemeine Festlegungen (werkzeuge/lies_bdew_pdf.py).
 # Sie liegen je Formatstand vollständig in eem/edi_energy_de/<FV>/. Codelisten und AF
@@ -99,7 +97,7 @@ RE_FORMAT = re.compile(r".*\b(?P<format>[A-Z]{6})\b.*")
 RE_VERSION = re.compile(r"^.*?\b(?P<version>(?:Gas |Strom |[GS])?\d+\.\d+[a-z]?)\b.*$")
 RE_STAND = re.compile(r".*Stand:\s*(?P<t>\d{1,2})\.(?P<m>\d{1,2})\.(?P<j>\d{4}).*")
 RE_ALTNAME = re.compile(r"^(?P<name>\D+).*$")
-RE_FILEID = re.compile(r"_(\d{3,6})\.(?:xlsx|pdf)$")
+RE_FILEID = re.compile(r"_(\d{3,6})\.pdf$")
 
 
 # --------------------------------------------------------------------------- Plattform
@@ -270,7 +268,7 @@ def sha256(pfad: Path) -> str:
 # Erlaubte Lock-Einträge (Sicherheitsaudit 2, NSEC-08): Das Lock ist ein erlaubter Pfad
 # für Vorschläge der Formatwache; seine Einträge werden zu Dateipfaden und Download-URLs.
 LOCK_ORDNER = re.compile(r"(?:eem/edi_energy_de/FV\d{4}|wdb/Wissensdatenbank/Wissensdatenbank(?:/[a-z0-9-]+)*)")
-LOCK_DATEI = re.compile(r"[A-Za-z0-9_()+,&-][A-Za-z0-9._()+,&-]*")
+LOCK_DATEI = re.compile(r"[A-Za-z0-9_()+,&-][A-Za-z0-9._()+,&-]*\.pdf")
 LOCK_SHA = re.compile(r"[0-9a-f]{64}")
 
 
@@ -325,8 +323,7 @@ def cmd_lock_aus_spiegel(_: argparse.Namespace) -> int:
             if not pfad.is_file():
                 continue
             rel = pfad.parent.relative_to(ARBEITSORDNER).as_posix()
-            pdf_erlaubt = pfad.suffix.lower() == ".pdf" and rel.endswith(PDF_ORDNER)
-            if pfad.suffix.lower() != ".xlsx" and not pdf_erlaubt:
+            if pfad.suffix.lower() != ".pdf" or not rel.endswith(PDF_ORDNER):
                 continue
             m = RE_FILEID.search(pfad.name)
             if not m:
@@ -433,7 +430,7 @@ def bericht_md(b: dict) -> str:
         for e in b["abgelaufen"]:
             z.append(f"* {e['fileId']} — {e['titel']} (gültig bis {e['gueltigBis']})")
         z.append("")
-    z.append(f"Nicht ausgewertet (DOCX/XML, kostenpflichtig oder nicht im Bestand): {b['unbeachtet']}")
+    z.append(f"Nicht ausgewertet (DOCX/XLSX/XML, kostenpflichtig oder nicht im Bestand): {b['unbeachtet']}")
     return "\n".join(z) + "\n"
 
 
@@ -481,38 +478,12 @@ def cmd_pruefen(_: argparse.Namespace) -> int:
 
 # --------------------------------------------------------------------------- Spiegel
 
-# Zip-Bomben (Audit 4, BSEC-06): XLSX sind ZIP-Archive. Die Download-Grenze begrenzt
-# nur die gepackte Größe.
-# Echte BDEW-Dokumente liegen weit unter beiden Grenzen (prüfbar mit „zip-pruefen“).
-ZIP_MAX_ENTPACKT = 2 << 30     # 2 GiB entpackt insgesamt
-ZIP_MAX_VERHAELTNIS = 300      # entpackt : gepackt (Deflate-Bomben liegen bei ~1000:1)
-
-
-def pruefe_zip(pfad: Path) -> tuple[int, float]:
-    """Entpackte Größe und Verhältnis eines ZIP-Formats; ValueError über den Grenzen."""
-    with zipfile.ZipFile(pfad) as z:
-        infos = z.infolist()
-        gesamt = sum(i.file_size for i in infos)
-        gepackt = sum(i.compress_size for i in infos) or 1
-    verhaeltnis = gesamt / gepackt
-    if gesamt > ZIP_MAX_ENTPACKT or verhaeltnis > ZIP_MAX_VERHAELTNIS:
-        raise ValueError(f"{pfad.name}: entpackt {gesamt >> 20} MB, Verhältnis {verhaeltnis:.0f}:1 — "
-                         f"über der Grenze ({ZIP_MAX_ENTPACKT >> 20} MB, {ZIP_MAX_VERHAELTNIS}:1), abgelehnt")
-    return gesamt, verhaeltnis
-
-
 def lade(fid: int, ziel: Path, erwartet: str | None = None) -> str:
     ziel.parent.mkdir(parents=True, exist_ok=True)
     if ziel.exists() and erwartet and sha256(ziel) == erwartet:
         return erwartet
     tmp = ziel.with_suffix(ziel.suffix + ".tmp")
     tmp.write_bytes(hole(f"{BASIS}/downloadFile/{fid}"))
-    if ziel.suffix.lower() == ".xlsx":
-        try:
-            pruefe_zip(tmp)
-        except (ValueError, zipfile.BadZipFile) as fehler:
-            tmp.unlink()
-            raise RuntimeError(f"fileId {fid}: {fehler}") from None
     pruef = sha256(tmp)
     if erwartet and pruef != erwartet:
         tmp.unlink()
@@ -520,24 +491,6 @@ def lade(fid: int, ziel: Path, erwartet: str | None = None) -> str:
                            f"liefert unter derselben ID eine andere Datei. Lock prüfen.")
     tmp.replace(ziel)
     return pruef
-
-
-def cmd_zip_pruefen(_: argparse.Namespace) -> int:
-    """Alle XLSX des Spiegels gegen die Zip-Grenzen prüfen (Kontrolle der Grenzwerte)."""
-    fehler = 0
-    dateien = sorted(p for p in ARBEITSORDNER.rglob("*") if p.suffix.lower() == ".xlsx")
-    groesste = (0, 0.0, "")
-    for pfad in dateien:
-        try:
-            gesamt, verh = pruefe_zip(pfad)
-            if gesamt > groesste[0]:
-                groesste = (gesamt, verh, pfad.name)
-        except (ValueError, zipfile.BadZipFile) as ex:
-            print("ÜBER DER GRENZE:", ex)
-            fehler += 1
-    print(f"{len(dateien)} Dateien geprüft, {fehler} über der Grenze; größte: {groesste[2]} "
-          f"({groesste[0] >> 20} MB entpackt, {groesste[1]:.0f}:1)")
-    return 1 if fehler else 0
 
 
 def cmd_spiegel(a: argparse.Namespace) -> int:
@@ -615,22 +568,18 @@ def cmd_lock_pdf(_: argparse.Namespace) -> int:
 
 def zielorte(d: Dokument, lock: dict, docs: dict[int, Dokument]) -> list[tuple[str, str]]:
     """(Ordner, Dateiname) je Ablage — dort, wo die Pipeline die Familie schon sucht."""
-    if d.endung == "pdf":
-        # für BDEW_Reader in jeden Formatstand, in dem die Fassung gilt …
-        orte = [(f"{SPIEGEL_REL}/{fv}", d.dateiname()) for fv in d.formatstaende(set(STAENDE.values()))]
-        if d.art not in ("AHB", "MIG", "EBD") and not d.ersatzname.startswith("anwendungs"):
-            orte += _neben_bisheriger(d, lock, docs)      # … Codelisten und AF auch unter regelwerk/
-        return orte
-    return _neben_bisheriger(d, lock, docs)
+    # für BDEW_Reader in jeden Formatstand, in dem die Fassung gilt …
+    orte = [(f"{SPIEGEL_REL}/{fv}", d.dateiname()) for fv in d.formatstaende(set(STAENDE.values()))]
+    if d.art not in ("AHB", "MIG", "EBD") and not d.ersatzname.startswith("anwendungs"):
+        orte += _neben_bisheriger(d, lock, docs)          # … Codelisten und AF auch unter regelwerk/
+    return orte
 
 
 def _neben_bisheriger(d: Dokument, lock: dict, docs: dict[int, Dokument]) -> list[tuple[str, str]]:
-    """Anwendungsübersicht, Codelisten, AF: neben die bisherige Fassung derselben Familie unter regelwerk/."""
+    """Codelisten, AF: neben die bisherige Fassung derselben Familie unter regelwerk/."""
     for e in lock["dateien"]:
         alt = docs.get(e["fileId"])
         if alt and alt.familie == d.familie and not e["ordner"].startswith(SPIEGEL_REL):
-            if alt.ersatzname.startswith("anwendungs"):
-                return [(e["ordner"], f"Anwendungsuebersicht_{d.version}_LF_{d.fileId}.{d.endung}")]
             # Bisheriges Schema fortführen („CL_Konfigurationen_1.4_12342.pdf",
             # „AllgFestlegungen_6.1d_12145.pdf"): Die Leser suchen nach Präfix + Version.
             m = re.match(r"^(?P<praefix>.+)_[^_]+_\d+\.\w+$", e["datei"])
@@ -701,7 +650,7 @@ def cmd_aenderungen(_: argparse.Namespace) -> int:
         return 0
     protokoll = json.loads(datei.read_text(encoding="utf-8"))
     for p in protokoll:
-        if p["endung"] == "pdf" and p.get("sha256"):
+        if p.get("sha256"):
             p["aenderungen"], p["aendHinweis"] = lies_aenderungen(p["sha256"], date.fromisoformat(p["stand"]))
             print(f"{p['fileId']} {p['titel'][:70]}: {len(p['aenderungen'])} Änd-ID(s) {p['aendHinweis']}".rstrip())
     datei.write_text(json.dumps(protokoll, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
@@ -724,9 +673,7 @@ def uebernahme_md(protokoll: list[dict]) -> str:
             z.append("Codeliste: Die Pipeline hat `_engine/daten/codelisten.js` neu erzeugt "
                      "(`scripts/codelisten_extractor.py`).")
             z.append("")
-        if p.get("endung") == "xlsx":
-            z.append("Änd-IDs: siehe das PDF derselben Fassung.")
-        elif p.get("aenderungen"):
+        if p.get("aenderungen"):
             z.append("| Änd-ID | Ort | Grund |")
             z.append("|---|---|---|")
             for a in p["aenderungen"]:
@@ -905,6 +852,7 @@ def selbsttest() -> int:
         ({**gut, "uebernommen": "2026-12-08"}, True),
         ({**gut, "datei": "../../x.js"}, False),
         ({**gut, "datei": ".git"}, False),
+        ({**gut, "datei": "AHB_UTILMD_S2.2_x_12362.docx"}, False),
         ({**gut, "ordner": "/etc"}, False),
         ({**gut, "ordner": f"{SPIEGEL_REL}/../x"}, False),
         ({**gut, "fileId": True}, False),
@@ -920,30 +868,11 @@ def selbsttest() -> int:
             or pruefe_lock_gegen_plattform({"dateien": [gut]}, neu) != []:
         print("FEHLER: Lock-fileId über der Plattform nicht erkannt")
         fehler += 1
-    # Zip-Grenzen (BSEC-06): normale XLSX besteht, Zip-Bombe wird abgelehnt
-    import tempfile
-    with tempfile.TemporaryDirectory() as tmp:
-        normal, bombe = Path(tmp) / "normal.xlsx", Path(tmp) / "bombe.xlsx"
-        with zipfile.ZipFile(normal, "w", zipfile.ZIP_DEFLATED) as z:
-            z.writestr("xl/workbook.xml", "<workbook>" + os.urandom(20000).hex() + "</workbook>")
-        with zipfile.ZipFile(bombe, "w", zipfile.ZIP_DEFLATED) as z:
-            z.writestr("xl/workbook.xml", "A" * (20 << 20))
-        try:
-            pruefe_zip(normal)
-        except ValueError:
-            print("FEHLER: normale XLSX als Zip-Bombe abgelehnt")
-            fehler += 1
-        try:
-            pruefe_zip(bombe)
-            print("FEHLER: Zip-Bombe nicht erkannt")
-            fehler += 1
-        except ValueError:
-            pass
     # fileId der Plattform nur als Ganzzahl (Audit 5, CSEC-08)
     global hole
     echt_hole = hole
     try:
-        roh = [{"fileId": f, "fileType": "xlsx", "isFree": True, "title": "AHB UTILMD", "validFrom": "2026-10-01"}
+        roh = [{"fileId": f, "fileType": "pdf", "isFree": True, "title": "AHB UTILMD", "validFrom": "2026-10-01"}
                for f in (12370, "12371", 12372.5, True, -3, 10**10)]
         hole = lambda url, versuche=3: json.dumps({"data": roh}).encode()  # noqa: E731
         ids = sorted(plattform())
@@ -973,7 +902,7 @@ def selbsttest() -> int:
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description="Formatwache der BDEW-MaKo-Plattform")
     p.add_argument("befehl", nargs="?", choices=["lock-aus-spiegel", "pruefen", "spiegel", "uebernehmen",
-                                                   "aenderungen", "golden-bericht", "zip-pruefen", "lock-pdf"])
+                                                   "aenderungen", "golden-bericht", "lock-pdf"])
     p.add_argument("--nur-pdf", action="store_true", help="bei „spiegel“: nur die PDF laden")
     p.add_argument("--selbsttest", action="store_true")
     a = p.parse_args()
@@ -983,5 +912,5 @@ if __name__ == "__main__":
         p.error("Befehl angeben")
     raise SystemExit({"lock-aus-spiegel": cmd_lock_aus_spiegel, "pruefen": cmd_pruefen,
                       "spiegel": cmd_spiegel, "uebernehmen": cmd_uebernehmen, "aenderungen": cmd_aenderungen,
-                      "golden-bericht": cmd_golden_bericht, "zip-pruefen": cmd_zip_pruefen,
+                      "golden-bericht": cmd_golden_bericht,
                       "lock-pdf": cmd_lock_pdf}[a.befehl](a))

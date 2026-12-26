@@ -87,7 +87,7 @@ Durchläufe ohne Ausführung; Strukturwächter deckungsgleich mit einem echten J
 | BSEC-03 | Lock-Grenze 5 000 lässt sich zum Blenden nutzen | behoben (**Workflow: Steffen**) | Strukturwächter mit `--befund`: neue Lock-Einträge und `hoechsteMakoFileId` nur für Fehlerkorrekturen, die der Job „pruefen“ gemeldet hat; Dateiname endet auf `_<fileId>`; Test `test_formatwache_waechter.js` |
 | BSEC-04 | Alte Formatwache auf Tag `v0.11.0-beta` startbar | behoben (**Workflow und Einstellungen: Steffen**) | `FORMATWACHE_AUTOMERGE` gelöscht, Ruleset verlangt Freigabe (kein Bot-Merge, gleich welche Workflow-Fassung); schreibende Jobs der Formatwache nur auf `main`; Token bei cron-job.org fein-granular (nur dieses Repository, nur „Actions“) |
 | BSEC-05 | „Speichern“ verändert die Segmentstruktur bei `?’` | behoben | Freistellung nur bei gerader Zahl vorangehender `?`; Zerleger mit Zustand; Test `test_edifact_injektion.js` |
-| BSEC-06 | Zip-Bomben, Importprüfung ohne Größengrenze | behoben | `mako_wache.py`: DOCX/XLSX höchstens 2 GiB entpackt und 300:1, sonst abgelehnt (`zip-pruefen` kontrolliert den Spiegel); Importprüfung höchstens 5 Mio. Zeichen; Formatwache `vorschlagen` mit Zeitlimit; Tests `--selbsttest`, `test_sicherheit_seiten.js` |
+| BSEC-06 | Zip-Bomben, Importprüfung ohne Größengrenze | behoben | seit 26.12.2026 gegenstandslos, das Lock nimmt nur noch PDF auf (geprüft in `mako_wache.py` und im Strukturwächter); vorher `mako_wache.py`: DOCX/XLSX höchstens 2 GiB entpackt und 300:1, sonst abgelehnt (`zip-pruefen` kontrolliert den Spiegel); Importprüfung höchstens 5 Mio. Zeichen; Formatwache `vorschlagen` mit Zeitlimit; Tests `--selbsttest`, `test_sicherheit_seiten.js` |
 | BSEC-07 | CSP `'unsafe-inline'`, kein Clickjacking-Schutz | Einbettschutz behoben; CSP ohne `'unsafe-inline'` zurückgestellt (siehe „Mittelfristig“) | Jede Seite bleibt in einem fremden Rahmen unsichtbar und öffnet sich als Hauptfenster; Test `test_sicherheit_seiten.js` |
 | BSEC-08 | Plattformtitel ungefiltert in Issues | behoben (**Workflow: Steffen**) | Befund in Issue und Job-Zusammenfassung nur als Codeblock (`@` entschärft, Backticks entfernt, 50 000 Byte); `pr.md` vor der Zaun-Schleife gekürzt |
 | BSEC-09 | Supply-Chain-Härtung | weitgehend behoben (**Workflow: Steffen**) | `pip --only-binary :all:` (alle 23 Pakete als Wheel), `apt-get update` und poppler-Version im Log, Dependabot-Wartezeit 7 Tage, Release mit `.sha256`-Anhang. Offen: PDF-Lesen im Container mit festem Image, Playwright-Browser ungepinnt (Job ohne Schreibrecht) |
@@ -142,7 +142,7 @@ ist mit einer Gegenprobe belegt: Der zugehörige Test wird rot, wenn die Korrekt
   die Seiten haben keine zustandsändernden Aktionen, Clickjacking wirkt kaum.
 - **Python-Pakete der Formatwache** (`werkzeuge/requirements-formatwache.txt`, mit Hashes)
   erneuert Dependabot nicht. Von Hand: `pip-compile --generate-hashes` (pip-tools) mit
-  Python 3.13 und den drei direkten Paketen (openpyxl, defusedxml, pdfplumber).
+  Python 3.13 und dem einen direkten Paket pdfplumber.
 - **BDEW_Reader** (eigenes Repository) führt der Job „aufbereiten“ mit festem Commit aus (`ref` im
   Workflow). Er läuft wie die übrigen Leser ohne Schreibrechte und Secrets; ein neuer Stand wirkt erst,
   wenn `ref` geändert wird. Seine Ausgabe geht durch dieselben Wächter.

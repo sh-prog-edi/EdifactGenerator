@@ -394,7 +394,7 @@ Bedingungstexte, Codebezeichnungen und die Fragen der Entscheidungsbäume.
 
 Diese Inhalte unterliegen den Rechten des BDEW und stehen **nicht** unter der MIT-Lizenz;
 sie ist die Lizenz des Codes dieses Repositorys. Die Original-Dokumente selbst
-(PDF, XLSX) sind nicht Teil des Repositorys, kostenpflichtige XML-/JSON-Fassungen werden
+(PDF) sind nicht Teil des Repositorys, kostenpflichtige XML-/JSON-Fassungen werden
 nicht verwendet. Wer das Repository nachnutzt oder weiterverbreitet, sollte die
 Nutzungsbedingungen des BDEW für die jeweilige Fassung prüfen.
 
@@ -403,8 +403,7 @@ Nutzungsbedingungen des BDEW für die jeweilige Fassung prüfen.
 Dieses freie Projekt **steht und fällt mit der Zugänglichkeit der vom BDEW frei
 bereitgestellten Dokumente** — in erster Linie der **PDF**, aus denen der
 [BDEW_Reader](https://github.com/sh-prog-edi/BDEW_Reader) die gesamte Datenbasis (Formulare, Bedingungen,
-Feldformate, Entscheidungsbäume, Codelisten) liest; dazu die Anwendungsübersicht als XLSX für
-Bezeichnungen und Prozessketten. Ändert sich der Aufbau der PDF so, dass sie nicht mehr verlässlich
+Feldformate, Entscheidungsbäume, Codelisten, Prozessketten) liest. Ändert sich der Aufbau der PDF so, dass sie nicht mehr verlässlich
 auszulesen sind, bleibt die Datenbasis auf dem letzten Stand, und die Formatwache meldet es. Lässt sich
 der Leser nicht nachziehen, wäre dieser Stand **im schlechtesten Fall**
 der Endstand des Projekts.

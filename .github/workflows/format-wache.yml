@@ -25,7 +25,7 @@
 # selbst; die PR-Beschreibung bekommt einen eigenen, geprüften Kopf.
 #
 # Die BDEW-Dokumente entstehen nur im Runner-Arbeitsordner ($RUNNER_TEMP) und
-# kommen nie ins Repository (.gitignore: *.pdf, *.xlsx).
+# kommen nie ins Repository (.gitignore: *.pdf).
 #
 # Kein automatisches Zusammenführen (Sicherheitsaudit 3, ASEC-03): Jeder Vorschlag
 # bleibt als Pull Request offen, bis ein Mensch ihn prüft und zusammenführt. Die frühere
@@ -192,7 +192,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           repository: sh-prog-edi/BDEW_Reader
-          ref: 57a72c5a1e1e67a4956f9926df1dae7dd2f15707  # v0.24.0
+          ref: d9eb6e799685819eca9c70108ed2ecea208f9172  # v0.25.0
           path: bdew-reader
           persist-credentials: false
 

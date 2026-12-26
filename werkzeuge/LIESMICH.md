@@ -45,6 +45,7 @@ ahbdaten/
 │   ├── Codelisten/
 │   │   ├── codelisten.json         eigenständige Codelisten
 │   │   └── EBD/ebd.json            EBD-Dokument
+│   ├── anwendungsuebersicht.json   Anwendungsübersicht der Prüfidentifikatoren
 │   └── aenderungen.json            Änderungshistorie (Änd-IDs) aller Dokumente
 ├── FV2604/ …
 └── sts_struktur.json, bdew_pdf_stand.json    übergreifend
@@ -70,7 +71,9 @@ oder Code mit `ahb_expression`, `conditions`, `data_element`, `index`, `name`,
   wie `mig-formate.js`, `sts-struktur.js`, `nad-aufbau.js` und die Bedingungstexte
   (`spiegel.behalte_vorrang`). Ohne Stellenangabe setzt `ahb_form_meta` die Stellen
   aus `_engine/daten/mig-aufbau.js`; `scripts/test_stellenquote.js` verlangt ≥ 99 %.
-- Fehlt die Anwendungsübersicht, behält `baue_form_meta` die bisherigen Bezeichnungen.
+- `anwendungsuebersicht.json` — alle Zeilen der Anwendungsübersicht; Grundlage für `saeubere_beschreibungen`,
+  `baue_prozessketten` und `baue_antwort_mappings`. Fehlt sie, bleiben Bezeichnungen, Folge- und
+  Antwortnachrichten auf dem bisherigen Stand.
 - `erlaubte_codes` (optional) — je Bedingung die Codes der Codeliste, auf die sie verweist
   („nur die Artikelnummern …, die mit dem entsprechenden Prüfidentifikator versehen sind“),
   mit Kapitel, offenen Punkten und Einschränkungen; Grundlage für `baue_erlaubte_codes`.
@@ -232,7 +235,7 @@ BDEW_Reader aus dem PDF gelesen) und schreibt `ebd-antwortcodes.js` und `ebd-pfa
 | `ergaenze_zeitscheiben.py` | Verwendungszeitraum (SG6 RFF + DTM+Z25/Z26) in den UTILMD-Regeldateien. |
 | `aktualisiere_utilmd_regeln.py` | Gleicht die kuratierten UTILMD-Regeldateien gegen den AHB ab. |
 | `korrigiere_prozess_meta.py` | Prozess-Meta (Transaktionsgrund, EBD-Nummer, Antwortcode) gegen AHB und EBD. |
-| `baue_prozessketten.py` | Folgenachrichten je Prüf-ID samt übernehmbarer Felder. |
+| `baue_prozessketten.py` | Folgenachrichten je Prüf-ID samt übernehmbarer Felder: Nachrichten desselben Sequenzdiagramms, ersatzweise desselben Abschnitts der Prozessbeschreibung („WiM Gas, Kap. B 3.3“). |
 
 ### Bedingungen
 

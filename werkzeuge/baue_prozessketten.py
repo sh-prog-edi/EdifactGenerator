@@ -6,10 +6,13 @@ Geschäftsprozesses samt übernehmbarer Felder ab.
 
 Zwei Quellen:
 
-1. **Anwendungsübersicht der Prüfidentifikatoren** (Blatt „Prüf-ID Prozessschritt"):
+1. **Anwendungsübersicht der Prüfidentifikatoren** (Zwischendaten aus dem PDF, Tabelle 1):
    Spalte „Reaktion auf Prüfidentifikator" liefert die unmittelbare Antwort, die
    Spalte „Bezeichnung aus Sequenzdiagramm" das gemeinsame Sequenzdiagramm — daraus
-   ergeben sich die weiteren Nachrichten desselben Use-Cases.
+   ergeben sich die weiteren Nachrichten desselben Use-Cases. Nennt eine Zeile kein
+   Sequenzdiagramm, gilt der Abschnitt der Prozessbeschreibung („WiM Gas, Kap. B 3.3");
+   die Nummer dahinter („Nr. 3a") ist der Schritt. Zeilen ohne beides haben keine
+   Folgenachrichten: Sie gehören zu keinem erkennbaren Ablauf.
 
 2. **GPKE-Auslöser**: Einige Use-Cases folgen einem anderen, ohne dass die
    Anwendungsübersicht sie verknüpft. Der Use-Case „Abrechnungsdaten
@@ -31,15 +34,13 @@ import re
 from collections import defaultdict
 from pathlib import Path
 
-import openpyxl
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import jsdaten  # noqa: E402  (gemeinsames Lesen/Schreiben der Daten-Dateien)
-from spiegel import STAENDE, UEBERSICHT_VERSION, juengste_uebersicht  # noqa: E402
+from spiegel import STAENDE  # noqa: E402
+from zwischendaten import anwendungsuebersicht  # noqa: E402
 
 GENERATOR = Path("edigen/EdifactGenerator")
-#: Anwendungsübersicht je Formatstand, jüngste Fassung (spiegel.juengste_uebersicht).
-UEBERSICHT = {fs: juengste_uebersicht(v) for fs, v in UEBERSICHT_VERSION.items()}
 
 #: Segmente, deren Werte je Nachricht neu vergeben werden.
 NEU_JE_NACHRICHT = {"UNH", "UNB", "UNT", "UNZ", "BGM"}
@@ -124,41 +125,45 @@ def rolle(text: str) -> str:
     return " ".join(str(text or "").split())
 
 
-def lies_uebersicht(pfad: Path) -> list[dict]:
-    wb = openpyxl.load_workbook(pfad, read_only=True, data_only=True)
-    ws = wb["Prüf-ID Prozessschritt"]
-    zeilen = list(ws.iter_rows(values_only=True))
-    kopf = zeilen[0]
+#: Schrittangabe am Ende des Kapitels: „Kap. B 3.3 Nr. 11a“, „Teil II 2.2.3 10a“
+_SCHRITT_IM_KAPITEL = re.compile(r"(?:\s+Nr\.|(?<=\d\.\d))\s+(\d+[a-z]?)$")
 
-    def sp(anfang: str) -> int | None:
-        for i, k in enumerate(kopf):
-            if k and str(k).startswith(anfang):
-                return i
-        return None
 
-    i = {
-        "pid": sp("Prüfidentifikator"), "reaktion": sp("Reaktion auf"),
-        "seq": sp("Bezeichnung aus Sequenz"), "schritt": sp("Prozessschritt aus Sequenz"),
-        "bez": sp("Beschreibung des"), "von": sp("Kommunikation von"), "an": sp("Kommunikation an"),
-        "aktion": sp("Aktion"), "ahb": sp("AHB"),
-    }
+def abschnitt(prozess: str, kapitel: str) -> tuple[str, str]:
+    """(Abschnitt, Schritt) einer Zeile ohne Sequenzdiagramm; ("", "") ohne Kapitel.
+
+    „WiM Gas“, „Kap. B 3.3 Nr. 11a“ → („WiM Gas, Kap. B 3.3“, „11a“)."""
+    if not kapitel:
+        return "", ""
+    m = _SCHRITT_IM_KAPITEL.search(kapitel)
+    if m:
+        kapitel = kapitel[:m.start()]
+    return (kapitel if kapitel.startswith(prozess) else f"{prozess}, {kapitel}"), (m[1] if m else "")
+
+
+def lies_uebersicht(schritte: list[dict]) -> list[dict]:
+    """Zeilen der Anwendungsübersicht mit fünfstelligem Prüfidentifikator; `seq` ist das Sequenzdiagramm
+    oder ersatzweise der Abschnitt der Prozessbeschreibung, `bezug` dasselbe für die Herkunftsangabe."""
     daten = []
-    for z in zeilen[1:]:
-        pid = str(z[i["pid"]] or "").strip()
-        if not re.fullmatch(r"\d{5}", pid):
+    for z in schritte:
+        if not re.fullmatch(r"\d{5}", z["pruefi"]):
             continue
+        seq, schritt = z["sequenzdiagramm"], z["prozessschritt"]
+        bezug = f"Sequenzdiagramm „{seq}“"
+        if not seq:
+            seq, nummer = abschnitt(z["prozessbeschreibung"], z["kapitel"])
+            schritt, bezug = schritt or nummer, seq
         daten.append({
-            "pid": pid,
-            "reaktion": str(z[i["reaktion"]] or "").strip(),
-            "seq": " ".join(str(z[i["seq"]] or "").split()),
-            "schritt": str(z[i["schritt"]] or "").strip(),
-            "bez": " ".join(str(z[i["bez"]] or "").split()),
-            "von": " ".join(str(z[i["von"]] or "").split()),
-            "an": " ".join(str(z[i["an"]] or "").split()),
-            "aktion": " ".join(str(z[i["aktion"]] or "").split()),
-            "ahb": " ".join(str(z[i["ahb"]] or "").split()),
+            "pid": z["pruefi"], "reaktion": z["reaktion_auf"], "seq": seq, "schritt": schritt, "bezug": bezug,
+            "bez": z["beschreibung"], "von": z["von"], "an": z["an"], "aktion": z["aktion"], "ahb": z["ahb"],
         })
     return daten
+
+
+def reihenfolge(z: dict) -> tuple:
+    """Schritte in der Reihenfolge des Ablaufs: 1, 3a, 3b, 10; Zeilen ohne Schritt zuerst."""
+    m = re.match(r"(\d+)(.*)", z["schritt"])
+    return (int(m[1]), m[2], z["pid"]) if m else (0, z["schritt"], z["pid"])
 
 
 def lade_meta(formatstand: str) -> dict[str, dict]:
@@ -271,8 +276,8 @@ def zeitraum_merkmale(eintrag: dict) -> tuple[list[str], bool]:
     return sorted(codes), hat_bis
 
 
-def baue(formatstand: str) -> dict:
-    uebersicht = lies_uebersicht(UEBERSICHT[formatstand])
+def baue(formatstand: str, zeilen: list[dict]) -> dict:
+    uebersicht = lies_uebersicht(zeilen)
     meta = lade_meta(formatstand)
     nach_seq: dict[str, list[dict]] = defaultdict(list)
     for z in uebersicht:
@@ -284,11 +289,13 @@ def baue(formatstand: str) -> dict:
         if quelle not in meta:
             continue
         seq = zeile["seq"]
+        if not seq:
+            continue
         # Startschritte eines Sequenzdiagramms bekommen eine Kette mit den übrigen
         # Schritten des Diagramms; Reaktionszeilen nur dann eine (reine GPKE-)Kette,
         # wenn ein GPKE-Folgen-Eintrag sie als Auslöser nennt (etwa die Bestätigung
         # der Anmeldung 55002 — „Nachbedingung im Erfolgsfall“).
-        ist_start = zeile["reaktion"] in ("", "x", "--", "None")
+        ist_start = zeile["reaktion"] in ("", "x")
         ist_bestaetigung = zeile["bez"].startswith("Bestätigung")
         folgen = [
             (folge_seq, beleg)
@@ -322,7 +329,7 @@ def baue(formatstand: str) -> dict:
             })
 
         if ist_start:
-            for z in sorted(nach_seq[seq], key=lambda x: (x["schritt"].zfill(3), x["pid"])):
+            for z in sorted(nach_seq[seq], key=reihenfolge):
                 if z["ahb"] != zeile["ahb"]:
                     continue   # andere Sparte / anderer Nachrichtentyp desselben Diagramms
                 if z["reaktion"] == quelle:
@@ -337,10 +344,10 @@ def baue(formatstand: str) -> dict:
                 # Anmeldung der erzeugenden statt der verbrauchenden Marktlokation)
                 if z["schritt"] == zeile["schritt"] and z["von"] == zeile["von"] and z["an"] == zeile["an"]:
                     continue
-                ergaenze(z, f"Anwendungsübersicht: Sequenzdiagramm „{seq}“, Schritt {z['schritt']}")
+                ergaenze(z, f"Anwendungsübersicht: {z['bezug']}" + (f", Schritt {z['schritt']}" if z["schritt"] else ""))
 
         for folge_seq, beleg in folgen:
-            for z in sorted(nach_seq.get(folge_seq, []), key=lambda x: (x["schritt"].zfill(3), x["pid"])):
+            for z in sorted(nach_seq.get(folge_seq, []), key=reihenfolge):
                 if z["ahb"] != zeile["ahb"] or z["schritt"] != "1":
                     continue
                 ergaenze(z, beleg)
@@ -357,8 +364,14 @@ def baue(formatstand: str) -> dict:
 
 
 if __name__ == "__main__":
-    alles = {stand: baue(stand) for stand in STAENDE}
     ziel = GENERATOR / "_engine" / "daten" / "prozessketten.js"
+    bisher = jsdaten.lies_daten(ziel, name="prozessketten")
+    alles = {}
+    for stand, fv in STAENDE.items():
+        uebersicht = anwendungsuebersicht(fv)
+        if uebersicht is None:
+            print(f"{stand}: keine Anwendungsübersicht in den Zwischendaten, beibehalten")
+        alles[stand] = baue(stand, uebersicht["prozessschritte"]) if uebersicht else bisher.get(stand, {})
     jsdaten.schreibe(
         ziel, "prozessketten", alles, tiefe=2,
         kopf="// prozessketten.js - Folgenachrichten je Quell-Prüf-ID mit übernehmbaren Feldern.\n"

@@ -1,7 +1,7 @@
 # Python-Pakete der Formatwache, mit Hashes gepinnt (Sicherheitsaudit SEC-02/SEC-11).
 # Installation:  pip install --require-hashes -r werkzeuge/requirements-formatwache.txt
-# Erzeugt mit pip-compile (Python 3.13) aus:  openpyxl, defusedxml,
-#   pdfplumber (für BDEW_Reader; bringt dessen zweite Abhängigkeit pypdfium2 mit)
+# Erzeugt mit pip-compile (Python 3.13) aus:  pdfplumber
+#   (für BDEW_Reader; bringt dessen zweite Abhängigkeit pypdfium2 mit)
 # Aktualisieren:  pip-compile --generate-hashes --strip-extras -o werkzeuge/requirements-formatwache.txt <in-Datei>
 
 cffi==2.1.1 \
@@ -344,18 +344,6 @@ cryptography==51.0.1 \
     --hash=sha256:f9c18c710877eb0207015c39cc5bb13d923072e3410fa21c0f8dbccd78ca4ef7 \
     --hash=sha256:fe98363c62de07fa9ac1644432df4981eeefede15d14284b75dd365493b0a4dd
     # via pdfminer-six
-defusedxml==0.7.1 \
-    --hash=sha256:1bb3032db185915b62d7c6209c5a8792be6a32ab2fedacc84e01b52c51aa3e69 \
-    --hash=sha256:a352e7e428770286cc899e2542b6cdaedb2b4953ff269a210103ec58f6198a61
-    # via -r requirements.in
-et-xmlfile==2.0.0 \
-    --hash=sha256:7a91720bc756843502c3b7504c77b8fe44217c85c537d85037f0f536151b2caa \
-    --hash=sha256:dab3f4764309081ce75662649be815c4c9081e88f0837825f90fd28317d4da54
-    # via openpyxl
-openpyxl==3.1.5 \
-    --hash=sha256:5282c12b107bffeef825f4617dc029afaf41d0ea60823bbb665ef3079dc79de2 \
-    --hash=sha256:cf0e3cf56142039133628b5acffe8ef0c12bc902d2aadd3e0fe5878dc08d1050
-    # via -r requirements.in
 pdfminer-six==20260107 \
     --hash=sha256:366585ba97e80dffa8f00cebe303d2f381884d8637af4ce422f1df3ef38111a9 \
     --hash=sha256:96bfd431e3577a55a0efd25676968ca4ce8fd5b53f14565f85716ff363889602

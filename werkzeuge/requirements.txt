@@ -1,5 +1,5 @@
 # Python-Abhängigkeiten der Extraktions-Pipeline (werkzeuge/, scripts/*.py).
 # Installation: pip install -r werkzeuge/requirements.txt
 # Die Format-Wache im CI nutzt die gehashte Teilmenge requirements-formatwache.txt.
-openpyxl==3.1.5         # Anwendungsübersicht (XLSX)
+openpyxl==3.1.5         # nur scripts/baue_gpke_uebersicht.py (schreibt eine Excel-Datei)
 pdfplumber==0.11.10     # BDEW_Reader (PDF)

@@ -352,7 +352,8 @@ function makoFileIds(text) {
 // dem bisherigen Höchstwert (höchstens 5 000 darüber) und gültige Ordner/Dateinamen.
 // Ein Eintrag mit sehr hoher fileId machte die Wache sonst dauerhaft blind.
 const LOCK_ORDNER = /^(?:eem\/edi_energy_de\/FV\d{4}|wdb\/Wissensdatenbank\/Wissensdatenbank(?:\/[a-z0-9-]+)*)$/;
-const LOCK_DATEI = /^[A-Za-z0-9_()+,&-][A-Za-z0-9._()+,&-]{0,199}$/;
+// Nur PDF: Archive (DOCX, XLSX) lädt die Formatwache nicht, damit entfällt auch die Prüfung auf Zip-Bomben
+const LOCK_DATEI = /^[A-Za-z0-9_()+,&-][A-Za-z0-9._()+,&-]{0,195}\.pdf$/;
 // erlaubt: Menge der fileIds, die der vertrauenswürdige Job „pruefen“ als Fehlerkorrektur
 // gemeldet hat (befund.json, Audit 4, BSEC-03). Ist sie angegeben, darf jeder neue
 // Eintrag nur eine dieser fileIds tragen, und der Dateiname endet auf _<fileId>.<Endung>.

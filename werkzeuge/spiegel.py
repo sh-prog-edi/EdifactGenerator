@@ -37,7 +37,7 @@ UTILMD_ZIELE = [(st, f"{st}/{z}") for st in STAENDE for z in _FORMATSTAENDE["uti
 
 #: Namensschema der Dokumente in den Formatstand-Ordnern (mako_wache.Dokument.dateiname)
 _NAME_RE = re.compile(r"^(?P<linie>.+?)_(?P<version>[SG]?\d+\.\d+[a-z]?|NV)_\d{8}_\d{8}_(?P<stand>\d{8})_"
-                      r"(?P<kennung>[ox]{4})_(?P<id>\d+)\.(?P<endung>xlsx|pdf)$", re.I)
+                      r"(?P<kennung>[ox]{4})_(?P<id>\d+)\.(?P<endung>pdf)$", re.I)
 
 
 def merkmale(name: str) -> dict | None:
@@ -75,23 +75,9 @@ MIG_FORMATE = ("APERAK", "COMDIS", "CONTRL", "IFTSTA", "INSRPT", "INVOIC", "MSCO
                "PARTIN", "PRICAT", "QUOTES", "REMADV", "REQOTE", "UTILMD_STROM", "UTILMD_GAS", "UTILTS")
 
 
-#: Regelwerk der Wissensdatenbank (relativ zum Arbeitsordner): Anwendungsübersichten,
-#: Codelisten. Fehlt es (Formatwache, frischer Klon), überspringt die Pipeline die
-#: abhängigen Schritte, und die Daten im Repository bleiben auf ihrem Stand.
+#: Codelisten und Allgemeine Festlegungen (relativ zum Arbeitsordner). Fehlt der Ordner (frischer
+#: Klon), überspringt die Pipeline den Schritt, und die Daten im Repository bleiben auf ihrem Stand.
 REGELWERK = Path("wdb/Wissensdatenbank/Wissensdatenbank/regelwerk")
-
-
-def juengste_uebersicht(version: str) -> Path:
-    """Jüngste Anwendungsübersicht einer Version (höchste fileId) — so greift eine
-    Fehlerkorrektur, ohne dass ein Dateiname nachgezogen werden muss."""
-    kandidaten = sorted(REGELWERK.glob(f"Anwendungsuebersicht_{version}_LF_*.xlsx"),
-                        key=lambda p: int(p.stem.rsplit("_", 1)[-1]))
-    return kandidaten[-1] if kandidaten else REGELWERK / f"Anwendungsuebersicht_{version}_LF_fehlt.xlsx"
-
-
-def uebersicht_vorhanden() -> bool:
-    """Liegt im Arbeitsordner mindestens eine Anwendungsübersicht?"""
-    return any((ARBEITSORDNER / REGELWERK).glob("Anwendungsuebersicht_*.xlsx"))
 
 
 def fassung(quelle: str) -> tuple[str, bool]:
