@@ -753,10 +753,6 @@ async function starteEinzeln(text){
 // ---- Antwort erzeugen: vorbefüllte Generator-Maske öffnen -------------------
 function quellWert(parsed, q){
   // Wert aus der Quellnachricht: {seg, qual?, de} über den Validator-Decoder
-  if (q.unh){
-    const unh = parsed.segmente.find(s => s.tag === 'UNH');
-    return unh ? (unh.elemente[0] || [''])[0] : '';
-  }
   const dec = AhbValidator.DECODER[q.seg] || {};
   const qualDe = AhbValidator.QUAL_DE[q.seg];
   for (const s of parsed.segmente){
@@ -794,6 +790,7 @@ function felderAusMapping(parsed, defs){
     let wert = f.wertFest !== undefined ? f.wertFest
       : konvertiere(quellWert(parsed, f.quelle), f.quelle && f.quelle.konv);
     if (wert === '' || wert === undefined) continue;
+    if (f.quelle && f.quelle.minusBei) wert = EdiGrund.mitVorzeichen(wert, parsed.segmente, f.quelle.minusBei);
     out.push({ seg: f.seg, qualDe: f.qualDe, qual: f.qual, de: f.de,
                bereich: f.bereich, alle: f.alle, wert: String(wert) });
   }
@@ -816,12 +813,15 @@ function baueAntwortPanel(det, eintrag, parsed, res){
   const unb = parsed.segmente.find(s => s.tag === 'UNB');
   const quellAbs = unb ? ((unb.elemente[1]||[])[0]||'').trim() : '';
   const quellEmp = unb ? ((unb.elemente[2]||[])[0]||'').trim() : '';
+  const quellSparte = EdiGrund.sparte(parsed.segmente);
   let html = '';
   const gesehen = new Set();
   for (const ziel of ziele){
     const zielPruefi = ziel.pruefiFest || (ziel.pruefiMap || {})[det.pruefi];
     if (!zielPruefi) continue;
     if (ziel.staende && !ziel.staende.includes(eintrag.stand)) continue;
+    const nurSparte = (ziel.sparten || {})[det.pruefi];
+    if (nurSparte && quellSparte && nurSparte !== quellSparte) continue;
     const schluessel = ziel.zielFormat + '|' + zielPruefi;
     if (gesehen.has(schluessel)) continue;
     gesehen.add(schluessel);

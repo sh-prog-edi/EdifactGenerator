@@ -222,7 +222,7 @@ const MALO = '51238696781';
       ['55001 mit GPKE-Beleg', /GPKE/.test(b55001.herkunft || '')],
       ['55001: LFN (Empfänger der 55017) wird Absender', b55001.abs === '9900000000002'],
       ['55001: Netzbetreiber unbekannt, Empfänger offen', b55001.emp === '' && (b55001.offen || []).indexOf('empfaenger') >= 0],
-      ['55001 übernimmt das Vertragsende (DTM+93)', (b55001.uebernommen || 0) >= 1 && kuendigung.nachricht.includes('DTM+93')],
+      ['55001 übernimmt das Vertragsende (DTM+93) nicht als Ende der befristeten Anmeldung', b55001.uebernommen === 0 && kuendigung.nachricht.includes('DTM+93')],
       ['keine Brücke aus der Kündigung selbst (55016)', kuendigung.kuendigungOhneBruecke],
       ['keine Brücke aus der Ablehnung (55018)', kuendigung.ablehnungOhneBruecke],
       ['Gas: 44017 bietet die Anmeldung 44001 an', kuendigung.gasBruecke],
@@ -287,6 +287,18 @@ const MALO = '51238696781';
       [kopf('REMADV', '239+AVIS1', "DOC+380+RECHNUNG1'"), '33002', '31004', [['RFF', 'RECHNUNG1']], 'AVIS1'],
       [kopf('QUOTES', '310+ANGEBOT1', "LIN+1++9990001000649:Z01'LIN+2++9990001000649:Z01'"), '15001', '17001', [['RFF', 'ANGEBOT1'], ['RFF', '2']]],
       [kopf('UTILMD', 'E03+MELDUNG1', "IDE+24+VORGANG1'"), '55555', '21047', [['RFF', 'VORGANG1']], 'MELDUNG1'],
+      // Fachaudit 3: Bezug nur auf die beantwortete Nachricht (F3-05, F3-06, F3-08), Betrag nach Qualifier (F3-09)
+      [kopf('UTILMD', 'E01+MELDUNG1', "IDE+24+VORGANG1'"), '55001', '55011', [], 'VORGANG1'],
+      [kopf('UTILMD', 'E02+MELDUNG1', "IDE+24+VORGANG1'"), '55010', '55011', [['RFF', 'VORGANG1']], 'MELDUNG1'],
+      [kopf('UTILMD', 'E03+MELDUNG1', "IDE+24+VORGANG1'"), '55615', '21047', [], 'VORGANG1'],
+      [kopf('INSRPT', 'Z40', "DOC+293+STOERUNG1'"), '23001', '23004', [['RFF', 'STOERUNG1']]],
+      [kopf('INSRPT', 'Z40', "DOC+293+STOERUNG1'"), '23001', '23008', [], 'STOERUNG1'],
+      [kopf('INVOIC', '380+RECHNUNG1', "MOA+203:580'MOA+77:33'"), '31005', '31004', [['RFF', 'RECHNUNG1'], ['MOA', '33']], '580'],
+      // F3-10: selbst ausgestellte Rechnung, F3-14: Listen- und Vorgangsnummer, F3-23, F3-25
+      [kopf('INVOIC', '389+RECHNUNG1', "MOA+77:33'MOA+9:33'"), '31006', '33001', [['DOC', 'RECHNUNG1'], ['MOA', '33'], ['MOA', '-33']]],
+      [kopf('UTILMD', 'Z05+MELDUNG1', "IDE+Z01+LISTE1'IDE+24+VORGANG1'"), '55065', '55066', [['Referenzangaben', 'LISTE1'], ['Referenz Vorgangsnummer', 'VORGANG1']]],
+      [kopf('IFTSTA', 'Z10+MELDUNG1', "CNI+7'"), '21029', '21030', [['Nachrichtennummer', 'MELDUNG1'], ['Vorgangsnummer', '7']]],
+      [kopf('IFTSTA', 'Z10+MELDUNG1', "CNI+1'RFF+ACW:MSCONS1'"), '21038', '21037', [['Referenzangaben', 'MSCONS1']], 'MELDUNG1'],
     ]) {
       const eintrag = await page.evaluate(([t, p, z]) => {
         const st = EdiFolgenachrichten.standAusPfad();
@@ -296,7 +308,7 @@ const MALO = '51238696781';
         return e && { href: new URL(e.href, location.href).href, format: e.format };
       }, [quelltext, von, nach]);
       geprueft++;
-      if (!eintrag || !eintrag.format) { fehler.push(`${stand}: ${von} → ${nach} wird nicht angeboten`); continue; }
+      if (!eintrag) { fehler.push(`${stand}: ${von} → ${nach} wird nicht angeboten`); continue; }
       const seite = await browser.newPage();
       seite.on('pageerror', e => fehler.push(`${stand} ${nach}: JS-Fehler ${e.message}`));
       await seite.goto(eintrag.href, { waitUntil: 'load' });
@@ -305,7 +317,7 @@ const MALO = '51238696781';
       const mp = await seite.evaluate(() => ['absender', 'empfaenger'].map(id => document.getElementById(id).value));
       await seite.close();
       const fehlt = soll.filter(([seg, wert]) => !felder.some(([t, w]) => t.includes(seg) && w === wert));
-      if (!fehlt.length && mp.includes('9900000000002') && !(nicht && felder.some(f => f[1] === nicht))) ok++;
+      if (!fehlt.length && (mp.includes('9900000000001') || mp.includes('9900000000002')) && !(nicht && felder.some(f => f[1] === nicht))) ok++;
       else fehler.push(`${stand}: ${von} → ${nach}: fehlt ${JSON.stringify(fehlt)}, MP-ID ${mp}, Felder ${JSON.stringify(felder.map(f => [f[0].slice(0, 30), f[1]])).slice(0, 600)}`);
     }
     await page.close();

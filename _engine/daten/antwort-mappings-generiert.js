@@ -31,7 +31,8 @@ var antwortMappingsGeneriert = [
               "qual": "ACW",
               "de": "1154",
               "quelle": {
-                "unh": true
+                "seg": "BGM",
+                "de": "1004"
               }
             },
             {
@@ -40,8 +41,8 @@ var antwortMappingsGeneriert = [
               "qual": "ADY",
               "de": "1154",
               "quelle": {
-                "seg": "BGM",
-                "de": "1004"
+                "seg": "CNI",
+                "de": "1490"
               }
             }
           ]
@@ -68,7 +69,8 @@ var antwortMappingsGeneriert = [
               "qual": "ACW",
               "de": "1154",
               "quelle": {
-                "unh": true
+                "seg": "BGM",
+                "de": "1004"
               }
             },
             {
@@ -77,8 +79,8 @@ var antwortMappingsGeneriert = [
               "qual": "ADY",
               "de": "1154",
               "quelle": {
-                "seg": "BGM",
-                "de": "1004"
+                "seg": "CNI",
+                "de": "1490"
               }
             }
           ]
@@ -102,6 +104,9 @@ var antwortMappingsGeneriert = [
         ],
         "tupel": "ZG-T42",
         "beleg": "explizit",
+        "sparten": {
+          "17102": "Gas"
+        },
         "felder": [
           {
             "seg": "RFF",
@@ -129,6 +134,9 @@ var antwortMappingsGeneriert = [
         ],
         "tupel": "ZG-T42",
         "beleg": "explizit",
+        "sparten": {
+          "17102": "Gas"
+        },
         "felder": [
           {
             "seg": "RFF",
@@ -156,6 +164,9 @@ var antwortMappingsGeneriert = [
         ],
         "tupel": "ZG-T42",
         "beleg": "explizit",
+        "sparten": {
+          "17102": "Gas"
+        },
         "felder": [
           {
             "seg": "RFF",

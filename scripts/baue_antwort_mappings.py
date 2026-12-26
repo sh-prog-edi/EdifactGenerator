@@ -9,8 +9,8 @@
 #   ZG-T2  SG6 RFF+AAV  <- Dokumentennummer der Anfrage (BGM DE1004, ORDERS->UTILMD)
 #   ZG-T14 SG1 RFF+ON   <- Auftragsnummer der ORDERS (BGM DE1004, ORDERS->ORDRSP)
 #   ZG-T42 SG1 RFF+AGI  <- Beantragungsnummer (BGM DE1004, ORDERS->MSCONS)
-#   ZG-T43 SG15 RFF+ACW <- UNH-Referenz der Vorgängernachricht (->IFTSTA)
-#   ZG-T45 SG15 RFF+ACW <- UNH-Referenz + RFF+ADY <- BGM DE1004 (IFTSTA->IFTSTA)
+#   ZG-T43 SG15 RFF+ACW <- Vorgangsnummer (IDE DE7402, UTILMD->IFTSTA)
+#   ZG-T45 SG15 RFF+ACW <- BGM DE1004 + RFF+ADY <- CNI DE1490 (IFTSTA->IFTSTA)
 # Bereits kuratierte Paare (antwort-mappings.js) werden übersprungen.
 import json
 import re
@@ -61,9 +61,9 @@ TUPEL = {
     "ZG-T45": {
         "positionen": {"einzeln": True, "felder": [
             {"seg": "RFF", "qualDe": "1153", "qual": "ACW", "de": "1154",
-             "quelle": {"unh": True}},
-            {"seg": "RFF", "qualDe": "1153", "qual": "ADY", "de": "1154",
              "quelle": {"seg": "BGM", "de": "1004"}},
+            {"seg": "RFF", "qualDe": "1153", "qual": "ADY", "de": "1154",
+             "quelle": {"seg": "CNI", "de": "1490"}},
         ]},
     },
 }
@@ -107,6 +107,11 @@ def kuratierte_paare():
         for ziel in re.findall(r':\s*"(\d{5})"', mp):
             paare.add((fmt, ziel))
     return paare
+
+
+def sparten(zeile):
+    """Sparten einer Zeile: {"Strom", "Gas"}"""
+    return {s.capitalize() for s in ("strom", "gas") if zeile.get(f"sparte_{s}")}
 
 
 ANTWORT_RE = re.compile(r"^(Antwort|Bestätigung|Ablehnung|Zustimmung|Abweisung|Rückmeldung)", re.I)
@@ -212,6 +217,7 @@ def main():
     kuratiert = kuratierte_paare()
     protokoll = []
     alle = []
+    je_pid = {}      # Prüf-ID -> Sparten, in denen die Anwendungsübersicht sie führt
     quellen = {stand: anwendungsuebersicht(fv) for stand, fv in STAENDE.items()}
     if fehlt := [stand for stand, u in quellen.items() if u is None]:
         # Die Datei fasst alle Formatstände zusammen: ohne einen davon bliebe sie unvollständig
@@ -219,6 +225,8 @@ def main():
         return
     for stand, uebersicht in quellen.items():
         alle += lies_paare(uebersicht["prozessschritte"], stand, pruefi_format, format_pruefis, protokoll)
+        for r in uebersicht["prozessschritte"]:
+            je_pid.setdefault(r["pruefi"], set()).update(sparten(r))
 
     # Explizite Paare gewinnen: Heuristik-Paare mit gleichem Ziel entfernen
     explizit = {(z_fmt, a) for _, z_fmt, _, a, *_, beleg in alle if beleg == "explizit"}
@@ -252,6 +260,9 @@ def main():
             "tupel": zg,
             "beleg": g["beleg"],
         }
+        # Die Anfrage gibt es in beiden Sparten, diese Antwort nur in einer (17102 -> 13008: Gas)
+        if len(je_pid[a]) == 1 and (nur := {q: min(je_pid[a]) for q in g["quellen"] if len(je_pid[q]) > 1}):
+            ziel["sparten"] = nur
         if g["beleg"] == "heuristik":
             ziel["hinweis"] = "Zuordnung aus Prozessschritt-Abfolge abgeleitet."
         rezept = TUPEL[zg]

@@ -35,6 +35,7 @@ Maschinell erzeugt aus `BEFUND_KATALOG` in `_engine/ahb-validator.js`
 | `EG-R22` | UNB-Anwendungsreferenz (DE0026) laut AHB der Prüf-ID |
 | `EG-R23` | UNB-Codevergabestelle (DE0007) laut AHB der Prüf-ID |
 | `EG-R24` | NAD-Codevergabestelle passt nicht zum UNB |
+| `EG-R25` | REMADV-Überweisungsbetrag mit falschem Vorzeichen |
 
 ## M — MIG-Aufbau und Datenelementformate
 
