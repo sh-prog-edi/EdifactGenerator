@@ -4,6 +4,13 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **27.12.2026** – **„Antwort erzeugen“ bietet nur noch direkte Antworten an.** Entfallen sind zwölf Angebote je Formatstand, die
+  zwar auf die Quelle verweisen, sie aber nicht beantworten. Als Folgenachricht bleiben sie wählbar.
+  - **Späterer Schritt als die „Reaktion auf Prüfidentifikator“:** 17118, 17120, 17123 und 17130 → 21043. Direkte Antwort ist die
+    Mitteilung zum weiteren Vorgehen (19127, 19121, 19124, 19132), wie 19120 bei 17121.
+  - **Wiederholung der beantworteten Nachricht:** 55008/55009 → 55007, 55014/55015 → 55013, 55608/55609 → 55607.
+  - **Störungsmeldung:** 23001 → 23003/23004 gelten als Folgenachrichten, ebenso wie 23008.
+
 - **27.12.2026** – **Validator, Antworten und Servicenachrichten nach dem dritten Fachaudit berichtigt (F3-22, F3-27, F3-28, F3-30, F3-35 bis F3-38).**
   - **CONTRL:** Der Fehlercode steht jetzt auf der Ebene des Fehlers: im UCM nur bei Fehlern in UNH oder UNT, sonst im UCS
     (Segment) oder UCD (Datenelement). Das Formular bietet je Ebene nur die Codes an, die der AHB dort zulässt. Der Validator

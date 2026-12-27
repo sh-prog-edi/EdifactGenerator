@@ -89,6 +89,17 @@ const REMADV = 'REMADV:D:05A:UN:2.9e', INVOIC = 'INVOIC:D:06A:UN:2.8e';
   }
   // Messwerte sind keine Antwort auf Messwerte
   const keine = async (kennung, mp, rest, ziel, t) => ok(!(await angebote(kennung, mp, rest)).map(pid).includes(ziel), t);
+  // Folgenachricht, aber nicht direkte Antwort: späterer Schritt als die „Reaktion auf" (17121 → 19120, nicht 21043),
+  // Wiederholung der beantworteten Nachricht (55008 → 55007), Störungsmeldung (23001)
+  const ORDERS = 'ORDERS:D:09B:UN:1.4c', bestellung = p => ['BGM+Z73+BESTELL1', `RFF+Z13:${p}'UNS+S`];
+  for (const [kennung, rest, ziele] of [[ORDERS, bestellung('17118'), ['21043']], [ORDERS, bestellung('17121'), ['21043']], [ORDERS, bestellung('17123'), ['21043']],
+    [U, vorgang('55008'), ['55007']], [U, vorgang('55014'), ['55013']], [U, vorgang('55608'), ['55607']],
+    ['INSRPT:D:18A:UN:1.1a', ['BGM+Z38+STOERUNG1', "RFF+Z13:23001'"], ['23003', '23004', '23008']]])
+    for (const z of ziele) await keine(kennung, '99', rest, z, `${/RFF\+Z13:(\d+)/.exec(rest.join("'"))[1]} → ${z}: keine direkte Antwort`);
+  for (const [p, z] of [['17118', '19127'], ['17121', '19120'], ['17123', '19124']])
+    ok((await angebote(ORDERS, '99', bestellung(p))).map(pid).join() === z, `${p}: nur ${z}`);
+  for (const p of ['44112', '44113']) ok((await angebote(UG, '98', vorgang(p))).map(pid).join() === '44115', `${p}: 44115`);
+  await keine(UG, '98', vorgang('44115'), '44121', '44115 → 44121: 44121 antwortet auf 44120');
   await keine('MSCONS:D:04B:UN:2.5', '98', ['BGM+Z27+WERTE1', "RFF+Z13:13002'UNS+D"], '13006', '13002 → 13006: Storno ist keine Antwort');
 
   await browser.close();
