@@ -19,7 +19,9 @@ Datenelements aus und schreibt je Prüf-ID die zulässigen Codes nach
       "texte":   { "9990001000053": ["Leistung", 0], … } } };
 
 Auswertung als Mengen: ∧ = Schnitt, ∨ und ⊻ = Vereinigung; eine Bedingung ohne Codeliste
-schränkt nicht ein. Das Ergebnis ist stets die Obermenge des Zulässigen — ein Code außerhalb
+schränkt nicht ein. Hat eine Alternative keine Codeliste, aber ein Format („[957] Format:
+n1-n2-n1-n8“), steht es unter `formate`: Zulässig ist, was in der Menge steht oder einem dieser
+Formate entspricht (UTILMD 55218, Artikel-ID mit Gemeindeschlüssel). Das Ergebnis ist stets die Obermenge des Zulässigen — ein Code außerhalb
 ist unter keiner Annahme über die übrigen Bedingungen erlaubt.
 
 - `hart: false`: Die Bedingung verlangt mehr, als ausgewertet ist (Bezug auf ein anderes
@@ -56,12 +58,16 @@ KOPF = """// erlaubte-codes.js - zulässige Codes der Codelisten je Prüf-ID und
 // Platzhalter der Codelisten (b, ee, AGS, KG, Messprodukt-Code …) löst der Validator auf."""
 NACHSATZ = "if (typeof module !== 'undefined') module.exports = erlaubteCodes;\n"
 
-#: Offene Punkte, die der Validator selbst auflöst (Bildungsvorschrift der Artikel-ID)
-AUFGELOEST = {"bildungsvorschrift"}
+#: Offene Punkte ohne Einfluss auf die Obermenge: Die Bildungsvorschrift der Artikel-ID löst der
+#: Validator auf; „für die jeweilige Marktrolle“ (PRICAT 27002 [45]) umfasst die Codes aller Rollen.
+AUFGELOEST = {"bildungsvorschrift", "marktrolle"}
 RE_BEFRISTET = re.compile(r"\bbis einschließlich\s+(\d{2})\.(\d{2})\.(\d{4})")
 RE_NUR = re.compile(r"\bNur (GPKE|WiM|GeLi Gas):")
 #: Schreibfehler der Codeliste: OBIS-Kennzahl „1-1:2:29.0“ statt „1-1:2.29.0“ (Kap. 3.2, Mengenbilanzierung)
 RE_OBIS_DOPPELPUNKT = re.compile(r"^(\d+-\w+:\w+):(\w+\.\w+)$")
+#: „[942] Format: n1-n2-n1-n3“, „[941] Format: Artikelnummer“, „[71] Es muss der Code 9991000003030-01 sein“
+RE_FORMAT = re.compile(r"^\[(\d+)\] Format: (n\d+(?:-n\d+)*|Artikelnummer)\s*$", re.M)
+RE_EIN_CODE = re.compile(r"^\[(\d+)\] Es muss der Code (\d[\d-]+\d) sein\s*$", re.M)
 RE_TOKEN = re.compile(r"\[(\d+)\]|\[[^\]]*\]|([()∧∨⊻])|(Muss|Soll|Kann|X|M|S|K|O)\b|(\S)")
 
 
@@ -83,20 +89,29 @@ def zerlege(ausdruck: str) -> list:
     return tokens
 
 
-def menge_des_ausdrucks(ausdruck: str, mengen: dict[int, frozenset[str]]) -> tuple[frozenset[str] | None, set[int]]:
-    """(zulässige Codes oder None = keine Einschränkung, beteiligte Bedingungen).
+#: Zulässige Werte eines Teilausdrucks: Codes und Formate, dazu die beteiligten Bedingungen.
+#: None statt der ersten beiden: keine Einschränkung.
+OHNE = (None, None, frozenset())
+
+
+def menge_des_ausdrucks(ausdruck: str, mengen: dict[int, frozenset[str]], formate: dict[int, str] | None = None
+                        ) -> tuple[frozenset[str] | None, frozenset[str] | None, frozenset[int]]:
+    """(zulässige Codes, zulässige Formate, beteiligte Bedingungen); (None, None, …) = keine Einschränkung.
 
     Bindung wie im AHB: nebeneinander stehende Teile und ∧ binden stärker als ⊻ und ∨.
     Mehrere Statusangaben („M [2] S [3]") sind Alternativen."""
+    formate = formate or {}
     tokens, i = zerlege(ausdruck), 0
 
     def oder(a, b):
-        return (None, set()) if a[0] is None or b[0] is None else (a[0] | b[0], a[1] | b[1])
+        return OHNE if a[0] is None or b[0] is None else (a[0] | b[0], a[1] | b[1], a[2] | b[2])
 
     def und(a, b):
         if a[0] is None or b[0] is None:
             return b if a[0] is None else a
-        return a[0] & b[0], a[1] | b[1]
+        # Ein Format neben einer Codeliste grenzt nur weiter ein und bleibt außer Betracht (Obermenge).
+        codes = (a[0] & b[0]) | (a[0] if b[1] else frozenset()) | (b[0] if a[1] else frozenset())
+        return codes, a[1] if b[1] else frozenset(), a[2] | b[2]
 
     def alternativen():
         nonlocal i
@@ -122,9 +137,11 @@ def menge_des_ausdrucks(ausdruck: str, mengen: dict[int, frozenset[str]]) -> tup
         art, wert = tokens[i]
         i += 1
         if art == "bed":
-            return (mengen[wert], {wert}) if wert in mengen else (None, set())
+            if wert in mengen:
+                return mengen[wert], frozenset(), frozenset({wert})
+            return (frozenset(), frozenset({formate[wert]}), frozenset()) if wert in formate else OHNE
         if art == "frei":
-            return None, set()
+            return OHNE
         if (art, wert) == ("op", "("):
             inhalt = alternativen()
             if i >= len(tokens) or tokens[i] != ("op", ")"):
@@ -137,11 +154,11 @@ def menge_des_ausdrucks(ausdruck: str, mengen: dict[int, frozenset[str]]) -> tup
     while i < len(tokens):
         if tokens[i][0] == "status":
             i += 1
-            wert = (None, set()) if i >= len(tokens) or tokens[i][0] == "status" else alternativen()
+            wert = OHNE if i >= len(tokens) or tokens[i][0] == "status" else alternativen()
         else:
             wert = alternativen()
         ergebnis = wert if ergebnis is None else oder(ergebnis, wert)
-    return ergebnis if ergebnis is not None else (None, set())
+    return ergebnis if ergebnis is not None else OHNE
 
 
 def befristung(text: str) -> dict | None:
@@ -172,15 +189,21 @@ def regeln_der_pruefi(daten: dict, liste_nr) -> list[dict]:
         schluessel = (zeile["segment_code"], zeile["data_element"], ausdruck)
         if schluessel in regeln:
             continue
-        menge, beteiligt = menge_des_ausdrucks(ausdruck, mengen)
-        if menge is None:
+        texte = zeile.get("conditions") or ""
+        einzeln = {int(nr): frozenset({code}) for nr, code in RE_EIN_CODE.findall(texte)}
+        muster = {int(nr): "n13" if f == "Artikelnummer" else f for nr, f in RE_FORMAT.findall(texte)}
+        menge, frei, beteiligt = menge_des_ausdrucks(ausdruck, einzeln | mengen, muster)
+        beteiligt = sorted(nr for nr in beteiligt if nr in je_bedingung)
+        if menge is None or not beteiligt:
             continue
-        quellen = [e for nr in sorted(beteiligt) for e in je_bedingung[nr]]
+        quellen = [e for nr in beteiligt for e in je_bedingung[nr]]
         offen = {o for e in quellen for o in e["offen"]} - AUFGELOEST
         befristet = {c: b for e in quellen for g in e["einschraenkungen"] if (b := befristung(g["text"]))
                      for c in map(bereinigt, g["codes"]) if c in menge}
         regel = {"seg": schluessel[0], "de": schluessel[1], "expr": ausdruck, "menge": sorted(menge), "hart": not offen,
                  "beleg": [[e["bedingung"], liste_nr(e["codeliste"]), ", ".join(e["kapitel"])] for e in quellen]}
+        if frei:
+            regel["formate"] = sorted(frei)
         if befristet:
             regel["befristet"] = dict(sorted(befristet.items()))
         regeln[schluessel] = regel

@@ -73,6 +73,11 @@ ok(F('31002', lin('1-08-1-9162000-03')).length === 1 && F('31002', lin('1-08-1-0
    'Gemeindeschlüssel 7-stellig bzw. Kundengruppe 04: Fehler');
 ok(F('31009', lin('9991000000044-01')).length === 0, 'INVOIC 31009: Messprodukt-Code mit Merkmal 01 zulässig');
 
+// Alternativen mit und ohne Codeliste (Fachaudit 3, F3-30)
+ok(F('27002', lin('4-02-0-001')).length === 0 && F('27002', lin('9991000003030-01')).length === 0 && F('27002', lin('9-99-9-999')).length === 1,
+   'PRICAT 27002: Artikel-ID außerhalb der Kapitel für den Messstellenbetrieb — Fehler');
+ok(E['202610'].pruefis['55218'].some(r => (r.formate || []).includes('n1-n2-n1-n8')), 'UTILMD 55218: Regel mit Codemenge und Format n1-n2-n1-n8');
+
 // Schreibweise
 const leer = F('31002', lin('9990001 00061 5'));
 ok(leer.length === 1 && kennung(leer) === 'EG-C09' && leer[0].includes('9990001000615'),

@@ -559,6 +559,7 @@
         generateEdifact();
     }
 
+    const ZEITRAUM_DE = { SEQ: '1050', LOC: '3224' };
     // Stille Vorbelegungen als verstecktes HTML; registriert Alias-Ziele in Z.stille.
     function baueStilleVorbelegungen(prufId, regeln, meta, ip, pm, dar) {
         let html = '';
@@ -728,6 +729,12 @@
             }
         }
 
+        // Zeitraum-ID der genutzten Segmente (SEQ DE1050 „X [22]", LOC DE3224): der erste
+        // Verwendungszeitraum, RFF+Z49::1. Ohne sie fehlt laut AHB eine Pflichtangabe.
+        ip.liste.filter(e => Z.benutztePfade.has(e.pfad)).forEach(e => {
+            const k = deIdx(e.inst, ZEITRAUM_DE[e.inst.seg]);
+            if (k >= 0 && !feldBelegt(e.pfad, k) && deStatus(e.inst.des[k].expr) === 'pflicht') still(e, k, '1');
+        });
         return html;
     }
 
@@ -776,7 +783,9 @@
         const s = String(expr == null ? '' : expr).replace(/\[\d+P\d+\.\.\d+\]/g, '').trim();
         if (!/^(X|M|Muss)\b/.test(s)) return null;
         const nrn = (s.match(/\[(\d+)\]/g) || []).map(x => Number(x.slice(1, -1)));
-        if (nrn.every(n => n >= 500 && n < 1000)) return 'pflicht';
+        // „X [22]" („Es ist die Zeitraum-ID … einzutragen") sagt nur, was dort steht: Pflicht
+        const text = n => ((global.EdiBedingungen || {})[n] || {}).text || '';
+        if (nrn.every(n => (n >= 500 && n < 1000) || global.EdiGrund.nurInhalt(n, text(n)))) return 'pflicht';
         // „X (A) ⊻ (B)": genau eine Alternative trifft zu — der Wert selbst ist in jedem
         // Fall anzugeben (55035 QTY „Zuschlag oder Abschlag": Menge, Audit G2).
         if (/⊻/.test(s)) return 'pflicht';
@@ -959,7 +968,7 @@
                     eintrag.platzhalter = 'Vorkomma:Nachkomma, z. B. 8:3';
                 // DE1050: erster Zeitraum (RFF+Z49::1) bzw. erstes Produktpaket
                 const vorbelegung = eintrag.typ !== 'text' ? '' : d.de === '3207' ? 'DE'
-                    : inst.seg === 'SEQ' && d.de === '1050' ? '1' : '';
+                    : ZEITRAUM_DE[inst.seg] === d.de ? '1' : '';
                 if (eintrag.typ === 'select') {
                     const erster = Array.isArray(codes[0]) ? codes[0][0] : codes[0];
                     eintrag.optHtml = optionenAusMeta(inst, k, pflicht ? erster : '', !pflicht);

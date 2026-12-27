@@ -120,11 +120,11 @@ def ersatzcodes(codes: dict, code: str, cluster: str) -> list[str]:
     nur die Ablehnungen — die übrigen Codes tragen kein Cluster und kommen für eine
     Bestätigung sehr wohl infrage."""
     moeglich = [c for c in sorted(codes)
-                if c != "A**" and cluster and codes[c].get("cluster") == cluster]
+                if cluster and codes[c].get("cluster") == cluster]
     if not moeglich:
-        moeglich = [c for c in sorted(codes) if c != "A**" and not codes[c].get("cluster")]
+        moeglich = [c for c in sorted(codes) if not codes[c].get("cluster")]
     if not moeglich and code not in codes:
-        moeglich = [c for c in sorted(codes) if c != "A**"]
+        moeglich = sorted(codes)
     return moeglich
 
 

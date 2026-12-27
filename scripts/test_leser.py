@@ -161,15 +161,16 @@ M = {nr: frozenset(codes) for nr, codes in {40: "AB", 41: "BC", 42: "D"}.items()
 
 
 def menge(ausdruck):
-    codes, _ = ec.menge_des_ausdrucks(ausdruck, M)
-    return None if codes is None else "".join(sorted(codes))
+    codes, formate, _ = ec.menge_des_ausdrucks(ausdruck, M, {957: "n1-n2-n1-n8"})
+    return None if codes is None else "".join(sorted(codes)) + "".join(f"|{f}" for f in sorted(formate))
 
 
 for ausdruck, soll in [("X [40]", "AB"), ("X [941] ∧ [40]", "AB"), ("X [40] ∧ [41]", "B"), ("X [40] [41]", "B"),
                        ("X [40] ⊻ [42]", "ABD"), ("X [40] ∨ [99]", None), ("X", None), ("X [1P0..1]", None),
                        ("X [42] ∧ ([40] ⊻ [41])", ""), ("X ([6] ∧ [40]) ⊻ ([7] ∧ [41])", "ABC"),
                        ("X ([942] [42] ∧ ([67] ⊻ [68])) ⊻ [40]", "ABD"), ("M [40] S [42]", "ABD"),
-                       ("X [UB1] ∧ [40]", "AB")]:
+                       ("X [UB1] ∧ [40]", "AB"), ("X [40] ⊻ [957]", "AB|n1-n2-n1-n8"), ("X [957] ∧ [40]", "AB"),
+                       ("X [40] ⊻ [957] ⊻ [6]", None)]:
     ok(menge(ausdruck) == soll, f"{ausdruck}: {soll if soll is not None else 'keine Einschränkung'}")
 for falsch in ("X ([40]", "X [40] ∧", "X [40] ? [41]"):
     try:

@@ -347,11 +347,7 @@
         } else if (unerreichbar) {
             filterHinweis = " · Prüfschritte des Entscheidungsbaums nicht eindeutig — alle Codes wählbar";
         }
-        // „A**" steht im EBD für „alle festgestellten Antworten" und taugt nicht als
-        // Vorgabe; es bleibt wählbar, rutscht aber ans Ende der Liste.
-        optionen.sort((a, b) => (a.code === "A**" ? 1 : 0) - (b.code === "A**" ? 1 : 0));
-        const vorgabe = optionen.find(o => o.code === vorgabeCode)
-                     || optionen.find(o => o.code !== "A**") || optionen[0];
+        const vorgabe = optionen.find(o => o.code === vorgabeCode) || optionen[0];
         const hinweis = `Antwortcodes aus ${keys.join(", ")}`
             + (cluster && !nachRegel ? `, Cluster ${cluster}` : "")
             + (gruende.length ? `; laut AHB ${gruende.join("; ")}` : "")

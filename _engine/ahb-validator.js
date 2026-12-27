@@ -485,6 +485,8 @@
     ["C08", /^DE\d+ ".*": laut Codeliste befristet/,          "Code laut Codeliste befristet"],
     ["C09", /^DE\d+ ".*": enthält Leerzeichen/,               "Code mit Leerzeichen"],
     ["C06", /Codeliste der Verwendungszwecke/,                 "Verwendungszweck unbekannt"],
+    ["C10", /^DE\d+ ".*": kein Code der Codeliste der Zeitreihentypen/, "Zeitreihentyp unbekannt"],
+    ["C11", /^DE\d+ ".*": kein (Code der Codeliste der Standardlastprofile|zulässiger Code für ein netz)/, "Code des Lastprofils unzulässig"],
     ["A01", /nicht in der Prüf-ID-Tabelle, belegt durch/,      "AHB-Ergänzung (Hinweis)"],
     ["A02", /sieht der AHB der Prüf-ID .* dieses Segment nicht vor/, "Segment unter falscher SEQ"],
     ["A03", /: Qualifier ist im AHB der Prüf-ID .* nicht vorgesehen/, "Qualifier nicht vorgesehen"],
@@ -496,13 +498,14 @@
     ["A12", /^RFF\+\w+ steht (vor dem ersten|nach) ERC .* nur in SG\d vorgesehen/, "APERAK-Referenz in falscher Segmentgruppe (SG2 vor dem ersten ERC, SG5 danach)"],
     ["A13", /: laut AHB nur bei ERC\+Z16 vorgesehen/,          "APERAK RFF+Z08 ohne ERC Z16 (AHB [8])"],
     ["A14", /^ERC \w+: Pflichtreferenz SG5 RFF\+\w+ fehlt/,    "APERAK-Pflichtreferenz im Fehlerblock fehlt (SG5 RFF+ACW/RFF+AGO)"],
+    ["A15", /^UC[MS]: Fehlerebene (falsch|unklar) —/,         "CONTRL-Fehlercode auf der falschen Ebene (UCM, UCS, UCD)"],
     ["A08", /— Bedingung erfüllt \(/,                          "Muss-Segment fehlt (Bedingung erfüllt)"],
     ["A09", /— bedingtes Muss|Pflicht nicht entscheidbar/,     "Bedingtes Muss-Segment"],
     ["Z01", /^DTM: Wert .* passt nicht zum Formatcode/,        "DTM-Wert passt nicht zum Format"],
     ["Z02", /^DTM: Format 303 verlangt/,                       "DTM ohne UTC-Suffix"],
     ["Z03", /\[UB[123]\]/,                                     "Tagesgrenze verletzt"],
     ["Z04", /Wert muss identisch mit DTM/,                     "DTM abweichend vom Bezugsdatum"],
-    ["M10", /^DE\d+ ".*": /,                                   "Datenelement-Format (MIG)"],
+    ["M10", /^DE\d+ ".*"(?: \(Element \d+, Komponente \d+\))?: /,                                   "Datenelement-Format (MIG)"],
   ];
   // Kennung und Kurztitel zu einem Befundtext. Fehlende Muss-Segmente (Liste
   // fehlendeMuss) haben keinen eigenen Satzbau — dafür art = "fehlendeMuss".
@@ -663,9 +666,10 @@
     return jeU || jeQ || pk.mig.felder[`${seg.tag} ${de}`];
   }
 
-  function pruefeMig(pk, i, seg) {
+  function pruefeMig(pk, i, seg, inst) {
     const nadGeprueft = seg.tag === "NAD" && pruefeNadAufbau(pk, i, seg);
     if (!nadGeprueft) pruefeKomponenten(pk, i, seg);
+    pruefeMpId(pk, i, seg, inst);
     const dec = DECODER[seg.tag];
     if (!dec) return;
     for (const de of Object.keys(dec)) {
@@ -690,6 +694,30 @@
       if (seg.tag === "STS" && de === "9012" && ["E01", "Z35"].indexOf(deWert(pk, seg, "9015")) < 0) continue;
       const chk = formatOk(eintrag.fmt, v, (pk.parsed.servicezeichen || {}).dez);
       if (!chk.ok) pk.F(i, `DE${de} "${v}" (Element ${e + 1}, Komponente ${k + 1}): ${chk.grund}.`);
+    }
+    // Weitere Vorkommen eines DE, die der AHB der Prüf-ID an eigener Stelle führt (PIA DE7143
+    // der 2. bis 4. Kennzahl, STS+Z35 DE9012; Fachaudit 3, F3-36).
+    for (const deE of (inst && inst.des) || []) {
+      if (deE.pos == null || !dec[deE.de]) continue;
+      const v = deWertE(pk, seg, deE), e = deE.pos, k = deE.sub || 0;
+      if (!v || (dec[deE.de][0] === e && (dec[deE.de][1] || 0) === k)
+        || (WEITERE_STELLEN[seg.tag] || []).some(w => w[0] === deE.de && w[1] === e && w[2] === k)) continue;
+      const eintrag = migFeld(pk, seg, deE.de);
+      if (!eintrag || !eintrag.fmt) continue;
+      const chk = formatOk(eintrag.fmt, v, (pk.parsed.servicezeichen || {}).dez);
+      if (!chk.ok) pk.F(i, `DE${deE.de} "${v}" (Element ${e + 1}, Komponente ${k + 1}): ${chk.grund}.`);
+    }
+  }
+
+  // MP-ID außerhalb des NAD (CAV DE1131, RFF DE1154): Das MIG lässt an diesen Stellen teils
+  // an..17 zu, weil dort je Merkmal auch anderes steht. Laut Allgemeinen Festlegungen ist eine
+  // MP-ID eine BDEW- oder DVGW-Codenummer oder eine GLN — immer 13 Ziffern (Fachaudit 3, F3-36).
+  function pruefeMpId(pk, i, seg, inst) {
+    if (seg.tag === "NAD") return;
+    for (const deE of (inst && inst.des) || []) {
+      if (deE.name !== "MP-ID" || (deE.codes || []).length) continue;
+      const v = deWertE(pk, seg, deE);
+      if (v && !/^\d{13}$/.test(v)) pk.F(i, `DE${deE.de} "${v}": eine MP-ID besteht aus 13 Ziffern.`);
     }
   }
 
@@ -739,17 +767,19 @@
       const alle = [...new Set(jeInstanz)];
       const v = ohneLeerzeichen(roh) || roh;
       geprueft.add(deE.de);
-      const passend = alle.filter(r => codeErlaubt(v, daten.mengen[r.menge]));
+      const passend = alle.filter(r => codeErlaubt(v, daten.mengen[r.menge], r.formate));
       if (!passend.length) {
         const beleg = [...new Set(alle.flatMap(r => r.beleg.map(b => {
           const l = daten.listen[b[1]];
           return `[${b[0]}] ${l.name} ${l.version}${b[2] ? ", Kap. " + b[2] : ""}`;
         })))];
         const muster = [...new Set(alle.flatMap(r => daten.mengen[r.menge]))];
+        const formate = [...new Set(alle.flatMap(r => r.formate || []))];
         const text = `DE${deE.de} "${v}": bei Prüf-ID ${pk.ctx.pruefi} nicht zulässig — laut AHB `
           + `${beleg.slice(0, 3).join("; ")}${beleg.length > 3 ? "; …" : ""}. `
           + (muster.length ? `Zulässig: ${muster.slice(0, 6).join(", ")}${muster.length > 6 ? `, … (${muster.length} Codes)` : ""}.`
-                           : "Derzeit ist dort kein Code vorhanden.");
+                           : "Derzeit ist dort kein Code vorhanden.")
+          + (formate.length ? ` Ebenso Codes der Form ${formate.join(" oder ")}.` : "");
         if (alle.every(r => r.hart)) pk.F(i, text);
         else pk.H(i, text + " Bitte fachlich prüfen: Die Bedingung ist nur zum Teil auswertbar.");
         continue;
@@ -774,6 +804,33 @@
     const land = seg.tag === "NAD" ? deWert(pk, seg, "3207") : "";
     if (land && pk.cl.laendercodes && !(land in pk.cl.laendercodes.codes))
       pk.F(i, `NAD DE3207 "${land}": kein Code der Codeliste europäischer Ländercodes.`);
+    // Verwendungszwecke stehen auch in der 2. bis 4. Kennzahl („+:V08:Z16“); je Prüf-ID meldet
+    // pruefeErlaubteCodes nur einen Hinweis, außerhalb der Codeliste ist der Code falsch.
+    const vwz = pk.ctx.stand >= "202610" && seg.tag === "PIA" ? (pk.cl.verwendungszwecke || {}).codes : null;
+    if (vwz) seg.elemente.slice(1).forEach(el => {
+      const [, zweck, liste] = (el || []).map(x => String(x || "").trim());
+      if (liste === "Z16" && zweck && !(zweck in vwz))
+        pk.F(i, `DE7143 "${zweck}": kein Code der Codeliste der Verwendungszwecke (DE1131=Z16).`);
+    });
+    // Codelisten ohne Bedingung im AHB: Der Name des Datenelements nennt sie (Fachaudit 3, F3-30).
+    for (const deE of (inst && inst.des) || []) {
+      const name = deE.name || "";
+      const wert = /^(Code des (Überführungsz|Z)eitreihentyps|Zeitreihentyp|Code des Lastprofils)$/.test(name) ? deWertE(pk, seg, deE) : "";
+      if (!wert || (deE.codes || []).length) continue;
+      if (/eitreihentyp/.test(name)) {
+        const zrt = (pk.cl.zeitreihentypen || {}).codes;
+        if (zrt && !zrt.includes(wert)) pk.F(i, `DE${deE.de} "${wert}": kein Code der Codeliste der Zeitreihentypen.`);
+        continue;
+      }
+      const slp = pk.cl.slpRegeln, pflege = inst.des.find(d => d.de === "3055"), stelle = pflege ? deWertE(pk, seg, pflege) : "";
+      if (!slp || !slp.codes) continue;
+      if (stelle === "293" && !slp.codes.includes(wert))
+        pk.F(i, `DE${deE.de} "${wert}": kein Code der Codeliste der Standardlastprofile (TU München, BDEW) — `
+          + `netzbetreiberindividuelle Profile tragen DE3055 89 statt 293.`);
+      if (stelle === "89" && (!/^[A-Z0-9]{1,3}$/i.test(wert) || slp.regeln.nbCode.verboteneAnfangszeichen.includes(wert[0].toUpperCase())))
+        pk.F(i, `DE${deE.de} "${wert}": kein zulässiger Code für ein netzbetreiberindividuelles Lastprofil — laut Codeliste der `
+          + `Standardlastprofile höchstens 3 Zeichen, nicht mit E, Y oder Z beginnend (Kap. 3).`);
+    }
     if (seg.tag === "PIA" || seg.tag === "LIN") {
       let v = deWert(pk, seg, "7140");
       const liste = deWert(pk, seg, "7143");
@@ -901,7 +958,7 @@
     const antwort = lies(codeDe);
     if (!antwort) return;
     const dokument = /^E_/.test(eRef) ? "im EBD" : "in der Codeliste";
-    if (!Object.prototype.hasOwnProperty.call(e.codes, antwort) && !("A**" in e.codes)) {
+    if (!Object.prototype.hasOwnProperty.call(e.codes, antwort)) {
       pk.F(i, `Antwortcode "${antwort}" ist ${dokument} ${eRef} (${e.titel || ""}) nicht vorgesehen. Zulässig: ${Object.keys(e.codes).join(", ")}.`);
       return;
     }
@@ -1127,13 +1184,17 @@
     // ([500]–[999], Unterbedingungen [UBn]): „X [911]" (Positionsnummer), „X [908][505]"
     // (Versionsnummer), „X [931]" (Datum in UTC). Bisher galt nur das nackte „X" —
     // „LIN+'" ohne Positionsnummer oder „RFF+ACW'" ohne Referenz blieben unbemerkt
-    // (Fachaudit 21.12.2026, M-05). Paket- ([nP…]) und echte Bedingungen ([1]–[499]) und
-    // Operatoren bleiben bedingt.
+    // (Fachaudit 21.12.2026, M-05). Ebenso Nummern unter 500, die nur den Inhalt vorgeben
+    // („X [22]": Zeitraum-ID im SEQ, EdiGrund.nurInhalt; Block 4 zum Fachaudit 3) — auch
+    // verknüpft, denn dann verlangt jede Alternative eine Angabe. Paket- ([nP…]) und
+    // Voraussetzungen bleiben bedingt.
+    const lokal = lokaleBedingungen(pk, inst.bedingungen);
+    const inhalt = nr => Number(nr) >= 500
+      || Grund.nurInhalt(Number(nr), lokal[nr] || (((pk.ctx.bedingungen || {})[nr] || {}).text) || "");
     const deUnbedingt = e => {
       const t = String(e == null ? "" : e).trim();
-      const m = /^([XxM])((?:\s*\[(?:\d+|UB\d+)\])*)\s*$/.exec(t);
-      if (!m) return false;
-      return (m[2].match(/\[(\d+)\]/g) || []).every(x => Number(x.slice(1, -1)) >= 500);
+      if (!/^[XxM](?:\s|\[(?:\d+|UB\d+)\]|[()∧∨⊻])*$/.test(t)) return false;
+      return (t.match(/\[(\d+)\]/g) || []).every(x => inhalt(x.slice(1, -1)));
     };
     // Postleitzahl „M [268]": Pflicht, wenn das Land laut Codeliste der europäischen
     // Ländercodes eine PLZ führt (Spalte „PLZ vorhanden") — maschinell entscheidbar
@@ -1433,6 +1494,35 @@
   }
 
   // Ein Segment der Nachricht: Instanz zuordnen, dann die Prüfschritte.
+  // CONTRL „Syntaxfehlermeldung in der Nachricht“: Der Fehlercode steht auf der Ebene des Fehlers
+  // (AHB CONTRL 1.0). UCM DE0085 und DE0013 nur bei Fehlern in UNH oder UNT ([2] ∨ [3]);
+  // sonst folgt SG2 („Muss [9]“) mit DE0085 im UCS oder einem UCD.
+  function pruefeFehlerebene(pk) {
+    let ucm = null, ucs = null;
+    const el = (seg, k) => ((seg.elemente[k] || [])[0] || "").trim();
+    const schluss = () => {
+      if (ucs && !ucs.code && !ucs.ucd) pk.F(ucs.i, "UCS: Fehlerebene unklar — weder DE0085 (Segmentfehler, [5]) noch SG2 UCD (Datenelementfehler, [6]).");
+      ucs = null;
+      if (ucm && !ucm.dienst && !ucm.sg2) pk.F(ucm.i, "UCM: Fehlerebene unklar — ohne DE0013 (UNH/UNT) verlangt der AHB die Segment-Fehleranzeige SG2 UCS ([9]).");
+    };
+    for (let i = pk.a; i <= pk.b; i++) {
+      const s = pk.segs[i];
+      if (s.tag === "UCM") {
+        schluss();
+        ucm = { i, dienst: el(s, 4), sg2: false };
+        if (el(s, 3) && !ucm.dienst)
+          pk.F(i, `UCM: Fehlerebene falsch — DE0085 „${el(s, 3)}“ steht hier laut AHB nur bei Syntaxfehlern in UNH oder UNT ([2]/[3], DE0013).`);
+      } else if (s.tag === "UCS" && ucm) {
+        const merke = ucm; ucm = null; schluss(); ucm = merke;
+        ucs = { i, code: el(s, 1), ucd: false };
+        if (ucm.dienst && !ucm.sg2)
+          pk.F(i, `UCS: Fehlerebene falsch — SG2 gibt es laut AHB nur, wenn SG1 UCM DE0013 fehlt ([9]); hier steht „${ucm.dienst}“.`);
+        ucm.sg2 = true;
+      } else if (s.tag === "UCD" && ucs) ucs.ucd = true;
+    }
+    schluss();
+  }
+
   function pruefeSegment(pk, i) {
     const seg = pk.segs[i];
     if (seg.tag === "UNH" || seg.tag === "UNT") { pruefeMig(pk, i, seg); return; }
@@ -1489,7 +1579,7 @@
     pruefeVergabestelle(pk, i, seg, inst);
     pruefeUeberweisungsbetrag(pk, i, seg, inst);
     pruefeVorgangsnummer(pk, i, seg);
-    pruefeMig(pk, i, seg);
+    pruefeMig(pk, i, seg, inst);
     pruefeCodelisten(pk, i, seg, inst, pruefeErlaubteCodes(pk, i, seg, inst, kand));
     if (seg.tag === "STS") pruefeSts(pk, i, seg);
     pruefeEbd(pk, i, seg, inst);
@@ -1551,14 +1641,18 @@
     return null;
   }
 
+  // Welches Datenelement meint „Wenn GEI+Z08 vorhanden“? Meist das Qualifier-DE; bei GEI den
+  // Indikator (DE9649 ist stets Z01), bei BGM die Nachrichtenart, bei IMD Format oder Merkmal
+  // („IMD+X“, „IMD++SOR“) (Fachaudit 3, F3-35).
+  const CHECK_DE = ohneProto({ GEI: ["7365"], BGM: ["1001"], IMD: ["7077", "7081"] });
   function segCheck(pk, chk, bereich) {
-    const qd = QUAL_DE[chk.tag];
-    if (!qd) return null;                    // Qualifier-Position unbekannt
+    const des = CHECK_DE[chk.tag] || (QUAL_DE[chk.tag] ? [QUAL_DE[chk.tag]] : null);
+    if (!des) return null;                   // Qualifier-Position unbekannt
     let vorhanden = false;
     const [von, bis] = bereich || [pk.a, pk.b];
     for (let i = von; i <= bis; i++) {
       const s = pk.segs[i];
-      if (s.tag === chk.tag && deWert(pk, s, qd) === chk.qual) { vorhanden = true; break; }
+      if (s.tag === chk.tag && des.some(de => deWert(pk, s, de) === chk.qual)) { vorhanden = true; break; }
     }
     return chk.neg ? !vorhanden : vorhanden;
   }
@@ -1854,6 +1948,8 @@
           pk.F(bl.i, `ERC ${bl.code}: Pflichtreferenz SG5 RFF+${q} fehlt (AHB der Prüf-ID ${pk.ctx.pruefi}).`);
       }));
     }
+
+    if (/^CONTRL_/.test(String(pk.ctx.pruefi || ""))) pruefeFehlerebene(pk);
 
     // Wiederholungsprüfung auf Nachrichtenebene: eine Instanz OHNE Segmentgruppe
     // (BGM, DTM+137, RFF+Z13 …) darf laut MIG-Segmentlage (maxWdh = 1) nur einmal
@@ -2258,7 +2354,7 @@
 
   const api = { parse, erkenne, validiere, besteVariante, DECODER, QUAL_DE, formatOk,
                 ub: { deutscheZeit, ubPflicht, pruefeUb, ubBaum, kleene, ubNummer },
-                befundId, befundListe, BEFUND_KATALOG, dateiBefunde, istUnbedingtesMuss };
+                befundId, befundListe, BEFUND_KATALOG, dateiBefunde, istUnbedingtesMuss, segCheck };
   global.AhbValidator = api;
   if (typeof module !== "undefined") module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

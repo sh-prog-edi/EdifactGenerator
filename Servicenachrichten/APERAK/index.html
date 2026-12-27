@@ -173,7 +173,8 @@ function edi(s){ return String(s).replace(/\?/g,"??").replace(/\+/g,"?+").replac
 const ERC_CODES = [["Z10", "ID unbekannt"], ["Z14", "Objekt im IT-System nicht gefunden"], ["Z15", "Objekt im IT-System nicht eindeutig"], ["Z16", "Objekt nicht mehr im Netzgebiet"], ["Z17", "Absender ist zum angegebenen Zeitintervall / Zeitpunkt dem Objekt nicht zugeordnet"], ["Z18", "Empfänger ist zum angegebenen Zeitintervall / Zeitpunkt dem Objekt nicht zugeordnet"], ["Z19", "Gerätenummer zum angegebenen Zeitintervall / Zeitpunkt an der Messlokation nicht bekannt"], ["Z20", "OBIS-Kennzahl zum angegebenen Zeitintervall / Zeitpunkt am Objekt nicht bekannt"], ["Z21", "Geschäftsvorfallinterne Referenzierung fehlerhaft"], ["Z24", "Zuordnungs-Tupel unbekannt"], ["Z25", "Absender ist zum angegebenen Zeitintervall / Zeitpunkt dem durch das Zuordnungs-Tupel identifizierten Objekt nicht zugeordnet"], ["Z26", "Empfänger ist zum angegebenen Zeitintervall / Zeitpunkt dem durch das Zuordnungs-Tupel identifizierten Objekt nicht zugeordnet"], ["Z27", "Vorkomma-Stellenzahl des Zählwertes ist zu lang"], ["Z29", "Erforderliche Angabe für diesen Anwendungsfall fehlt"], ["Z30", "Zeitreihe unvollständig"], ["Z31", "Geschäftsvorfall wird vom Empfänger zurückgewiesen"], ["Z33", "Referenziertes Geschäftsvorfall-Tupel nicht vorhanden"], ["Z34", "Zeitintervall negativ oder Null"], ["Z35", "Format nicht eingehalten"], ["Z37", "Geschäftsvorfall darf vom Sender nicht gesendet werden"], ["Z38", "Anzahl der übermittelten Codes überschreitet Paketdefinition"], ["Z39", "Code nicht aus erlaubtem Wertebereich"], ["Z40", "Segment- bzw. Segmentgruppenwiederholbarkeit überschritten"], ["Z41", "Zeitangabe unplausibel"], ["Z42", "Konfigurations-ID zum angegebenen Zeitintervall / Zeitpunkt nicht bekannt"], ["Z43", "Geschäftsvorfall für Objekt mit der Eigenschaft nicht erlaubt"], ["Z44", "Eigenschaft des Objekts weicht von der im Geschäftsvorfall codierten Eigenschaft ab"]];
 
 const USECASE_INFO = {
-  anerkennung: "Bestätigt, dass die referenzierte Nachricht verstanden wurde und verarbeitbar ist (BGM DE1001 = 312).",
+  anerkennung: "Bestätigt, dass die referenzierte Nachricht verstanden wurde und verarbeitbar ist (BGM DE1001 = 312). "
+             + "Nur Sparte Strom; in der Sparte Gas meldet die APERAK ausschließlich Fehler.",
   fehler: "Meldet einen Anwendungsfehler der referenzierten Nachricht (BGM DE1001 = 313): Fehlercode in SG4 ERC, Details in SG5."
 };
 const USECASE_RULES = {
@@ -247,6 +248,12 @@ function generateAperak(){
   const nowUtc = `${now.getUTCFullYear()}${pad(now.getUTCMonth()+1)}${pad(now.getUTCDate())}${pad(now.getUTCHours())}${pad(now.getUTCMinutes())}?+00`;
 
   const absQ = codevergabe(abs), empQ = codevergabe(emp);
+  // Die Regeln der Sparte des Empfängers der geprüften Nachricht gelten (AHB Kap. 2.5), er sendet
+  // die APERAK. Gas kennt nur die Verarbeitbarkeitsfehlermeldung (Kap. 2.3); NAD+MS lässt in der
+  // Anerkennungsmeldung nur 9 (GS1) und 293 (BDEW) zu (Fachaudit 3, F3-27).
+  if (uc === 'anerkennung' && absQ.nad === '332')
+    errors.push("Die Anerkennungsmeldung gibt es nur in der Sparte Strom: Der Absender braucht eine Codenummer von "
+      + "BDEW (99…) oder GS1 (4…), keine DVGW-Codenummer. In der Sparte Gas bestätigt die CONTRL den Empfang.");
   const seg = [];
   seg.push("UNA:+.? '");
   seg.push(`UNB+UNOC:3+${abs}:${absQ.unb}+${emp}:${empQ.unb}+${unbDate}:${unbTime}+${dar}++++++1'`);

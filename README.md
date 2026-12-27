@@ -100,7 +100,7 @@ GitHub-Action („Formatwache") hält sie bei Fehlerkorrekturen des BDEW automat
 Prüf-ID-Formularen** (UTILMD Strom 187/189, UTILMD Gas 88/89). Der Validator deckt
 dieselben Formatstände über die zentrale Registry ab (`_engine/daten/validator-registry.js`).
 
-- **Regression grün**: 59 Läufe (`npm run regression`) — alle Prüf-IDs erzeugen fehlerfrei,
+- **Regression grün**: 87 Läufe (`npm run regression`) — alle Prüf-IDs erzeugen fehlerfrei,
   Golden-Snapshots unverändert, Abgleich gegen AHB, MIG, EBD und Prozess-Meta ohne Befund,
   Node- und Browser-Tests (Playwright).
 - **Formatwache in Betrieb** seit Dezember 2026: täglich per externem Auslöser plus zwei
@@ -281,7 +281,7 @@ Golden-Ziele plus sämtliche Testskripte:
 ```bash
 npm install            # einmalig: Playwright (Version passend zum Browser gepinnt)
 npm run smoke          # Node-Kern ohne Browser (< 1 Minute)
-npm run regression     # volle Regression: 59 Läufe, rund 15 Minuten
+npm run regression     # volle Regression: 87 Läufe, rund 15 Minuten
 npm run golden:update  # Golden-Snapshots NEU einfrieren — nur bei GEWOLLTER Änderung
 npm run paket          # Paketprüfung: nichts im Repo, was nicht hineingehört
 npm run referenz       # echte (lokale) Referenznachrichten prüfen, siehe docs/REFERENZNACHRICHTEN.md
@@ -333,7 +333,9 @@ node scripts/test_engine_pages.js      # alle Generator-Seiten laden und erzeuge
 node scripts/test_html_escaping.js     # keine unmaskierten Fremdwerte in der Ausgabe
 node scripts/test_edi_escaping.js      # Release-Zeichen in freien Eingabefeldern
 node scripts/test_folgenachrichten.js  # Folgeschritte über Use-Case-Grenzen
-node scripts/test_antwort_angebote.js  # „Antwort erzeugen“: Sparte, Vorzeichen, Verweise
+node scripts/test_antwort_angebote.js  # „Antwort erzeugen“: Angebote, Sparte, Vorzeichen, Verweise
+node scripts/test_servicenachrichten.js  # APERAK/CONTRL: Sparte, Fehlercodes je Ebene
+node scripts/test_validator_inhalt.js  # Validator: Codelisten, Formate, Antwortcodes, leere Pflichtangaben
 node scripts/test_masken_pflicht.js    # Pflichtangaben der UTILMD-Masken, Gruppen im Vollformular
 node scripts/test_vorgangsnummer.js    # Vorgangsnummer (SG4 IDE): einheitlicher Namensaufbau
 node scripts/test_abhaengige_segmente.js  # Segmente, die einander bedingen
