@@ -51,6 +51,10 @@ bleiben auf dem bisherigen Stand, auch für die übrigen neuen Fassungen. Der Jo
 Zusammenfassung des Laufs. Danach den BDEW_Reader nachbessern, `ref` im Workflow anheben, Nulllauf. Der
 nächste Lauf übernimmt die Fassung dann.
 
+Als nicht lesbar gilt auch ein PDF, in dem der Leser nichts findet (leere Seiten, unbekannter Aufbau) oder das je
+Dokument länger als 20 Minuten braucht. Fehlen einem Format alle oder mehr als ein Zehntel der bisherigen Prüf-IDs
+(mindestens drei), bricht der Lauf ebenso ab und nennt das AHB. Einzelne fehlende Prüf-IDs stehen im Pull Request.
+
 **Zurückgezogene Dateien.** Veröffentlicht der BDEW dieselbe Fassung unter neuer fileId (so beim APERAK AHB 1.1
 im Dezember 2026), gilt das als Fehlerkorrektur, nicht als neue Version. Der Spiegel meldet die alte Datei
 dann als ersetzt.

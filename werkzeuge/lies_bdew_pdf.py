@@ -16,7 +16,9 @@ Sind PDF und Leser dieselben wie beim letzten Lauf, wird nicht neu gelesen (--er
 
 Aufruf:  python3 werkzeuge/lies_bdew_pdf.py [--erzwingen] [--jobs N] [--nur-manifest]
 Exit:    0 in Ordnung oder Befunde (Bericht: ausgabe/wache/pdf.md), 2 ein PDF ist nicht lesbar —
-         dann bleibt `ahbdaten/`, wie es war; Bericht und Job-Ausgabe `unlesbar` nennen das Dokument
+         dann bleibt `ahbdaten/`, wie es war; Bericht und Job-Ausgabe `unlesbar` nennen das Dokument.
+         Ebenso 2, wenn einem Format gegenüber dem Repository Prüf-IDs in größerer Zahl fehlen
+         (`zu_viele`): Sonst entfielen ihre Daten, ohne dass ein Wächter anschlägt.
 """
 
 from __future__ import annotations
@@ -26,11 +28,13 @@ import hashlib
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import jsdaten  # noqa: E402
 import zwischendaten  # noqa: E402
 from mako_wache import github_output  # noqa: E402
 from spiegel import ARBEITSORDNER, REPO, STAENDE, UEBERSICHT_VERSION, aktuelle_dokumente, merkmale  # noqa: E402
@@ -46,7 +50,9 @@ ARTEN = (("AHB_", "ahb"), ("MIG_", "mig"), ("EBD", "ebd"), ("codeliste", "codeli
 #: ab 0.23 AHB von APERAK und CONTRL (service_ahb.py),
 #: ab 0.24 Änderungshistorie aller Dokumente (lies_aenderungshistorie.py),
 #: ab 0.25 Anwendungsübersicht (saeubere_beschreibungen.py, baue_prozessketten.py, baue_antwort_mappings.py)
-MINDESTENS = (0, 25)
+#: ab 0.26 gilt ein Dokument ohne Inhalt als nicht lesbar, Zeit- und Speichergrenze je Dokument
+MINDESTENS = (0, 26)
+REGISTRY = REPO / "_engine" / "daten" / "validator-registry.js"
 #: Die Anwendungsübersicht 3.3 nennt kein EBD je Prozessschritt; es kommt aus dieser Fassung
 OHNE_EBD = {"3.3"}
 
@@ -116,10 +122,40 @@ def unlesbar(bericht: dict) -> dict[str, list[str]]:
     return {d["name"]: d["befunde"] for d in reversed(bericht["dokumente"]) if d["ergebnis"] == "nicht lesbar"}
 
 
-def bericht_md(bericht: dict, version: str) -> str:
+def fehlende_pruefis(registry: list[dict], stand: str, vorhanden: set[str]) -> dict[str, tuple[list[str], int]]:
+    """{Format: (fehlende Prüf-IDs, bisherige Anzahl)} — bisher im Repository, jetzt in keinem AHB gelesen."""
+    ergebnis = {}
+    for e in registry:
+        bisher = {p for p in e["pruefis"] if re.fullmatch(r"\d{5}", p)}
+        if e["stand"] == stand and (fehlt := sorted(bisher - vorhanden)):
+            ergebnis[f"{e['format']} {e['sparte']}".strip()] = fehlt, len(bisher)
+    return ergebnis
+
+
+def zu_viele(fehlt: int, bisher: int) -> bool:
+    """Einzelne Prüf-IDs streicht der BDEW mit einer Korrektur; fehlen alle oder mehr als ein Zehntel
+    (mindestens drei), hat der Leser das AHB nicht verstanden."""
+    return fehlt == bisher or (fehlt > 2 and fehlt * 10 > bisher)
+
+
+def ahb_name(format_: str, dokumente: list[dict]) -> str:
+    """Name des AHB zu „UTILMD Strom“ bzw. „ORDERS“ im Manifest."""
+    typ, _, sparte = format_.partition(" ")
+    anfang = f"{typ}_AHB_" + (f"{sparte}_" if sparte else "")
+    return next((d["name"] for d in dokumente if d["art"] == "ahb" and d["name"].startswith(anfang)), format_)
+
+
+def bericht_md(bericht: dict, version: str, fehlend: dict[str, dict] | None = None) -> str:
     z = []
+    for fv, formate in (fehlend or {}).items():
+        for format_, (pruefis, bisher) in formate.items():
+            z.append(f"* {fv}, {format_}: {len(pruefis)} von {bisher} bisherigen Prüf-IDs fehlen"
+                     + (" — **Lauf abgebrochen**" if zu_viele(len(pruefis), bisher) else "")
+                     + f" ({', '.join(pruefis[:12])}{' …' if len(pruefis) > 12 else ''})")
+    if z:
+        z = ["## Prüf-IDs fehlen in den gelesenen AHB", "", *z, ""]
     if defekt := unlesbar(bericht):
-        z = ["## PDF nicht lesbar — Daten bleiben auf dem bisherigen Stand", ""]
+        z += ["## PDF nicht lesbar — Daten bleiben auf dem bisherigen Stand", ""]
         for name in sorted(defekt):
             z += [f"* {name}", *(f"  * {b}" for b in defekt[name][:12])]
         z.append("")
@@ -175,15 +211,28 @@ def main() -> int:
     bericht.unlink(missing_ok=True)
     code = subprocess.run([sys.executable, "-X", "utf8", "-m", "bdew_reader.cockpit", "formatstand", str(datei), "--ausgabe", str(zwischendaten.ORDNER),
                            "--arbeit", str(ARBEIT), "--jobs", str(a.jobs), "--bericht", str(bericht)], env=umgebung).returncode
+    unvollstaendig: set[str] = set()
     if bericht.exists():
         AUSGABE.mkdir(parents=True, exist_ok=True)
         inhalt = json.loads(bericht.read_text(encoding="utf-8"))
-        text = bericht_md(inhalt, version)
-        github_output(unlesbar=",".join(sorted(unlesbar(inhalt))))
+        fehlend = {}
+        if inhalt["formatstaende"]:                      # leer, wenn ein PDF nicht lesbar ist
+            registry = jsdaten.lies_daten(REGISTRY, leer=[], name="validatorRegistry")
+            for st, fv in STAENDE.items():
+                if fv in manifest["formatstaende"]:
+                    fehlend[fv] = fehlende_pruefis(registry, st, {p.stem for p in zwischendaten.pruefi_dateien(fv)})
+                    unvollstaendig |= {ahb_name(f, manifest["formatstaende"][fv]["dokumente"])
+                                       for f, (pruefis, bisher) in fehlend[fv].items() if zu_viele(len(pruefis), bisher)}
+        text = bericht_md(inhalt, version, fehlend)
+        github_output(unlesbar=",".join(sorted({*unlesbar(inhalt), *unvollstaendig})))
         (AUSGABE / "pdf.md").write_text(text, encoding="utf-8", newline="\n")
         print("\n" + text)
     if code not in (0, 1) or not bericht.exists():
         print("ABBRUCH: BDEW_Reader hat keine Zwischendaten geschrieben — ahbdaten/ bleibt auf dem bisherigen Stand.")
+        return 2
+    if unvollstaendig:
+        print(f"ABBRUCH: unvollständig gelesen: {', '.join(sorted(unvollstaendig))}. ahbdaten/ ist unvollständig und wird "
+              "beim nächsten Lauf neu gelesen; im Repository ändert sich nichts.")
         return 2
     STAND.write_text(json.dumps(stand, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
     return 0

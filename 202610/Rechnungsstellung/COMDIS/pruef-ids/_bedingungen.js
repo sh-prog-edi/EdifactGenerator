@@ -1,5 +1,5 @@
-// _bedingungen.js (COMDIS) - AHB-Bedingungen, extrahiert mit kohlrahbi (Hochfrequenz).
-// Offizieller conditions-Scraper, Quelle FV2604.
+// _bedingungen.js (COMDIS) - Bedingungen des AHB; der Wortlaut entspricht dem PDF (Abgleich 27.12.2026).
+// Erste Fassung mit kohlrahbi (Hochfrequenz) gelesen; Änderungen trägt die Pipeline im Block unten nach.
 var comdisBedingungen = {
   "1": { text: "wenn SG3 AJT+Z61+S_0109 oder SG3 AJT+Z62+S_0109 vorhanden", art: "voraussetzung" },
   "2": { text: "wenn SG3 AJT+Z58+S_0109 oder SG3 AJT+Z59+S_0109 oder SG3 AJT+Z60+S_0109 vorhanden", art: "voraussetzung" },

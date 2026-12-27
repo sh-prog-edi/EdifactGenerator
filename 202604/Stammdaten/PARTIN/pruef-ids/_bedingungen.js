@@ -1,5 +1,5 @@
-// _bedingungen.js (PARTIN) - AHB-Bedingungen via kohlrahbi-Parser (an unser docx-Layout adaptiert).
-// parse_conditions_from_string (kohlrahbi/Hochfrequenz), Quelle AHB_PARTIN_1.0f_20260401_20260930_20260401_ooox_11943.docx.
+// _bedingungen.js (PARTIN) - Bedingungen des AHB; der Wortlaut entspricht dem PDF (Abgleich 27.12.2026).
+// Erste Fassung mit kohlrahbi (Hochfrequenz) gelesen; Änderungen trägt die Pipeline im Block unten nach.
 var partinBedingungen = {
   "1": { text: "Nur MP-ID aus Sparte Strom", art: "voraussetzung" },
   "2": { text: "Wenn der Code im DE3207 in der \"EDI@Energy Codeliste der europäischen Ländercodes\" in der Spalte \"PLZ vorhanden\" ein \"X\" enthält", art: "voraussetzung" },

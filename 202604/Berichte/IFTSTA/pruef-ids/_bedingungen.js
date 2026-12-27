@@ -1,5 +1,5 @@
-// _bedingungen.js (IFTSTA) - AHB-Bedingungen, extrahiert mit kohlrahbi (Hochfrequenz).
-// Offizieller conditions-Scraper, Quelle FV2604.
+// _bedingungen.js (IFTSTA) - Bedingungen des AHB; der Wortlaut entspricht dem PDF (Abgleich 27.12.2026).
+// Erste Fassung mit kohlrahbi (Hochfrequenz) gelesen; Änderungen trägt die Pipeline im Block unten nach.
 var iftstaBedingungen = {
   "1": { text: "Wenn die Übermittlung nicht codierbarer Informationen nötig ist.", art: "voraussetzung" },
   "3": { text: "Wenn SG7 STS+Z01 nicht vorhanden.", art: "voraussetzung", check: {"tag": "STS", "qual": "Z01", "neg": true} },

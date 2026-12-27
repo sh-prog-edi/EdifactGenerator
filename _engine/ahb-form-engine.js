@@ -851,7 +851,8 @@
     const ide = code => pos.findIndex(i => i.seg === "IDE" && i.des.some(d => d.de === "7495" && (d.codes || []).some(c => c[0] === code)));
     return ide("Z01") >= 0 ? Math.max(ide("24"), 0) : 0;
   }
-  function addPos() {
+  // ohneAntwortcodes: Der Aufrufer legt mehrere Positionen an und führt die Antwortcodes danach selbst nach.
+  function addPos(ohneAntwortcodes) {
     const meta = aktuelleMeta;
     if (!meta) return;
     const { pos } = teile(meta);
@@ -883,7 +884,7 @@
     });
     if (zg) setzeZeitraumId(`p${i}_${zg.von}`, pos[zg.von], 1);
     // Weitere Position: Antwortcodes und Prozessschritt auch dort anwenden
-    if (i > 1) aktualisiereAntwortcodes();
+    if (i > 1 && ohneAntwortcodes !== true) aktualisiereAntwortcodes();
   }
   function removePos(i) { const el = $(`pos${i}`); if (el) el.remove(); }
 
@@ -915,11 +916,19 @@
   // (Antwort auf eine importierte Nachricht). Format siehe antwort-mappings.js.
   let VORB;           // undefined = noch nicht gelesen, false = keine, sonst Objekt
   let vorbAngewendet = false;
+  // Mehr Positionen übernimmt ein Link nicht (Sicherheitsaudit 7, ESEC-02)
+  const MAX_POSITIONEN = 500;
   function leseVorbelegung() {
     try {
       const h = (global.location && global.location.hash) || "";
       const m = /[#&]antwort=([^&]+)/.exec(h);
-      return m ? JSON.parse(decodeURIComponent(m[1])) : false;
+      const v = m ? JSON.parse(decodeURIComponent(m[1])) : null;
+      if (!v || typeof v !== "object" || Array.isArray(v)) return false;
+      // Der Link kann von überall kommen: nur den erwarteten Aufbau weitergeben
+      const objekte = x => (Array.isArray(x) ? x : []).filter(o => o && typeof o === "object" && !Array.isArray(o));
+      const alle = Array.isArray(v.positionen) ? v.positionen : [];
+      return Object.assign({}, v, { felder: objekte(v.felder), zeitscheiben: objekte(v.zeitscheiben).slice(0, MAX_POSITIONEN),
+        positionen: alle.slice(0, MAX_POSITIONEN).map(objekte), positionenImLink: alle.length });
     } catch (e) { return false; }
   }
   // Wird dieselbe Generatorseite mit neuem #antwort=-Fragment geöffnet (kein
@@ -961,8 +970,8 @@
     el.value = f.wert;
     // Antwortcode, Status und EBD-Nummer hängen zusammen: Liste bzw. Code nachführen
     const st = antwortStelle(inst);
-    if (st && k === st.status) aktualisiereAntwortcodes();
-    else if (st && (k === st.ebd || k === st.code)) synchronisiereEbd(el);
+    if (st && k === st.status) { if (!f.ohneAntwortcodes) aktualisiereAntwortcodes(); }
+    else if (st && (k === st.ebd || k === st.code)) synchronisiereEbd(el, [[inst, pfad]]);
     return true;
   }
   function wendeVorbelegungAn(meta) {
@@ -1036,22 +1045,37 @@
       });
     }
 
-    const positionen = v.positionen || [];
     // Führt die Prüf-ID keinen Positionsteil, legt addPos() nichts an (Fachaudit 3, F3-21)
-    for (let i = 0; pos.length && i < positionen.length; i++) {
-      while (posCount < i + 1) addPos();
-      for (const f of positionen[i]) {
-        let gesetzt = false;
-        pos.forEach((inst, j) => {
-          if (gesetzt) return;
-          if (instPasst(inst, f) && setzeFeld(`p${i + 1}_${j}`, inst, f)) gesetzt = true;
-        });
-      }
-    }
+    if (pos.length) setzePositionen(v, pos);
     // Transaktionsgrund und Ergänzung (STS+7) je Vorgang der Ausgangsnachricht
     (Array.isArray(q.grund) ? q.grund : []).slice(0, posCount).forEach((codes, i) => (Array.isArray(codes) ? codes : [])
       .forEach(wert => uebernimm(`p${i + 1}`, pos, { seg: "STS", qualDe: "9015", qual: "7", de: "9013", wert })));
     aktualisiereAbhaengigkeiten();
+  }
+  // Positionen aus der Vorbelegung. Die Antwortcodes hängen vom Status ab und werden für alle
+  // Positionen zusammen nachgeführt: erst Positionen und übrige Felder, dann die Codes. Einzeln je
+  // Feld käme die Seite bei hundert Positionen zum Stehen (Sicherheitsaudit 7, ESEC-02).
+  function setzePositionen(v, pos) {
+    const positionen = v.positionen || [];
+    if (!positionen.length) return;
+    while (posCount < positionen.length) addPos(true);
+    if (v.positionenImLink > positionen.length) {
+      const hinweis = document.createElement('div');
+      hinweis.className = 'hint';
+      hinweis.textContent = `Der Link enthält ${v.positionenImLink} Positionen. Übernommen sind die ersten ${positionen.length}.`;
+      $('posListe').insertBefore(hinweis, $('posListe').firstChild);
+    }
+    const istAntwort = f => pos.some(inst => {
+      const st = instPasst(inst, f) ? antwortStelle(inst) : null;
+      return st && [st.code, st.ebd].some(k => inst.des[k].de === f.de);
+    });
+    const setze = welche => positionen.forEach((felder, i) => felder.forEach(f => {
+      if (istAntwort(f) !== welche) return;
+      pos.some((inst, j) => instPasst(inst, f) && setzeFeld(`p${i + 1}_${j}`, inst, Object.assign({}, f, { ohneAntwortcodes: true })));
+    }));
+    setze(false);
+    aktualisiereAntwortcodes();
+    setze(true);
   }
   // Einen Code setzen, wenn das AHB ihn an dieser Stelle führt; sonst bleibt die Vorgabe.
   function uebernimm(prefix, liste, f) {
@@ -1242,10 +1266,11 @@
   // Führt der AHB einer Prüf-ID mehrere EBD (DE 1131, AJT: DE 1082), gehört zum gewählten
   // Antwortcode genau eines davon — die EBD-Nummer wird deshalb nachgezogen. Wählt jemand
   // umgekehrt die EBD-Nummer (`geaendert`), folgt der Code: derselbe, sonst der erste des EBD.
-  function synchronisiereEbd(geaendert) {
+  // `nur`: Stellen, die sich geändert haben können; ohne Angabe alle.
+  function synchronisiereEbd(geaendert, nur) {
     const meta = aktuelleMeta;
     if (!meta || SICHT) return;   // kuratierte Sicht: EBD-Nummer kommt aus deren Auswahlfeld
-    alleInstanzPfade(meta).forEach(([inst, pfad]) => {
+    (nur || alleInstanzPfade(meta)).forEach(([inst, pfad]) => {
       const st = antwortStelle(inst);
       if (!st || (inst.des[st.code].codes || []).length) return;
       const quelle = $(`f_${pfad}_${st.code}`), ziel = $(`f_${pfad}_${st.ebd}`);

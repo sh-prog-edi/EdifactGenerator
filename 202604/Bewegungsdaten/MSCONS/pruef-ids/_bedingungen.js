@@ -1,5 +1,5 @@
-// _bedingungen.js (MSCONS) - AHB-Bedingungen via kohlrahbi-Parser (an unser docx-Layout adaptiert).
-// parse_conditions_from_string (kohlrahbi/Hochfrequenz), Quelle AHB_MSCONS_3.1g_20260401_20260930_20260401_ooox_11931.docx.
+// _bedingungen.js (MSCONS) - Bedingungen des AHB; der Wortlaut entspricht dem PDF (Abgleich 27.12.2026).
+// Erste Fassung mit kohlrahbi (Hochfrequenz) gelesen; Änderungen trägt die Pipeline im Block unten nach.
 var msconsBedingungen = {
   "1": { text: "Sofern per ORDERS angefordert", art: "voraussetzung" },
   "2": { text: "Wenn das Zeitintervall zwischen ersten SG10 DTM+163 und letzten SG10 DTM+164 mindestens einen Monat umfasst", art: "voraussetzung" },

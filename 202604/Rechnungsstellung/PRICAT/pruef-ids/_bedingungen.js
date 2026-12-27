@@ -1,5 +1,5 @@
-// _bedingungen.js (PRICAT) - AHB-Bedingungen via kohlrahbi-Parser (an unser docx-Layout adaptiert).
-// parse_conditions_from_string (kohlrahbi/Hochfrequenz), Quelle AHB_PRICAT_2.0f_20251001_20260930_20251001_ooox_11608.docx.
+// _bedingungen.js (PRICAT) - Bedingungen des AHB; der Wortlaut entspricht dem PDF (Abgleich 27.12.2026).
+// Erste Fassung mit kohlrahbi (Hochfrequenz) gelesen; Änderungen trägt die Pipeline im Block unten nach.
 var pricatBedingungen = {
   "1": { text: "Wenn Vorgängerversion vorhanden", art: "voraussetzung" },
   "2": { text: "Code Z08 Höchstspannung X Z09 Hochspannung X Z10 Mittelspannung X Z11 Niederspannung X", art: "voraussetzung" },

@@ -282,6 +282,18 @@ for (const [name, erwartet, aendere, befund] of faelle) {
   const b = befund === 'lockMax+7' ? [lockMax + 7] : befund === 'befund:lockMax+7' ? { datei: [lockMax + 7] } : befund;
   if (!fall(name, erwartet, aendere, b)) fehler++;
 }
+// Muster des Pfadwächters für sich: Im Patch fallen neue Dateien schon wegen ihres Status auf,
+// ein zu weites Muster bliebe dort unbemerkt (Sicherheitsaudit 7, ESEC-06).
+const listenpfad = path.join(basis, 'liste.txt');
+const PFADE = [['_engine/daten/codelisten.js', 0], ['_engine/daten/vergleich/202610_ORDERS.js', 0],
+  ['202610/Bestellvorgang/ORDERS/pruef-ids/_form-meta.js', 0], ['202610/Bestellvorgang/ORDERS/golden/messages.json', 0],
+  ['werkzeuge/quellen.lock.json', 0], ['_engine/daten/x/neu.js', 1], ['_engine/daten/vergleich/x/neu.js', 1], ['_engine/ahb-validator.js', 1],
+  ['_engine/daten/x.html', 1], ['werkzeuge/pipeline.py', 1], ['.github/workflows/ci.yml', 1], ['x/_engine/daten/codelisten.js', 1]];
+for (const [pfad, soll] of PFADE) {
+  fs.writeFileSync(listenpfad, pfad + '\n');
+  const ist = spawnSync(process.execPath, [WAECHTER[0], '--liste', listenpfad], { cwd: basis, encoding: 'utf8' }).status;
+  if (ist !== soll) { fehler++; console.log(`FEHL  Muster: ${pfad} ${ist ? 'abgelehnt' : 'durchgelassen'}`); }
+}
 fs.rmSync(basis, { recursive: true, force: true });
-console.log(`${faelle.length} Fälle, ${fehler} Fehler.`);
+console.log(`${faelle.length} Fälle und ${PFADE.length} Pfade, ${fehler} Fehler.`);
 process.exit(fehler ? 1 : 0);

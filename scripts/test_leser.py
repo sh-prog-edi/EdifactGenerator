@@ -220,6 +220,21 @@ md = bp.bericht_md({"formatstaende": {}, "dokumente": [
 ok(md.startswith("## PDF nicht lesbar — Daten bleiben auf dem bisherigen Stand\n\n* a.pdf") and md.count("a.pdf\n") == 1
    and "b.pdf: Befunde" in md and "c.pdf" not in md, "unlesbares PDF steht oben im Bericht, einmal je Dokument")
 
+reg = [{"stand": "202610", "format": "IFTSTA", "sparte": "", "pruefis": ["21000", "21001"]},
+       {"stand": "202610", "format": "UTILMD", "sparte": "Gas", "pruefis": [str(44000 + i) for i in range(40)]},
+       {"stand": "202610", "format": "CONTRL", "sparte": "", "pruefis": ["Syntaxfehlermeldung"]},
+       {"stand": "202604", "format": "ORDERS", "sparte": "", "pruefis": ["17001"]}]
+fehlt = bp.fehlende_pruefis(reg, "202610", {str(44000 + i) for i in range(1, 40)})
+ok(fehlt == {"IFTSTA": (["21000", "21001"], 2), "UTILMD Gas": (["44000"], 40)},
+   "fehlende Prüf-IDs je Format, nur dieser Formatstand, ohne CONTRL")
+ok([bp.zu_viele(*x) for x in ((2, 2), (1, 40), (2, 11), (3, 40), (5, 40), (1, 1))] == [True, False, False, False, True, True],
+   "Abbruch, wenn alle oder mehr als ein Zehntel der Prüf-IDs fehlen")
+ok(bp.ahb_name("UTILMD Gas", [{"art": "ahb", "name": "UTILMD_AHB_Strom_2_2.pdf"}, {"art": "ahb", "name": "UTILMD_AHB_Gas_1_2.pdf"}])
+   == "UTILMD_AHB_Gas_1_2.pdf", "Dokument zum Format")
+md = bp.bericht_md({"formatstaende": {}, "dokumente": []}, "0.26.0", {"FV2610": fehlt})
+ok("* FV2610, IFTSTA: 2 von 2 bisherigen Prüf-IDs fehlen — **Lauf abgebrochen** (21000, 21001)" in md
+   and "UTILMD Gas: 1 von 40 bisherigen Prüf-IDs fehlen (44000)" in md, "Bericht nennt die fehlenden Prüf-IDs")
+
 # ---------------------------------------------------------------- Ablage der Zwischendaten
 print("T14 Ablage der Zwischendaten")
 import contextlib  # noqa: E402

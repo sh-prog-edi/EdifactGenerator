@@ -102,6 +102,18 @@ ok(H('13003', obis('1-1:2.29.0')).length === 0, 'MSCONS 13003: 1-1:2.29.0 zuläs
 ok(F('31002', lin('1-08-1-AGS-KG')).length === 1, 'stehengebliebener Platzhalter der Codeliste: Fehler');
 ok(F('31001', ["LIN+1++:Z01'"]).length === 0, 'ohne Code keine Meldung (C02 meldet das Fehlen)');
 
+// ---- Einträge und Formate sind keine freien regulären Ausdrücke (Sicherheitsaudit 7, ESEC-05) ----
+{
+  const G = require('../_engine/grundlagen.js');
+  ok(!G.formatPasst('beliebig', '.*') && G.formatPasst('1-08-1-12345678', 'n1-n2-n1-n8') && !G.formatPasst('1-08-1-1234', 'n1-n2-n1-n8'),
+     'Format: nur Angaben der Form n1-n2-n1-n8');
+  ok(!G.codeErlaubt('1-1:irgendwas', ['1-b:.*x?'], []) && G.codeErlaubt('1-1:1.8.1', ['1-b:1.8.e'], []), 'Eintrag mit fremden Zeichen gilt wörtlich');
+  const alle = [...new Set(Object.values(E).flatMap(d => Object.values(d.mengen).flat()))];
+  ok(alle.every(c => /^[\w:.-]+$/.test(c)), `alle ${alle.length} Einträge der Codelisten nur aus Buchstaben, Ziffern und : . - _`);
+  const formate = [...new Set(Object.values(E).flatMap(d => Object.values(d.pruefis).flat()).flatMap(r => r.formate || []))];
+  ok(formate.length > 0 && formate.every(f => /^n\d{1,2}(?:-n\d{1,2})*$/.test(f)), `alle Formate der Daten haben diese Form (${formate.join(', ')})`);
+}
+
 // ---- Generator: Beispiel-Artikelnummer ist bei der Prüf-ID zulässig -------
 {
   const quelle = require('fs').readFileSync(path.join(__dirname, '../_engine/ahb-form-engine.js'), 'utf8');

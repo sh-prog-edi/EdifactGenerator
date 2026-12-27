@@ -1,6 +1,6 @@
 # Sicherheit
 
-Stand: 10.12.2026 · Grundlage: unabhängiges Sicherheitsaudit vom 07.12.2026
+Stand: 27.12.2026 (siebtes Audit, siehe unten) · Grundlage: unabhängiges Sicherheitsaudit vom 07.12.2026
 ([Bericht](SICHERHEITSAUDIT_20261207.md), Stand des Codes `248e039`) und Nachaudit vom
 08.12.2026 (Stand `0d1bee2`) sowie drittes Audit vom 08.12.2026 (Stand `5027758`). Die Berichte
 der Nachaudits werden nach Abschluss aller Befunde veröffentlicht.
@@ -20,10 +20,10 @@ Marktpartners — führt in keinem Werkzeug zur Skriptausführung.
 | SEC-05 | `github_status.ps1` hält fremde PRs für Formatwache-PRs | behoben | Herkunft (eigenes Repository + Label) geprüft, fremde PRs rot gewarnt; Steuerzeichen gefiltert |
 | SEC-06 | `#antwort=` setzt beliebige Felder | behoben | Positivliste, Länge und Zeichen begrenzt; Test `scripts/test_sicherheit_seiten.js` |
 | SEC-07 | Umbau: Tab-Absturz bei 3 MB | behoben | Obergrenze 5 Mio. Zeichen / 300 000 Datenfelder; Test wie oben |
-| SEC-08 | keine Content-Security-Policy | behoben (Stufe 1) | CSP per Meta-Tag auf allen 24 Seiten (`'unsafe-inline'` bleibt nötig); Test wie oben |
+| SEC-08 | keine Content-Security-Policy | behoben (Stufe 1) | CSP per Meta-Tag auf allen 25 Seiten (`'unsafe-inline'` bleibt nötig); Test wie oben |
 | SEC-09 | `${{ … }}` in `run:` | behoben (`0d1bee2`) | Ausdrücke nur noch über `env:` |
 | SEC-10 | `index.html`: Escaping unvollständig, Anfrage an Dritte | behoben | vollständiges `esc`, Datenschutzhinweis am Knopf |
-| SEC-11 | XML-Schutz hängt von Bibliotheken ab | behoben | `defusedxml` in den gepinnten Paketen; Parsen ohne Schreib-Token (SEC-02) |
+| SEC-11 | XML-Schutz hängt von Bibliotheken ab | behoben | seit 26.12.2026 gegenstandslos: Die Formatwache liest nur noch PDF, im Job ohne Schreib-Token (SEC-02) |
 | SEC-12 | Kleinigkeiten | teilweise | `.gitignore` um `*.xlsx`, `*.edi` ergänzt; `rel="noopener"` an allen `target="_blank"` |
 
 ## Nachaudit (08.12.2026)
@@ -90,7 +90,7 @@ Durchläufe ohne Ausführung; Strukturwächter deckungsgleich mit einem echten J
 | BSEC-06 | Zip-Bomben, Importprüfung ohne Größengrenze | behoben | seit 26.12.2026 gegenstandslos, das Lock nimmt nur noch PDF auf (geprüft in `mako_wache.py` und im Strukturwächter); vorher `mako_wache.py`: DOCX/XLSX höchstens 2 GiB entpackt und 300:1, sonst abgelehnt (`zip-pruefen` kontrolliert den Spiegel); Importprüfung höchstens 5 Mio. Zeichen; Formatwache `vorschlagen` mit Zeitlimit; Tests `--selbsttest`, `test_sicherheit_seiten.js` |
 | BSEC-07 | CSP `'unsafe-inline'`, kein Clickjacking-Schutz | Einbettschutz behoben; CSP ohne `'unsafe-inline'` zurückgestellt (siehe „Mittelfristig“) | Jede Seite bleibt in einem fremden Rahmen unsichtbar und öffnet sich als Hauptfenster; Test `test_sicherheit_seiten.js` |
 | BSEC-08 | Plattformtitel ungefiltert in Issues | behoben (**Workflow: Steffen**) | Befund in Issue und Job-Zusammenfassung nur als Codeblock (`@` entschärft, Backticks entfernt, 50 000 Byte); `pr.md` vor der Zaun-Schleife gekürzt |
-| BSEC-09 | Supply-Chain-Härtung | weitgehend behoben (**Workflow: Steffen**) | `pip --only-binary :all:` (alle 23 Pakete als Wheel), `apt-get update` und poppler-Version im Log, Dependabot-Wartezeit 7 Tage, Release mit `.sha256`-Anhang. Offen: PDF-Lesen im Container mit festem Image, Playwright-Browser ungepinnt (Job ohne Schreibrecht) |
+| BSEC-09 | Supply-Chain-Härtung | weitgehend behoben (**Workflow: Steffen**) | `pip --only-binary :all:` (alle 8 Pakete als Wheel), `apt-get update` und poppler-Version im Log, Dependabot-Wartezeit 7 Tage, Release mit `.sha256`-Anhang. Offen: PDF-Lesen im Container mit festem Image, Playwright-Browser ungepinnt (Job ohne Schreibrecht) |
 | BSEC-10 | Klarname/Gmail in alten Commits | bekannt (noreply ab 09.12.2026) | |
 | BSEC-11 | Testlücken | behoben | Gegenproben-Lücken G02 (Importprüfung), G04 (`sichereSeite`), G09 (`javascript:`), G15 (PDF-ID) haben Tests; Temp-Datei im Abgleich-Test per `mkdtemp` |
 
@@ -123,6 +123,23 @@ ist mit einer Gegenprobe belegt: Der zugehörige Test wird rot, wenn die Korrekt
 | DSEC-02 | Änderungsliste wertete `010` wie `10` (Browser: 8) | behoben | Zahl in anderer Schreibweise erscheint als Änderung mit Warnzeichen; Datei ohne erkennbare Wertänderung wird gemeldet; Test `test_aenderungsliste.js` |
 | DSEC-03 | Tests prüften Abschlussprüfung beim Speichern und Seitenprüfung in Importprüfung/Folgenachrichten nicht wirksam | behoben | Funktionale Tests (unterschobene fehlerhafte Umwandlung; Registry mit fremden Seiten) in `test_edifact_injektion.js`, `test_sicherheit_seiten.js` |
 | DSEC-04 | Änderungsliste konnte Änderungen hinter vielen anderen Einträgen abschneiden | behoben | Reihenfolge geändert → entfernt → neu, eigener Anteil je Datei, Kürzung oben deutlich gemeldet; Test `test_aenderungsliste.js` |
+
+## Siebtes Audit (27.12.2026, Stand `afeeec2`, mit BDEW_Reader 0.25.0)
+
+Gesamtbewertung: **niedrig**, kein kritischer, hoher oder mittlerer Befund. 3 000 Prüfungen mit
+präparierten Nachrichten und 2 134 präparierte Links ohne Skriptausführung; vergiftete Datendateien
+(270 408 Werte) ebenso; EDIFACT-Trennzeichen in 5 803 Formularfeldern immer maskiert.
+
+| Kennung | Befund | Stand | Umsetzung / Test |
+|---|---|---|---|
+| ESEC-01 | Ein AHB, in dem der Leser nichts fand, galt als „gelesen mit Befund“; der Vorschlag der Formatwache hätte die zugehörigen Daten gelöscht, ohne dass ein Wächter anschlägt | behoben (BDEW_Reader 0.26.0) | Dokument ohne Inhalt ist nicht lesbar, Daten bleiben auf dem bisherigen Stand; der Leser meldet Prüf-IDs, die nur die Anwendungsübersicht nennt; `lies_bdew_pdf.py` bricht ab, wenn einem Format alle oder mehr als ein Zehntel der Prüf-IDs fehlen; Tests `test_leser.py`, `test_formatstand.py` (BDEW_Reader) |
+| ESEC-02 | Kurzer `#antwort=`-Link mit vielen Positionen hielt die Generatorseite an | behoben | Antwortcodes einmal für alle Positionen, höchstens 500 Positionen mit Hinweis, Aufbau des Links geprüft; Test `test_sicherheit_seiten.js` |
+| ESEC-03 | BDEW_Reader ohne Grenze je Dokument | behoben (BDEW_Reader 0.26.0) | eigener Prozess je Dokument mit Zeit- und Speichergrenze; Überschreitung macht nur dieses Dokument nicht lesbar und wird im Issue genannt |
+| ESEC-04 | Validator bei Millionen Trennzeichen in einem Segment sehr langsam | behoben | Schleife endet beim letzten bekannten Element; Test `test_sicherheit_seiten.js` |
+| ESEC-05 | Formate und Codelisteneinträge ungeprüft als regulärer Ausdruck | behoben | nur Angaben der Form `n1-n2-n1-n8`; Einträge mit anderen Zeichen gelten wörtlich; Test `test_erlaubte_codes.js` |
+| ESEC-06 | Codeauswahl und Muster des Pfadwächters ohne wirksamen Test | behoben | `test_daten_escaping.js` öffnet die Auswahlblätter, `test_formatwache_waechter.js` prüft die Muster einzeln |
+| ESEC-07 | Pflege: diese Übersicht, BDEW_Reader ohne Tests auf GitHub, Pillow 13.0.0 mit CVE-2026-137940 | behoben bis auf Pillow | Betroffen ist nur `ImageMath`, das hier niemand benutzt; Pillow anheben, sobald eine korrigierte Fassung erscheint |
+| ESEC-08 | Versionsvergleich: Nummer einer umnummerierten Bedingung unkodiert | behoben | `esc()`; Test `test_versionsvergleich.js` |
 
 ## Hinweise
 

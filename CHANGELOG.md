@@ -4,6 +4,17 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **27.12.2026** – **Version 0.12.0-beta. Befunde des siebten Sicherheitsaudits behoben (ESEC-01 bis ESEC-08, `docs/SICHERHEIT.md`).**
+  - **Formatwache:** Findet der Leser in einem PDF nichts, bleiben die Daten auf dem bisherigen Stand, und ein Issue nennt das
+    Dokument. Bisher wäre ein Pull Request entstanden, der die zugehörigen Daten löscht. Der Lauf bricht auch ab, wenn einem Format
+    alle oder mehr als ein Zehntel der Prüf-IDs fehlen. BDEW_Reader 0.26.0, mit Zeit- und Speichergrenze je Dokument.
+  - **Antwort-Links:** Antworten mit vielen Positionen öffnen sich zügig (IFTSTA mit 200 Positionen in 2 statt 90 Sekunden).
+    Übernommen werden höchstens 500 Positionen, ein Hinweis nennt die Zahl im Link.
+  - **Validator:** Ein Segment mit sehr vielen Trennzeichen hält die Seite nicht mehr an.
+  - **Bedingungstexte UTILMD Strom 202604:** [20], [244], [405], [407], [414] und [416] waren mit Text aus der Änderungshistorie
+    vermischt. Sie entsprechen jetzt dem PDF.
+  - **README:** Die Daten dieses Projekts stammen ausschließlich aus den frei verfügbaren PDF.
+
 - **27.12.2026** – **„Antwort erzeugen“ und Folgenachrichten nach den Prozessbeschreibungen abgeglichen (GPKE Teil 2 bis 4, GeLi Gas).**
   Ob eine Nachricht eine Antwort ist, sagt die Prozessbeschreibung; die Spalte „Reaktion auf Prüfidentifikator“ der
   Anwendungsübersicht ist oft leer.

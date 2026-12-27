@@ -1,5 +1,5 @@
-// _bedingungen.js (ORDERS) - AHB-Bedingungen via kohlrahbi-Parser (an unser docx-Layout adaptiert).
-// parse_conditions_from_string (kohlrahbi/Hochfrequenz), Quelle AHB_ORDERS_1.1a_20260401_20260930_20260401_ooox_11934.docx.
+// _bedingungen.js (ORDERS) - Bedingungen des AHB; der Wortlaut entspricht dem PDF (Abgleich 27.12.2026).
+// Erste Fassung mit kohlrahbi (Hochfrequenz) gelesen; Änderungen trägt die Pipeline im Block unten nach.
 var ordersBedingungen = {
   "1": { text: "Wenn IMD+Z03 vorhanden", art: "voraussetzung", check: {"tag": "IMD", "qual": "Z03", "neg": false} },
   "2": { text: "Wenn BGM+7 vorhanden", art: "voraussetzung", check: {"tag": "BGM", "qual": "7", "neg": false} },

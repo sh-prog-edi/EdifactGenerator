@@ -1,5 +1,5 @@
-// _bedingungen.js (REQOTE) - AHB-Bedingungen, extrahiert mit kohlrahbi (Hochfrequenz).
-// Offizieller conditions-Scraper, Quelle FV2604.
+// _bedingungen.js (REQOTE) - Bedingungen des AHB; der Wortlaut entspricht dem PDF (Abgleich 27.12.2026).
+// Erste Fassung mit kohlrahbi (Hochfrequenz) gelesen; Änderungen trägt die Pipeline im Block unten nach.
 var reqoteBedingungen = {
   "1": { text: "Wenn DTM+203 (Ausführungsdatum) nicht vorhanden", art: "voraussetzung" },
   "2": { text: "Wenn DTM+469 (Beginn zum (nächstmöglichen Termin)) nicht vorhanden", art: "voraussetzung" },

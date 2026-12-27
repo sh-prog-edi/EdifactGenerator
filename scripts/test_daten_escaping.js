@@ -159,6 +159,32 @@ const ok = (b, t) => { console.log((b ? '  OK  ' : ' FAIL ') + t); if (!b) fails
   await page.goto('file://' + berichtDatei);
   ok(await page.locator('td').count() > 100 && await treffer() === 0, 'Versionsvergleich: gespeicherter Bericht ohne Skriptausführung');
 
+  // Auswahlblatt der Codelisten (Sicherheitsaudit 7, ESEC-06)
+  {
+    let blaetter = 0, alsText = 0, einschub = 0;
+    for (const [rel, pruefis] of [['Rechnungsstellung/INVOIC', ['31001', '31009']], ['Bestellvorgang/ORDERS', ['17128']], ['Bewegungsdaten/MSCONS', ['13017']]]) {
+      await page.goto('file://' + path.join(KOPIE, rel, 'index.html') + '?stand=202610');
+      for (const p of pruefis) {
+        await page.selectOption('#pruefi', p);
+        const r = await page.evaluate(() => {
+          const aus = { blaetter: 0, alsText: 0, einschub: 0 };
+          for (const k of [...document.querySelectorAll('[data-code-knopf]')].slice(0, 4)) {
+            k.click();
+            const blatt = document.querySelector('.edi-code');
+            if (!blatt) continue;
+            aus.blaetter++;
+            if (/<img src=x/.test(blatt.textContent)) aus.alsText++;
+            aus.einschub += blatt.querySelectorAll('img').length;
+          }
+          return aus;
+        });
+        blaetter += r.blaetter; alsText += r.alsText; einschub += r.einschub;
+      }
+    }
+    ok(alsText > 0 && einschub === 0 && await treffer() === 0,
+      `Codeauswahl: ${blaetter} Auswahlblätter, Nutzlast steht als Text da, keine Skriptausführung`);
+  }
+
   // CONTRL/APERAK: AHB-Tabelle aller Anwendungsfälle
   for (const rel of ['Servicenachrichten/CONTRL/index.html', 'Servicenachrichten/APERAK/index.html']) {
     await page.goto('file://' + path.join(KOPIE, rel) + '?stand=202610');

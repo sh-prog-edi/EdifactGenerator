@@ -164,6 +164,9 @@ python3 werkzeuge/lies_bdew_pdf.py                         # rund 80 PDF, 15 bis
 * Sind PDF und BDEW_Reader unverändert, wird nicht neu gelesen (`--erzwingen`).
 * `ausgabe/wache/pdf.md` nennt Befunde der Leser. Ist ein PDF nicht lesbar, steht es dort oben mit Grund,
   der Lauf bricht ab, und `ahbdaten/` bleibt, wie es war. In der Formatwache entsteht daraus ein Issue.
+  Als nicht lesbar gilt auch ein PDF, in dem der Leser nichts findet oder das Zeit- bzw. Speichergrenze überschreitet.
+* Fehlen einem Format gegenüber dem Repository alle oder mehr als ein Zehntel der Prüf-IDs (mindestens drei), bricht der
+  Lauf ebenfalls ab. Einzelne fehlende Prüf-IDs nennt nur der Bericht.
 * Fehlt der BDEW_Reader, wird der Schritt übersprungen.
 * Neuer Formatstand: nach dem Eintrag in `formatstaende.json` einmal `mako_wache.py lock-pdf`.
 
