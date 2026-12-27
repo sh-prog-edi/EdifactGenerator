@@ -475,9 +475,13 @@ def gehoert_dazu(z: dict, zeile: dict) -> bool:
     return z["prozess"] == zeile["prozess"] and not (z["sparten"] and zeile["sparten"] and not z["sparten"] & zeile["sparten"])
 
 
-# Fachliche Festlegung vom 27.12.2026: Störungsmeldung und ihre Rückmeldungen stehen in der
-# Anwendungsübersicht ohne „Reaktion auf Prüfidentifikator" — Folgenachrichten, keine direkten Antworten.
-KEINE_ANTWORT = {("23001", "23003"), ("23001", "23004"), ("23001", "23008")}
+KEINE_ANTWORT = {
+    # „Information über existierende Zuordnung" (Schritt 2) lässt die Anmeldung offen; beantwortet wird sie mit
+    # Bestätigung oder Ablehnung (GPKE Teil 2, Kap. 2.1.2, Schritte 5 und 6; GeLi Gas, Kap. 2.5.2, Schritt 5).
+    ("55001", "55036"), ("55077", "55036"), ("44001", "44036"),
+    # Fachliche Festlegung vom 27.12.2026: Rückmeldungen zur Störungsmeldung sind Folgenachrichten.
+    ("23001", "23003"), ("23001", "23004"), ("23001", "23008"),
+}
 
 
 def baue_ablauf(zeilen: list[dict], nach_seq: dict[str, list[dict]], ziele: dict,
@@ -495,10 +499,17 @@ def baue_ablauf(zeilen: list[dict], nach_seq: dict[str, list[dict]], ziele: dict
     schritte: list[dict] = []
     gesehen: set[str] = {quelle}
     ablauf = [z for z in nach_seq[seq] if gehoert_dazu(z, zeile)]
+    gegenrichtung = lambda z: z["von"] == zeile["an"] and z["an"] == zeile["von"]
     direkt = [(z, n) for z in ablauf if quelle in (z["reaktion"] or "") and (n := schrittnummer(z))]
 
     def ergaenze(z: dict, herkunft: str, lf: str = "", folge_uc: bool = False) -> None:
         if z["pid"] in gesehen or z["pid"] not in ziele:
+            return
+        # Steht die Antwort an die Quelle in einem anderen Schritt als dem ersten der Prüf-ID, zählt dieser:
+        # 21043 geht in Schritt 8 zwischen den MSB, in Schritt 9 als Antwort auf 17121 an den NB.
+        if not folge_uc and not gegenrichtung(z) and any(
+                q["pid"] == z["pid"] and q["aktion"].startswith("Antwort") and gegenrichtung(q) and folgt_auf(q, zeile)
+                for q in ablauf):
             return
         gesehen.add(z["pid"])
         schritt = {
@@ -510,14 +521,13 @@ def baue_ablauf(zeilen: list[dict], nach_seq: dict[str, list[dict]], ziele: dict
         # Bezieht sich die Folgenachricht auf die Quelle, und ist sie eine Antwort (Gegenrichtung)?
         if not folge_uc and any(q["pid"] == quelle for q in bezugsnachrichten(z, ablauf, nummern, herkuenfte)):
             schritt["bezug"] = "antwort" if z["von"] != zeile["von"] else "verweis"
-            # Direkt beantwortet wird die Quelle mit der Nachricht, die sie als „Reaktion auf" nennt (17121 mit
-            # 19120 in Schritt 5), nicht mit einer aus einem späteren Schritt (21043 in Schritt 9). Beantwortet
-            # die Quelle selbst eine Nachricht, ist deren Wiederholung keine Antwort (55007 nach 55008).
+            # Was eine Antwort ist, sagt die Prozessbeschreibung. Nennt die Übersicht eine „Reaktion auf" die Quelle,
+            # ist eine Nachricht aus einem späteren Schritt nur dann noch eine Antwort, wenn der Schritt so heißt:
+            # Auf die Bestellung 17121 folgen die Mitteilung zum weiteren Vorgehen (19120, Schritt 5) und die „Antwort
+            # auf Bestellung" (21043, Schritt 9; GPKE Teil 3, Kap. 1.3.3.2). 17120 erhält sie nur weitergeleitet.
             nummer = schrittnummer(z)
-            if (quelle not in (z["reaktion"] or "") and nummer and any(
+            if (quelle not in (z["reaktion"] or "") and nummer and not z["aktion"].startswith("Antwort") and any(
                     q["von"] == z["von"] and q["an"] == z["an"] and n[0] < nummer[0] for q, n in direkt)
-                    or zeile["aktion"].startswith("Antwort auf")
-                    and any(q["pid"] == z["pid"] and reihenfolge(q) < reihenfolge(zeile) for q in ablauf)
                     or (quelle, z["pid"]) in KEINE_ANTWORT):
                 schritt["spaeter"] = True
         schritte.append(schritt)
@@ -531,6 +541,9 @@ def baue_ablauf(zeilen: list[dict], nach_seq: dict[str, list[dict]], ziele: dict
                 continue
             # Antwort auf eine *andere* Nachricht des Diagramms — gehört nicht in diese Kette
             if genannt:
+                continue
+            # „… aufgrund fehlender Antwort" (55007, 55013, 55607 in Schritt 3) entfällt, wenn geantwortet wurde
+            if "fehlender Antwort" in z["aktion"] and zeile["aktion"].startswith("Antwort"):
                 continue
             if folgt_auf(z, start):
                 ergaenze(z, f"Anwendungsübersicht: {z['bezug']}" + (f", Schritt {z['schritt']}" if z["schritt"] else ""))
