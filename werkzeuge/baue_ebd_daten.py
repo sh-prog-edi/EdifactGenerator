@@ -14,6 +14,9 @@ Grundlage ist das EBD-Dokument des BDEW, gelesen mit BDEW_Reader aus dem PDF
   `verweistAuf`, „Es ist die Codeliste G_0079 zu nutzen." zu `alias`.
 - Schritte mit Stern („6*": mehrere Prüfungen, die alle auszuführen sind) bleiben ein Schritt mit
   allen Fragen, wie im Dokument.
+- „A**" ist kein Code, sondern ein Platzhalter: Nennt der Hinweis die möglichen Codes (E_0043 ff.:
+  Datenstatus des BIKO), stehen sie an seiner Stelle; „alle gemerkten Antwortcodes der
+  vorhergehenden Prüfschritte" (E_0574, E_0612) stehen schon in diesen Schritten.
 - Was die bisherigen Daten führen, das Dokument aber nicht mehr (S_0080 seit EBD 4.3), bleibt
   stehen, weil ein AHB noch darauf verweisen kann; `quelle` nennt diese Kapitel.
 
@@ -42,6 +45,8 @@ _CLUSTER = re.compile(r"^\s*Cluster:\s*(Zustimmung|Ablehnung|Hinweis)\b\s*[:\-]?
 _CLUSTER_NAME = re.compile(r"^(Zustimmung|Ablehnung)\b", re.I)
 _VERWEIS_EBD = re.compile(r"\bEBD\s+((?:E|S|G|GS)_\d{3,4})")
 _VERWEIS_LISTE = re.compile(r"Es ist (?:die Codeliste|das EBD)\s+((?:S|G|E)_\d{4}|GS_\d{3})\s+zu nutzen")
+_MOEGLICH = re.compile(r"\b([A-Z]\d{2})\s+(Datenstatus\s+„[^“]+“)")
+PLATZHALTER = "A**"
 _SCHLUESSEL = re.compile(r"^(?:E|S|G|GS)_\d{3,4}$")
 
 #: je Prüfschritt die Kanten (Antwort ja/nein, Folgeschritt, Antwortcode)
@@ -109,6 +114,23 @@ def _nummer(schritt: str) -> int:
     return int(re.match(r"\d+", schritt)[0])
 
 
+def ohne_platzhalter(schritte: list[dict]) -> list[dict]:
+    """Prüfschritte ohne „A**": durch die im Hinweis genannten Codes ersetzt, sonst ohne Code
+    (Fachaudit 3, F3-37 — mit „A**" im Baum galt jeder beliebige Code als zulässig)."""
+    neu = []
+    for s in schritte:
+        ergebnisse = []
+        for r in s["ergebnisse"]:
+            if r["code"] != PLATZHALTER:
+                ergebnisse.append(r)
+            elif codes := _MOEGLICH.findall(r["hinweis"].split("Mögliche Codes sind:")[-1]):
+                ergebnisse += [r | {"code": c, "hinweis": " ".join(t.split())} for c, t in codes]
+            else:
+                ergebnisse.append(r | {"code": None})
+        neu.append(s | {"ergebnisse": ergebnisse})
+    return neu
+
+
 def antwortcodes(schritte: list[dict]) -> dict[str, dict]:
     """Antwortcodes eines Baums; verschiedene Hinweise zu demselben Code werden aneinandergereiht."""
     codes: dict[str, dict] = {}
@@ -121,7 +143,9 @@ def antwortcodes(schritte: list[dict]) -> dict[str, dict]:
                 text, cluster = text[m.end():].strip(), m[1].capitalize()
             code = codes.setdefault(r["code"], {"cluster": "", "text": ""})
             code["cluster"] = code["cluster"] or cluster
-            if text and text not in code["text"]:
+            if code["text"] in text:
+                code["text"] = text
+            elif text not in code["text"]:
                 code["text"] = (code["text"] + " " + text).strip()
     return codes
 
@@ -172,6 +196,7 @@ def baue(daten: dict) -> tuple[dict, dict]:
     ebds: dict[str, dict] = {}
     pfade: dict[str, dict] = {}
     for key, e in daten["ebd"].items():
+        e = e | {"schritte": ohne_platzhalter(e["schritte"])}
         # „NB, entspricht NB der Sparte Strom": die Rolle ist der Teil vor dem Komma
         eintrag = {"titel": e["name"], "rolle": e["rolle"].split(",")[0], "codes": antwortcodes(e["schritte"])}
         if e["schritte"]:

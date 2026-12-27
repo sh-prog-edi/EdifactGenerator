@@ -69,7 +69,7 @@
         <select id="uciFehler"></select></div>
       <div class="field"><label for="uciSegment">Service-Segment (DE0013)</label>
         <select id="uciSegment">
-          <option value="">– keines –</option>
+          <option value="">– Segment wählen –</option>
           <option>UNA</option><option>UNB</option><option>UNZ</option>
         </select></div>
       <div class="field"><label for="uciPos">Position fehlerhaftes DE (DE0098, optional)</label>
@@ -125,7 +125,7 @@
 <script>EdiStand.lade('pruef-ids/_bedingungen.js');</script>
 <script src="../../_engine/bedingung-hilfe.js"></script>
     <script src="../../_engine/daten/validator-registry.js"></script>
-    <script src="../../_engine/daten/uci-fehlercodes.js"></script>
+    <script src="../../_engine/daten/contrl-ahb.js"></script>
     <script src="../../_engine/daten/prozessketten.js"></script>
     <script src="../../_engine/daten/antwort-mappings.js"></script>
     <script src="../../_engine/folgenachrichten.js"></script>
@@ -148,12 +148,12 @@ const $ = id => document.getElementById(id);
 function edi(s){ return String(s).replace(/\?/g,"??").replace(/\+/g,"?+").replace(/:/g,"?:").replace(/'/g,"?'"); }
 
 
-// UNTDID 0085 - gängige Syntax-Fehlercodes der MaKo-Praxis, zentral in
-// _engine/daten/uci-fehlercodes.js (auch vom Ablehnungs-Abgleich genutzt).
-const FEHLERCODES_0085 = uciFehlercodes0085;
-// Referenzierbare Nachrichtentypen (SG1 UCM S009) im MaKo-Umfeld.
-const NACHRICHTENTYPEN = ["UTILMD","MSCONS","APERAK","ORDERS","ORDRSP","ORDCHG","QUOTES","REQOTE",
-  "IFTSTA","INSRPT","INVOIC","REMADV","COMDIS","PRICAT","PARTIN","UTILTS"];
+// Fehlercodes (DE0085) und Nachrichtentypen (S009 DE0065) laut AHB CONTRL. Jede Ebene hat ihre
+// eigene Codeliste: UCI Übertragungsdatei, UCM Service-Segment der Nachricht (UNH/UNT),
+// UCS Segment oder Segmentgruppe, UCD Datenelement (Fachaudit 3, F3-28).
+const fehlercodes = ebene => contrlAhb.codes[ebene === 'UCI' ? 'UCI' : (ebene === 'UCM' ? 'SG1 ' : 'SG2 ') + ebene]['0085'];
+const NACHRICHTENTYPEN = contrlAhb.codes['SG1 UCM']['0065'].map(c => c[0]);
+const EBENEN = { UCM: 'Kopf- oder Endesegment der Nachricht (UNH/UNT)', UCS: 'Segment oder Segmentgruppe', UCD: 'Datenelement' };
 
 const USECASE_INFO = {
   empfang:        "Positive Empfangsbestätigung: Die gesamte Übertragungsdatei wurde angenommen (UCI DE0083 = 7). "
@@ -162,7 +162,8 @@ const USECASE_INFO = {
                 + "die APERAK-Verarbeitbarkeitsmeldung.",
   fehlerdatei:    "Die Übertragungsdatei wird wegen eines Syntaxfehlers auf Datei-Ebene zurückgewiesen (UCI DE0083 = 4 + Fehlercode DE0085). "
                 + "Sparte Strom: CONTRL nur in dieser Ausprägung und nur bei syntaktisch fehlerhafter Datei.",
-  fehlernachricht:"Einzelne Nachrichten der Datei sind fehlerhaft: je Nachricht ein SG1 UCM mit DE0083 = 4; optional Segment- (UCS) und Datenelement-Fehleranzeige (UCD)."
+  fehlernachricht:"Einzelne Nachrichten der Datei sind fehlerhaft: je Nachricht ein SG1 UCM mit DE0083 = 4. "
+                + "Der Fehlercode steht dort, wo der Fehler liegt: bei UNH/UNT im UCM, sonst beim Segment (SG2 UCS) oder Datenelement (SG2 UCD)."
 };
 const USECASE_RULES = {
   empfang:        typeof ahbRulesCONTRL_Empfangsbestätigung !== 'undefined' ? ahbRulesCONTRL_Empfangsbestätigung : null,
@@ -172,10 +173,20 @@ const USECASE_RULES = {
 
 function codevergabe(mpId){ return EdiGrund.codevergabe(mpId, formatConfig.codevergabe); }
 
-function fuelleFehlercodes(sel, mitLeer){
-  sel.innerHTML = mitLeer ? '<option value="">– Fehlercode wählen –</option>' : '';
-  FEHLERCODES_0085.forEach(([v,t])=>{
+function fuelleFehlercodes(sel, ebene){
+  const bisher = sel.value;
+  sel.innerHTML = '<option value="">– Fehlercode wählen –</option>';
+  fehlercodes(ebene).forEach(([v,t])=>{
     const o=document.createElement('option'); o.value=v; o.textContent=`${v} – ${t}`; sel.appendChild(o);
+  });
+  sel.value = fehlercodes(ebene).some(c => c[0] === bisher) ? bisher : '';
+}
+// Ebene des Fehlers gewählt: passende Codeliste und Felder zeigen
+function onEbene(i){
+  const ebene = $(`ucm${i}_ebene`).value;
+  fuelleFehlercodes($(`ucm${i}_fehler`), ebene);
+  [['seg', ebene === 'UCM'], ['pos', ebene !== 'UCM'], ['depos', ebene !== 'UCS'], ['komp', ebene !== 'UCS']].forEach(([f, an]) => {
+    $(`ucm${i}_${f}`).closest('.field').style.display = an ? '' : 'none';
   });
 }
 
@@ -193,17 +204,19 @@ function addUcm(){
       <div class="field"><label>Versionskennung (D:xxx:UN:vvv)</label><input id="ucm${i}_ver" placeholder="z. B. D:11A:UN:S2.2"></div>
     </div>
     <div class="grid3">
+      <div class="field"><label>Fehler liegt in</label><select id="ucm${i}_ebene" onchange="onEbene(${i})">${Object.entries(EBENEN).map(([k,t])=>`<option value="${k}">${t}</option>`).join('')}</select></div>
+      <div class="field"><label>Service-Segment (UCM DE0013)</label><select id="ucm${i}_seg"><option>UNH</option><option>UNT</option></select></div>
+      <div class="field"><label>Position des Segments in der Nachricht (UCS DE0096)</label><input id="ucm${i}_pos" placeholder="z. B. 7"></div>
       <div class="field"><label>Syntax-Fehler (DE0085)</label><select id="ucm${i}_fehler"></select></div>
-      <div class="field"><label>Fehlerhaftes Segment-Tag (DE0013, optional)</label><input id="ucm${i}_seg" placeholder="z. B. DTM"></div>
-      <div class="field"><label>Segmentposition (UCS DE0096, optional)</label><input id="ucm${i}_pos" placeholder="z. B. 7"></div>
     </div>
     <div class="grid3">
-      <div class="field"><label>Fehlerhafte DE-Position (UCD DE0098, optional)</label><input id="ucm${i}_depos" placeholder="z. B. 2"></div>
-      <div class="field"><label>Komponentenposition (UCD DE0104, optional)</label><input id="ucm${i}_komp" placeholder="z. B. 1"></div>
+      <div class="field"><label>Position des Datenelements im Segment (DE0098)</label><input id="ucm${i}_depos" placeholder="z. B. 2"></div>
+      <div class="field"><label>Position des Gruppendatenelements (DE0104, optional)</label><input id="ucm${i}_komp" placeholder="z. B. 1"></div>
       <div class="field" style="align-self:end"><button class="addrow" onclick="removeUcm(${i})">– entfernen</button></div>
     </div>`;
   $('ucmListe').appendChild(div);
-  fuelleFehlercodes($(`ucm${i}_fehler`), false);
+  $(`ucm${i}_ebene`).value = 'UCD';
+  onEbene(i);
   $(`ucm${i}_fehler`).value = "12";
 }
 function removeUcm(i){ const el=$(`ucm${i}`); if(el) el.remove(); }
@@ -265,10 +278,9 @@ function generateContrl(){
     if(!code) errors.push("Für die Syntaxfehlermeldung in der Übertragungsdatei ist der Fehlercode (DE0085) Pflicht.");
     const svcSeg = $('uciSegment').value;
     const dePos = $('uciPos').value.trim();
-    // UCI DE0083 = 4 + DE0085 (+ DE0013 Service-Segment + DE0098 Position).
-    let uci = `UCI+${edi(refDar)}+${origAbs}:${origAbsQ.unb}+${origEmp}:${origEmpQ.unb}+4+${code}`;
-    if (svcSeg) uci += `+${svcSeg}${dePos ? '+'+dePos : ''}`;
-    seg.push(uci + "'");
+    if(!svcSeg) errors.push("Das fehlerhafte Service-Segment (DE0013: UNA, UNB oder UNZ) ist Pflicht.");
+    // UCI DE0083 = 4 + DE0085 + DE0013 Service-Segment (+ DE0098 Position).
+    seg.push(`UCI+${edi(refDar)}+${origAbs}:${origAbsQ.unb}+${origEmp}:${origEmpQ.unb}+4+${code}+${svcSeg}${dePos ? '+'+dePos : ''}'`);
   } else {
     // AHB CONTRL 1.0, „Syntaxfehlermeldung in der Nachricht": UCI DE0083 nur Code 4
     // (diese Ebene und alle tieferen zurückgewiesen); die fehlerhaften Nachrichten folgen
@@ -280,22 +292,26 @@ function generateContrl(){
       const i = div.id.replace('ucm','');
       const ref = $(`ucm${i}_ref`).value.trim();
       const typ = $(`ucm${i}_typ`).value;
-      const ver = $(`ucm${i}_ver`).value.trim() || "D:11A:UN";
+      const ver = $(`ucm${i}_ver`).value.trim();
+      const ebene = $(`ucm${i}_ebene`).value;
       const code = $(`ucm${i}_fehler`).value;
-      const segTag = $(`ucm${i}_seg`).value.trim();
       const pos = $(`ucm${i}_pos`).value.trim();
       const dePos = $(`ucm${i}_depos`).value.trim();
       const komp = $(`ucm${i}_komp`).value.trim();
-      if(!ref){ errors.push(`Nachricht ${i}: Nachrichten-Referenznummer (DE0062) fehlt.`); return; }
-      // SG1 UCM: Referenz + S009 + DE0083=4 + DE0085 (+ DE0013).
-      let ucm = `UCM+${edi(ref)}+${typ}:${ver}+4+${code}`;
-      if (segTag && !pos) ucm += `+${segTag}`;
-      seg.push(ucm + "'");
-      // SG2 UCS: Segmentposition; UCD: Datenelement-Fehler.
-      if (pos) {
-        seg.push(`UCS+${pos}${(!dePos && code) ? '+'+code : ''}'`);
-        if (dePos) seg.push(`UCD+${code || '12'}+${dePos}${komp ? ':'+komp : ''}'`);
-      }
+      const stelle = dePos + (komp ? ':' + komp : '');
+      const vorher = errors.length;
+      const fehlt = t => errors.push(`Nachricht ${i}: ${t}`);
+      if(!ref) fehlt("Nachrichten-Referenznummer (DE0062) fehlt.");
+      if(!/^D:\w{2,3}:UN:[\w.]+$/.test(ver)) fehlt("Versionskennung wie im UNH der fehlerhaften Nachricht angeben, z. B. D:11A:UN:S2.2.");
+      if(!code) fehlt("Fehlercode (DE0085) wählen.");
+      if(ebene !== 'UCM' && !/^\d+$/.test(pos)) fehlt("Position des Segments in der Nachricht (UCS DE0096) fehlt.");
+      if(ebene === 'UCD' && !dePos) fehlt("Position des Datenelements im Segment (UCD DE0098) fehlt.");
+      if(errors.length > vorher) return;
+      // SG1 UCM: DE0085 und DE0013 nur bei Fehlern in UNH/UNT ([2] ∨ [3]), sonst SG2 („Muss [9]“)
+      const ucm = `UCM+${edi(ref)}+${typ}:${ver}+4`;
+      if (ebene === 'UCM') seg.push(`${ucm}+${code}+${$(`ucm${i}_seg`).value}${stelle ? '+' + stelle : ''}'`);
+      else if (ebene === 'UCS') seg.push(ucm + "'", `UCS+${pos}+${code}'`);
+      else seg.push(ucm + "'", `UCS+${pos}'`, `UCD+${code}+${stelle}'`);
     });
   }
 
@@ -318,7 +334,7 @@ function copyEdi(){
   t.select(); document.execCommand('copy');
 }
 
-fuelleFehlercodes($('uciFehler'), true);
+fuelleFehlercodes($('uciFehler'), 'UCI');
 onUsecase();
 </script>
 

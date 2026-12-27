@@ -22,11 +22,11 @@ const einfuegen = (msg, nach, neu) => msg.replace(nach + "'", nach + "'" + neu);
 
 // ---- Validator: Segment unter der falschen SEQ --------------------------------
 const basis = G.generiere('55628').replace(/\n/g, '');
-ok(/SEQ\+Z01'/.test(basis), 'Golden 55628 enthält SEQ+Z01');
+ok(/SEQ\+Z01\+1'/.test(basis), 'Golden 55628 enthält SEQ+Z01 mit Zeitraum-ID');
 ok(fehler(basis, '55628').every(m => !/sieht der AHB/.test(m)), 'Golden 55628 ohne SEQ-Bindungsbefund');
 
 // CCI+Z05++E01 (Normiertes Profil) gehört unter SEQ+Z08, nicht unter SEQ+Z01
-const falsch = einfuegen(basis, 'SEQ+Z01', "CCI+Z05++E01'");
+const falsch = einfuegen(basis, 'SEQ+Z01+1', "CCI+Z05++E01'");
 const f1 = fehler(falsch, '55628');
 ok(f1.some(m => /CCI\+Z05\+\+E01: unter SEQ\+Z01 .* nicht vor/.test(m)),
    'CCI+Z05++E01 unter SEQ+Z01 → „unter SEQ+Z01 … nicht vorgesehen"');

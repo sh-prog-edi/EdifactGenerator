@@ -55,7 +55,7 @@
       kapitel.set(name, [...new Set([...(kapitel.get(name) || []), ...String(b[2] || "").split(", ").filter(Boolean)])]);
     });
     const quellen = [...kapitel].map(([name, k]) => name + (k.length ? `, Kap. ${k.join(", ")}` : ""));
-    return { pruefi, de: deE.de, hart: regel.hart, eintraege, arten, quellen,
+    return { pruefi, de: deE.de, hart: regel.hart, formate: regel.formate || [], eintraege, arten, quellen,
       gruppen: gruppen.map(g => (g[0] ? `Kap. ${g[0]}: ` : "") + g[1]) };
   }
 
@@ -101,6 +101,8 @@
     if (e) return { art: "ok", text: [e.text, e.frist].filter(Boolean).join(" — ") };
     const vorlage = a.eintraege.find(x => x.vorlage && x.code === roh);
     if (vorlage) return { art: "offen", text: `Platzhalter ersetzen: ${platzhalter(roh).map(p => p.text).join("; ")}` };
+    const form = (a.formate || []).find(f => Grund.formatPasst(roh, f));
+    if (form) return { art: "ok", text: `Zulässig nach Format ${form}` };
     return { art: "warnung", text: a.hart ? `Bei Prüf-ID ${a.pruefi} nicht zulässig.`
       : `Bei Prüf-ID ${a.pruefi} nicht unter den zulässigen Codes, bitte fachlich prüfen.` };
   }

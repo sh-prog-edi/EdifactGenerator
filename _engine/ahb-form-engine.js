@@ -217,22 +217,23 @@
   // Pflicht nach dem AHB-Ausdruck: „Muss“ ohne Voraussetzung. Hinweise und feste Anzahlen („Muss
   // [2061]“) zählen nicht als solche; eine Schaltregel („[480] wenn STS+7 ZW4“) ist an dieser Stelle
   // schon erfüllt, sonst entfiele das Segment. Zwei Vorgaben („Muss [96] Soll [46]“): offen.
-  function pflichtNachAusdruck(expr, inst) {
+  function pflichtNachAusdruck(expr, inst, amDe) {
     const s = String(expr || "").trim();
     if (!/^Muss\b/.test(s) || /\b(Soll|Kann)\b/.test(s)) return false;
     const geschaltet = (inst.schalter || []).flatMap(r => String(r.nr).split("/"));
     return (s.match(/\[(\w+)\]/g) || []).map(x => x.slice(1, -1)).every(nr => {
       const text = (new RegExp(`^\\[${nr}\\] (.*)$`, "m").exec(inst.bedingungen || "") || [])[1] || "";
-      return geschaltet.includes(nr) || (global.EdiGrund || {}).ohneVoraussetzung(Number(nr), text);
+      return geschaltet.includes(nr) || global.EdiGrund.ohneVoraussetzung(Number(nr), text)
+        || (!!amDe && global.EdiGrund.nurInhalt(Number(nr), text));
     });
   }
   // Dasselbe für ein Datenelement: „X [931]“ nennt nur ein Format, von „X (…) ⊻ (…)“ trifft immer
-  // eine Alternative zu, und ohne seinen Hauptwert entsteht das Segment nicht. Danach richtet sich
+  // eine Alternative zu, „X [22]“ gibt nur den Inhalt vor (EdiGrund.nurInhalt), und ohne seinen Hauptwert entsteht das Segment nicht. Danach richtet sich
   // der Zusatz „(optional)“ der Eingabefelder.
   const HAUPTWERT = { DTM: "2380", LOC: "3225", MOA: "5004", PIA: "7140", PRI: "5118", QTY: "6060", RFF: "1154" };
   function wertPflicht(deE, inst) {
     const m = /^(?:X|M)\b(.*)$/.exec(String(deE.expr || "").trim());
-    return !!m && (HAUPTWERT[inst.seg] === deE.de || /⊻/.test(m[1]) || m[1].split("∨").some(t => pflichtNachAusdruck("Muss " + t.replace(/\[UB\d\]/g, ""), inst)));
+    return !!m && (HAUPTWERT[inst.seg] === deE.de || /⊻/.test(m[1]) || m[1].split("∨").some(t => pflichtNachAusdruck("Muss " + t.replace(/\[UB\d\]/g, ""), inst, true)));
   }
   // Schachtelung der Segmentgruppen einer Instanzliste: je Instanz ihr Block { eltern, pflicht }.
   // `pflicht`: die Gruppe selbst ist unbedingt „Muss“ (ohne Gruppenstatus im AHB: ebenso).
@@ -1789,7 +1790,9 @@
       if (e3223 && !v3223 && pflicht && /^[XM]\b/.test(String(e3223.expr || "").trim())) {
         errors.push(`LOC+${q}: ${e3223.name || "DE3223"} (DE3223) angeben.`); return;
       }
-      out.push(`LOC+${q}+${edi(id)}${v3223 ? "+" + edi(v3223) : ""}'`); return;
+      // DE3224 (C517, vierte Komponente): Zeitraum-ID in den UTILMD zum Lokationsbündel (55173 …)
+      const zeitraum = inst.des.some(d => d.de === "3224") ? g("3224") : "";
+      out.push(`LOC+${q}+${edi(id)}${zeitraum ? ":::" + edi(zeitraum) : ""}${v3223 ? "+" + edi(v3223) : ""}'`); return;
     },
     // Ansprechpartner (CTA/COM): In Testnachrichten ist er meist überflüssig, und der
     // AHB führt die Gruppe überwiegend als „Kann". Ohne Eingabe bleibt sie deshalb

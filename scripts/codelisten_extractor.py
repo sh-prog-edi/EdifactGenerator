@@ -140,10 +140,11 @@ for line in t.split("\n"):
 ergebnis["verwendungszwecke"] = {"quelle": quelle("Codeliste der Verwendungszwecke 1.0 (gültig ab 202610)", "CL_Verwendungszwecke_1.0"),
                                  "codes": vwz}
 
-# --- Zeitreihentypen (MSCONS RFF/IMD) -----------------------------------------
+# --- Zeitreihentypen (UTILMD CAV DE7111, MSCONS CCI DE7037) --------------------
+# Der Code steht in der ersten Spalte, oft allein in der Zeile, und endet teils auf eine Ziffer
+# (Überführungszeitreihen SO1, BI2). Bis 27.12.2026 fehlten deshalb 28 Codes.
 t = text("CL_Zeitreihentypen_1.1d")
-zrt = sorted({m.group(1) for m in re.finditer(r"^\s{1,8}([A-Z]{3,4})\s{2,}\S", t, re.M)}
-             - {"BDEW", "EDI", "OBIS"})
+zrt = sorted({m.group(1) for m in re.finditer(r"^ {1,12}([A-ZÄÖÜ]{2}[A-ZÄÖÜ\d])(?= |$)", t[:t.rindex("Änderungshistorie")], re.M)})
 ergebnis["zeitreihentypen"] = {"quelle": quelle("Codeliste der Zeitreihentypen 1.1d", "CL_Zeitreihentypen_1.1d"), "codes": zrt}
 
 # --- Temperaturanbieter (UTILMD DE1131) ---------------------------------------
@@ -175,7 +176,12 @@ ergebnis["laendercodes"] = {"quelle": quelle("Codeliste der europäischen Lände
                             "ohnePlz": sorted(ohne_plz)}
 
 # --- Standardlastprofile TU München: REGELN (Codes sind NB-individuell) -------
+# Die Codes der TU München und des BDEW (SigLinDe) stehen in der letzten Spalte der Tabellen.
+t = text("CL_SLP_TUM_1.1")
+slp = sorted({m.group(1) for m in re.finditer(r" ([A-Z\d][A-Z\d]\d)[ ]*(?:DE_[A-Z]{3}\d\d[ ]*)?$", t, re.M)}
+             & {m.group(0) for m in re.finditer(r"\b(?:[A-Z]{1,2}\d{1,2}|\d[A-Z]\d)\b", t)})
 ergebnis["slpRegeln"] = {
+    "codes": slp,
     "quelle": "Codeliste der Standardlastprofile nach TU München-Verfahren 1.1 (kons. 22.05.2015)",
     "regeln": {"feld": "SG7 CAV DE7111", "codepflege": {"BDEW": "293", "NB-individuell": "89"},
                "nbCode": {"maxLaenge": 3, "verboteneAnfangszeichen": ["E", "Z", "Y"]}}}

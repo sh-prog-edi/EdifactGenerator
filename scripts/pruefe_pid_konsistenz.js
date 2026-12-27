@@ -96,7 +96,7 @@ for (const [stand, rel, dir] of ZIELE) {
             const e = ebds[k];
             if (!baum || !e || !baum.bedingungen) return;
             Object.keys(e.codes).forEach(code => {
-                if (!(code in baum.bedingungen) && code !== 'A**')
+                if (!(code in baum.bedingungen))
                     melde('Code ohne Weg', stand, rel, pruefi, `${k}: Code ${code} wird im Entscheidungsbaum nicht erreicht`);
             });
         });

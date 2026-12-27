@@ -530,8 +530,11 @@ def baue_ablauf(zeilen: list[dict], nach_seq: dict[str, list[dict]], ziele: dict
 
     if not schritte:
         return None
+    sparten = set().union(*(z["sparten"] for z in zeilen))
     return {
         "seq": seq, "prozess": zeile["prozess"],
+        # Ablauf nur einer Sparte (17102: „Geschäftsdatenanfrage“ Strom, „… vom LF an NB“ Gas)
+        **({"sparte": min(sparten).capitalize()} if len(sparten) == 1 else {}),
         # Rollen der Quellnachricht: daraus wird die Marktpartner-Zuordnung
         # der Folgenachrichten abgeleitet (NAD+MS -> von, NAD+MR -> an).
         "quelleVon": rolle(zeile["von"]), "quelleAn": rolle(zeile["an"]),

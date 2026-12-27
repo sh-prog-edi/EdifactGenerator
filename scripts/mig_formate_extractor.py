@@ -35,8 +35,11 @@ def vereinige(vorh, eintrag):
 
 def qualifier_codes(seg):
     """Codes des führenden Datenelements (bzw. der ersten Komponente des ersten
-    Composite) — der Segment-Qualifier, z. B. NAD DE3035, RFF DE1153, DTM DE2005."""
+    Composite) — der Segment-Qualifier, z. B. NAD DE3035, RFF DE1153, DTM DE2005.
+    LIN beginnt mit der Positionsnummer, dort unterscheidet DE1229 (ORDERS LIN+1+Z79)."""
     elemente = seg.get("elemente") or []
+    if seg["tag"] == "LIN":
+        elemente = [e for e in elemente if e.get("id") == "1229"]
     if not elemente:
         return []
     erstes = elemente[0]

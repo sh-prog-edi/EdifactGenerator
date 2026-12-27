@@ -179,6 +179,8 @@
 <script src="_engine/daten/af-regeln.js"></script>
 <script src="_engine/daten/antwort-mappings.js"></script>
 <script src="_engine/daten/antwort-mappings-generiert.js"></script>
+<script src="_engine/daten/prozessketten.js"></script>
+<script src="_engine/folgenachrichten.js"></script>
 <script src="_engine/daten/ahb-ergaenzungen.js"></script>
 <script src="_engine/nachricht-speichern.js"></script>
 <script src="_engine/daten/mig-aufbau.js"></script>
@@ -799,7 +801,7 @@ function felderAusMapping(parsed, defs){
 function baueAntwortPanel(det, eintrag, parsed, res){
   const panel = $('panelAntwort'), liste = $('antwortListe');
   panel.style.display = 'none'; liste.innerHTML = '';
-  if (!det || det.fehler || !det.pruefi) return;
+  if (!det || det.fehler) return;
   // Kuratierte + aus der Anwendungsübersicht generierte Zuordnungen zusammenführen
   // (Dubletten je Ziel-Format/Prüf-ID: die kuratierte Fassung gewinnt).
   const ziele = [];
@@ -808,7 +810,7 @@ function baueAntwortPanel(det, eintrag, parsed, res){
     (typeof antwortMappingsGeneriert !== 'undefined' ? antwortMappingsGeneriert : []),
   ];
   for (const l of listen)
-    for (const m of l)
+    for (const m of det.pruefi ? l : [])   // APERAK und CONTRL ohne Prüf-ID: nur Servicenachrichten
       if (m.quelleFormat === det.typ) ziele.push(...m.ziele);
   const unb = parsed.segmente.find(s => s.tag === 'UNB');
   const quellAbs = unb ? ((unb.elemente[1]||[])[0]||'').trim() : '';
@@ -859,6 +861,14 @@ function baueAntwortPanel(det, eintrag, parsed, res){
       href="${esc(href)}" target="_blank" rel="noopener">${esc(ziel.label)} → ${esc(ziel.zielFormat)} ${esc(zielPruefi)} (${esc(zielEintrag.stand)})</a>
       ${ziel.hinweis ? `<span style="font-size:12.5px;color:var(--muted);margin-left:10px">${esc(ziel.hinweis)}</span>` : ''}</div>`;
   }
+  // Weitere Antworten aus den Prozessabläufen der Anwendungsübersicht (Fachaudit 3, F3-22)
+  for (const a of det.pruefi ? EdiFolgenachrichten.antworten(eintrag.stand, det.pruefi, $('eingabe').value) : []){
+    const format = a.format || det.typ;
+    if (gesehen.has(format + '|' + a.pid)) continue;
+    html += `<div style="margin:8px 0"><a class="go" style="text-decoration:none;display:inline-block"
+      href="${esc(a.href)}" target="_blank" rel="noopener">${esc(a.label)} (${esc(format)} ${esc(a.pid)}) erzeugen → ${esc(format)} ${esc(a.pid)} (${esc(eintrag.stand)})</a>
+      <span style="font-size:12.5px;color:var(--muted);margin-left:10px">${esc(a.herkunft)}</span></div>`;
+  }
   // Generische Servicenachrichten-Antworten (für jede Nachricht möglich)
   html += baueServiceAntworten(det, eintrag, parsed, res);
   if (!html) return;
@@ -896,9 +906,13 @@ function baueServiceAntworten(det, eintrag, parsed, res){
   //  • Strom (500 BDEW): nur die Syntaxfehlermeldung und nur bei syntaktisch fehlerhafter
   //    Datei; bestätigt wird mit der APERAK-Verarbeitbarkeitsmeldung. Laut AHB CONTRL 1.0
   //    trägt der Empfänger in der Empfangsbestätigung (UCI, 2. DE0007) nur 14 oder 502.
-  const istContrl = ((unh.elemente[1] || [])[0] || '').trim() === 'CONTRL';
+  // Bei einer GS1-Nummer (14) sagt die Codevergabestelle nichts über die Sparte, dann
+  // entscheiden die übrigen Marktpartnerangaben der Nachricht.
+  const refTyp = ((unh.elemente[1] || [])[0] || '').trim();
+  const istContrl = refTyp === 'CONTRL';
   const empfQual = ((unb.elemente[2]||[])[1]||'').trim();
-  const strom = empfQual === '500';
+  const sparte = { 500: 'Strom', 502: 'Gas' }[empfQual] || EdiGrund.sparte(parsed.segmente);
+  const strom = sparte === 'Strom';
   const hinweisZeile = t => `<div style="margin:8px 0;font-size:12.5px;color:var(--muted)">${t}</div>`;
   if (contrlSeite && istContrl){
     html += hinweisZeile('CONTRL: Auf eine CONTRL wird keine CONTRL gesendet.');
@@ -920,13 +934,14 @@ function baueServiceAntworten(det, eintrag, parsed, res){
         fehlerhafter Übertragungsdatei — hier keine Fehler gefunden.`);
     }
   }
-  if (aperakSeite){
+  if (istContrl || refTyp === 'APERAK'){
+    html += hinweisZeile(`APERAK: Auf eine ${esc(refTyp)} wird keine APERAK gesendet.`);
+  } else if (aperakSeite){
     // RFF+TN laut AHB APERAK nur, wenn die referenzierte Nachricht eine IFTSTA, INSRPT,
     // UTILMD oder UTILTS ist: Anerkennungsmeldung SG2 RFF+TN (Soll [16]), Fehlermeldung
     // SG5 RFF+TN (Soll [6]). Vorbelegt wird die Vorgangsnummer aus IDE DE7402 (UTILMD,
     // UTILTS); bei anderen Typen bleibt das Feld leer — die APERAK-Seite verlangt bzw.
     // verweigert es dann nach [16]/[6].
-    const refTyp = ((unh.elemente[1] || [])[0] || '').trim();
     // RFF+TN nur bei IFTSTA/INSRPT/UTILMD/UTILTS ([16]/[6]); bei mehreren Vorgängen der
     // erste (_engine/aperak-referenz.js), auf der APERAK-Seite änderbar.
     const tn = AperakReferenz.vorgangsnummern(parsed.segmente, refTyp)[0] || '';
@@ -940,8 +955,14 @@ function baueServiceAntworten(det, eintrag, parsed, res){
     const felder = { absender: qEmp, empfaenger: qAbs, docnum: 'AP' + (dar || unhRef || '1'),
       refAce: dar, refAgo: doknr, refDatum: konvertiere(s004Utc, 'datum303'),
       refTyp, refTn: tn, refTn5: tn, refAcw: unhRef };
-    html += link(aperakSeite.seite, { usecase: 'anerkennung', felder },
-      `APERAK – Anerkennungsmeldung (BGM 312) erzeugen`);
+    // AHB APERAK Kap. 2.3 und 2.5: Ist der Empfänger in der Sparte Gas, meldet die APERAK
+    // ausschließlich Fehler (Fachaudit 3, F3-27).
+    if (sparte === 'Gas')
+      html += hinweisZeile(`APERAK – Anerkennungsmeldung: nur am Strommarkt. In der Sparte Gas meldet
+        die APERAK ausschließlich Verarbeitbarkeitsfehler.`);
+    else
+      html += link(aperakSeite.seite, { usecase: 'anerkennung', felder },
+        `APERAK – Anerkennungsmeldung (BGM 312) erzeugen`);
     html += link(aperakSeite.seite, { usecase: 'fehler', felder },
       `APERAK – Ablehnung/Verarbeitbarkeitsfehler (BGM 313) erzeugen`);
   }

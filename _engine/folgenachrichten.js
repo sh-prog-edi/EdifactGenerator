@@ -403,6 +403,26 @@
     return { kette: kette, eintraege: eintraege, rollen: karte };
   }
 
+  // Antworten auf die Nachricht: Folgenachrichten in Gegenrichtung zwischen denselben Partnern, die
+  // laut AHB auf ihre Nummer verweisen — 55010 → 55011/55012, 23001 → 23003/23004, 17102 → 13016 …
+  // (Fachaudit 3, F3-22). Messwerte, die auf Messwerte folgen, zählen nicht: Ein Storno (13006)
+  // verweist auf die eigene frühere Nachricht.
+  function antworten(stand, pruefi, nachricht) {
+    const parsed = zerlege(nachricht), ergebnis = [];
+    const format = pid => (zielseite(stand, pid) || {}).format;
+    if (!parsed || !schritteFuer(stand, pruefi)) return ergebnis;
+    const sparte = grund().sparte(parsed.segmente), ziele = schritteFuer(stand, pruefi).ziele;
+    ablaeufeFuer(stand, pruefi).forEach((ablauf, nr) => {
+      if (ablauf.sparte && sparte && ablauf.sparte !== sparte) return;
+      const passend = ablauf.schritte.filter(s => s.bezug === "antwort" && s.vonRolle === ablauf.quelleAn
+        && s.anRolle === ablauf.quelleVon && (ziele[s.pid].bezuege || []).some(b => b.eigen)).map(s => s.pid)
+        .filter(pid => !ergebnis.some(e => e.pid === pid) && !(format(pruefi) === "MSCONS" && format(pid) === "MSCONS"));
+      if (passend.length)
+        ergebnis.push(...baueEintraege(stand, pruefi, nachricht, nr).eintraege.filter(e => passend.includes(e.pid)));
+    });
+    return ergebnis;
+  }
+
   function esc(s) { return grund().esc(s); }
 
   // Folgenachrichten nach Empfänger bündeln — in der Reihenfolge ihres ersten
@@ -582,6 +602,6 @@
 
   global.EdiFolgenachrichten = {
     zeige, zeigeAutomatisch, html, baueEintraege, zerlege, schritteFuer, ablaeufeFuer, standAusPfad,
-    loeseRolle, rollenKarte, rollenText,
+    loeseRolle, rollenKarte, rollenText, antworten,
   };
 })(typeof window !== "undefined" ? window : this);

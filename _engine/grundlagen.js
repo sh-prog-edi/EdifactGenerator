@@ -118,8 +118,13 @@
     return re;
   }
   // Ein stehengebliebener Platzhalter („1-08-1-AGS-KG") ist kein zulässiger Code.
-  function codeErlaubt(v, menge) {
-    return menge.some(function (c) { var re = codeMuster(c); return re ? re.test(v) : c === v; });
+  // formate: „n1-n2-n1-n8“ steht für Codes, die der AHB nur der Form nach beschreibt (Artikel-ID mit
+  // Gemeindeschlüssel aus dem Preisblatt des Netzbetreibers).
+  function formatPasst(v, format) {
+    return new RegExp("^" + format.replace(/n(\d+)/g, "\\d{$1}") + "$").test(v);
+  }
+  function codeErlaubt(v, menge, formate) {
+    return (formate || []).some(function (f) { return formatPasst(v, f); }) || menge.some(function (c) { var re = codeMuster(c); return re ? re.test(v) : c === v; });
   }
   // „9990001 00005 3": In den Codelisten sind die Nummern der Lesbarkeit halber gegliedert,
   // in der Nachricht stehen sie ohne Leerzeichen (z. B. 9990001000053).
@@ -167,11 +172,27 @@
     return nr < 900 ? !HINWEIS_SCHRAENKT_EIN.test(text) : !JE_VORKOMMEN.test(text) && FESTE_ANZAHL.test(text);
   }
 
+  // Nummern unter 500 an einem Datenelement, die nicht sagen, OB es anzugeben ist, sondern nur WAS
+  // dort steht: „[22] Es ist der Wert „1“ einzutragen“, „[494] Das hier genannte Datum muss …“,
+  // „Nur MP-ID aus Sparte Strom“, „Es sind nur die Messprodukte erlaubt, die …“. „X [22]“ ist also
+  // Pflicht. Alles, was mit „Wenn“ beginnt oder ein „wenn/falls/sofern“ enthält, bleibt Voraussetzung —
+  // auch der Verwendungszweck je Marktrolle in PIA DE7143 („Zulässig sind ausschließlich Codes …,
+  // sofern in derselben Zeile …“): Nicht jede Rolle verwendet jeden Wert.
+  var INHALT = new RegExp("^(?:Nur MP-ID aus|MP-ID (?:nur aus|mit Rolle)|Es (?:sind|ist) (?:weiterhin )?(?:nur|ausschließlich|alle)\\b"
+    + "|Es (?:sind|ist) (?:der|die|das|eine?)\\b.*\\b(?:einzutragen|zu nennen|anzugeben|zu verwenden)\\b"
+    + "|Es (?:sind|ist) (?:derselbe|dieselbe) .*einzutragen|Es muss der Code |Bis auf den Code "
+    + "|(?:Zulässig|Erlaubt) sind (?:nur|ausschließlich)|Erlaubte Codes|Möglicher Wert:"
+    + "|(?:Das hier genannte Datum|Das Bilanzierungs|Der (?:hier|in diesem|Zeitpunkt|Wert|Teil)\\b|Wert\\b).*\\b(?:muss|darf)\\b"
+    + "|(?:Messprodukt-Code|Vorgangsnummer|Dokumentennummer|Rechenschrittidentifikator|A-Code) aus\\b|Angabe der )");
+  function nurInhalt(nr, text) {
+    return nr < 500 && INHALT.test(text || "") && !/\b(?:wenn|falls|sofern)\b/i.test(text);
+  }
+
   var api = { STANDARD: STANDARD, servicezeichen: servicezeichen, teile: teile, zerlege: zerlege,
     genauEinEnde: genauEinEnde, esc: esc, codevergabe: codevergabe,
-    codeMuster: codeMuster, codeErlaubt: codeErlaubt, ohneLeerzeichen: ohneLeerzeichen,
+    codeMuster: codeMuster, codeErlaubt: codeErlaubt, formatPasst: formatPasst, ohneLeerzeichen: ohneLeerzeichen,
     mitVorzeichen: mitVorzeichen, sparte: sparte,
-    JE_VORKOMMEN: JE_VORKOMMEN, ohneVoraussetzung: ohneVoraussetzung };
+    JE_VORKOMMEN: JE_VORKOMMEN, ohneVoraussetzung: ohneVoraussetzung, nurInhalt: nurInhalt };
   global.EdiGrund = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

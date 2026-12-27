@@ -1,5 +1,6 @@
 // test_antwort_angebote.js — „Antwort erzeugen“ im Validator: Angebote nach Sparte, Vorzeichen des
-// Überweisungsbetrags, Verweise auf eine IFTSTA, Antwort ohne Positionsteil (Fachaudit 3: F3-10, F3-13, F3-21, F3-26).
+// Überweisungsbetrags, Verweise auf eine IFTSTA, Antwort ohne Positionsteil (Fachaudit 3: F3-10, F3-13, F3-21, F3-26),
+// Antworten aus den Prozessabläufen der Anwendungsübersicht (F3-22).
 // Aufruf: node scripts/test_antwort_angebote.js
 const path = require('path');
 const { chromium } = require('playwright');
@@ -67,6 +68,28 @@ const REMADV = 'REMADV:D:05A:UN:2.9e', INVOIC = 'INVOIC:D:06A:UN:2.8e';
   // F3-21: Ziel ohne Positionsteil — die Seite blieb hängen
   const angebot = await links(nachricht('QUOTES:D:10A:UN:1.3b', '99', ['BGM+Z29+ANGEBOT1', "RFF+Z13:15002'LIN+1++9990001000649:Z01'UNS+S"]));
   ok(wert(await felder(angebot.find(l => pid(l) === '17005')), 'Angebotsnummer') === 'ANGEBOT1', '15002 → 17005: Formular öffnet mit der Angebotsnummer');
+
+  // F3-22: Antworten aus den Prozessabläufen, mit Verweis auf die Quelle und vertauschten Partnern
+  const U = 'UTILMD:D:11A:UN:S2.2', UG = 'UTILMD:D:11A:UN:G1.2';
+  const angebote = async (kennung, mp, rest) => (await links(nachricht(kennung, mp, rest))).filter(l => pid(l));
+  const vorgang = p => ['BGM+E01+DOK1', `IDE+24+VORGANG1'STS+7++E01'RFF+Z13:${p}`];
+  for (const [kennung, mp, rest, soll, verweis] of [
+    [U, '99', vorgang('55001'), ['55002', '55003', '55036'], 'VORGANG1'], [U, '99', vorgang('55010'), ['55011', '55012'], 'VORGANG1'],
+    [UG, '98', vorgang('44001'), ['44002', '44003', '44036'], 'VORGANG1'],
+    ['REQOTE:D:10A:UN:1.3c', '99', ['BGM+Z29+ANFRAGE1', "RFF+Z13:35001'LIN+1'UNS+S"], ['15001'], 'ANFRAGE1'],
+    ['ORDCHG:D:09B:UN:1.2', '99', ['BGM+Z51+STORNO1', "RFF+Z13:39000'UNS+S"], ['19128', '19129'], 'STORNO1'],
+    ['ORDERS:D:09B:UN:1.4c', '99', ['BGM+7+ANFRAGE1', "RFF+Z13:17102'UNS+S"], ['13016', '13017', '13018', '13019', '13025', '19102'], 'ANFRAGE1'],
+    ['ORDERS:D:09B:UN:1.4c', '98', ['BGM+7+ANFRAGE1', "RFF+Z13:17102'UNS+S"], ['13002', '13008', '13009', '19102'], 'ANFRAGE1']]) {
+    const quelle = /RFF\+Z13:(\d+)/.exec(rest[1])[1], l = await angebote(kennung, mp, rest);
+    const ist = l.map(pid).sort();
+    ok(ist.join() === soll.join(), `${quelle} ${mp === '98' ? 'Gas' : 'Strom'}: ${soll.join(' ')}${ist.join() === soll.join() ? '' : ` (ist ${ist.join(' ')})`}`);
+    const daten = l.map(x => JSON.parse(decodeURIComponent(x.split('#antwort=')[1])));
+    ok(daten.every(d => d.absender === `${mp}00000000002` && d.empfaenger === `${mp}00000000001`
+      && [...d.felder, ...d.positionen.flat()].some(x => x.wert === verweis)), `${quelle}: Partner vertauscht, Verweis auf ${verweis}`);
+  }
+  // Messwerte sind keine Antwort auf Messwerte
+  const keine = async (kennung, mp, rest, ziel, t) => ok(!(await angebote(kennung, mp, rest)).map(pid).includes(ziel), t);
+  await keine('MSCONS:D:04B:UN:2.5', '98', ['BGM+Z27+WERTE1', "RFF+Z13:13002'UNS+D"], '13006', '13002 → 13006: Storno ist keine Antwort');
 
   await browser.close();
   console.log(fails ? `\n${fails} FEHLER` : '\nANTWORT-ANGEBOTE: alle OK');

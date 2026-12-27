@@ -4,6 +4,27 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **27.12.2026** – **Validator, Antworten und Servicenachrichten nach dem dritten Fachaudit berichtigt (F3-22, F3-27, F3-28, F3-30, F3-35 bis F3-38).**
+  - **CONTRL:** Der Fehlercode steht jetzt auf der Ebene des Fehlers: im UCM nur bei Fehlern in UNH oder UNT, sonst im UCS
+    (Segment) oder UCD (Datenelement). Das Formular bietet je Ebene nur die Codes an, die der AHB dort zulässt. Der Validator
+    meldet Codes auf der falschen Ebene (neue Kennung EG-A15).
+  - **APERAK:** In der Sparte Gas gibt es keine Anerkennungsmeldung mehr. Zu einer empfangenen Gas-APERAK bietet der
+    Validator die CONTRL an, zu APERAK und CONTRL keine APERAK.
+  - **Antwort erzeugen:** Neu sind rund 125 Antworten je Formatstand aus den Prozessabläufen der Anwendungsübersicht, etwa
+    55010 → 55011/55012, 44001 → 44002/44003/44036, 35001 → 15001, 23001 → 23003/23004 und 17102 → 13016 bis 13019. Voraussetzung
+    ist der Verweis auf die Quelle laut AHB; Abläufe der anderen Sparte entfallen.
+  - **Codelisten im Validator:** Geprüft werden jetzt auch die Artikel-ID in PRICAT 27002 und UTILMD 55035/55218/55220,
+    Zeitreihentypen (EG-C10; Liste von 32 auf 60 Codes ergänzt), Lastprofile Gas (EG-C11) und Verwendungszwecke in der zweiten bis
+    vierten Kennzahl.
+  - **Formate:** Geprüft wird jede Stelle, die der AHB nennt: MP-ID im CAV (13 Ziffern), Kennzahlen im PIA, Lokations-ID im
+    STS+Z35 und die Positionsnummer der ORDERS-Konfiguration (LIN+1).
+  - **Leere Pflichtangaben:** „X [22]“ sagt nur, was einzutragen ist, nicht ob. Fehlt die Angabe, meldet der Validator einen
+    Fehler; bisher blieb sie unbemerkt. Die UTILMD-Masken setzen dazu die Zeitraum-ID im SEQ, und LOC trägt in den Nachrichten zum
+    Lokationsbündel (55173 …) erstmals die Zeitraum-ID (DE3224).
+  - **EBD „A**“:** Der Platzhalter ist kein Antwortcode mehr. In E_0574 und E_0612 gelten die Codes der Prüfschritte, in E_0043,
+    E_0055, E_0058, E_0061, E_0077 und E_0084 die dort genannten Codes des Datenstatus. Bisher war jeder Code zulässig.
+  - **Bedingungen:** „Wenn GEI+…“, „Wenn BGM+…“ und „Wenn IMD+…“ prüft der Validator am richtigen Datenelement.
+
 - **26.12.2026** – **UTILMD-Masken und Vollformulare nach dem dritten Fachaudit berichtigt (F3-01, F3-15 bis F3-20, F3-31, F3-32).**
   - **UTILMD-Masken:** Sie bieten jetzt zu jeder Prüf-ID alle Pflichtangaben an. Segmentgruppen, die der AHB erst wegen einer
     Eingabe verlangt (55017 QTY+Z09 bei ZW4), erscheinen unter „Weitere Pflichtangaben zu diesen Eingaben“ und verschwinden
