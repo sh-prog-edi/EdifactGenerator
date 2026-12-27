@@ -577,8 +577,14 @@
     const dec = DECODER[seg.tag];
     if (!dec) return;
     const posDe = {};
-    for (const de of Object.keys(dec)) posDe[dec[de][0] + ":" + (dec[de][1] || 0)] = de;
-    seg.elemente.forEach((el, e) => {
+    let letztes = 0;
+    for (const de of Object.keys(dec)) {
+      posDe[dec[de][0] + ":" + (dec[de][1] || 0)] = de;
+      letztes = Math.max(letztes, dec[de][0]);
+    }
+    // Elemente dahinter kennt der Decoder nicht; ohne die Grenze hielte ein Segment aus
+    // Millionen Trennzeichen die Seite an (Sicherheitsaudit 7, ESEC-04).
+    seg.elemente.slice(0, letztes + 1).forEach((el, e) => {
       const deErste = posDe[e + ":0"];
       if (!deErste) return;                          // erste Komponente hier unbekannt
       if (((el[0] || "") + "").replace(/\?(.)/g, "$1").trim()) return;   // belegt -> Aufbau in Ordnung

@@ -1,5 +1,5 @@
-// _bedingungen.js (ORDCHG) - AHB-Bedingungen, extrahiert mit kohlrahbi (Hochfrequenz).
-// Offizieller conditions-Scraper, Quelle FV2604.
+// _bedingungen.js (ORDCHG) - Bedingungen des AHB; der Wortlaut entspricht dem PDF (Abgleich 27.12.2026).
+// Erste Fassung mit kohlrahbi (Hochfrequenz) gelesen; Änderungen trägt die Pipeline im Block unten nach.
 var ordchgBedingungen = {
   "1": { text: "MP-ID nur aus Sparte Strom", art: "voraussetzung" },
   "2": { text: "Wenn BGM+Z51 (Sperrung) vorhanden", art: "voraussetzung" },

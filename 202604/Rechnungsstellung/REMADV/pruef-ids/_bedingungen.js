@@ -1,5 +1,5 @@
-// _bedingungen.js (REMADV) - AHB-Bedingungen, extrahiert mit kohlrahbi (Hochfrequenz).
-// Offizieller conditions-Scraper, Quelle FV2604.
+// _bedingungen.js (REMADV) - Bedingungen des AHB; der Wortlaut entspricht dem PDF (Abgleich 27.12.2026).
+// Erste Fassung mit kohlrahbi (Hochfrequenz) gelesen; Änderungen trägt die Pipeline im Block unten nach.
 var remadvBedingungen = {
   "2": { text: "Wenn SG7 AJT+28 vorhanden", art: "voraussetzung", check: {"tag": "AJT", "qual": "28", "neg": false} },
   "3": { text: "Bei SG5 DOC+389 / Z25 ist der Wert aus derselben SG5 MOA+9 mit (-1) multipliziert anzugeben.", art: "voraussetzung" },

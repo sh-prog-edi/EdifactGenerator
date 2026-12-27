@@ -192,7 +192,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           repository: sh-prog-edi/BDEW_Reader
-          ref: d9eb6e799685819eca9c70108ed2ecea208f9172  # v0.25.0
+          ref: ba5759314064db0b07cde7fdc7f09fc3c48715b9  # v0.26.0
           path: bdew-reader
           persist-credentials: false
 
@@ -440,7 +440,7 @@ jobs:
           namen=$(printf '%s' "$UNLESBAR" | tr -cd 'A-Za-z0-9._,-' | head -c 1000)
           if [ -n "$namen" ]; then
             titel="Formatwache: PDF nicht lesbar (bis fileId ${KENNUNG:-unbekannt})"
-            text=$(printf 'Diese PDF konnte der BDEW_Reader nicht lesen:\n\n```text\n%s\n```\n\nDie Daten bleiben auf dem bisherigen Stand, auch für die übrigen neuen Fassungen. Den Grund nennt die Zusammenfassung des Laufs, Job „aufbereiten“. Danach den BDEW_Reader nachbessern und `ref` im Workflow anheben.\n\nLauf: %s' "${namen//,/$'\n'}" "$LAUF")
+            text=$(printf 'Diese PDF konnte der BDEW_Reader nicht oder nur unvollständig lesen:\n\n```text\n%s\n```\n\nDie Daten bleiben auf dem bisherigen Stand, auch für die übrigen neuen Fassungen. Den Grund nennt die Zusammenfassung des Laufs, Job „aufbereiten“. Danach den BDEW_Reader nachbessern und `ref` im Workflow anheben.\n\nLauf: %s' "${namen//,/$'\n'}" "$LAUF")
           else
             titel="Formatwache: Lauf fehlgeschlagen (bis fileId ${KENNUNG:-unbekannt})"
             text="Lauf: $LAUF"

@@ -1,5 +1,5 @@
-// _bedingungen.js (INVOIC) - AHB-Bedingungen, extrahiert mit kohlrahbi (Hochfrequenz).
-// Offizieller conditions-Scraper, Quelle FV2604.
+// _bedingungen.js (INVOIC) - Bedingungen des AHB; der Wortlaut entspricht dem PDF (Abgleich 27.12.2026).
+// Erste Fassung mit kohlrahbi (Hochfrequenz) gelesen; Änderungen trägt die Pipeline im Block unten nach.
 var invoicBedingungen = {
   "1": { text: "Wenn in zu stornierender Rechnung gefüllt", art: "voraussetzung" },
   "2": { text: "Wenn es sich um eine Nutzungsüberlassung (Pacht) eines Gerätes handelt", art: "voraussetzung" },

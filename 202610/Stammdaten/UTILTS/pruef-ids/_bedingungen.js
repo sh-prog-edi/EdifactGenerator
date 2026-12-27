@@ -1,5 +1,5 @@
-// _bedingungen.js (UTILTS) - AHB-Bedingungen via kohlrahbi-Parser (an unser docx-Layout adaptiert).
-// parse_conditions_from_string (kohlrahbi/Hochfrequenz), Quelle AHB_UTILTS_1.0_20250606_20260930_20250606_ooox_11112.docx.
+// _bedingungen.js (UTILTS) - Bedingungen des AHB; der Wortlaut entspricht dem PDF (Abgleich 27.12.2026).
+// Erste Fassung mit kohlrahbi (Hochfrequenz) gelesen; Änderungen trägt die Pipeline im Block unten nach.
 var utiltsBedingungen = {
   "1": { text: "Nur MP-ID aus Sparte Strom", art: "voraussetzung" },
   "2": { text: "Wenn SG5 STS+Z23+Z34 (Berechnungsformel muss beim Absender angefragt werden) in einem SG5 IDE vorhanden", art: "voraussetzung" },

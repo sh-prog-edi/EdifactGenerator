@@ -80,7 +80,7 @@ GitHub-Action („Formatwache") hält sie bei Fehlerkorrekturen des BDEW automat
 
 ## Aktueller Stand
 
-**Stand: 07.12.2026 · Version 0.11.0-beta · Testphase**
+**Stand: 27.12.2026 · Version 0.12.0-beta · Testphase**
 
 | Formatstand | gültig | Stand der Daten |
 |---|---|---|
@@ -113,9 +113,11 @@ dieselben Formatstände über die zentrale Registry ab (`_engine/daten/validator
   Allgemeine Festlegungen unter Beobachtung der Formatwache, APERAK je Formatstand,
   EBD-Prüfschritte auch für E_0406/E_0407, Regeln zur Übertragungsdatei (EG-R19–R21),
   ganz fehlende Pflicht-Segmentgruppen (EG-A11, je Vorgang) mit Eingabefeldern und
-  Speichersperre in den UTILMD-Masken, PLZ-Pflicht nach Ländercode [268].
-  Vor Version 0.11.0-beta liefen ein fachliches und ein Sicherheitsaudit; ihre Befunde
-  sind behoben (`docs/SICHERHEIT.md`).
+  Speichersperre in den UTILMD-Masken, PLZ-Pflicht nach Ländercode [268], Versionsvergleich
+  zweier Formatstände, Auswahl der zulässigen Codes je Codeliste, Folgenachrichten und Antworten
+  aus den Prozessabläufen, alle Daten über den BDEW_Reader aus den PDF.
+  Vor Version 0.12.0-beta liefen drei fachliche und sieben Sicherheitsaudits; ihre Befunde
+  sind behoben oder als offene Punkte dokumentiert (`docs/SICHERHEIT.md`).
 
 Offene Punkte stehen in [`docs/OFFENE_ASPEKTE.md`](docs/OFFENE_ASPEKTE.md) — u. a. die
 Prüfung gegen echte Marktnachrichten (Referenz), ein Marktpartner-Verzeichnis
@@ -378,9 +380,8 @@ wird im selben Schritt der MANIFEST-Eintrag der Startseite gepflegt – ohne ihn
 über die Startseite nicht erreichbar. Es wird immer zuerst die aktuell gültige Formatversion
 gebaut, dann die zukünftige; gibt es zum Formatwechsel keine neue Version, werden die Daten der
 bisherigen in beide Formatstand-Datenordner übernommen und in beiden Auswahlpfaden registriert
-(die Seite selbst existiert seit Phase 3 nur einmal). Kostenpflichtige
-XML-/JSON-Fassungen der BDEW-Dokumente werden nicht verwendet – nur die frei verfügbaren
-Fassungen.
+(die Seite selbst existiert seit Phase 3 nur einmal). Die Daten dieses Projekts
+stammen ausschließlich aus den frei verfügbaren PDF.
 
 ## Lizenz
 
@@ -392,20 +393,19 @@ Gewährleistung.
 
 Die Formulare, Bedingungen, Codelisten und Prüfregeln sind maschinell aus den
 **Anwendungshandbüchern, Nachrichtenbeschreibungen, Entscheidungsbaum-Diagrammen und
-Codelisten des BDEW** abgeleitet, die auf dem MaKo-Portal frei zugänglich sind
-(informatorische Lesefassungen). Dabei werden auch Textbausteine übernommen —
+Codelisten des BDEW** abgeleitet, die auf dem MaKo-Portal frei zugänglich sind. Dabei werden auch Textbausteine übernommen —
 Bedingungstexte, Codebezeichnungen und die Fragen der Entscheidungsbäume.
 
 Diese Inhalte unterliegen den Rechten des BDEW und stehen **nicht** unter der MIT-Lizenz;
 sie ist die Lizenz des Codes dieses Repositorys. Die Original-Dokumente selbst
-(PDF) sind nicht Teil des Repositorys, kostenpflichtige XML-/JSON-Fassungen werden
-nicht verwendet. Wer das Repository nachnutzt oder weiterverbreitet, sollte die
+(PDF) sind nicht Teil des Repositorys. Die Daten dieses Projekts stammen ausschließlich aus
+den frei verfügbaren PDF. Wer das Repository nachnutzt oder weiterverbreitet, sollte die
 Nutzungsbedingungen des BDEW für die jeweilige Fassung prüfen.
 
 ### Abhängigkeit von der Zugänglichkeit der BDEW-Dokumente
 
 Dieses freie Projekt **steht und fällt mit der Zugänglichkeit der vom BDEW frei
-bereitgestellten Dokumente** — in erster Linie der **PDF**, aus denen der
+bereitgestellten PDF**, aus denen der
 [BDEW_Reader](https://github.com/sh-prog-edi/BDEW_Reader) die gesamte Datenbasis (Formulare, Bedingungen,
 Feldformate, Entscheidungsbäume, Codelisten, Prozessketten) liest. Ändert sich der Aufbau der PDF so, dass sie nicht mehr verlässlich
 auszulesen sind, bleibt die Datenbasis auf dem letzten Stand, und die Formatwache meldet es. Lässt sich

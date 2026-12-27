@@ -195,7 +195,7 @@
       if (!liste.length) return "";
       return "<h3>" + titel + '</h3><div class="vv-breit"><table class="vv-liste vv-texte"><thead><tr><th>Nr.</th><th></th><th>bisher</th><th>neu</th></tr></thead><tbody>'
         + liste.map(function (b) {
-          var g = gegenueber(b.alt, b.neu), hinweis = b.vorher ? "bisher [" + b.vorher + "]" : b.jetzt ? "jetzt [" + b.jetzt + "]" : "";
+          var g = gegenueber(b.alt, b.neu), hinweis = esc(b.vorher ? "bisher [" + b.vorher + "]" : b.jetzt ? "jetzt [" + b.jetzt + "]" : "");
           return '<tr class="vv-filter"><td class="code">[' + esc(b.nr) + "]</td><td>" + marke(b.art) + (hinweis ? '<br><small class="grau">' + hinweis + "</small>" : "") + "</td><td>" + g[0] + "</td><td>" + g[1] + "</td></tr>";
         }).join("") + "</tbody></table></div>";
     };

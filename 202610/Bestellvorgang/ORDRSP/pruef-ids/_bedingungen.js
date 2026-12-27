@@ -1,5 +1,5 @@
-// _bedingungen.js (ORDRSP) - AHB-Bedingungen via kohlrahbi-Parser (an unser docx-Layout adaptiert).
-// parse_conditions_from_string (kohlrahbi/Hochfrequenz), Quelle AHB_ORDRSP_1.1a_20260401_20260930_20260401_ooox_11937.docx.
+// _bedingungen.js (ORDRSP) - Bedingungen des AHB; der Wortlaut entspricht dem PDF (Abgleich 27.12.2026).
+// Erste Fassung mit kohlrahbi (Hochfrequenz) gelesen; Änderungen trägt die Pipeline im Block unten nach.
 var ordrspBedingungen = {
   "1": { text: "Wenn BGM+7 vorhanden", art: "voraussetzung", check: {"tag": "BGM", "qual": "7", "neg": false} },
   "3": { text: "Wenn MP-ID in SG3 NAD+MS mit Rolle NB vorhanden", art: "voraussetzung" },

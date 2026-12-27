@@ -47,6 +47,11 @@ let e = vergleiche(fassung(grund), fassung([grund[0], grund[2], grund[1], grund[
 ok(e.fachlich === 0 && e.zahl.verschoben === 1 && e.segmente.length === 4, 'Reihenfolge geändert: weder neu noch entfallen');
 ok(arten(fassung([seg('SG8', 'RFF', 'Referenz auf die Netzlokation', ['Z32'], 'Muss')]), fassung([seg('SG8', 'RFF', 'Referenz auf die Tranche', ['Z20'], 'Muss')])) === '{"segment_entfallen":1,"segment_neu":1}',
    'anderer Qualifier und anderer Name: zwei Segmente');
+{ // Nummern der Bedingungen sind Schlüssel der Daten und werden wie jeder Text kodiert (Sicherheitsaudit 7, ESEC-08)
+  const nr = n => ({ bedingungen: { [n + '<img src=x>']: 'Wenn A' }, pakete: {} });
+  const html = A.bedingungen(nr('1'), nr('2'), { redaktionell: true });
+  ok(/bisher \[1&lt;img/.test(html) && !/<img/.test(html), 'umnummerierte Bedingung: Nummer steht kodiert da');
+}
 const schritt = (d, n, akt, zo = '') => [d, n, akt, 'LF', 'NB', 'Strom', '', zo, '', '', ''];
 let s = V.vergleicheSchritte([schritt('Lieferbeginn', '1', 'Anmeldung'), schritt('', '', 'Meldung')], [schritt('Lieferbeginn', '1', 'Anmeldung', 'ZO-T1'), schritt('Ende', '3', 'Meldung neu')]);
 ok(s.map(x => x.art + ':' + x.felder).join(' ') === 'geaendert:7 geaendert:0,1,2', 'Prozessschritte: Zuordnung geändert, Schritt ohne Sequenzdiagramm wiedergefunden');

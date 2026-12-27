@@ -265,6 +265,38 @@ catch (e) {   // ohne Git (ausgepacktes ZIP): Seiten selbst suchen
     ok(/Eingabe zu groß/.test(gross), 'Importprüfung: Eingabe über 5 Mio. Zeichen wird abgewiesen');
   }
 
+  // ---- Audit 7: Links mit vielen Positionen bzw. falschem Aufbau (ESEC-02), sehr viele Trennzeichen (ESEC-04) ---
+  {
+    const link = v => '?stand=202610#antwort=' + encodeURIComponent(JSON.stringify(v));
+    const fehler = [];
+    const seite = await browser.newPage();
+    seite.on('pageerror', e => fehler.push(e.message));
+    const felder = [{ seg: 'STS', de: '4405', wert: 'Z08' }, { seg: 'STS', de: '1131', wert: 'E_0007' }];
+    const beginn = Date.now();
+    await seite.goto(url('Berichte/IFTSTA/index.html', link({ pruefi: '21000', positionen: Array(200).fill(felder) })));
+    const r = await seite.evaluate(() => ({ n: document.querySelectorAll('#posListe .posblock').length,
+      ebd: [...document.querySelectorAll('#posListe select')].filter(s => s.value === 'E_0007').length }));
+    const dauer = Date.now() - beginn;
+    ok(r.n === 200 && r.ebd === 200 && dauer < 20000, `IFTSTA: 200 Positionen aus einem Link in ${dauer} ms (vorher über 90 s)`);
+    await seite.goto('about:blank');
+    await seite.goto(url('Bestellvorgang/ORDERS/index.html', link({ positionen: Array(5000).fill([]) })));
+    const text = await seite.textContent('#posListe .hint');
+    ok(await seite.locator('#posListe .posblock').count() === 500 && /5000 Positionen/.test(text), `Obergrenze mit Hinweis: „${text}“`);
+    for (const v of [null, 5, [], { felder: 5 }, { felder: [null] }, { positionen: 7 }, { positionen: [5, null] }, { positionen: { length: 1e6 } },
+      { zeitscheiben: [null] }, { quelle: { grund: [[null]] } }]) {
+      await seite.goto('about:blank');
+      await seite.goto(url('Stammdaten/UTILMD/Strom/vollformular.html', link(v)));
+    }
+    ok(!fehler.length, 'Links mit falschem Aufbau lösen keinen Skriptfehler aus' + (fehler.length ? ': ' + fehler[0] : ''));
+    await seite.goto(url('validator.html'));
+    const ms = await seite.evaluate(async () => {
+      document.getElementById('eingabe').value = "UNH+1+ORDERS:D:09B:UN:1.4c'BGM+7+1'FTX+" + '+'.repeat(1500000) + "'RFF+Z13:17001'UNT+5+1'";
+      const t = performance.now(); await starte(); return Math.round(performance.now() - t);
+    });
+    ok(ms < 8000, `Validator: Segment mit 1,5 Mio. Trennzeichen in ${ms} ms`);
+    await seite.close();
+  }
+
   await browser.close();
   console.log(fails ? `\n${fails} Test(s) FEHLGESCHLAGEN` : '\nAlle Tests bestanden.');
   process.exit(fails ? 1 : 0);

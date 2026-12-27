@@ -1,5 +1,5 @@
-// _bedingungen.js (INSRPT) - AHB-Bedingungen via kohlrahbi-Parser (an unser docx-Layout adaptiert).
-// parse_conditions_from_string (kohlrahbi/Hochfrequenz), Quelle AHB_INSRPT_1.1g_20230330_99991231_20251211_oxox_12008.docx.
+// _bedingungen.js (INSRPT) - Bedingungen des AHB; der Wortlaut entspricht dem PDF (Abgleich 27.12.2026).
+// Erste Fassung mit kohlrahbi (Hochfrequenz) gelesen; Änderungen trägt die Pipeline im Block unten nach.
 var insrptBedingungen = {
   "1": { text: "Wenn Nachrichtenabsender vom Kunden informiert wurde.", art: "voraussetzung" },
   "2": { text: "Wenn SG7 STS+Z06+Z10+ZC1 vorhanden.", art: "voraussetzung" },

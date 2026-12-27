@@ -106,7 +106,10 @@
   function codeMuster(eintrag) {
     if (Object.prototype.hasOwnProperty.call(CODE_MUSTER, eintrag)) return CODE_MUSTER[eintrag];
     var re = null;
-    if (/^\d-(?:\d+|b):/.test(eintrag) && /[a-z]/.test(eintrag))
+    // Nur Zeichen der Codelisten: Alles andere hätte im regulären Ausdruck eine eigene Bedeutung
+    // und wird deshalb wörtlich verglichen (Sicherheitsaudit 7, ESEC-05).
+    if (!/^[\w:.-]+$/.test(eintrag)) re = null;
+    else if (/^\d-(?:\d+|b):/.test(eintrag) && /[a-z]/.test(eintrag))
       re = new RegExp("^" + eintrag.replace(/\./g, "\\.").replace(/-b:/, "-\\d{1,2}:")
         .replace(/ee|e\d?/g, "\\d{1,3}") + "$");
     else if (/-AGS/.test(eintrag))
@@ -121,6 +124,7 @@
   // formate: „n1-n2-n1-n8“ steht für Codes, die der AHB nur der Form nach beschreibt (Artikel-ID mit
   // Gemeindeschlüssel aus dem Preisblatt des Netzbetreibers).
   function formatPasst(v, format) {
+    if (!/^n\d{1,2}(?:-n\d{1,2})*$/.test(format)) return false;
     return new RegExp("^" + format.replace(/n(\d+)/g, "\\d{$1}") + "$").test(v);
   }
   function codeErlaubt(v, menge, formate) {
