@@ -17,6 +17,8 @@ Korrigiert werden nur Angaben, die den Quellen widersprechen:
 
   transaktionsgrund   nicht in der AHB-Codeliste  -> erster Code des AHB
   ebd                 nicht unter den AHB-EBD     -> passendes AHB-EBD
+  antwortcluster      „zustimmung“, obwohl die   -> null (alle Codes wählbar)
+                      Prüf-ID auch ablehnt
   antwortcode         im EBD nicht vorhanden oder -> erster Code des
                       im falschen Cluster            richtigen Clusters
 
@@ -73,14 +75,26 @@ def ahb_angaben(instanzen: list) -> tuple[list[str], list[str]]:
     return gruende, list(dict.fromkeys(ebds))
 
 
-def ersetze_feld(text: str, pruefi: str, feld: str, wert: str) -> tuple[str, bool]:
+def ersetze_feld(text: str, pruefi: str, feld: str, wert: str | None) -> tuple[str, bool]:
     """Setzt ein Feld innerhalb des Eintrags einer Prüf-ID (JS-Objektliteral)."""
     muster = re.compile(r'("%s"\s*:\s*\{)((?:[^{}]|\{[^{}]*\})*?)(\b%s\s*:\s*)("[^"]*"|null)' % (pruefi, feld), re.S)
     m = muster.search(text)
     if not m:
         return text, False
-    neu = f'{m.group(1)}{m.group(2)}{m.group(3)}"{wert}"'
+    neu = f'{m.group(1)}{m.group(2)}{m.group(3)}{"null" if wert is None else chr(34) + wert + chr(34)}'
     return text[:m.start()] + neu + text[m.end():], True
+
+
+def ist_sammelantwort(ebds: dict, ahbEbds: list[str], beschreibung: str) -> bool:
+    """Trägt die Prüf-ID Zustimmung und Ablehnung („Antwort auf Anmeldung“, 55239)?
+
+    Nennt der AHB den Ausgang, steht er in der Bezeichnung des Anwendungsfalls
+    („Bestätigung Anmeldung“). Sonst sind alle Codes der EBD zulässig (DE9013 „X“ ohne
+    Bedingung), auch die des Clusters Ablehnung (Fachaudit 3, F3-20)."""
+    if re.search(r"bestätigung|zustimmung|ablehn?ung", beschreibung, re.I):
+        return False
+    return any(c.get("cluster") == "Ablehnung" for nr in ahbEbds
+               for c in (folge_verweis(ebds, nr)[1] or {}).get("codes", {}).values())
 
 
 def passendes_ebd(ebds: dict, ahbEbds: list[str], antwortcode: str | None, cluster: str) -> str:
@@ -121,7 +135,7 @@ def main() -> None:
 
     alleEbd = lade_js_objekt(EBD_DATEI)
     bericht: list[str] = []
-    zaehler = {"grund": 0, "ebd": 0, "code": 0}
+    zaehler = {"cluster": 0, "grund": 0, "ebd": 0, "code": 0}
 
     for stand, rel in ORDNER:
         pd = GENERATOR / rel / "pruef-ids"
@@ -137,6 +151,14 @@ def main() -> None:
                 continue
             gruende, ahbEbds = ahb_angaben(eintrag.get("instanzen", []))
             cluster = {"ablehnung": "Ablehnung", "zustimmung": "Zustimmung"}.get(pm.get("antwortcluster") or "", "")
+
+            # 0. Cluster
+            if cluster == "Zustimmung" and ist_sammelantwort(ebds, ahbEbds, eintrag.get("beschreibung", "")):
+                text, ok = ersetze_feld(text, pruefi, "antwortcluster", None)
+                if ok:
+                    cluster = ""
+                    zaehler["cluster"] += 1
+                    bericht.append(f"{stand} {rel.split('/')[-1]} {pruefi}: Cluster Zustimmung -> offen")
 
             # 1. Transaktionsgrund
             grund = pm.get("transaktionsgrund")
@@ -178,7 +200,7 @@ def main() -> None:
             datei.write_text(text, encoding="utf-8", newline="\n")
 
     print(f"Prozess-Meta abgeglichen: {zaehler['grund']} Transaktionsgründe, "
-          f"{zaehler['ebd']} EBD-Nummern, {zaehler['code']} Antwortcodes korrigiert")
+          f"{zaehler['ebd']} EBD-Nummern, {zaehler['cluster']} Cluster, {zaehler['code']} Antwortcodes korrigiert")
     for zeile in bericht[:40]:
         print("   ", zeile)
     if len(bericht) > 40:

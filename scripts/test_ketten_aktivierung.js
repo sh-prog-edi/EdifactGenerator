@@ -46,7 +46,8 @@ ok(/SEQ\+Z79\+[^']*'PIA\+5\+[^']*'CCI\+Z66'/.test(m55001), '55001: CCI+Z66 unter
 
 // ---- Maske: Meldung und Speichersperre (Stufe 1), Felder der Pflichtgruppe (Stufe 2)
 const box = () => (G.get('errorBox').innerHTML || '');
-ok(/Pflichtgruppe fehlt:<\/b> NAD\+Z09/.test(box()), 'Maske 55001 meldet „Pflichtgruppe fehlt: NAD+Z09"');
+// Seit dem Fachaudit 3 nennt die Meldung das leere Feld der Gruppe statt der Gruppe
+ok(/Pflichtangaben fehlen:<\/b>[^<]*NAD\+Z09/.test(box()), 'Maske 55001 meldet die Pflichtangabe zu NAD+Z09');
 const nameFeld = Object.keys(G.store).find(k => /^pg_/.test(k) && /Name/.test(G.get('dynamicForm').innerHTML
   .split('id="' + k + '"')[0].split('<label').pop()));
 ok(!!nameFeld, '55001: Eingabefeld für NAD+Z09 Name vorhanden');
@@ -56,12 +57,12 @@ if (nameFeld) {
   const neu = G.get('edifactOutput').value.replace(/\n/g, '');
   ok(/NAD\+Z09\+\+\+Mustermann:::::Z0[12]'/.test(neu), '55001: NAD+Z09 mit eingegebenem Namen erzeugt');
   ok(!fehlend(neu, '55001').some(m => /NAD\+Z09/.test(m)), '55001: danach kein Gruppenbefund zu NAD+Z09');
-  ok(!/Pflichtgruppe fehlt:<\/b> NAD\+Z09/.test(box()), 'Maske: Meldung zu NAD+Z09 verschwindet');
+  ok(!/NAD\+Z09/.test(box()), 'Maske: Meldung zu NAD+Z09 verschwindet');
 }
 
 // 55017: QTY+Z09 bekommt ein Mengenfeld; ohne Eingabe bleibt die Gruppe gemeldet
 G.generiere('55017');
-ok(/Pflichtgruppe fehlt:<\/b> QTY\+Z09/.test(box()), 'Maske 55017 meldet „Pflichtgruppe fehlt: QTY+Z09"');
+ok(/Pflichtangaben fehlen:<\/b>[^<]*QTY\+Z09/.test(box()), 'Maske 55017 meldet die Pflichtangabe zu QTY+Z09');
 
 // ---- Abwärtskompatibel: ohne „gruppen" im MIG keine Gruppenbefunde ---------------
 const mf = G.sandbox.migFormate['202610'].UTILMD_STROM;

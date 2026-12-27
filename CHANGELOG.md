@@ -4,6 +4,26 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **26.12.2026** – **UTILMD-Masken und Vollformulare nach dem dritten Fachaudit berichtigt (F3-01, F3-15 bis F3-20, F3-31, F3-32).**
+  - **UTILMD-Masken:** Sie bieten jetzt zu jeder Prüf-ID alle Pflichtangaben an. Segmentgruppen, die der AHB erst wegen einer
+    Eingabe verlangt (55017 QTY+Z09 bei ZW4), erscheinen unter „Weitere Pflichtangaben zu diesen Eingaben“ und verschwinden
+    wieder, wenn der Grund entfällt; die Eingabe bleibt erhalten. Fehlt der Nachricht noch ein Pflichtsegment, ist das
+    zugehörige Feld rot und das Speichern gesperrt.
+  - **Vollformular:** Eine Segmentgruppe entsteht nur, wenn der AHB sie unbedingt verlangt oder etwas eingetragen ist. INVOIC
+    31011 verlangt RFF+ACE bei Z43 und RFF+OI bei Z44, nicht mehr beide; PARTIN braucht keine Ansprechpartner aus „Soll [4]“.
+    Weggelassene Gruppen mit bedingtem Muss nennt ein Hinweis. IFTSTA 21000 enthält nicht mehr STS+Z01 und STS+Z02 zugleich.
+    „(optional)“ steht nur noch an Eingabefeldern, die leer bleiben dürfen, und die Überschrift nennt auch „Kann“ und „Soll“ der Gruppe.
+  - **Bedingungen im Formular:** Alle Codes einer Aufzählung zählen („ZW4 / ZAP“), die Bedingung einer Gruppe gilt auch für ihre
+    Untergruppen, und die Rechnungsart im Kopf (IMD++SOR) steuert mit. Falsche Umkehrungen sind entfernt: 55010 NAD+VY,
+    55109 SEQ+Z01 und 55670 LOC+Z16 entfallen nicht mehr. Der Validator wertet dieselben Regeln aus.
+  - **Listen:** Die Listennummer (IDE+Z01) endet auf „-L“ und unterscheidet sich so von der Vorgangsnummer. Doppelte Nummern
+    meldet der Validator (neue Befundkennung EG-R26). Weitere Positionen im Vollformular sind weitere Vorgänge derselben
+    Liste; bisher entstand je Position ein eigenes IDE+Z01.
+  - **Sammelantworten:** 55064, 55239, 44121 und 15 weitere bieten auch die Ablehnungscodes an.
+  - **Einzelne Segmente:** Das Lastprofil trägt die codepflegende Stelle (CAV+HK3::293); GEI entsteht nur mit Indikator (31002).
+  - **Prüfskript:** `pruefe_pid_konsistenz.js` las die Formulardaten seit deren Umstellung auf mehrere Zeilen nicht mehr und
+    schlägt jetzt bei jedem Befund fehl.
+
 - **26.12.2026** – **Folgenachrichten und Antworten nach dem dritten Fachaudit berichtigt (F3-05 bis F3-14, F3-21, F3-23 bis F3-26).**
   - **Verweise:** Die Nummer der Quelle steht nur noch in Nachrichten, die sich laut Anwendungsübersicht auf sie beziehen:
     55011 nennt die Vorgangsnummer der 55010, nicht der Anmeldung 55001; die Bearbeitungsstandsmeldung 21047 die der

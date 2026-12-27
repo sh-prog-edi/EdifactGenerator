@@ -90,6 +90,9 @@
     return VORGANG_PRAEFIX + dar + (n > 1 ? "-" + pad(n) : "");
   }
 
+  // Liste (IDE+Z01): eigene Nummer, siehe listenNummer() in _engine/ahb-form-engine.js
+  function listenNummer(dar) { return VORGANG_PRAEFIX + dar + "-L"; }
+
   // Aktueller Zeitpunkt in den Formaten der Nachricht.
   function unbDatum(d) { return String(d.getUTCFullYear()).slice(2) + pad(d.getUTCMonth() + 1) + pad(d.getUTCDate()); }
   function unbZeit(d) { return pad(d.getUTCHours()) + pad(d.getUTCMinutes()); }
@@ -183,6 +186,12 @@
         var nr = vorgangsNummer(dar || interchangeRef, vorgang);
         setze(seg, 1, 0, nr);
         merk(i, 1, 0, "IDE DE7402", nr, "neue Vorgangsnummer");
+        return;
+      }
+      if (seg.tag === "IDE" && q === "Z01") {
+        var liste = listenNummer(dar || interchangeRef);
+        setze(seg, 1, 0, liste);
+        merk(i, 1, 0, "IDE DE7402", liste, "neue Listennummer");
         return;
       }
       if (seg.tag === "UNT") {

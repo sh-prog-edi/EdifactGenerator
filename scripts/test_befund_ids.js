@@ -37,6 +37,7 @@ const BEISPIELE = {
   R23: 'UNB DE0007 (Codevergabestelle Empfänger) "500": laut AHB der Prüf-ID 13007 zulässig sind 14, 502.',
   R24: 'NAD+MS DE3055 "332" passt nicht zur Codevergabestelle "500" des Absenders im UNB — dieselbe MP-ID, erwartet 293 (Allg. Festlegungen Kap. 2.13).',
   R25: 'MOA+12 "33": bei DOC+389 ist der Betrag aus MOA+9 ("33") mit (-1) multipliziert anzugeben.',
+  R26: 'IDE+24 "A1": dieselbe Nummer steht schon im IDE+Z01 — laut MIG ist sie je Liste und Vorgang eindeutig.',
   M01: 'CCI DE7059 (Klassentyp): Wert "Z05" steht in Wiederholung 2, laut MIG gehört er in Wiederholung 1.',
   M02: 'RFF: Wert "Z13" steht an Komponente 2 von Element 1, laut MIG gehört er an Komponente 1.',
   M03: 'NAD+MS: Element 4 ist laut MIG bei diesem Qualifier nicht vorgesehen.',

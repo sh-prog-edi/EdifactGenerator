@@ -19,7 +19,7 @@ Daraus folgt: Wird im STS+7 die Ergänzung ZAP gewählt, ist LOC+Z22 (ruhende
 Marktlokation) zu füllen; andernfalls LOC+Z16. Genau diese Ableitung leistet dieses
 Modul: aus dem Bedingungstext wird eine prüfbare Aussage der Form
 
-    {"art": "code_vorhanden", "sg": "SG4", "seg": "STS", "code": "ZAP"}
+    {"art": "code_vorhanden", "sg": "SG4", "seg": "STS", "qualifier": "7", "codes": ["ZAP"], "nr": "96"}
 
 Nicht jede Bedingung ist so formuliert. Alles, was sich nicht eindeutig auflösen
 lässt, bleibt unangetastet und wird weiterhin nur als Hinweistext geführt — lieber
@@ -37,6 +37,8 @@ RE_BEDINGUNG = re.compile(r"\[(\d+[A-Za-z]?)\]\s*(.*?)(?=\s*\[\d+[A-Za-z]?\]|\Z)
 RE_SEGMENTVERWEIS = re.compile(
     r"(?:(SG\d+)\s+)?([A-Z]{3})((?:\+[A-Za-z0-9x.]*)+)",
 )
+
+RE_WEITERE_CODES = re.compile(r"(?:\s*/\s*[A-Z][A-Z0-9]{1,2}\b)*")
 
 RE_NUMMER = re.compile(r"\[(\d+[A-Za-z]?)\]")
 
@@ -91,14 +93,16 @@ def deute_bedingung(text: str) -> dict | None:
     if letzte.lower() == "xxx":
         return None
 
-    codes = [c for c in re.split(r"[/,]", letzte) if re.fullmatch(r"[A-Za-z0-9]{1,17}", c)]
+    # Aufzählung, im AHB mit und ohne Leerzeichen: „STS+Z25+Z31+A06 / A09 / A10“, „ZW4 / ZAP“
+    ende = RE_WEITERE_CODES.match(text, treffer.end())
+    codes = [c for c in [letzte, *re.findall(r"[A-Za-z0-9]+", ende[0])] if re.fullmatch(r"[A-Za-z0-9]{1,17}", c)]
     if not codes:
         return None
 
     # Der Verweis muss vollständig erfasst sein. Steht im Text unmittelbar hinter dem
     # gefundenen Code noch etwas anderes (z. B. „AJT+A09+E_0470"), meint die Bedingung
     # einen genauer bezeichneten Wert, den das Formular so nicht führt.
-    rest_im_text = text[treffer.end(): treffer.end() + 1]
+    rest_im_text = text[ende.end(): ende.end() + 1]
     if rest_im_text and rest_im_text not in " ,.;:)(":
         return None
 
@@ -107,23 +111,50 @@ def deute_bedingung(text: str) -> dict | None:
         "sg": sg,
         "seg": segment,
         "qualifier": qualifier,
-        "code": codes[0],
         "codes": codes,
         "position": position,
         "text": text,
     }
 
 
-def analysiere(ausdruck: str, bedingungstexte: dict[str, str]) -> dict:
-    """Fasst Ausdruck und Bedingungstexte zu einer auswertbaren Beschreibung zusammen."""
-    ergebnis: dict = {"ausdruck": (ausdruck or "").strip(), "nummern": [], "regeln": []}
-    for nr in nummern(ausdruck):
-        ergebnis["nummern"].append(nr)
-        text = bedingungstexte.get(nr)
-        if not text:
+def _glieder(ausdruck: str, trenner: str) -> list[str]:
+    """Zerlegt einen Ausdruck an `trenner` außerhalb von Klammern."""
+    teile, tiefe = [""], 0
+    for z in ausdruck:
+        tiefe += (z == "(") - (z == ")")
+        if z == trenner and not tiefe:
+            teile.append("")
+        else:
+            teile[-1] += z
+    return [t.strip() for t in teile]
+
+
+def schaltregeln(ausdruck: str, texte: dict[str, str]) -> tuple[list[dict], bool]:
+    """(Schaltregeln eines AHB-Ausdrucks, bleibt eine Voraussetzung ungedeutet?).
+
+    Jede Regel ist notwendig: Trifft sie nicht zu, entfällt das Segment. Deshalb zählen nur mit ∧ verbundene
+    Glieder: eine einzelne Voraussetzung ([480]) oder eine Klammer aus Alternativen zu demselben Segment
+    („[479] ⊻ [480]“: ZW3 oder ZW4). Gedeutet werden nur Codes *innerhalb* eines Segments (Position 2,
+    „STS+7++xxx+ZAP“) und die Rechnungsart im Kopf („IMD++Z43“); ob ein Segment überhaupt vorkommt, lässt sich am Formular nicht zuverlässig prüfen.
+    Zwei Vorgaben nebeneinander („Muss [96] Soll [46]“) ergeben keine Regel: Das Segment ist auch ohne [96] zulässig."""
+    vorgaben = re.findall(r"\b(?:Muss|Soll|Kann|X|M|S|K)\b", ausdruck or "")
+    rumpf = re.sub(r"^\s*(?:Muss|Soll|Kann)\b", "", ausdruck or "").strip()
+    if len(vorgaben) > 1 or not rumpf:
+        return [], False
+    if len(_glieder(rumpf, "∧")) > 1 and any(len(_glieder(rumpf, t)) > 1 for t in "⊻∨"):
+        return [], True       # ohne Klammer gemischt
+    regeln, offen = [], False
+    for glied in _glieder(rumpf, "∧"):
+        innen = glied[1:-1] if glied.startswith("(") and glied.endswith(")") else glied
+        voraussetzungen = [n for n in nummern(innen) if n.isdigit() and int(n) < 500]
+        if not voraussetzungen:
+            continue          # Hinweise [500-999] und Wiederholbarkeiten [2000+]
+        einzeln = [deute_bedingung(texte.get(n) or "") for n in voraussetzungen]
+        gleich = {(r["art"], r["sg"], r["seg"], r["qualifier"], r["position"]) if r else None for r in einzeln}
+        if len(gleich) > 1 or None in gleich or einzeln[0]["position"] != (1 if einzeln[0]["seg"] == "IMD" else 2) or "∧" in innen \
+                or (len(einzeln) > 1 and einzeln[0]["art"] == "code_fehlt"):
+            offen = True
             continue
-        regel = deute_bedingung(text)
-        if regel:
-            regel["nr"] = nr
-            ergebnis["regeln"].append(regel)
-    return ergebnis
+        regeln.append({**{k: einzeln[0][k] for k in ("art", "sg", "seg", "qualifier")},
+                       "codes": list(dict.fromkeys(c for r in einzeln for c in r["codes"])), "nr": "/".join(voraussetzungen)})
+    return regeln, offen

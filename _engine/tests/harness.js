@@ -26,6 +26,12 @@ class El {
     get innerHTML(){ return this._html; }
     appendChild(c){ this.children.push(c); if(c.id) this._store[c.id]=c; this._html+=(c._html||''); return c; }
     setAttribute(){}
+    // Nachgeladene Pflichtgruppen der Maske: wie im Browser auch im HTML des Formulars sichtbar
+    insertAdjacentHTML(_, h){
+        this._html += h;
+        const form = (this._store || {}).dynamicForm;
+        if (form && form !== this) form._html += h;
+    }
 }
 
 // Schreibt value-Attribute aus dem generierten dynamicForm-HTML in die Feld-Objekte zurück.

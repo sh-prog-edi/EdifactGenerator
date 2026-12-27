@@ -60,7 +60,7 @@ async function erzeuge(page, seite, pruefi, stand) {
        `${stand} UTILMD Gas 44043: CAV „Zählergröße" (nur DE7110) unter CCI+++E13`);
   }
   // Fachaudit 3: Die UTILMD-Maske bietet auch Gruppen an, deren „Muss“ nur einen Hinweis oder eine
-  // Wiederholbarkeit trägt; fehlt eine Gruppe ohne Feld, verweist sie auf das Vollformular.
+  // Wiederholbarkeit trägt; bliebe eine Gruppe ohne Feld, verweist sie auf das Vollformular.
   const maske = async pid => page.evaluate(p => {
     document.getElementById('prufId').value = p; renderForm(); generateEdifact();
     return { gruppen: [...document.querySelectorAll('.pflichtgruppe h4')].map(h => h.textContent).join(' | '),
@@ -71,6 +71,10 @@ async function erzeuge(page, seite, pruefi, stand) {
     const m = await maske(pid);
     ok(m.gruppen.includes(gruppe), `UTILMD-Maske ${pid}: Felder für ${gruppe}`);
   }
+  await page.evaluate(() => {        // Rückfall: Der Validator nennt eine Stelle, zu der die Maske nichts kennt
+    const pruefe = AhbValidator.validiere;
+    AhbValidator.validiere = (...a) => { const r = pruefe(...a); r.fehlendeStellen.push({ inst: {}, text: 'XYZ', gruppe: true }); return r; };
+  });
   const { link } = await maske('55126');
   ok(/stand=202610#antwort=/.test(link), 'UTILMD-Maske 55126: Verweis auf das Vollformular');
   await page.goto(link, { waitUntil: 'load' });
