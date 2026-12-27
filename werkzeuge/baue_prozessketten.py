@@ -475,6 +475,11 @@ def gehoert_dazu(z: dict, zeile: dict) -> bool:
     return z["prozess"] == zeile["prozess"] and not (z["sparten"] and zeile["sparten"] and not z["sparten"] & zeile["sparten"])
 
 
+# Fachliche Festlegung vom 27.12.2026: Störungsmeldung und ihre Rückmeldungen stehen in der
+# Anwendungsübersicht ohne „Reaktion auf Prüfidentifikator" — Folgenachrichten, keine direkten Antworten.
+KEINE_ANTWORT = {("23001", "23003"), ("23001", "23004"), ("23001", "23008")}
+
+
 def baue_ablauf(zeilen: list[dict], nach_seq: dict[str, list[dict]], ziele: dict,
                 nummern: dict[str, list], herkuenfte: dict[str, list]) -> dict | None:
     """Ein Ablauf der Quellnachricht. `zeilen`: ihre Zeilen mit gleichem Diagramm, Absender und Empfänger;
@@ -490,6 +495,7 @@ def baue_ablauf(zeilen: list[dict], nach_seq: dict[str, list[dict]], ziele: dict
     schritte: list[dict] = []
     gesehen: set[str] = {quelle}
     ablauf = [z for z in nach_seq[seq] if gehoert_dazu(z, zeile)]
+    direkt = [(z, n) for z in ablauf if quelle in (z["reaktion"] or "") and (n := schrittnummer(z))]
 
     def ergaenze(z: dict, herkunft: str, lf: str = "", folge_uc: bool = False) -> None:
         if z["pid"] in gesehen or z["pid"] not in ziele:
@@ -504,6 +510,16 @@ def baue_ablauf(zeilen: list[dict], nach_seq: dict[str, list[dict]], ziele: dict
         # Bezieht sich die Folgenachricht auf die Quelle, und ist sie eine Antwort (Gegenrichtung)?
         if not folge_uc and any(q["pid"] == quelle for q in bezugsnachrichten(z, ablauf, nummern, herkuenfte)):
             schritt["bezug"] = "antwort" if z["von"] != zeile["von"] else "verweis"
+            # Direkt beantwortet wird die Quelle mit der Nachricht, die sie als „Reaktion auf" nennt (17121 mit
+            # 19120 in Schritt 5), nicht mit einer aus einem späteren Schritt (21043 in Schritt 9). Beantwortet
+            # die Quelle selbst eine Nachricht, ist deren Wiederholung keine Antwort (55007 nach 55008).
+            nummer = schrittnummer(z)
+            if (quelle not in (z["reaktion"] or "") and nummer and any(
+                    q["von"] == z["von"] and q["an"] == z["an"] and n[0] < nummer[0] for q, n in direkt)
+                    or zeile["aktion"].startswith("Antwort auf")
+                    and any(q["pid"] == z["pid"] and reihenfolge(q) < reihenfolge(zeile) for q in ablauf)
+                    or (quelle, z["pid"]) in KEINE_ANTWORT):
+                schritt["spaeter"] = True
         schritte.append(schritt)
 
     if starts:
