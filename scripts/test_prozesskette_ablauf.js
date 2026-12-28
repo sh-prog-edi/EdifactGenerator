@@ -3,7 +3,8 @@
 //   - Feiertage und Werktage nach GPKE Teil 1, Kap. 7; Beispiele der Anwendungshilfe zum Lieferantenwechsel in 24 Stunden
 //   - Zeitumrechnung unabhängig von der Zeitzone des Rechners
 //   - jede Aktion mit eigener Nachricht steht so in der Anwendungsübersicht (Prüf-ID, Richtung, Sequenzdiagramm, Schritt)
-//   - jeder Antwortcode ist mit dem angegebenen Weg durch den Entscheidungsbaum erreichbar und passt zur Nachricht
+//   - Entscheidungsbäume: Jeder freie Prüfschritt hat eine übliche Antwort, jedes erreichbare Ergebnis eine Option, und der
+//     Antwortcode passt zur Nachricht (Zustimmung oder Ablehnung)
 //   - jede Nachricht hält in den Beispieldaten ihre Frist ein
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
@@ -43,7 +44,7 @@ const lade = f => vm.runInContext(fs.readFileSync(path.join(wurzel, f), 'utf8'),
 ['stand.js', 'fristen.js', 'prozesskette.js', 'daten/prozessketten.js', 'daten/ebd-pfade.js', 'daten/ebd-antwortcodes.js'].forEach(f => lade('_engine/' + f));
 const P = w.EdiProzesskette, alle = Object.keys(A.nachrichten);
 gleich(A.aktionen.filter(a => a.teil === 'B' && !a.zusatz).map(a => a.nr), Array.from({ length: 21 }, (_, i) => String(i + 1)), 'SD Lieferbeginn: 21 Aktionen');
-A.aktionen.forEach(a => { if (a.wenn && !['zugeordnet'].includes(a.wenn)) gleich(!!a.ohne, true, `Aktion ${a.teil}${a.nr}: Grund für „entfällt“`); });
+A.aktionen.forEach(a => { if (a.wenn) gleich(!!a.ohne, true, `Aktion ${a.teil}${a.nr}: Grund für „entfällt“`); });
 // Das Diagramm führt jede Aktion genau einmal, in der Reihenfolge der GPKE, und nur mit gezeichneten Rollen
 A.teile.forEach(t => {
   const nummern = [], sammle = e => typeof e === 'string' ? nummern.push(e) : e.zweige.forEach(z => z.inhalt.forEach(sammle));
@@ -53,7 +54,7 @@ A.teile.forEach(t => {
   gleich(eigene.filter(a => !a.ref).every(a => [a.von, a.an].every(r => t.diagramm.rollen.includes(r))), true, `Diagramm ${t.titel}: Rollen`);
 });
 const erzeugt = A.aufgaben.flatMap(a => a.optionen.flatMap(o => o.nachrichten || []));
-gleich([...erzeugt].sort(), [...alle].sort(), 'jede Nachricht entsteht in genau einer Aufgabe');
+gleich([...new Set(erzeugt)].sort(), [...alle].sort(), 'jede Nachricht entsteht in einer Aufgabe');
 
 const SD = { K: ['Kündigung'], E: ['Lieferende von LF an NB'], B: ['Lieferbeginn'] };
 for (const stand of w.EdiStand.staende()) {
@@ -79,32 +80,39 @@ for (const stand of w.EdiStand.staende()) {
     if (b) gleich(P.planzeit(A, lage, b) < z, true, `${stand} ${pid}: nach ${b}`);
   });
 
-  // Entscheidungsbäume: Der Weg muss am genannten Code enden, der Code zur Prüf-ID passen (Zustimmung)
-  A.aufgaben.forEach(a => a.optionen.forEach(o => {
-    if (o.code) gleich(!!(o.pruefung && o.pruefung.length), true, `${a.id}/${o.id}: Prüfweg angegeben`);
-    (o.pruefung || []).forEach((p, i) => {
-      const baum = w.ebdPfade[stand][p.ebd].verzweigungen, weg = ((p.jeZeitraum ? p.jeZeitraum + ' ' : '') + p.weg).split(' ');
-      let nr = Object.keys(baum).sort((x, y) => x - y)[0], code = '';
-      const passt = weg.every((x, k) => {
-        const z = (baum[nr] || []).find(v => v[0] === (x.slice(-1) === 'j'));
-        if (x.slice(0, -1) !== nr || !z) return false;
-        nr = z[1] === 'Ende' ? '' : z[1]; code = z[2] || code;
-        return k === weg.length - 1 ? !nr : !!nr;
-      });
-      gleich(passt, true, `${stand} ${a.id} ${p.ebd}: Weg „${p.weg}“`);
-      if (p.ebd === a.ebd) gleich(code, o.code || '', `${stand} ${a.id} ${p.ebd}: Ergebnis`);
-    });
-    if (o.code) (o.nachrichten || []).forEach(pid => {
-      const c = w.ebdAntwortcodes[stand].ebds[A.nachrichten[pid].ebd].codes[o.code];
-      gleich(!!c && c.cluster !== 'Ablehnung', true, `${stand} ${pid}: ${o.code}`);
-    });
-  }));
+  // Entscheidungsbäume: alle Antworten auf die freien Prüfschritte durchgehen
+  const lauf = P.neu(A, stand, lage), codes = w.ebdAntwortcodes[stand].ebds;
+  Object.keys(A.ebd).forEach(e => ['fest', 'normal'].forEach(art => Object.keys(A.ebd[e][art]).forEach(nr =>
+    gleich(!!w.ebdPfade[stand][e].verzweigungen[nr], true, `${stand} ${e} ${nr}: Prüfschritt vorhanden`))));
+  A.aufgaben.filter(a => a.baeume).forEach(a => {
+    const erreicht = new Set(), wo = `${stand} ${a.id}`;
+    [true, false].forEach(rechtzeitig => [true, false].forEach(frei => ['ja', 'nein', 'A30', 'schweigt'].forEach(lfa => {
+      lauf.merkmale = { kuendigung: true, abmeldungRechtzeitig: rechtzeitig, anmeldungRechtzeitig: rechtzeitig, frei, angefragt: !frei,
+        lfaSchweigt: lfa === 'schweigt', lfaWiderspruch: lfa === 'nein' || lfa === 'A30', lfaA30: lfa === 'A30' };
+      const geh = antworten => {
+        const erg = P.pruefe(lauf, a, antworten, false);
+        if (!erg.offen) { erreicht.add(erg.code); gleich(P.moeglich(a, erg).some(o => o.codes), true, `${wo}: Option zu ${erg.ebd} ${erg.code || 'ohne Code'}`); return; }
+        gleich(erg.offen.nr in A.ebd[erg.offen.ebd].normal, true, `${wo}: übliche Antwort auf ${erg.offen.ebd} ${erg.offen.nr}`);
+        [true, false].forEach(v => geh(Object.assign({}, antworten, { [erg.offen.ebd]: Object.assign({}, antworten[erg.offen.ebd], { [erg.offen.nr]: v }) })));
+      };
+      geh({});
+      gleich(P.pruefe(lauf, a, null, true).offen, null, `${wo}: mit den üblichen Antworten vollständig`);
+    })));
+    gleich([...new Set(a.optionen.flatMap(o => o.codes || []))].sort(), [...erreicht].sort(), `${wo}: genau die erreichbaren Codes`);
+    a.optionen.forEach(o => (o.codes || []).filter(Boolean).forEach(c => {
+      const ebd = a.baeume.map(b => b.ebd).find(e => codes[e].codes[c]), meta = pid => w.formMeta[pid].beschreibung;
+      o.nachrichten.forEach(pid => gleich((codes[ebd].codes[c].cluster === 'Ablehnung') === /Ablehnung/.test(meta(pid)), true, `${wo} ${c}: ${pid} ${meta(pid)}`));
+    }));
+  });
 }
 
 // ---- Ausgangslage: Einwände ----
 const gut = P.beispiellage('202610', '2026-12-28'), einwand = aend => P.pruefeLage(Object.assign({}, gut, aend), A, '202610').map(e => e.feld);
-gleich(einwand({ anmeldung: '2027-01-29' }), ['anmeldung'], 'Anmeldung nach der Vorlauffrist');
-gleich(einwand({ anmeldung: '2027-01-28' }), [], 'Anmeldung am letzten Tag der Vorlauffrist');
+gleich(einwand({ anmeldung: '2027-02-01' }), ['anmeldung'], 'Anmeldung am Tag des Lieferbeginns');
+const rechtzeitig = tag => P.neu(A, '202610', Object.assign({}, gut, { anmeldung: tag })).merkmale.anmeldungRechtzeitig;
+gleich([rechtzeitig('2027-01-28'), rechtzeitig('2027-01-29')], [true, false], 'Vorlauffrist: letzter Tag und ein Tag danach');
+const ende = P.fruehesEnde(P.neu(A, '202610', gut));
+gleich([ende.von, ende.bis, ende.vorschlag], ['2027-01-19', '2027-01-31', '2027-01-22'], 'früheres Zuordnungsende');
 gleich(einwand({ anmeldung: '2027-01-14' }), ['anmeldung'], 'Anmeldung vor der Antwort auf die Abmeldung');
 gleich(einwand({ anmeldung: '2027-01-14', mitKuendigung: false }), [], 'ohne Kündigung ist derselbe Tag möglich');
 gleich(einwand({ LFA: gut.LFN }), ['LFA'], 'LFA und LFN gleich');

@@ -2,6 +2,8 @@
 //   - jede Nachricht ist im Validator fehlerfrei, auch auf der Validatorseite selbst
 //   - Absender, Empfänger, Bezug (RFF+TN), Termine, Nachrichtenzeitpunkt und Referenzen stimmen
 //   - Wiederholungen: drei Produkte in der 55001, zwei Lokationen in der 55175, Rückmeldung je Verwendungszeitraum
+//   - alle Verläufe: jede Kombination freier Prüfschritte und Optionen, jede Nachricht fehlerfrei, keine Aktion bleibt offen
+//   - Ablehnungen: Inhalt je Antwortcode; Prüfschritte von Hand beantworten
 //   - Prozessdiagramm: Aufbau wie in der GPKE, folgt dem aktuellen Schritt
 //   - Brillen: jede Rolle sieht nur ihre Nachrichten; Zurücksetzen entfernt alles Spätere
 //   - die Vorgabe wirkt nur in der Prozesskette; befristete Anmeldung im Vollformular ohne Vorauswahl
@@ -135,9 +137,97 @@ const BEZUG = { 55017: '55016', 55005: '55004', 55036: '55001', 55011: '55010', 
   gleich([await page.$$eval('#rechts table b', b => b.length), (await page.textContent('#rechts')).includes("<b>Müller</b> D'Arc+Ann:a?")], [0, true], 'Eingaben erscheinen als Text');
   await page.click('details.lage summary').catch(() => {});
   await page.evaluate(() => { document.getElementById('lage').open = true; });
-  await setze('anmeldung', '01.02.2027'); await page.click('#uebernehmen');
+  await setze('anmeldung', '02.02.2027'); await page.click('#uebernehmen');
   gleich([await page.isVisible('#lageFehler'), await page.evaluate(() => lauf.nachrichten.length)], [true, rest.length], 'Einwand lässt den Lauf stehen');
   await page.close();
+
+  // Alle Verläufe: rechtzeitig, zu spät und ohne Kündigung
+  for (const stand of ['202604', '202610']) {
+    const p = await oeffne(stand, 'Europe/Berlin');
+    const erg = await p.evaluate(async () => {
+      const aus = [];
+      for (const [name, aend] of [['rechtzeitig', {}], ['Anmeldung zu spät', { anmeldung: F.werktag(lauf.lage.beginn, -1) }], ['ohne Kündigung', { mitKuendigung: false }],
+        // Die Seite lässt diese Termine nicht zu; geprüft wird, dass auch die Abmeldung an ihrer Frist scheitert
+        ['alles zu spät', { kuendigung: F.werktag(lauf.lage.beginn, -2), anmeldung: F.plusTage(lauf.lage.beginn, -1) }]]) {
+        const l = Object.assign({}, lauf.lage, aend), fehler = new Set(name === 'alles zu spät' ? [] : P.pruefeLage(l, A, STAND).map(e => e.text)), codes = new Set();
+        let verlaeufe = 0;
+        const geh = async lf => {
+          const a = P.naechste(lf);
+          if (!a) {
+            verlaeufe++;
+            A.aktionen.filter(x => P.aktionsstand(lf, x) === 'offen').forEach(x => fehler.add(`Aktion ${x.teil}${x.nr} offen nach ${lf.entscheidungen.map(e => e.code || e.option).join(' ')}`));
+            A.aktionen.filter(x => P.aktionsstand(lf, x) === 'entfaellt' && !P.grund(lf, x)).forEach(x => fehler.add(`Aktion ${x.teil}${x.nr}: kein Grund`));
+            lf.nachrichten.filter(n => P.aktionsstand(lf, P.aktionZu(A, n.pid)) !== 'fertig').forEach(n => fehler.add(`${n.pid}: Aktion nicht erledigt`));
+            if (!P.schluss(lf)) fehler.add('kein Schluss');
+            return;
+          }
+          const gesehen = new Set(), wege = [];
+          const frage = ant => { const e = P.pruefe(lf, a, ant, false); if (!e.offen) return wege.push([ant, e]);
+            [true, false].forEach(v => frage(Object.assign({}, ant, { [e.offen.ebd]: Object.assign({}, ant[e.offen.ebd], { [e.offen.nr]: v }) }))); };
+          frage({});
+          for (const [antworten, e] of wege) for (const o of P.moeglich(a, e)) {
+            if (o.spaeter || gesehen.has(o.id + e.code) || (o.termin && !P.fruehesEnde(lf))) continue;
+            gesehen.add(o.id + e.code);
+            const k = Object.assign({}, lf, { entscheidungen: lf.entscheidungen.slice(), nachrichten: lf.nachrichten.slice() });
+            const neu = await P.entscheide(k, a.id, { option: o.id, antworten }, umgebung).catch(x => { fehler.add(`${a.id}/${o.id} ${e.code}: ${x.message}`); return null; });
+            if (!neu) continue;
+            neu.forEach(n => { if (n.code) codes.add(n.pid + n.code); if (n.pruefung.res.zusammenfassung.fehler) fehler.add(`${n.pid} ${n.code}: ${n.pruefung.res.zusammenfassung.fehler} Fehler`); });
+            await geh(k);
+          }
+        };
+        await geh(P.neu(A, STAND, l));
+        aus.push([name, verlaeufe, [...fehler], [...codes].sort().join(' ')]);
+      }
+      return aus;
+    });
+    erg.forEach(([name, n, f]) => { gleich(f, [], `${stand} ${name}: ${n} Verläufe`); gleich(n > 5, true, `${stand} ${name}: Verläufe durchlaufen`); });
+    gleich(erg[0][3], '55002A51 55003A02 55003A04 55003A05 55003A06 55003A50 55003A99 55005A11 55006A09 55006A99 55011A31 55011A36 55011A38 55012A30 55012A35 '
+      + '55017A03 55017A09 55018A04 55018A05 55018A06 55018A08 55018A99 55180A01 55622A01 55626A01', `${stand}: Antwortcodes`);
+    gleich([/55003A07/.test(erg[1][3]), /55002/.test(erg[1][3]), /55006A02/.test(erg[3][3]), /55005/.test(erg[3][3])], [true, false, true, false], `${stand}: versäumte Fristen führen zur Ablehnung`);
+
+    // Inhalt der Ablehnungen, dazu ein früheres Zuordnungsende
+    const inhalt = await p.evaluate(async () => {
+      const spiele = async (...wahl) => { const l = P.neu(A, STAND, lauf.lage); for (const x of wahl) await P.entscheide(l, P.naechste(l).id, Object.assign({ ueblich: true }, x), umgebung); return l.nachrichten; };
+      const E = (e, o) => ({ antworten: { [e]: o } }), nein = { option: 'nein' }, t = n => n.text.replace(/\n/g, '');
+      const letzte = async (...w) => t((await spiele(...w)).pop());
+      const frueher = await spiele({}, {}, nein, {}, {}, { option: 'frueher' }, {}, {});
+      return { a04: await letzte({}, E('E_0614', { 50: true })), a05: await letzte({}, E('E_0614', { 70: false, 80: true })), a06: await letzte({}, E('E_0614', { 70: false })),
+        a99: await letzte({}, Object.assign(E('E_0614', { 120: true }), { bemerkung: "Zähler d'accord?" })),
+        n05: await letzte({}, {}, nein, {}, E('E_0622', { 60: false })), n06: await letzte({}, {}, nein, {}, E('E_0622', { 70: true })),
+        n50: await letzte({}, {}, nein, {}, {}, E('E_0624', { 90: true }), {}), schweigt: (await spiele({}, {}, nein, {}, {}, { option: 'keine' }, {})).map(n => n.pid + n.code).join(' '),
+        a30: (await spiele({}, {}, nein, {}, {}, E('E_0624', { 20: false, 30: true }), {})).map(n => n.pid + n.code).join(' '),
+        frueher: frueher.filter(n => ['55011', '55037'].includes(n.pid)).map(n => (/DTM\+93:(\d+)/.exec(n.text) || [])[1]).join(), ende: F.zeitpunkt(P.fruehesEnde(lauf).vorschlag).toISOString().replace(/\D/g, '').slice(0, 12) };
+    });
+    const hat = (t, ...muster) => muster.map(m => t.includes(m));
+    gleich(hat(inhalt.a04, 'DTM+Z05:', 'DTM+Z01:', 'FTX+'), [true, false, false], `${stand} 55018 A04: bestätigtes Vertragsende`);
+    gleich(hat(inhalt.a05, 'DTM+Z05:', 'DTM+157:', "DTM+Z01:01MM:Z01'"), [true, true, true], `${stand} 55018 A05`);
+    gleich(hat(inhalt.a06, 'DTM+Z05:', 'DTM+157:', "DTM+Z01:01MM:Z01'"), [false, true, true], `${stand} 55018 A06: Kündigungsfrist und nächster Termin`);
+    gleich(hat(inhalt.a99, "FTX+ACB+++Zähler d?'accord??'"), [true], `${stand} 55018 A99: eigene Begründung`);
+    gleich(hat(inhalt.n05, "SEQ+Z79+1'PIA+5+9991000002082:Z11'", 'FTX+ACB', 'STS+Z35'), [stand === '202610', stand === '202604', false], `${stand} 55003 A05`);
+    gleich(hat(inhalt.n06, 'DTM+Z07:', 'DTM+Z08:', 'STS+Z35'), [true, true, false], `${stand} 55003 A06`);
+    gleich(hat(inhalt.n50, "STS+E01++A50:E_0623'", "STS+Z35++A35:E_0624'", 'NAD+VY+9900000000202'), [true, true, true], `${stand} 55003 A50: Grund des LFA`);
+    gleich(/55010 55002A51$/.test(inhalt.schweigt), true, `${stand}: Schweigen gilt als Bestätigung (${inhalt.schweigt})`);
+    gleich(/55012A30 55002A51$/.test(inhalt.a30), true, `${stand}: A30 führt trotzdem zur Zuordnung (${inhalt.a30})`);
+    gleich(inhalt.frueher, inhalt.ende + ',' + inhalt.ende, `${stand}: früheres Ende in 55011 und 55037`);
+    await p.close();
+  }
+
+  // Prüfschritte von Hand: Widerspruch des LFA, spätere Antworten verfallen bei einer Änderung
+  const hand = await oeffne('202610', 'Europe/Berlin');
+  await hand.evaluate(async () => { for (const o of ['senden', 'ja', 'nein', 'senden', 'senden']) await entscheide(P.naechste(lauf).id, o); });
+  await hand.click('[data-brille="LFA"]'); await hand.click('[data-pruefen="1"]');
+  gleich(await hand.$$eval('.wahl button', b => b.map(x => x.textContent)), ['Nicht antworten'], 'vor der Prüfung ist nur Schweigen möglich');
+  await hand.click('[data-nr="20"][data-antwort="true"]'); await hand.click('[data-nr="70"][data-antwort="false"]'); await hand.click('[data-nr="90"][data-antwort="true"]');
+  gleich([(await hand.textContent('.ergebnis')).slice(0, 12), await hand.textContent('.wahl button')], ['Ergebnis A35', 'Widersprechen (A35)'], 'Ergebnis der Prüfung');
+  await hand.click('[data-nr="70"][data-antwort="true"]');
+  gleich(await hand.$$eval('.handpruefung [data-antwort="true"]', b => b.map(x => x.dataset.nr + x.getAttribute('aria-pressed'))), ['20true', '70true', '80false'], 'geänderte Antwort');
+  await hand.click('[data-nr="80"][data-antwort="false"]'); await hand.click('[data-nr="90"][data-antwort="true"]'); await hand.click('.wahl button');
+  await hand.waitForFunction(() => P.naechste(lauf).id === 'anmeldungAntwort' && !beschaeftigt);
+  await hand.click('[data-brille="NB"]');
+  gleich(await hand.$$eval('.wahl button', b => b.map(x => x.textContent)), ['Ablehnen (A50)'], 'NB muss ablehnen');
+  await hand.click('.wahl button'); await hand.waitForFunction(() => !P.naechste(lauf) && !beschaeftigt);
+  gleich(await hand.textContent('.aufgabe h2'), 'Die Anmeldung ist abgelehnt', 'Schluss');
+  await hand.close();
 
   // Generatorseite unverändert, ohne Vorauswahl der befristeten Anmeldung
   const voll = await browser.newPage();
@@ -149,6 +239,17 @@ const BEZUG = { 55017: '55016', 55005: '55004', 55036: '55001', 55011: '55010', 
     return [sts('55001'), sts('55002'), sts('55010'), sts('55607')];
   });
   gleich(r.map(x => x[x.length - 1]), ['', '', 'ZW4', ''], 'Transaktionsgrund für befristete Anmeldung ohne Vorauswahl');
+  // 55003: Code des LFA (STS+Z35) nur zu A50; 55616: CCI+Z69 nur mit technischer Einrichtung [82]
+  const voll2 = await voll.evaluate(() => {
+    const waehle = pid => { document.getElementById('pruefi').value = pid; onPruefi(); }, setze = (seg, code, de, w, unter) => {
+      const pos = AhbFormEngine.teile(formMeta[document.getElementById('pruefi').value]).pos;
+      const j = pos.findIndex(i => i.seg === seg && i.des.some(d => (d.codes || []).some(c => c[0] === code)));
+      document.getElementById(`f_p1_${j}_${pos[j].des.findIndex(d => d.de === de)}`).value = w; };
+    waehle('55003'); const z35 = Array.from(document.querySelectorAll('#posListe .segblock')).find(e => /dritten Marktbeteiligten/.test(e.textContent)).querySelector('select').value;
+    return [z35, ...['ZH8', 'ZH7'].map(v => { waehle('55616'); setze('LOC', 'Z16', '3225', '51238696781'); setze('RFF', 'Z49', '1156', '1'); setze('DTM', 'Z25', '2380', '01.02.2027 00:00');
+      setze('SEQ', 'ZH6', '1050', '1'); setze('CAV', v, '7111', v); erzeuge(); const t = document.getElementById('ediOut').value; return [t.includes('CAV+' + v), t.includes('CCI+Z69')]; })];
+  });
+  gleich(voll2, ['', [true, false], [true, true]], 'Vollformular 55003 und 55616');
   await browser.close();
   console.log(fehler ? `PROZESSKETTE: ${fehler} von ${gesamt} FEHLER` : `PROZESSKETTE: ALLE ${gesamt} TESTS OK`);
   process.exit(fehler ? 1 : 0);
