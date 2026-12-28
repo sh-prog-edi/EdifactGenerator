@@ -81,14 +81,17 @@
   // ---- Termine und Fristen -------------------------------------------------
   // `zeit` einer Nachricht: [Anker, n-ter Werktag danach, Uhrzeit]; die Anker nennt der Ablauf.
   function planzeit(ablauf, lage, pid) {
-    var z = ablauf.nachrichten[pid].zeit, tag = ablauf.lage.anker(lage, F)[z[0]];
+    var n = ablauf.nachrichten[pid], z = n.zeitRueck && rueckwirkend(ablauf, lage, aktionZu(ablauf, pid)) ? n.zeitRueck : n.zeit, tag = ablauf.lage.anker(lage, F)[z[0]];
     return F.zeitpunkt(z[1] ? F.werktag(tag, z[1]) : tag, z[2]);
   }
-  // Ausgangslage mit den Terminen, die erst der Lauf ergibt: Ein früher bestätigtes Ende verschiebt den Beginn des E/G
-  function stichtage(lauf) {
-    var ende = lauf.merkmale.luecke && angaben(lauf).ende;
-    return ende ? Object.assign({}, lauf.lage, { egBeginn: ende }) : lauf.lage;
+  // Ausgangslage mit den Terminen, die erst der Lauf ergibt (`laufend` des Ablaufs)
+  // e: Entscheidung, die gerade getroffen wird und im Lauf noch fehlt
+  function stichtage(lauf, e) {
+    var f = lauf.ablauf.lage.laufend, m = e ? Object.assign({}, lauf.merkmale, option(lauf, e.aufgabe, e.option).setzt) : lauf.merkmale;
+    return f ? Object.assign({}, lauf.lage, f(lauf.lage, m, angaben(lauf), F)) : lauf.lage;
   }
+  // Liegt der Beginn beim Versand nicht mehr in der Zukunft? Dann gelten `fristRueck` und `zeitRueck`.
+  function rueckwirkend(ablauf, lage, aktion) { return !!ablauf.lage.rueckwirkend && ablauf.lage.rueckwirkend(lage, F, aktion); }
   // Anzeigename einer Marktrolle: der Schlüssel, wenn der Ablauf keinen anderen nennt (EG -> E/G)
   function kurz(ablauf, rolle) { return (ablauf.kurz || {})[rolle] || rolle; }
   // Prüf-ID einer Nachricht des Ablaufs. „55013_3“ ist dieselbe Prüf-ID in einem anderen Prozessschritt.
@@ -101,7 +104,8 @@
   // Frist einer Aktion mit den Terminen dieser Lage: { text, art, spaetestens, fruehestens } (Zeitpunkte als Date,
   // `spaetestens` bei ÜT = Ende des Tages) oder null, wenn die GPKE keine nennt.
   function frist(ablauf, lage, aktion) {
-    var f = aktion.frist;
+    var f = aktion.fristRueck && rueckwirkend(ablauf, lage, aktion) ? aktion.fristRueck : aktion.frist;
+    if (f && f.text) return { text: f.text };
     if (!f) return aktion.fristText ? { text: aktion.fristText } : null;
     var tag, r = { art: f.art };
     if (f.nach) {
@@ -109,7 +113,7 @@
       tag = f.wt ? F.werktag(tag, f.wt) : F.plusTage(tag, f.tage);
       if (f.fruehestensUm) { r.fruehestens = F.zeitpunkt(tag, f.fruehestensUm); r.text = "frühestens " + F.datumMitTag(tag) + ", " + f.fruehestensUm + " Uhr"; }
     } else {
-      if (f.vor === "egBeginn" && !lage.egBeginn) lage = Object.assign({}, lage, { egBeginn: lage.auszug });
+      if (!lage[f.vor] && ablauf.lage.laufend) lage = Object.assign({}, lage, ablauf.lage.laufend(lage, {}, {}, F));
       if (f.fruehestensWt) {
         var frueh = F.werktag(lage[f.vor], -f.fruehestensWt);
         r.fruehestens = F.zeitpunkt(frueh, f.fruehestensUm);
@@ -261,8 +265,9 @@
   // bis zum Lieferbeginn (Z53), dann „gültige Daten“ ab Lieferbeginn (Z49). Beginnt die Lieferung schon am
   // Folgetag, bleibt nur der zweite.
   // Eine Rückmeldung nennt dieselben Zeiten mit eigenen Kennungen (`leer`, `daten`).
+  function zuordnungsbeginn(lauf) { var f = lauf.ablauf.lage.zuordnungsbeginn; return f ? f(lauf.lage) : lauf.lage.beginn; }
   function zeitscheiben(lauf, zeit, leer, daten) {
-    var ab = F.plusTage(F.deutsch(zeit).tag, 1), beginn = lauf.lage.beginn, z = [];
+    var ab = F.plusTage(F.deutsch(zeit).tag, 1), beginn = zuordnungsbeginn(lauf), z = [];
     if (ab < beginn) z.push({ code: leer || "Z53", id: "1", ab: F.datum(ab), bis: F.datum(beginn) });
     z.push({ code: daten || "Z49", id: String(z.length + 1), ab: F.datum(beginn) });
     return z;
@@ -274,14 +279,14 @@
     // Abgelehnte Kündigung: kürzeste Frist „n Monate zum Monatsende“, mit der der Vertrag erst nach dem Wunschtermin endet
     var n = 1, termin;
     while ((termin = monatserster(heute, n + 1)) <= l.beginn) n++;
-    return { vertragsende: F.datum(e && e.code === "A05" ? termin : F.plusTage(l.beginn, -7)), naechsterTermin: F.datum(termin),
+    var eigene = lauf.ablauf.lage.werte ? lauf.ablauf.lage.werte(stichtage(lauf), alle, F) : {};
+    return Object.assign({ vertragsende: F.datum(e && e.code === "A05" ? termin : F.plusTage(l.beginn, -7)), naechsterTermin: F.datum(termin),
       kuendigungsfrist: String(n).padStart(2, "0") + "MM", zuordnungsende: F.datum(alle.ende || l.beginn), bemerkung: alle.bemerkung || "",
       wiederMoeglich: F.datum(F.plusTage(F.werktag(l.anmeldung, 1), 1)), LFN: l.LFN, LFA: l.LFA, NB: l.NB, MSB: l.MSB, malo: l.malo, melo: l.melo, beginn: F.datum(l.beginn),
-      auszug: l.auszug ? F.datum(l.auszug) : "", egBeginn: l.auszug ? F.datum(stichtage(lauf).egBeginn || l.auszug) : "", EG: l.EG, bilanzkreisEG: l.bilanzkreisEG,
-      versorgungsart: alle.versorgungsart, LFZ: l.LFZ, lfzBeginn: l.mitLFZ ? F.datum(l.lfzBeginn) : "", erwarteteStrasse: l.strasse + TRENNER + TRENNER + (alle.hausnummerErwartet || ""),
+      LFZ: l.LFZ, lfzBeginn: l.mitLFZ ? F.datum(l.lfzBeginn) : "", erwarteteStrasse: l.strasse + TRENNER + TRENNER + (alle.hausnummerErwartet || ""),
       eingangAnmeldung: F.datum(l.anmeldung), verbrauch: l.verbrauch, bilanzkreis: l.bilanzkreis,
       kunde: l.nachname + TRENNER + l.vorname, strasse: l.strasse + TRENNER + TRENNER + l.hausnummer, plz: l.plz, ort: l.ort,
-      zeitraum: String(zeitscheiben(lauf, zeit).length) };
+      zeitraum: String(zeitscheiben(lauf, zeit).length) }, eigene);
   }
   var QUAL_DE = { BGM: ["1001"], LOC: ["3227"], DTM: ["2005"], STS: ["9015"], RFF: ["1153"], SEQ: ["1229"], PIA: ["4347"], CAV: ["7111"],
     CCI: ["7059", "7037"], QTY: ["6063"], NAD: ["3035"], FTX: ["4451"] };
@@ -342,7 +347,7 @@
   // ---- Erzeugen ------------------------------------------------------------
   // umgebung: { meta (Formular-Meta je Prüf-ID), stelleEin(format) (Engine und Bedingungen auf den Nachrichtentyp), pruefe(text) -> Promise(Ergebnis der Importprüfung) }
   function erzeuge(lauf, pid, e, umgebung) {
-    var n = lauf.ablauf.nachrichten[pid], meta = umgebung.meta[pid], zeit = planzeit(lauf.ablauf, stichtage(lauf), pid), nr = pruefId(pid);
+    var n = lauf.ablauf.nachrichten[pid], meta = umgebung.meta[pid], zeit = planzeit(lauf.ablauf, stichtage(lauf, e), pid), nr = pruefId(pid);
     var E = global.AhbFormEngine, aus = global.document.getElementById("ediOut");
     if (!meta) return Promise.reject(new Error("Prüf-ID " + pid + " fehlt im Formatstand " + lauf.stand + "."));
     if (e.codeJe && e.codeJe[pid]) e = Object.assign({}, e, { code: e.codeJe[pid] });

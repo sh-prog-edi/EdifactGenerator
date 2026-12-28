@@ -6,7 +6,8 @@
 // GPKE Teil 4, Kap. 1.4.2; WiM Strom Teil 2, Kap. 2.3; UTILMD AHB Strom, Kap. 5.4.5 (Stammdaten nach der Zuordnung).
 //
 // lage        Ausgangslage: Beispieltermine, Merkmale, Anker für `zeit`, Prüfregeln und Eingabefelder. `schalter`: Haken und die
-//             Felder, die er freigibt.
+//             Felder, die er freigibt. Nur bei Bedarf: `laufend` (Termine, die erst der Lauf ergibt), `werte` (eigene Angaben für die
+//             Nachrichten), `zuordnungsbeginn` (wenn er nicht `beginn` ist), `rueckwirkend` (dann gelten `fristRueck` und `zeitRueck`).
 // kurz        Anzeigename einer Rolle, wenn er vom Schlüssel abweicht. `reihenfolge`: Folge der Sequenzdiagramme je Merkmal.
 // abgeleitet  Merkmale aus anderen: Liste von Bedingungen, eine genügt.
 // statt       An Aktion, Aufgabe oder Nachricht: { wenn, LFA: "EG" } setzt unter dieser Bedingung eine andere Rolle ein.
@@ -22,6 +23,7 @@
 // tatsachen   Merkmale aus den Terminen: Ist die Nachricht rechtzeitig?
 // weichen     Für den Entscheidungsplan, je Aufgabe, deren Option zu verschiedenen Schritten führt: [[Merkmal, Text wenn ja, Text wenn nein], …];
 //             genannt werden die Merkmale, die das Ziel von den anderen trennen.
+// hauptteil   Sequenzdiagramm, das die Seite zeigt, wenn gerade keine Aktion ansteht; ohne Angabe „B“.
 // diagramm    Aufbau des Sequenzdiagramms wie in der GPKE, gezeichnet von _engine/prozessdiagramm.js: Aktionsnummern und
 //             Rahmen { art: opt|alt|par, zweige: [{ wenn, inhalt }] }; `start`/`antwort`: Pfeilformen des Diagramms.
 // wege        Entscheidungen für „Durchspielen“; ohne Angabe gelten die üblichen Antworten und die erste mögliche Option.

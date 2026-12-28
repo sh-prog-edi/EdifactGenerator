@@ -1,14 +1,14 @@
 // ablauf-einauszug.js - Ablauf „Ein- und Auszug Strom, verbrauchende Marktlokation“ für die Seite prozesskette.html.
 // Von Hand gepflegt; Aufbau und Schreibweise wie in ablauf-lieferbeginn.js. Lieferende (GPKE Teil 2, Kap. 2.5.1) und
 // Lieferbeginn (Kap. 2.1) stammen von dort und werden hier auf den Transaktionsgrund E01 „Ein-/Auszug (Umzug)“ gestellt.
-// Eigen ist der Teil „Beginn der Ersatz-/Grundversorgung“ (Kap. 2.3.2).
+// Der Teil „Beginn der Ersatz-/Grundversorgung“ (Kap. 2.3.2) steht in ablauf-versorgung.js.
 //
 // Der Fall: Der bisherige Kunde zieht aus, sein Lieferant (LFA) meldet die Marktlokation ab. Steht sie danach leer, ordnet
 // der NB sie dem Ersatz-/Grundversorger (E/G) zu. Zieht jemand ein, meldet dessen Lieferant (LFN) sie an.
 //   - Kennt der NB den Einzug schon, bevor er den E/G ankündigen muss, ist dessen Zuordnung befristet (`eg` nach dem Lieferbeginn).
 //   - Sonst ist der E/G beim Einzug zugeordnet und tritt an die Stelle des LFA (`egVorher`, `egAlsLfa`).
 //   - Ohne Einzug bleibt es beim E/G.
-var ablaufEinAuszug = (function (L) {
+var ablaufEinAuszug = (function (L, V) {
   "use strict";
   var kopie = function (x) { return JSON.parse(JSON.stringify(x)); };
   // Kopie mit ausgetauschten Feldern: [[alter Eintrag, neuer Eintrag], …] als JSON-Text
@@ -38,48 +38,14 @@ var ablaufEinAuszug = (function (L) {
   aktion("B", "18", { wenn: ["zugeordnet", "luecke"], verweis: "G1",
     ohne: [KEIN_EINZUG, ["!zugeordnet", "Der LFN ist nicht zugeordnet."], "Zwischen dem bestätigten Ende beim LFA und dem Einzug entsteht keine neue Lücke."] });
   var OHNE_EG = [["egAlsLfa", "Der E/G ist zugeordnet."], ["!auszugOk", "Die Zuordnung des LFA endet nicht vor dem Einzug."], "Der LFN schließt nahtlos an den Auszug an."];
-  var ref = function (nr, titel, pids, hinweis, von) {
-    return { teil: "G", nr: nr, titel: titel, von: von || "NB", an: von ? "NB" : "EG", ref: true, pids: pids, wenn: ["eg", "egZugeordnet"],
-      ohne: [["!eg", "Der E/G wird nicht gebraucht."], "Der E/G hat die Zuordnung abgelehnt."], hinweis: hinweis };
-  };
-  aktionen = aktionen.concat([
-    { teil: "G", nr: "1", titel: "Ankündigung der Zuordnung des E/G", von: "NB", an: "EG", pids: ["55013"], wenn: "eg", ohne: OHNE_EG,
-      frist: { art: "ÜZ", vor: "egBeginn", wt: 1, um: "13:00", fruehestensWt: 1, fruehestensUm: "00:00" } },
-    { teil: "G", nr: "2", titel: "Antwort auf Ankündigung der Zuordnung des E/G", von: "EG", an: "NB", pids: ["55014", "55015"], wenn: ["eg", "~egSchweigt"],
-      ohne: [["egSchweigt", "Der E/G hat bis 15:00 Uhr nicht geantwortet."]].concat(OHNE_EG), frist: { art: "ÜZ", nach: "55013", tage: 0, um: "15:00" } },
-    { teil: "G", nr: "3", titel: "Zuordnung des E/G aufgrund fehlender Antwort", von: "NB", an: "EG", pids: ["55013_3"], wenn: ["eg", "egSchweigt"],
-      ohne: [["!egSchweigt", "Der E/G hat geantwortet."]].concat(OHNE_EG), frist: { art: "ÜZ", nach: "55013", tage: 0, um: "16:00", fruehestensUm: "15:00" },
-      hinweis: "Dieselbe Prüf-ID wie Nr. 1, mit der Kategorie Z89 „Zuordnung zur Lokation“ und Bezug auf Nr. 1." },
-    ref("4", "ref Übermittlung der Berechnungsformel", ["25001"]),
-    ref("5", "ref Abrechnungsdaten Netznutzungsabrechnung", ["55218"]),
-    ref("6", "ref Abrechnungsdaten Bilanzkreisabrechnung", ["55126"], "Mit dem Bilanzkreis aus der Antwort des E/G. Ohne Antwort gilt der, den er dem NB vorab genannt hat."),
-    ref("7", "ref Stammdatenänderung vom NB (verantwortlich) ausgehend", ["55616", "55175", "55620"], "Wie beim LFN, siehe Lieferbeginn Nr. 9."),
-    Object.assign(ref("8", "ref Einrichtung der Konfigurationen aufgrund einer Zuordnung eines LF", ["17134", "17135"]), { an: undefined, anText: "MSB" }),
-    Object.assign(ref("9", "ref Stammdatenänderung vom LF (verantwortlich) ausgehend", ["55109", "55110"], "55109 an den NB, 55110 an den MSB.", "EG"),
-      { anText: "NB und MSB", frist: { art: "ÜZ", vor: "egBeginn", fruehestensWt: 1, fruehestensUm: "19:00" } })
-  ]);
+  aktionen = aktionen.concat(V.aktionen(OHNE_EG));
 
   // ---- Aufgaben ----
   // Der E/G kommt vor oder nach dem Einzug an die Reihe. Vorher tritt er danach an die Stelle des LFA.
-  function versorgung(zusatz, wenn, setzt) {
-    var da = Object.assign({ egZugeordnet: true, egAbgelehnt: false }, setzt), wo = function (id) { return id + zusatz; };
-    return [
-      { id: wo("ankuendigen"), rolle: "NB", wenn: wenn, titel: "Dem E/G die Zuordnung ankündigen",
-        hinweis: zusatz ? "Dem NB liegt nur der Auszug vor. Ohne Lieferanten fällt die Marktlokation dem E/G zu, die Zuordnung hat kein Ende."
-          : "Zwischen den Lieferanten bleibt eine Lücke, oder der LFN ist nicht zugeordnet. Schließt der LFN an, endet die Zuordnung des E/G mit dem Einzug.",
-        optionen: [{ id: "senden", text: "Ankündigung senden", nachrichten: ["55013"], setzt: { egAngekuendigt: true } }] },
-      { id: wo("egAntwort"), rolle: "EG", wenn: ["egAngekuendigt"].concat(wenn), titel: "Zuordnung annehmen?", baeume: [{ ebd: "E_0615" }], auf: "55013",
-        hinweis: "Nach drei Monaten wird aus der Ersatzversorgung ohne weitere Nachricht die Grundversorgung.",
-        optionen: [
-          { id: "ersatz", text: "Annehmen als Ersatzversorgung", codes: ["A09"], nachrichten: ["55014"], angaben: { versorgungsart: "ZC9" }, setzt: Object.assign({ egSchweigt: false }, da) },
-          { id: "grund", text: "Annehmen als Grundversorgung", codes: ["A09"], nachrichten: ["55014"], angaben: { versorgungsart: "ZD0" }, setzt: Object.assign({ egSchweigt: false }, da) },
-          { id: "nein", text: "Ablehnen", codes: ["A02", "A04", "A05", "A99"], nachrichten: ["55015"], bemerkung: { A99: "Bitte das Problem hier beschreiben." },
-            setzt: { egSchweigt: false, egZugeordnet: false, egAbgelehnt: true, egAlsLfa: false } },
-          { id: "keine", text: "Nicht antworten", nachrichten: [], setzt: { egSchweigt: true } }] },
-      { id: wo("egZuordnen"), rolle: "NB", wenn: ["egSchweigt"].concat(wenn), titel: "Den E/G ohne Antwort zuordnen",
-        hinweis: "Der E/G hat bis 15:00 Uhr nicht geantwortet. Der NB ordnet ihn trotzdem zu.",
-        optionen: [{ id: "senden", text: "Zuordnung senden", nachrichten: ["55013_3"], setzt: da }] }];
-  }
+  var egVorher = V.aufgaben({ zusatz: "Vorher", wenn: ["auszugOk", "egVorher"], setzt: { frei: false, egAlsLfa: true },
+    hinweis: "Dem NB liegt nur der Auszug vor. Ohne Lieferanten fällt die Marktlokation dem E/G zu, die Zuordnung hat kein Ende." });
+  var egNachher = V.aufgaben({ zusatz: "", wenn: "egSpaeter",
+    hinweis: "Zwischen den Lieferanten bleibt eine Lücke, oder der LFN ist nicht zugeordnet. Schließt der LFN an, endet die Zuordnung des E/G mit dem Einzug." });
   var aus = {};
   L.aufgaben.forEach(function (a) { aus[a.id] = kopie(a); });
   Object.assign(aus.abmelden, { titel: "Marktlokation wegen Auszugs abmelden?", wenn: undefined,
@@ -113,26 +79,11 @@ var ablaufEinAuszug = (function (L) {
   var N = L.nachrichten, nachrichten = {
     "55004": tausche(N["55004"], [AUSZUG, ['"beginn"', '"auszug"'], ['["K",1,"10:30"]', '["U",0,"10:30"]']]),
     "55005": tausche(N["55005"], [AUSZUG, ['"beginn"', '"auszug"'], ['["K",2,"05:30"]', '["U",1,"05:30"]']]),
-    "55006": tausche(N["55006"], [AUSZUG, ['["K",2,"05:30"]', '["U",1,"05:30"]']]),
-    // Gemessene Marktlokation in Niederspannung, Standardlastprofil, Haushaltskunde. Den Kunden kennt der NB nach einem Auszug nicht.
-    "55013": { von: "NB", an: "EG", zeit: ["G", 0, "12:00"], felder: [
-      ["BGM+E01", "1001", "=E01"], ["LOC+Z16", "3225", "malo"], ["LOC+Z17", "3225", "melo"], ["DTM+92", "2380", "egBeginn"], ["STS+7", "9013", "=Z36"], ["STS+7", "9013", "=ZW7"],
-      ["QTY+31", "6060", "verbrauch"], ["CAV+Z91", "1131", "MSB", "SEQ+Z98"], ["CAV+Z91", "7110", "=Z39", "SEQ+Z98"], ["CAV+Z91", "7110", "=Z19", "SEQ+Z98"],
-      ["CAV+E06", "7111", "=E06"], ["CCI+ZA6", "7037", "=ZA6"], ["CAV+E02", "7111", "=E02"], ["CCI+Z15", "7037", "=Z15"], ["CCI+ZD3", "7037", "=ZD3"],
-      ["RFF+Z19", "1154", "melo"], ["CAV+Z91", "1131", "MSB", "SEQ+ZF3"], ["CAV+Z91", "7110", "=Z39", "SEQ+ZF3"], ["CAV+Z91", "7110", "=Z19", "SEQ+ZF3"], ["CAV+ZF0", "1131", "MSB"],
-      ["NAD+Z63", "3042", "strasse"], ["NAD+Z63", "3164", "ort"], ["NAD+Z63", "3251", "plz"], ["NAD+Z63", "3207", "=DE"]],
-      felderAb: { "202610": [["CAV+Z53", "7111", "=Z53"]] },
-      felderBei: [{ wenn: "zugeordnet", felder: [["STS+7", "9013", "=E01"], ["DTM+93", "2380", "beginn"]] }] },
-    // Der E/G bestellt nur seinen Bilanzkreis: Andere Produkte sieht die Codeliste der Konfigurationen, Kap. 6.1, hier nicht vor
-    "55014": { von: "EG", an: "NB", zeit: ["G", 0, "14:00"], bezug: "55013", antwort: true, felder: [
-      ["DTM+92", "2380", "egBeginn"], ["STS+7", "9013", "=Z36"], ["STS+7", "9013", "=ZW4"],
-      ["SEQ+Z79", "1050", "=1"], ["PIA+5", "7140", "=9991000002082"], ["CAV+ZH9", "7110", "-"], ["CAV+ZV4", "7110", "bilanzkreisEG"],
-      ["SEQ+ZH0", "1050", "=1"], ["CCI+Z65", "4051", "=Z01"], ["CCI+Z15", "7037", "=Z15"], ["CCI+Z36", "7037", "versorgungsart"], ["CCI+Z61", "7037", "=ZG0"]],
-      felderBei: [{ wenn: "zugeordnet", felder: [["STS+7", "9013", "=E01"], ["DTM+93", "2380", "beginn"]] }] },
-    "55015": { von: "EG", an: "NB", zeit: ["G", 0, "14:00"], bezug: "55013", antwort: true, felder: [["STS+7", "9013", "=Z36"], ["STS+7", "9013", "=ZW4"]],
-      felderBei: [{ wenn: "zugeordnet", felder: [["STS+7", "9013", "=E01"]] }, { codes: ["A99"], felder: [["FTX+ACB", "4440", "bemerkung"]] }] }
+    "55006": tausche(N["55006"], [AUSZUG, ['["K",2,"05:30"]', '["U",1,"05:30"]']])
   };
-  nachrichten["55013_3"] = Object.assign(tausche(nachrichten["55013"], [['["BGM+E01","1001","=E01"]', '["BGM+Z89","1001","=Z89"]']]), { zeit: ["G", 0, "15:30"], bezug: "55013" });
+  // Ist der LFN schon zugeordnet, endet die Zuordnung des E/G mit dem Einzug (befristet, Grund E01). Den Kunden kennt der NB nach einem Auszug nicht.
+  var BEFRISTET = { wenn: "zugeordnet", felder: [["STS+7", "9013", "=E01"], ["DTM+93", "2380", "beginn"]] };
+  Object.assign(nachrichten, V.nachrichten("Z36", { "55013": [BEFRISTET], "55014": [BEFRISTET], "55015": [{ wenn: "zugeordnet", felder: [["STS+7", "9013", "=E01"]] }] }));
   ["55001", "55002", "55003", "55010", "55011", "55012"].forEach(function (p) { nachrichten[p] = tausche(N[p], [UMZUG]); });
   ["55036", "55037", "55616", "55175", "55620", "55622", "55180", "55626", "21047"].forEach(function (p) { nachrichten[p] = kopie(N[p]); });
   ["55003", "55010", "55011", "55012", "55036", "55037"].forEach(function (p) { nachrichten[p].statt = EG; });
@@ -144,16 +95,12 @@ var ablaufEinAuszug = (function (L) {
   ebd.E_0607.normal["130"] = true;
   ebd.E_0624.fest["40"] = [true, grund];
   ebd.E_0624.normal = { "20": true, "30": false, "50": false, "60": false };
-  ebd.E_0615 = { fest: { "30": [true, "Die Ankündigung kam am letzten Werktag vor dem Beginn, um 12:00 Uhr."] }, normal: { "20": true, "40": false, "50": true, "90": false } };
+  ebd.E_0615 = V.ebd;
 
   var teil = {};
   L.teile.forEach(function (t) { teil[t.id] = Object.assign({}, t); });
   teil.E.titel = "Auszug: Lieferende von LF an NB";
   teil.B.titel = "Einzug: Lieferbeginn";
-  teil.G = { id: "G", titel: "Beginn der Ersatz-/Grundversorgung", quelle: "GPKE Teil 2, Kap. 2.3.2",
-    diagramm: { rollen: ["NB", "EG"], start: ["1"], antwort: ["2"], inhalt: ["1",
-      { art: "alt", zweige: [{ wenn: "wenn der E/G fristgerecht antwortet", inhalt: ["2"] }, { wenn: "else", inhalt: ["3"] }] },
-      { art: "opt", zweige: [{ wenn: "bei Zuordnung des E/G", inhalt: ["4", "5", "6", "7", "8", "9"] }] }] } };
 
   return {
     id: "einauszug",
@@ -180,25 +127,28 @@ var ablaufEinAuszug = (function (L) {
         return Object.assign({ einzug: einzug, leerstand: leer, egVorher: vorher, egFall: !einzug || leer },
           einzug ? {} : { angefragt: false, zugeordnet: false, abgelehnt: false, luecke: false, abweichung: false });
       },
+      // Ein früher bestätigtes Ende verschiebt den Beginn des E/G
+      laufend: function (l, merkmale, angaben) { return { egBeginn: merkmale.luecke && angaben.ende || l.auszug }; },
+      werte: function (l, alle, F) { return Object.assign({ auszug: F.datum(l.auszug) }, V.werte(l, alle, F)); },
       anker: function (l, F) { return { U: l.abmeldung, A: l.anmeldung, G: F.werktag(l.egBeginn || l.auszug, -1) }; },
       endeAbWt: 2,
       angaben: function (l) {
         return { rollen: ["LFA", "NB", "EG", "MSB"].concat(l.mitEinzug ? ["LFN"] : []), bilanzkreise: ["bilanzkreisEG"].concat(l.mitEinzug ? ["bilanzkreis"] : []),
           verschieden: [["LFA", "NB"], ["NB", "EG"], ["LFA", "EG"]].concat(l.mitEinzug ? [["LFN", "LFA"], ["LFN", "NB"], ["LFN", "EG"]] : []),
-          anker: l.mitEinzug ? null : ["U", "G"], termine: [["auszug", "Auszug"], ["abmeldung", "Abmeldung"]].concat(l.mitEinzug ? [["beginn", "Einzug"], ["anmeldung", "Anmeldung"]] : []) };
+          anker: l.mitEinzug ? null : ["U", "G"], termine: [["auszug", "Zuordnungsende"], ["abmeldung", "Abmeldung"]].concat(l.mitEinzug ? [["beginn", "Einzug"], ["anmeldung", "Anmeldung"]] : []) };
       },
       einwaende: function (l, feld, F) {
         // Eine zu späte Abmeldung oder Anmeldung ist erlaubt: Der NB lehnt sie dann ab (E_0607 A02, E_0622 A07)
-        feld("abmeldung", l.abmeldung < l.auszug, "Die Abmeldung muss vor dem Auszug liegen.");
+        feld("abmeldung", l.abmeldung < l.auszug, "Die Abmeldung muss vor dem Zuordnungsende liegen.");
         if (!l.mitEinzug) return;
-        feld("beginn", l.beginn >= l.auszug, "Der Einzug darf nicht vor dem Auszug liegen.");
+        feld("beginn", l.beginn >= l.auszug, "Der Einzug darf nicht vor dem Zuordnungsende beim LFA liegen.");
         feld("anmeldung", l.anmeldung < l.beginn, "Die Anmeldung muss vor dem Einzug liegen.");
         var frueh = F.werktag(l.abmeldung, 1);
         feld("anmeldung", l.anmeldung >= frueh, "Der NB beantwortet die Abmeldung bis zum nächsten Werktag. Die Anmeldung hier frühestens auf den " + F.datumMitTag(frueh) + " legen.");
       },
-      kurz: function (l, F) { return "Auszug zum " + F.datumMitTag(l.auszug) + (l.mitEinzug ? ", Einzug zum " + F.datumMitTag(l.beginn) : ", kein Einzug"); },
+      kurz: function (l, F) { return "Zuordnungsende beim LFA " + F.datumMitTag(l.auszug) + (l.mitEinzug ? ", Einzug " + F.datumMitTag(l.beginn) : ", kein Einzug"); },
       felder: [
-        ["Auszug (Termine gelten ab 0 Uhr)"], ["stand", "Formatstand"], ["abmeldung", "Abmeldung durch den LFA am"], ["auszug", "Auszug, Zuordnungsende"],
+        ["Auszug (Termine gelten ab 0 Uhr)"], ["stand", "Formatstand"], ["abmeldung", "Abmeldung durch den LFA am"], ["auszug", "Zuordnungsende (Tag nach dem Auszug)"],
         ["Einzug"], ["mitEinzug", "Ein neuer Kunde zieht ein"], ["anmeldung", "Anmeldung durch den LFN am"], ["beginn", "Einzug, Lieferbeginn"],
         ["Marktpartner (MP-ID)"], ["LFA", "LFA"], ["LFN", "LFN"], ["EG", "E/G"], ["NB", "NB"], ["MSB", "MSB (grundzuständig)"],
         ["Lieferstelle"], ["malo", "Marktlokation"], ["melo", "Messlokation", "breit"], ["bilanzkreis", "Bilanzkreis des LFN (EIC)"], ["bilanzkreisEG", "Bilanzkreis des E/G (EIC)"], ["verbrauch", "Vorjahresverbrauch in kWh"],
@@ -231,7 +181,7 @@ var ablaufEinAuszug = (function (L) {
       { wenn: "korrektur", gut: true, titel: "Die Kette ist abgeschlossen", text: "Die Marktlokation ist ab dem Einzug dem LFN zugeordnet. Der NB berichtigt die Anschrift und startet die Stammdatenänderung mit einer neuen 55616 noch einmal; bis dahin gelten die bisherigen Daten." },
       { wenn: "egZugeordnet", gut: true, titel: "Die Kette ist abgeschlossen", text: "Die Marktlokation ist ab dem Einzug dem LFN zugeordnet. Zwischen dem Ende beim LFA und dem Einzug versorgt sie der E/G." },
       { gut: true, titel: "Die Kette ist abgeschlossen", text: "Die Marktlokation ist ab dem Einzug dem LFN zugeordnet, die Zuordnung des LFA endet zum selben Zeitpunkt." }],
-    teile: [teil.E, teil.B, teil.G],
+    teile: [teil.E, teil.B, V.teil],
     aktionen: aktionen,
     ebd: ebd,
     wege: [
@@ -242,12 +192,13 @@ var ablaufEinAuszug = (function (L) {
       { id: "egSchweigt", text: "E/G antwortet nicht", wenn: ["egFall", "abmeldungRechtzeitig"], wahl: { egAntwort: { option: "keine" }, egAntwortVorher: { option: "keine" } } },
       { id: "egLehntAb", text: "E/G lehnt ab", wenn: ["egFall", "abmeldungRechtzeitig"], wahl: { egAntwort: { option: "nein", antworten: { E_0615: { "50": false } } }, egAntwortVorher: { option: "nein", antworten: { E_0615: { "50": false } } } } }
     ],
-    aufgaben: [aus.abmelden, aus.abmeldungAntwort].concat(versorgung("Vorher", ["auszugOk", "egVorher"], { frei: false, egAlsLfa: true }),
+    aufgaben: [aus.abmelden, aus.abmeldungAntwort].concat(egVorher,
       [aus.anmelden, aus.anfragen, aus.anfrageAntwort, aus.anmeldungAntwort, aus.beenden, aus.stammdaten, aus.rueckmelden, aus.bearbeitungsstand],
-      versorgung("", ["egSpaeter"], {})),
+      egNachher),
     nachrichten: nachrichten,
     namen: L.namen
   };
-})(typeof require === "function" && typeof ablaufLieferbeginn === "undefined" ? require("./ablauf-lieferbeginn.js") : ablaufLieferbeginn);
+})(typeof require === "function" && typeof ablaufLieferbeginn === "undefined" ? require("./ablauf-lieferbeginn.js") : ablaufLieferbeginn,
+  typeof require === "function" && typeof ablaufVersorgung === "undefined" ? require("./ablauf-versorgung.js") : ablaufVersorgung);
 if (typeof ediAblaeufe !== "undefined") ediAblaeufe.push(ablaufEinAuszug);
 if (typeof module !== "undefined" && module.exports) module.exports = ablaufEinAuszug;
