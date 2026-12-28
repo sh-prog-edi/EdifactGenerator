@@ -4,6 +4,15 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **28.12.2026** – **Prozessablauf-Entscheidungsplan aus den Daten der Prozesskette (`entscheidungsplan.html`).**
+  - **Ganze Kette:** alle Wege des Lieferantenwechsels als Plan, mit Rolle, Bedingung, Prüf-IDs und Antwortcodes. Er entsteht aus den
+    Ablaufdaten und gilt für die gewählte Ausgangslage. Der aktuelle Schritt ist markiert, der gegangene Weg grün, nicht mehr
+    Erreichbares blass.
+  - **Entscheidungsbäume:** jeder Baum beider Formatstände als Plan. Ein Klick auf eine Entscheidung der Kette öffnet ihren Baum mit den
+    beantworteten Prüfschritten. Rücksprünge stehen als Verweis („zurück zu 100“).
+  - **Ausklappbar oder eigenes Fenster:** auf der Seite der Prozesskette eingeklappt. Im eigenen Fenster folgt der Plan der Simulation.
+  - **Speichern** als PNG oder SVG.
+
 - **28.12.2026** – **Prozesskette: LFZ, abweichende Stammdaten und Speichern als ZIP.**
   - **LFZ:** Die Ausgangslage kennt jetzt einen Lieferanten, der erst für später zugeordnet ist. Der NB hebt dessen Zuordnung mit
     55038 auf (Aktion 13), und die Brille LFZ hat ein eigenes Postfach.

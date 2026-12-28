@@ -390,6 +390,68 @@
     lauf.merkmale = merkmale(lauf);
   }
 
+  // ---- Entscheidungsplan ---------------------------------------------------
+  // Alle Wege ab dem Stand eines Laufs, ohne Nachrichten zu erzeugen: jede Antwort auf jeden freien Prüfschritt, jede Option.
+  // Ergebnis je Übergang: { von, option, nach, codes, merkmale (die Fälle, in denen er vorkommt) }
+  function uebergaenge(lauf) {
+    var gesehen = {}, liste = {}, stapel = [lauf];
+    var ergebnisse = function (l, a, antworten) {
+      var e = pruefe(l, a, antworten, false);
+      if (!e.offen) return [e];
+      return [true, false].reduce(function (s, w) {
+        var x = Object.assign({}, antworten); x[e.offen.ebd] = Object.assign({}, x[e.offen.ebd]); x[e.offen.ebd][e.offen.nr] = w;
+        return s.concat(ergebnisse(l, a, x)); }, []);
+    };
+    while (stapel.length) {
+      var l = stapel.pop(), a = naechste(l), da = {}, stand = JSON.stringify([l.merkmale, a && a.id]);
+      if (!a || gesehen[stand]) continue;
+      gesehen[stand] = true;
+      ergebnisse(l, a, {}).forEach(function (e) {
+        moeglich(a, e).forEach(function (o) {
+          var code = o.codes ? e.code : o.code || "";
+          if (da[o.id + "|" + code] || (o.termin && !fruehesEnde(l))) return;
+          da[o.id + "|" + code] = true;
+          var n = weiter(l, a.id, o.id), nach = zielVon(n), k = a.id + "|" + o.id + "|" + nach;
+          var u = liste[k] = liste[k] || { von: a.id, option: o, nach: nach, codes: [], merkmale: [] };
+          if (code && u.codes.indexOf(code) < 0) u.codes.push(code);
+          u.merkmale.push(n.merkmale);
+          stapel.push(n);
+        });
+      });
+    }
+    return liste;
+  }
+  function weiter(lauf, aufgabeId, optionId) {
+    var n = Object.assign({}, lauf, { entscheidungen: lauf.entscheidungen.concat([{ aufgabe: aufgabeId, option: optionId }]) });
+    n.merkmale = merkmale(n);
+    return n;
+  }
+  function zielVon(lauf) { var a = naechste(lauf); return a ? a.id : "schluss:" + schluss(lauf).titel; }
+  // Graph für den Entscheidungsplan (_engine/entscheidungsplan.js): alle Wege dieser Ausgangslage, dazu der gegangene Weg, der
+  // anstehende Schritt und was von hier aus nicht mehr erreichbar ist (`fern`). Führt eine Option zu verschiedenen Schritten,
+  // nennt `wenn` den Grund aus `weichen` der Ablaufdaten. `codes`: die von hier aus noch möglichen, auf dem Weg der erteilte.
+  function ablaufgraph(lauf) {
+    var anfang = neu(lauf.ablauf, lauf.stand, lauf.lage), alle = uebergaenge(anfang), offen = uebergaenge(lauf), weg = {}, dort = {};
+    lauf.entscheidungen.reduce(function (l, e) {
+      var n = weiter(l, e.aufgabe, e.option); weg[e.aufgabe + "|" + e.option + "|" + zielVon(n)] = dort[e.aufgabe] = e; return n; }, anfang);
+    var jetzt = zielVon(lauf), knoten = [], kenne = {}, begonnen = lauf.entscheidungen.length > 0;
+    var stand = function (id) {
+      return id === jetzt ? (naechste(lauf) ? "aktuell" : "fertig") : dort[id] ? "fertig"
+        : Object.keys(offen).some(function (k) { return offen[k].von === id || offen[k].nach === id; }) ? "" : "fern"; };
+    var kanten = Object.keys(alle).map(function (k) {
+      var u = alle[k];
+      [u.von, u.nach].forEach(function (id) {
+        if (kenne[id]) return;
+        kenne[id] = true;
+        if (id.indexOf("schluss:") === 0) knoten.push({ id: id, schluss: id.slice(8), gut: u.merkmale[0].zugeordnet === true, stand: stand(id) });
+        else knoten.push({ id: id, aufgabe: aufgabe(lauf, id), stand: stand(id) });
+      });
+      var gleiche = Object.keys(alle).map(function (x) { return alle[x]; }).filter(function (x) { return x.von === u.von && x.option === u.option; }), w = lauf.ablauf.weichen[u.von];
+      return { von: u.von, option: u.option, nach: u.nach, codes: weg[k] ? [weg[k].code].filter(Boolean) : (offen[k] || u).codes.slice().sort(), wenn: gleiche.length > 1 ? w[u.merkmale[0][w[0]] ? 1 : 2] : "",
+        stand: weg[k] ? "fertig" : offen[k] ? "" : "fern" };
+    });
+    return { anfang: zielVon(anfang), knoten: knoten, kanten: kanten, weg: begonnen };
+  }
   // ---- Nachricht lesbar ----------------------------------------------------
   // [{ abschnitt, wert }] in der Reihenfolge der Nachricht, ohne Rahmensegmente. Abschnitte und Codenamen stammen aus
   // dem AHB (Formular-Meta), die Zuordnung der Segmente aus dem Validator.
@@ -477,10 +539,10 @@
   }
 
   var api = { beispiellage: beispiellage, pruefeLage: pruefeLage, planzeit: planzeit, frist: frist, fristGehalten: fristGehalten,
-    neu: neu, naechste: naechste, nachricht: nachricht, bisherige: bisherige, aktionsstand: aktionsstand, aktionZu: aktionZu,
+    neu: neu, merkmale: merkmale, naechste: naechste, nachricht: nachricht, bisherige: bisherige, aktionsstand: aktionsstand, aktionZu: aktionZu,
     aktuelleAktionen: aktuelleAktionen,
     trifftZu: trifftZu, zeitscheiben: zeitscheiben, entscheide: entscheide, zurueckVor: zurueckVor,
-    lesbar: lesbar, dateien: dateien, erwartet: erwartet, pruefweg: pruefweg, pruefe: pruefe, moeglich: moeglich, fruehesEnde: fruehesEnde, vorschlag: vorschlag, grund: grund, schluss: schluss, option: option, aufgabe: aufgabe, gehoertZu: gehoertZu,
+    lesbar: lesbar, dateien: dateien, ablaufgraph: ablaufgraph, erwartet: erwartet, pruefweg: pruefweg, pruefe: pruefe, moeglich: moeglich, fruehesEnde: fruehesEnde, vorschlag: vorschlag, grund: grund, schluss: schluss, option: option, aufgabe: aufgabe, gehoertZu: gehoertZu,
     maloGueltig: maloGueltig, eicGueltig: eicGueltig };
   global.EdiProzesskette = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

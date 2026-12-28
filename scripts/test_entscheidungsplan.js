@@ -1,0 +1,136 @@
+// test_entscheidungsplan.js — Prozessablauf-Entscheidungsplan (_engine/entscheidungsplan.js, entscheidungsplan.html):
+//   - jeder Entscheidungsbaum beider Formatstände: alle Prüfschritte, Antworten und Codes stehen im Plan, kein Kasten und keine
+//     Beschriftung überdeckt eine andere, kein Pfeil läuft durch einen fremden Kasten
+//   - ganze Kette: alle Aufgaben, jede Mehrdeutigkeit mit Bedingung, Wege und Codes stimmen mit den Ablaufdaten überein
+//   - Seite: eingeklappt, folgt dem Lauf, öffnet Entscheidungsbäume, eigenes Fenster bleibt gleichauf, PNG und SVG
+//   - das Planfenster nimmt nur Nachrichten des öffnenden Fensters an
+'use strict';
+const fs = require('fs'), path = require('path'), vm = require('vm');
+const { chromium } = require('playwright');
+const wurzel = path.join(__dirname, '..'), ROOT = 'file://' + wurzel + '/';
+let gesamt = 0, fehler = 0;
+function gleich(ist, soll, text) {
+  gesamt++;
+  if (JSON.stringify(ist) !== JSON.stringify(soll)) { fehler++; console.log(` FAIL ${text}: ${JSON.stringify(ist)} statt ${JSON.stringify(soll)}`); }
+}
+['ebd-pfade.js', 'ebd-antwortcodes.js'].forEach(d => vm.runInThisContext(fs.readFileSync(path.join(wurzel, '_engine/daten', d), 'utf8')));
+const E = require('../_engine/entscheidungsplan.js'), P = require('../_engine/prozesskette.js'), A = require('../_engine/daten/ablauf-lieferbeginn.js');
+
+// Überdeckungen: Kästen und Beschriftungen als Rechtecke, Pfeile als ihre senkrechten Strecken
+function ueberdeckt(z) {
+  const flaechen = z.lage.knoten.map(k => [k.x - k.w / 2, k.y - k.h / 2, k.x + k.w / 2, k.y + k.h / 2, k.id])
+    .concat(...z.lage.kanten.map(e => e.punkte.filter(p => p.schild).map(p => [p.x - p.w / 2, p.y - p.h / 2, p.x + p.w / 2, p.y + p.h / 2, e.von + '>' + e.nach])));
+  const strecken = [].concat(...z.lage.kanten.map(e => e.punkte.filter(p => !p.schild).map(p => [p.x, p.oben, p.x, p.unten, e.von + '>' + e.nach])));
+  const treffer = [], schneidet = (a, b) => a[0] < b[2] - 0.5 && b[0] < a[2] - 0.5 && a[1] < b[3] - 0.5 && b[1] < a[3] - 0.5;
+  flaechen.sort((a, b) => a[1] - b[1]);
+  flaechen.forEach((a, i) => { for (let j = i + 1; j < flaechen.length && flaechen[j][1] < a[3]; j++) if (schneidet(a, flaechen[j])) treffer.push(a[4] + ' / ' + flaechen[j][4]); });
+  strecken.forEach(s => flaechen.forEach(f => { if (s[0] > f[0] && s[0] < f[2] && s[1] < f[3] - 0.5 && f[1] < s[3] - 0.5) treffer.push(s[4] + ' durch ' + f[4]); }));
+  return treffer;
+}
+
+for (const stand of ['202604', '202610']) {
+  let schritte = 0;
+  for (const [ebd, daten] of Object.entries(ebdPfade[stand])) {
+    const codes = (ebdAntwortcodes[stand].ebds[ebd] || {}).codes, plan = E.baum(daten, codes, null), z = E.zeichne(plan, { fest: true, titel: ebd }), wo = `${stand} ${ebd}`;
+    const nr = plan.knoten.filter(k => k.nr).map(k => k.nr);
+    schritte += nr.length;
+    gleich(nr.slice().sort(), Object.keys(daten.schritte).sort(), `${wo}: alle Prüfschritte`);
+    // Jede Antwort führt im Plan dorthin, wohin sie im Baum führt, mit ihrem Code
+    const soll = [], ist = [];
+    Object.entries(daten.verzweigungen).forEach(([n, l]) => l.forEach(([a, ziel, code]) => soll.push([n, a ? 'ja' : 'nein', daten.schritte[ziel] === undefined ? '' : ziel, code].join('|'))));
+    plan.kanten.filter(e => e.von !== 'start').forEach(e => {
+      const b = plan.knoten.find(k => k.id === e.nach), rueck = b.art === 'zurueck';
+      const c = (e.text.slice(1).join('') || b.kopf || '').split(' oder ');
+      c.forEach(x => ist.push([e.von, e.text[0], b.nr || (rueck ? b.text.replace('zurück zu ', '') : ''), x].join('|')));
+    });
+    gleich(ist.sort(), soll.sort(), `${wo}: Antworten, Ziele und Codes`);
+    gleich(ueberdeckt(z).slice(0, 3), [], `${wo}: nichts überdeckt`);
+    gleich(/NaN|undefined|Infinity|var\(/.test(z.svg), false, `${wo}: Bild vollständig, ohne Farben der Seite`);
+  }
+  gleich(schritte > 2000, true, `${stand}: Umfang ${schritte}`);
+
+  // ---- Ganze Kette, alle Ausgangslagen ----
+  for (const mitKuendigung of [true, false]) for (const mitLFZ of [true, false]) for (const spaet of [false, true]) {
+    const lage = Object.assign(P.beispiellage(stand, '2026-12-28'), { mitKuendigung, mitLFZ }), wo = `${stand} Kündigung ${mitKuendigung}, LFZ ${mitLFZ}, spät ${spaet}`;
+    if (spaet) lage.anmeldung = require('../_engine/fristen.js').werktag(lage.beginn, -1);
+    const g = P.ablaufgraph(P.neu(A, stand, lage)), ids = g.knoten.filter(k => k.aufgabe).map(k => k.id);
+    const nie = [].concat(mitKuendigung ? [] : ['kuendigen', 'kuendigungAntwort', 'nachAblehnung'], spaet ? ['anfrageAntwort', 'beenden', 'aufheben', 'stammdaten', 'rueckmelden', 'bearbeitungsstand'] : mitLFZ ? [] : ['aufheben']);
+    gleich(A.aufgaben.map(a => a.id).filter(id => !ids.includes(id)), A.aufgaben.map(a => a.id).filter(id => nie.includes(id)), `${wo}: Aufgaben`);
+    g.kanten.forEach(k => {
+      const gleiche = g.kanten.filter(x => x.von === k.von && x.option === k.option);
+      gleich(new Set(gleiche.map(x => x.wenn)).size, gleiche.length, `${wo} ${k.von} ${k.option.id}: Bedingung je Ziel`);
+      gleich(k.codes.every(c => !k.option.codes || k.option.codes.includes(c)), true, `${wo} ${k.von} ${k.option.id}: Codes`);
+    });
+    gleich(g.knoten.filter(k => k.schluss && g.kanten.some(e => e.von === k.id)), [], `${wo}: Schluss ohne Folge`);
+    gleich(g.knoten.filter(k => k.aufgabe && !g.kanten.some(e => e.von === k.id)).map(k => k.id), [], `${wo}: jede Aufgabe geht weiter`);
+    gleich(ueberdeckt(E.zeichne(E.kette(g), {})).slice(0, 3), [], `${wo}: nichts überdeckt`);
+  }
+}
+
+(async () => {
+  const browser = await chromium.launch(), kontext = await browser.newContext({ viewport: { width: 1400, height: 1000 }, timezoneId: 'Europe/Berlin' });
+  const beobachte = (s, wo) => { s.on('pageerror', e => gleich('JS-Fehler ' + e.message, '', wo)); s.on('console', m => { if (m.type() === 'error') gleich('Konsole ' + m.text().slice(0, 200), '', wo); }); };
+  const lies = s => s.evaluate(() => { const l = q => [...document.querySelectorAll('.planrahmen .k' + q)].map(k => k.dataset.knoten); return { jetzt: l('.aktuell'), fertig: l('.fertig'), fern: l('.fern') }; });
+  for (const stand of ['202604', '202610']) {
+    const p = await kontext.newPage(); beobachte(p, stand);
+    await p.goto(`${ROOT}prozesskette.html?stand=${stand}`); await p.waitForSelector('[data-weg]');
+    gleich(await p.evaluate(() => [document.getElementById('plan').open, !!document.querySelector('.planrahmen')]), [false, false], `${stand}: eingeklappt`);
+    await p.click('#plan summary'); await p.waitForSelector('.planrahmen svg');
+    gleich((await lies(p)).jetzt, ['kuendigen'], `${stand}: erster Schritt`);
+    const [w] = await Promise.all([kontext.waitForEvent('page'), p.click('#planFenster')]); beobachte(w, stand + ' Fenster');
+    await w.waitForFunction(() => /^Folgt/.test(document.getElementById('lage').textContent));
+
+    // Weg mit Widerspruch Schritt für Schritt: Plan, Fenster und Lauf bleiben gleichauf
+    await p.click('[data-brille="ALLE"]');
+    const optionen = ['senden', 'ja', 'nein', 'senden', 'senden', 'nein'];
+    for (const o of optionen) {
+      const vorher = await p.evaluate(() => P.naechste(lauf).id);
+      if (vorher === 'anfrageAntwort') await p.evaluate(() => { pruefung = { E_0624: { 20: true, 70: false, 90: true } }; zeige(); });
+      await p.click(`.aufgabe [data-aufgabe="${vorher}"][data-option="${o}"]`);
+      await p.waitForFunction(id => !beschaeftigt && (P.naechste(lauf) || {}).id !== id, vorher);
+      const soll = await p.evaluate(() => [P.naechste(lauf).id, lauf.entscheidungen.map(e => e.aufgabe)]), ist = await lies(p);
+      gleich([ist.jetzt, ist.fertig.filter(x => x !== 'start').sort()], [[soll[0]], soll[1].sort()], `${stand}: Plan nach ${vorher}`);
+      await w.waitForFunction(id => (document.querySelector('.planrahmen [data-aktuell]') || { dataset: {} }).dataset.knoten === id, soll[0], { timeout: 3000 }).catch(() => {});
+      gleich(await lies(w), ist, `${stand}: Fenster nach ${vorher}`);
+    }
+    // Nach dem Widerspruch bleibt nur die Ablehnung mit A50; die Stammdaten sind nicht mehr erreichbar
+    const rest = await p.evaluate(() => P.ablaufgraph(lauf).kanten.filter(k => k.von === 'anmeldungAntwort' && !k.stand).map(k => [k.option.id, k.codes]));
+    gleich(rest, [['nein', ['A50']]], `${stand}: verbleibende Antwort`);
+    gleich((await lies(p)).fern.includes('stammdaten'), true, `${stand}: Stammdaten blass`);
+
+    // Entscheidungsbaum aus der Kette: beantwortete Prüfschritte, nur mit der Brille des Prüfenden
+    await p.click('.planrahmen [data-knoten="anfrageAntwort"]');
+    gleich(await p.$eval('.planleiste select', s => s.value), 'E_0624', `${stand}: Klick öffnet den Baum`);
+    gleich((await lies(p)).fertig.filter(x => /^\d+$/.test(x)), await p.evaluate(() => lauf.entscheidungen.find(e => e.aufgabe === 'anfrageAntwort').schritte.map(s => s.nr)), `${stand}: Weg durch E_0624`);
+    await p.click('[data-brille="LFN"]');
+    gleich((await lies(p)).fertig, [], `${stand}: Prüfweg des LFA für den LFN verdeckt`);
+
+    // Fremde Nachricht: Das Fenster hört nur auf das öffnende Fenster
+    await w.evaluate(() => { window.postMessage({ edigenPlan: 'lauf', stand: '<b>', lage: {}, entscheidungen: [], brille: 'fremd' }, '*'); return new Promise(r => setTimeout(r, 100)); });
+    gleich(await w.textContent('#lage'), 'Folgt der Prozesskette im anderen Fenster, Brille LFN.', `${stand}: fremde Nachricht bleibt ohne Wirkung`);
+
+    // Speichern
+    for (const art of ['svg', 'png']) {
+      const [d] = await Promise.all([w.waitForEvent('download'), w.click(`[data-was="${art}"]`)]), b = fs.readFileSync(await d.path());
+      gleich(d.suggestedFilename(), `Entscheidungsplan_lieferbeginn_${stand}.${art}`, `${stand}: Dateiname`);
+      if (art === 'png') gleich([b.toString('latin1', 1, 4), b.readUInt32BE(16) > 1500], ['PNG', true], `${stand}: PNG`);
+      else gleich(await w.evaluate(t => { const x = new DOMParser().parseFromString(t, 'image/svg+xml'); return [!!x.querySelector('parsererror'), x.querySelectorAll('.k').length > 10, /var\(|data-ebd="/.test(t)]; }, b.toString('utf8')), [false, true, false], `${stand}: SVG`);
+    }
+    await p.reload();
+    await w.waitForFunction(() => /letzten Stand/.test(document.getElementById('lage').textContent), null, { timeout: 3000 }).catch(() => {});
+    gleich(/letzten Stand/.test(await w.textContent('#lage')), true, `${stand}: Hinweis nach dem Neuladen der Prozesskette`);
+    await w.close(); await p.close();
+
+    // Seite für sich: alle Entscheidungsbäume zur Auswahl
+    const s = await kontext.newPage(); beobachte(s, stand + ' allein');
+    await s.goto(`${ROOT}entscheidungsplan.html?stand=${stand}&plan=E_0407`); await s.waitForSelector('.planrahmen svg');
+    gleich(await s.$$eval('.planleiste option', o => o.length), Object.keys(ebdPfade[stand]).length + 1, `${stand}: Auswahl vollständig`);
+    gleich(await s.$eval('.planleiste select', x => x.value), 'E_0407', `${stand}: Plan aus der Adresse`);
+    await s.goto(`${ROOT}entscheidungsplan.html?stand=${stand}&plan=%3Cimg%20src=x%3E`); await s.waitForSelector('.planrahmen svg');
+    gleich([await s.$eval('.planleiste select', x => x.value), (await lies(s)).jetzt], ['kette', []], `${stand}: unbekannter Plan`);
+    await s.close();
+  }
+  await browser.close();
+  console.log(fehler ? `ENTSCHEIDUNGSPLAN: ${fehler} VON ${gesamt} FEHLGESCHLAGEN` : `ENTSCHEIDUNGSPLAN: ALLE ${gesamt} TESTS OK`);
+  process.exit(fehler ? 1 : 0);
+})();

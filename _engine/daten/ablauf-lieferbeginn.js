@@ -15,6 +15,7 @@
 // ebd         Je Entscheidungsbaum: `fest` = Antworten, die der Ablauf vorgibt (Wert oder Merkmal, dazu der Grund), `normal` =
 //             übliche Antworten auf die freien Prüfschritte (Kette ohne Störung).
 // tatsachen   Merkmale aus den Terminen: Ist die Nachricht rechtzeitig?
+// weichen     Für den Entscheidungsplan, je Aufgabe, deren Option zu verschiedenen Schritten führt: [Merkmal, Text wenn ja, Text wenn nein].
 // diagramm    Aufbau des Sequenzdiagramms wie in der GPKE, gezeichnet von _engine/prozessdiagramm.js: Aktionsnummern und
 //             Rahmen { art: opt|alt|par, zweige: [{ wenn, inhalt }] }; `start`/`antwort`: Pfeilformen des Diagramms.
 // wege        Entscheidungen für „Durchspielen“; ohne Angabe gelten die üblichen Antworten und die erste mögliche Option.
@@ -35,6 +36,9 @@ var ablaufLieferbeginn = {
     { wenn: "korrektur", titel: "Die Kette ist abgeschlossen", text: "Die Marktlokation ist ab Lieferbeginn dem LFN zugeordnet. Der NB berichtigt die Anschrift und startet die Stammdatenänderung mit einer neuen 55616 noch einmal; bis dahin gelten die bisherigen Daten." },
     { wenn: "luecke", titel: "Die Kette ist abgeschlossen", text: "Die Marktlokation ist ab Lieferbeginn dem LFN zugeordnet. Die Zuordnung des LFA endet früher; für die Zeit dazwischen beginnt der NB die Ersatz- oder Grundversorgung (Aktion 18)." },
     { titel: "Die Kette ist abgeschlossen", text: "Die Marktlokation ist ab Lieferbeginn dem LFN zugeordnet, die Zuordnung des LFA endet zum selben Zeitpunkt." }],
+  weichen: {
+    anmelden: ["frei", "Marktlokation ist frei", "noch dem LFA zugeordnet"],
+    anmeldungAntwort: ["angefragt", "LFA war angefragt", "LFA war nicht angefragt"] },
   start: { kuendigungAbgelehnt: false },
   tatsachen: { abmeldungRechtzeitig: "55004", anmeldungRechtzeitig: "55001" },
   titel: "Lieferantenwechsel Strom",
