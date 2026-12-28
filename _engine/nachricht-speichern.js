@@ -167,6 +167,38 @@
   }
 
   // ---- Speichern ----------------------------------------------------------
+  // Übertragungsdatei zu einer Nachricht: { name, bytes, fehler }. `fehler` nennt den Grund, wenn sie sich nicht
+  // unverändert umwandeln lässt.
+  function uebertragungsdatei(roh) {
+    var text = inhalt(roh);
+    var fehlertext = "";
+    // Über api aufgerufen: So kann der Test eine fehlerhafte Umwandlung unterschieben und
+    // nachweisen, dass die Abschlussprüfung sie abfängt (Audit 6, DSEC-03).
+    var bytes = api.alsLatin1(text);
+    if (freigestellterUmbruch(roh)) {
+      fehlertext = "Nicht gespeichert: Die Nachricht enthält einen freigestellten Zeilenumbruch "
+        + "(Freigabezeichen direkt vor dem Zeilenende) — bitte die Stelle bereinigen.";
+    } else {
+      // Abschlussprüfung (Audit 5, CSEC-03): Die Datei muss denselben Aufbau haben wie
+      // die Nachricht im Ausgabefeld — gleiche Segmente, gleiche Elemente und Komponenten.
+      var datei = "";
+      for (var b = 0; b < bytes.length; b++) datei += String.fromCharCode(bytes[b]);
+      if (aufbau(roh) !== aufbau(datei))
+        fehlertext = "Nicht gespeichert: Beim Umwandeln in die Übertragungsdatei hätte sich der "
+          + "Segmentaufbau geändert — bitte Sonderzeichen in den Werten prüfen.";
+    }
+    return { name: dateiname(text), bytes: bytes, fehler: fehlertext };
+  }
+  // Datei im Browser zum Herunterladen anbieten
+  function lade(name, bytes, typ) {
+    var url = global.URL.createObjectURL(new Blob([bytes], { type: typ }));
+    var a = doc.createElement("a");
+    a.href = url; a.download = name;
+    doc.body.appendChild(a); a.click(); a.remove();
+    // Der Objekt-URL darf erst nach dem Klick freigegeben werden.
+    global.setTimeout(function () { global.URL.revokeObjectURL(url); }, 1000);
+  }
+
   // `quelle` ist die Element-ID des Ausgabefeldes oder unmittelbar der Nachrichtentext.
   function speichere(quelle, meldung) {
     var text = "";
@@ -191,35 +223,14 @@
       }
       return false;
     }
-    var fehlertext = "";
-    // Über api aufgerufen: So kann der Test eine fehlerhafte Umwandlung unterschieben und
-    // nachweisen, dass die Abschlussprüfung sie abfängt (Audit 6, DSEC-03).
-    var bytes = api.alsLatin1(text);
-    if (freigestellterUmbruch(roh)) {
-      fehlertext = "Nicht gespeichert: Die Nachricht enthält einen freigestellten Zeilenumbruch "
-        + "(Freigabezeichen direkt vor dem Zeilenende) — bitte die Stelle bereinigen.";
-    } else {
-      // Abschlussprüfung (Audit 5, CSEC-03): Die Datei muss denselben Aufbau haben wie
-      // die Nachricht im Ausgabefeld — gleiche Segmente, gleiche Elemente und Komponenten.
-      var datei = "";
-      for (var b = 0; b < bytes.length; b++) datei += String.fromCharCode(bytes[b]);
-      if (aufbau(roh) !== aufbau(datei))
-        fehlertext = "Nicht gespeichert: Beim Umwandeln in die Übertragungsdatei hätte sich der "
-          + "Segmentaufbau geändert — bitte Sonderzeichen in den Werten prüfen.";
-    }
+    var datei = uebertragungsdatei(roh), fehlertext = datei.fehler;
     if (fehlertext) {
       if (hinweisEl) { hinweisEl.textContent = fehlertext; hinweisEl.style.display = "inline-block"; }
       else if (global.alert) global.alert(fehlertext);
       return false;
     }
-    var name = dateiname(text);
-    var blob = new Blob([bytes], { type: "text/plain;charset=ISO-8859-1" });
-    var url = global.URL.createObjectURL(blob);
-    var a = doc.createElement("a");
-    a.href = url; a.download = name;
-    doc.body.appendChild(a); a.click(); a.remove();
-    // Der Objekt-URL darf erst nach dem Klick freigegeben werden.
-    global.setTimeout(function () { global.URL.revokeObjectURL(url); }, 1000);
+    var name = datei.name;
+    lade(name, datei.bytes, "text/plain;charset=ISO-8859-1");
     if (hinweisEl) {
       hinweisEl.textContent = "Gespeichert: " + name;
       hinweisEl.style.display = "inline-block";
@@ -232,6 +243,8 @@
     inhalt: inhalt,
     alsLatin1: alsLatin1,
     speichere: speichere,
+    uebertragungsdatei: uebertragungsdatei,
+    lade: lade,
     segmente: segmente,
     aufbau: aufbau,
     freigestellterUmbruch: freigestellterUmbruch

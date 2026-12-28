@@ -6,10 +6,13 @@
 //   - Ablehnungen: Inhalt je Antwortcode; Prüfschritte von Hand beantworten
 //   - Prozessdiagramm: Aufbau wie in der GPKE, folgt dem aktuellen Schritt
 //   - Brillen: jede Rolle sieht nur ihre Nachrichten; Zurücksetzen entfernt alles Spätere
+//   - LFZ: 55038 mit Beginn und Auslöser, eigenes Postfach; abweichende Stammdaten: 55622 mit A02, danach 21047 (IFTSTA)
+//   - ZIP: Übertragungsdateien unverändert, Reihenfolge, Übersicht; Prüfsummen gegen Python (zipfile)
 //   - die Vorgabe wirkt nur in der Prozesskette; befristete Anmeldung im Vollformular ohne Vorauswahl
 'use strict';
 const { chromium } = require('playwright');
 const path = require('path');
+const { spawnSync } = require('child_process');
 const ROOT = 'file://' + path.join(__dirname, '..') + '/';
 let gesamt = 0, fehler = 0;
 function gleich(ist, soll, text) {
@@ -146,7 +149,7 @@ const BEZUG = { 55017: '55016', 55005: '55004', 55036: '55001', 55011: '55010', 
     const p = await oeffne(stand, 'Europe/Berlin');
     const erg = await p.evaluate(async () => {
       const aus = [];
-      for (const [name, aend] of [['rechtzeitig', {}], ['Anmeldung zu spät', { anmeldung: F.werktag(lauf.lage.beginn, -1) }], ['ohne Kündigung', { mitKuendigung: false }],
+      for (const [name, aend] of [['rechtzeitig', {}], ['Anmeldung zu spät', { anmeldung: F.werktag(lauf.lage.beginn, -1) }], ['ohne Kündigung', { mitKuendigung: false }], ['mit LFZ', { mitKuendigung: false, mitLFZ: true }],
         // Die Seite lässt diese Termine nicht zu; geprüft wird, dass auch die Abmeldung an ihrer Frist scheitert
         ['alles zu spät', { kuendigung: F.werktag(lauf.lage.beginn, -2), anmeldung: F.plusTage(lauf.lage.beginn, -1) }]]) {
         const l = Object.assign({}, lauf.lage, aend), fehler = new Set(name === 'alles zu spät' ? [] : P.pruefeLage(l, A, STAND).map(e => e.text)), codes = new Set();
@@ -166,7 +169,7 @@ const BEZUG = { 55017: '55016', 55005: '55004', 55036: '55001', 55011: '55010', 
             [true, false].forEach(v => frage(Object.assign({}, ant, { [e.offen.ebd]: Object.assign({}, ant[e.offen.ebd], { [e.offen.nr]: v }) }))); };
           frage({});
           for (const [antworten, e] of wege) for (const o of P.moeglich(a, e)) {
-            if (o.spaeter || gesehen.has(o.id + e.code) || (o.termin && !P.fruehesEnde(lf))) continue;
+            if (gesehen.has(o.id + e.code) || (o.termin && !P.fruehesEnde(lf))) continue;
             gesehen.add(o.id + e.code);
             const k = Object.assign({}, lf, { entscheidungen: lf.entscheidungen.slice(), nachrichten: lf.nachrichten.slice() });
             const neu = await P.entscheide(k, a.id, { option: o.id, antworten }, umgebung).catch(x => { fehler.add(`${a.id}/${o.id} ${e.code}: ${x.message}`); return null; });
@@ -181,9 +184,9 @@ const BEZUG = { 55017: '55016', 55005: '55004', 55036: '55001', 55011: '55010', 
       return aus;
     });
     erg.forEach(([name, n, f]) => { gleich(f, [], `${stand} ${name}: ${n} Verläufe`); gleich(n > 5, true, `${stand} ${name}: Verläufe durchlaufen`); });
-    gleich(erg[0][3], '55002A51 55003A02 55003A04 55003A05 55003A06 55003A50 55003A99 55005A11 55006A09 55006A99 55011A31 55011A36 55011A38 55012A30 55012A35 '
-      + '55017A03 55017A09 55018A04 55018A05 55018A06 55018A08 55018A99 55180A01 55622A01 55626A01', `${stand}: Antwortcodes`);
-    gleich([/55003A07/.test(erg[1][3]), /55002/.test(erg[1][3]), /55006A02/.test(erg[3][3]), /55005/.test(erg[3][3])], [true, false, true, false], `${stand}: versäumte Fristen führen zur Ablehnung`);
+    gleich(erg[0][3], '21047A01 21047A02 55002A51 55003A02 55003A04 55003A05 55003A06 55003A50 55003A99 55005A11 55006A09 55006A99 55011A31 55011A36 55011A38 55012A30 55012A35 '
+      + '55017A03 55017A09 55018A04 55018A05 55018A06 55018A08 55018A99 55180A01 55622A01 55622A02 55626A01', `${stand}: Antwortcodes`);
+    gleich([/55003A07/.test(erg[1][3]), /55002/.test(erg[1][3]), /55006A02/.test(erg[4][3]), /55005/.test(erg[4][3])], [true, false, true, false], `${stand}: versäumte Fristen führen zur Ablehnung`);
 
     // Inhalt der Ablehnungen, dazu ein früheres Zuordnungsende
     const inhalt = await p.evaluate(async () => {
@@ -209,6 +212,50 @@ const BEZUG = { 55017: '55016', 55005: '55004', 55036: '55001', 55011: '55010', 
     gleich(/55010 55002A51$/.test(inhalt.schweigt), true, `${stand}: Schweigen gilt als Bestätigung (${inhalt.schweigt})`);
     gleich(/55012A30 55002A51$/.test(inhalt.a30), true, `${stand}: A30 führt trotzdem zur Zuordnung (${inhalt.a30})`);
     gleich(inhalt.frueher, inhalt.ende + ',' + inhalt.ende, `${stand}: früheres Ende in 55011 und 55037`);
+    await p.close();
+  }
+
+  // LFZ, abweichende Rückmeldung, Bearbeitungsstand; Rückmeldung nach einem Wochenende; ZIP
+  for (const stand of ['202604', '202610']) {
+    const p = await oeffne(stand, 'Europe/Berlin');
+    await p.click('[data-brille="LFZ"]');
+    gleich(/Keine Rolle/.test(await p.textContent('.aufgabe')), true, `${stand}: ohne LFZ keine Rolle`);
+    await p.click('details.lage summary'); await p.check('#l_mitLFZ');
+    await p.fill('#l_lfzBeginn', await p.inputValue('#l_beginn')); await p.click('#uebernehmen');
+    gleich(/nach dem Lieferbeginn/.test(await p.textContent('#lageFehler')), true, `${stand}: Beginn des LFZ muss später liegen`);
+    const lfz = await p.evaluate(() => { const t = P.beispiellage(STAND, heute).lfzBeginn; document.getElementById('l_lfzBeginn').value = F.datum(t); return F.zeitpunkt(t).toISOString().replace(/\D/g, '').slice(0, 12); });
+    await p.click('#uebernehmen');
+    await p.click('[data-weg="abweichung"]');
+    await p.waitForFunction(() => /^(Durchgespielt|Nicht möglich)/.test(document.getElementById('meldung').textContent));
+    const n = await p.evaluate(() => Object.fromEntries(lauf.nachrichten.map(x => [x.pid, { t: x.text, f: x.pruefung.res.zusammenfassung.fehler, nr: x.nummer }])));
+    gleich(Object.values(n).map(x => x.f).filter(Boolean), [], `${stand}: LFZ und Abweichung fehlerfrei`);
+    gleich([n['55038'].t.includes(`DTM+92:${lfz}?+00:303'`), n['55038'].t.includes("STS+7++ZH0+ZW4'"), n['55038'].t.includes('NAD+VY+9900000000101'), n['55038'].t.includes('NAD+MR+9900000000404')], [true, true, true, true], `${stand} 55038`);
+    gleich([/STS\+E01\+\+A01:E_0408::1'\s*STS\+E01\+\+A02:E_0408::2'/, /RFF\+Z55::1'/, /RFF\+Z48::2'/, /NAD\+Z59\+\+\+\+Musterweg::12a\+Musterstadt\+\+12345\+DE'\s*RFF\+Z46:2'/].map(m => m.test(n['55622'].t)), [true, true, true, true], `${stand} 55622 mit A02`);
+    gleich([/A02/.test(n['55180'].t + n['55626'].t), /RFF\+Z48/.test(n['55626'].t)], [false, false], `${stand}: übrige Rückmeldungen ohne Anmerkung`);
+    gleich([/UNH\+\d+\+IFTSTA:D:18A:UN:2\.(0g|1)'/.test(n['21047'].t), n['21047'].t.includes("STS+Z43+Z47+A01:E_0626'"), n['21047'].t.includes(`RFF+ACW:${n['55622'].nr}'`)], [true, true, true], `${stand} 21047`);
+    const val = await validator.evaluate(async t => { document.getElementById('eingabe').value = t; await starte(); return document.getElementById('ampel').textContent; }, n['21047'].t);
+    gleich(/^fehlerfrei/.test(val), true, `${stand} 21047: Validatorseite „${val}“`);
+    await p.click('[data-brille="LFZ"]');
+    gleich(await p.$$eval('ol.post [data-pid]', b => b.map(x => x.dataset.pid)), ['55038'], `${stand}: Postfach LFZ`);
+
+    await p.click('[data-brille="ALLE"]');
+    const [ladung] = await Promise.all([p.waitForEvent('download'), p.click('[data-zip]')]);
+    const zip = await ladung.path();
+    const py = spawnSync('python3', ['-I', '-c', 'import json,sys,zipfile\nz=zipfile.ZipFile(sys.argv[1])\nassert z.testzip() is None\nprint(json.dumps([[i, z.read(i).decode("utf-8-sig" if i.endswith("csv") else "latin-1")] for i in z.namelist()]))', zip], { encoding: 'utf8' });
+    const inhalt = py.status === 0 ? JSON.parse(py.stdout) : [];
+    gleich(py.status, 0, `${stand}: ZIP lesbar ${py.stderr}`);
+    gleich(inhalt.slice(1).map(x => x[0].slice(0, 8)), Object.keys(n).length ? await p.evaluate(() => lauf.nachrichten.map((x, i) => String(i + 1).padStart(2, '0') + '_' + x.pid)) : null, `${stand}: Reihenfolge im ZIP`);
+    gleich(inhalt.slice(1).map(x => x[1]), await p.evaluate(() => lauf.nachrichten.map(x => EdiSpeichern.inhalt(x.text))), `${stand}: Inhalt im ZIP`);
+    gleich(inhalt[0] && inhalt[0][1].trim().split('\r\n').length, inhalt.length, `${stand}: Übersicht mit einer Zeile je Nachricht`);
+
+    // Anmeldung am letzten möglichen Tag: Die Rückmeldung geht am Tag des Lieferbeginns raus und beantwortet trotzdem beide Zeiträume
+    const spaet = await p.evaluate(async () => {
+      const l = P.neu(A, STAND, Object.assign({}, lauf.lage, { mitKuendigung: false, mitLFZ: false, anmeldung: F.tagVorLetztemWerktag(lauf.lage.beginn) }));
+      for (let a; (a = P.naechste(l));) await P.entscheide(l, a.id, { ueblich: true, option: a.id === 'rueckmelden' ? 'nein' : undefined }, umgebung);
+      const t = pid => P.nachricht(l, pid);
+      return [(t('55616').text.match(/RFF\+Z(49|53)::/g) || []).length === (t('55622').text.match(/STS\+E01/g) || []).length, l.nachrichten.filter(x => x.pruefung.res.zusammenfassung.fehler).map(x => x.pid)];
+    });
+    gleich(spaet, [true, []], `${stand}: Rückmeldung zu jedem Zeitraum der 55616`);
     await p.close();
   }
 

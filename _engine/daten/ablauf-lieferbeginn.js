@@ -11,7 +11,7 @@
 // ohne        Grund, wenn eine Aktion entfällt: Text oder Liste mit [Bedingung, Text] und einem Text am Schluss.
 // aufgaben    Was die Rollen nacheinander tun oder entscheiden. Mit `baeume` ergibt sich der Antwortcode aus den Prüfschritten
 //             der Entscheidungsbäume; möglich sind dann die Optionen mit diesem Code (`codes`, "" = Baum endet ohne Code) und
-//             solche ohne `codes`. `spaeter`: noch nicht umgesetzt.
+//             solche ohne `codes`. `eingabe`: Feld, das nur diese Option braucht, mit Vorschlag aus der Ausgangslage.
 // ebd         Je Entscheidungsbaum: `fest` = Antworten, die der Ablauf vorgibt (Wert oder Merkmal, dazu der Grund), `normal` =
 //             übliche Antworten auf die freien Prüfschritte (Kette ohne Störung).
 // tatsachen   Merkmale aus den Terminen: Ist die Nachricht rechtzeitig?
@@ -22,13 +22,17 @@
 //             das Segment weg, sonst der Name einer Angabe (werte() in _engine/prozesskette.js). Viertes Element: Gruppe, zu
 //             der das Feld gehört. `exemplare`: weitere Wiederholungen der Gruppe,
 //             `felderAb`: Felder, die es erst ab einem Formatstand gibt, `felderBei`: Felder zu
-//             bestimmten Antwortcodes (`ab`/`vor` Formatstand). `antwort`: trägt den Antwortcode der Entscheidung.
+//             bestimmten Antwortcodes (`ab`/`vor` Formatstand). `antwort`: trägt den Antwortcode der Entscheidung,
+//             `codeJe` einer Option den abweichenden Code einzelner Nachrichten. `format`: Nachrichtentyp, sonst UTILMD.
+//             `zeitscheiben`: Verwendungszeiträume, bei Rückmeldungen mit eigenen Kennungen und nur zu bestimmten Codes.
+//             `bezugFeld`: Bezug über die Nachrichtennummer (BGM) statt über die Vorgangsnummer (RFF+TN).
 // Fristen     art ÜT = Empfangstag, ÜZ = Empfangszeitpunkt; wt = Werktage, tage = Tage nach (`nach`) oder vor (`vor`).
 var ablaufLieferbeginn = {
   id: "lieferbeginn",
   schluss: [
     { wenn: "ende", titel: "Der Wechsel wird nicht weiterverfolgt", text: "Der LFA hat die Kündigung abgelehnt, der LFN meldet die Marktlokation nicht an." },
     { wenn: "abgelehnt", titel: "Die Anmeldung ist abgelehnt", text: "Die Marktlokation wird dem LFN nicht zugeordnet. Er klärt den Grund und meldet sie bei Bedarf neu an." },
+    { wenn: "korrektur", titel: "Die Kette ist abgeschlossen", text: "Die Marktlokation ist ab Lieferbeginn dem LFN zugeordnet. Der NB berichtigt die Anschrift und startet die Stammdatenänderung mit einer neuen 55616 noch einmal; bis dahin gelten die bisherigen Daten." },
     { wenn: "luecke", titel: "Die Kette ist abgeschlossen", text: "Die Marktlokation ist ab Lieferbeginn dem LFN zugeordnet. Die Zuordnung des LFA endet früher; für die Zeit dazwischen beginnt der NB die Ersatz- oder Grundversorgung (Aktion 18)." },
     { titel: "Die Kette ist abgeschlossen", text: "Die Marktlokation ist ab Lieferbeginn dem LFN zugeordnet, die Zuordnung des LFA endet zum selben Zeitpunkt." }],
   start: { kuendigungAbgelehnt: false },
@@ -37,7 +41,7 @@ var ablaufLieferbeginn = {
   umfang: "verbrauchende Marktlokation, ohne Umzug",
   seite: "Stammdaten/UTILMD/Strom",
   // Rollen, die in diesem Ausbaustand nicht mitspielen: Text für ihre Brille
-  ohneRolle: { LFZ: "In diesem Ablauf hat kein Lieferant eine künftige Zuordnung. Einen LFZ gibt es, wenn die Marktlokation für einen späteren Zeitpunkt schon einem anderen Lieferanten zugeordnet ist; der NB hebt diese Zuordnung dann mit der 55038 auf. Diese Variante ist noch nicht umgesetzt." },
+  ohneRolle: { LFZ: { wenn: "!lfz", text: "In dieser Ausgangslage ist die Marktlokation keinem Lieferanten für später zugeordnet. Einen LFZ gibt es, wenn schon ein anderer Lieferant ab einem Termin nach dem Lieferbeginn zugeordnet ist. Unter „Ausgangslage“ lässt er sich hinzufügen." } },
   rollen: {
     LFN: "Lieferant neu", NB: "Netzbetreiber", LFA: "Lieferant alt", LFZ: "Lieferant mit künftiger Zuordnung"
   },
@@ -123,6 +127,9 @@ var ablaufLieferbeginn = {
     { teil: "B", nr: "9", zusatz: "Rückmeldung", titel: "Rückmeldung auf Stammdatenänderung", von: "LFN", an: "NB", ref: true,
       pids: ["55622", "55180", "55626"], wenn: ["zugeordnet", "rueckmeldung"], ohne: [["!zugeordnet", "Der LFN ist nicht zugeordnet."], "Der LFN meldet sich nicht zurück, die Daten gelten als akzeptiert."],
       frist: { art: "ÜT", nach: "55616", wt: 2 } },
+    { teil: "B", nr: "9", zusatz: "Bearbeitungsstand", titel: "Bearbeitungsstand zur Rückmeldung", von: "NB", an: "LFN", ref: true,
+      pids: ["21047"], wenn: ["zugeordnet", "abweichung"], ohne: [["!zugeordnet", "Der LFN ist nicht zugeordnet."], "Der LFN hat keinen anderen Inhalt erwartet."],
+      frist: { art: "ÜT", nach: "55622", wt: 2 } },
     { teil: "B", nr: "10", titel: "Beendigung der Zuordnung des LFA", von: "NB", an: "LFA", pids: ["55037"], wenn: ["angefragt", "zugeordnet"],
       ohne: [["!zugeordnet", "Der LFN ist nicht zugeordnet, die Zuordnung des LFA bleibt."], "Der NB musste den LFA nicht anfragen."], frist: { art: "ÜZ", nach: "55001", wt: 1, um: "12:00" } },
     { teil: "B", nr: "11", titel: "ref Abrechnungsdaten Netznutzungsabrechnung, an LFA", von: "NB", an: "LFA", ref: true, pids: ["55218"],
@@ -130,12 +137,14 @@ var ablaufLieferbeginn = {
       hinweis: "Wenn die Netznutzung über den LFA abgerechnet wurde." },
     { teil: "B", nr: "12", titel: "ref Abrechnungsdaten Bilanzkreisabrechnung, an LFA", von: "NB", an: "LFA", ref: true, pids: ["55126"],
       wenn: ["angefragt", "zugeordnet"], ohne: [["!zugeordnet", "Der LFN ist nicht zugeordnet, die Zuordnung des LFA bleibt."], "Der NB musste den LFA nicht anfragen."], frist: { art: "ÜZ", nach: "55037", tage: 1, um: "00:00" } },
-    { teil: "B", nr: "13", titel: "Aufhebung der Zuordnung des LFZ", von: "NB", an: "LFZ", pids: ["55038"], wenn: "nie",
-      ohne: "Es gibt keinen LFZ.", frist: { art: "ÜZ", nach: "55001", wt: 1, um: "12:00" } },
+    { teil: "B", nr: "13", titel: "Aufhebung der Zuordnung des LFZ", von: "NB", an: "LFZ", pids: ["55038"], wenn: ["zugeordnet", "lfz"],
+      ohne: [["!lfz", "Es gibt keinen LFZ."], "Der LFN ist nicht zugeordnet, die Zuordnung des LFZ bleibt."], frist: { art: "ÜZ", nach: "55001", wt: 1, um: "12:00" } },
     { teil: "B", nr: "14", titel: "ref Abrechnungsdaten Netznutzungsabrechnung, an LFZ", von: "NB", an: "LFZ", ref: true, pids: ["55218"],
-      wenn: "nie", ohne: "Es gibt keinen LFZ." },
+      wenn: ["zugeordnet", "lfz"], ohne: [["!lfz", "Es gibt keinen LFZ."], "Der LFN ist nicht zugeordnet, die Zuordnung des LFZ bleibt."],
+      frist: { art: "ÜZ", nach: "55038", tage: 1, um: "00:00" }, hinweis: "Wenn die Netznutzung über den LFZ abgerechnet worden wäre." },
     { teil: "B", nr: "15", titel: "ref Abrechnungsdaten Bilanzkreisabrechnung, an LFZ", von: "NB", an: "LFZ", ref: true, pids: ["55126"],
-      wenn: "nie", ohne: "Es gibt keinen LFZ." },
+      wenn: ["zugeordnet", "lfz"], ohne: [["!lfz", "Es gibt keinen LFZ."], "Der LFN ist nicht zugeordnet, die Zuordnung des LFZ bleibt."],
+      frist: { art: "ÜZ", nach: "55038", tage: 1, um: "00:00" } },
     { teil: "B", nr: "16", titel: "ref Übermittlung der Berechnungsformel", von: "NB", an: "LFN", ref: true, pids: ["25001"], wenn: "zugeordnet", ohne: "Der LFN ist nicht zugeordnet.",
       frist: { art: "ÜZ", vor: "beginn", wt: 1, um: "17:00", fruehestensWt: 13 }, hinweis: "Keine Antwort des LFN vorgesehen." },
     { teil: "B", nr: "17", titel: "ref Einrichtung der Konfigurationen aufgrund einer Zuordnung eines LF", von: "NB", anText: "MSB", ref: true,
@@ -164,7 +173,8 @@ var ablaufLieferbeginn = {
     E_0623: { fest: { "10": [true], "20": ["angefragt"], "30": ["!lfaSchweigt"], "40": ["lfaWiderspruch"], "50": ["lfaA30"] },
       normal: { "60": false } },
     E_0624: { fest: { "5": [true, "Die Anfrage kam um 06:31 Uhr."], "10": [true], "40": [false, "Es ist ein Wechsel (E03)."] },
-      normal: { "20": true, "30": false, "70": false, "80": false, "90": false } }
+      normal: { "20": true, "30": false, "70": false, "80": false, "90": false } },
+    E_0626: { fest: { "10": [false, "Der LFN hat mit A02 geantwortet."] }, normal: { "20": true } }
   },
 
   wege: [
@@ -173,7 +183,8 @@ var ablaufLieferbeginn = {
     { id: "schweigt", text: "LFA antwortet nicht", wenn: "anmeldungRechtzeitig", wahl: { abmelden: { option: "nein" }, anfrageAntwort: { option: "keine" } } },
     { id: "widerspricht", text: "LFA widerspricht", wenn: "anmeldungRechtzeitig", wahl: { abmelden: { option: "nein" }, anfrageAntwort: { option: "nein", antworten: { E_0624: { "90": true } } } } },
     { id: "kuendigungAbgelehnt", text: "LFA lehnt schon die Kündigung ab", wenn: "kuendigung", wahl: { kuendigungAntwort: { option: "nein", antworten: { E_0614: { "70": false } } },
-      nachAblehnung: { option: "anmelden" }, anfrageAntwort: { option: "nein", antworten: { E_0624: { "90": true } } } } }
+      nachAblehnung: { option: "anmelden" }, anfrageAntwort: { option: "nein", antworten: { E_0624: { "90": true } } } } },
+    { id: "abweichung", text: "LFN erwartet andere Stammdaten", wenn: "anmeldungRechtzeitig", wahl: { rueckmelden: { option: "nein" } } }
   ],
 
   aufgaben: [
@@ -227,6 +238,9 @@ var ablaufLieferbeginn = {
           setzt: { zugeordnet: false, abgelehnt: true, luecke: false } }] },
     { id: "beenden", rolle: "NB", wenn: ["angefragt", "zugeordnet"], titel: "Dem LFA das Ende der Zuordnung mitteilen",
       optionen: [{ id: "senden", text: "Beendigung senden", nachrichten: ["55037"] }] },
+    { id: "aufheben", rolle: "NB", wenn: ["lfz", "zugeordnet"], titel: "Dem LFZ die Aufhebung seiner Zuordnung mitteilen",
+      hinweis: "Die Anmeldung des LFN hat kein Zuordnungsende. Seine Zuordnung reicht deshalb über den Beginn des LFZ hinaus.",
+      optionen: [{ id: "senden", text: "Aufhebung senden", nachrichten: ["55038"] }] },
     { id: "stammdaten", rolle: "NB", wenn: "zugeordnet", titel: "Dem LFN die Stammdaten schicken",
       hinweis: "Art und Anzahl ergeben sich aus den Objekten in der 55002: eine Marktlokation und eine Messlokation.",
       optionen: [{ id: "senden", text: "Stammdaten senden", nachrichten: ["55616", "55175", "55620"] }] },
@@ -234,9 +248,16 @@ var ablaufLieferbeginn = {
       hinweis: "Ohne Rückmeldung gelten die Daten nach zwei Werktagen als akzeptiert.",
       optionen: [
         { id: "ja", text: "Ohne Anmerkung übernommen", nachrichten: ["55622", "55180", "55626"], code: "A01", ebd: "E_0408",
-          pruefung: [{ ebd: "E_0408", weg: "10n 30n", jeZeitraum: "10n 30j" }], setzt: { rueckmeldung: true } },
-        { id: "keine", text: "Keine Rückmeldung", nachrichten: [], setzt: { rueckmeldung: false } },
-        { id: "nein", text: "Anderen Inhalt erwartet", spaeter: true }] }
+          pruefung: [{ ebd: "E_0408", weg: "10n 30n", jeZeitraum: "10n 30j" }], setzt: { rueckmeldung: true, abweichung: false } },
+        { id: "keine", text: "Keine Rückmeldung", nachrichten: [], setzt: { rueckmeldung: false, abweichung: false } },
+        { id: "nein", text: "Andere Anschrift erwartet", nachrichten: ["55622", "55180", "55626"], code: "A01", codeJe: { "55622": "A02" }, ebd: "E_0408",
+          eingabe: { feld: "hausnummerErwartet", text: "Erwartete Hausnummer", vorschlag: ["hausnummer", "a"], max: 35 },
+          pruefung: [{ ebd: "E_0408", weg: "10j 30n", jeZeitraum: "10n 30j" }], setzt: { rueckmeldung: true, abweichung: true } }] },
+    { id: "bearbeitungsstand", rolle: "NB", wenn: ["zugeordnet", "abweichung"], titel: "Stammdaten nach der Rückmeldung anpassen?", baeume: [{ ebd: "E_0626" }], auf: "55622",
+      hinweis: "Der LFN erwartet eine andere Anschrift. Bis zu einer Änderung gelten die Daten der 55616.",
+      optionen: [
+        { id: "aendern", text: "Änderung ankündigen", codes: ["A01"], nachrichten: ["21047"], setzt: { korrektur: true } },
+        { id: "bleiben", text: "Bei den Daten bleiben", codes: ["A02"], nachrichten: ["21047"], setzt: { korrektur: false } }] }
   ],
 
   // zeit: [Bezugstag, Werktage danach, Uhrzeit] — K = Tag der Kündigung, A = Tag der Anmeldung.
@@ -288,6 +309,8 @@ var ablaufLieferbeginn = {
       ["CAV+Z91", "7110", "=Z19", "SEQ+ZF3"], ["CAV+ZF0", "1131", "MSB"]] },
     "55037": { von: "NB", an: "LFA", zeit: ["A", 1, "11:30"], felder: [
       ["LOC+Z16", "3225", "malo"], ["DTM+93", "2380", "zuordnungsende"], ["STS+7", "9013", "=ZC8"], ["STS+7", "9013", "=ZW4"]] },
+    "55038": { von: "NB", an: "LFZ", zeit: ["A", 1, "11:31"], felder: [
+      ["LOC+Z16", "3225", "malo"], ["DTM+92", "2380", "lfzBeginn"], ["STS+7", "9013", "=ZH0"], ["STS+7", "9013", "=ZW4"], ["NAD+VY", "3039", "LFN"]] },
     "55616": { von: "NB", an: "LFN", zeit: ["A", 1, "13:00"], zeitscheiben: true, felder: [
       ["LOC+Z16", "3225", "malo"], ["STS+7", "9013", "=ZX6"], ["STS+7", "9013", "=ZW4"], ["SEQ+Z01", "1050", "zeitraum"],
       ["CAV+Z91", "1131", "MSB"], ["CAV+Z91", "7110", "=Z39"], ["CAV+Z91", "7110", "=Z19"], ["CAV+E06", "7111", "=E06"], ["CAV+Z53", "7111", "=Z53"],
@@ -303,11 +326,18 @@ var ablaufLieferbeginn = {
       ["LOC+Z17", "3225", "melo"], ["STS+7", "9013", "=ZX7"], ["SEQ+Z18", "1050", "zeitraum"], ["RFF+Z05", "1154", "=NEIN"],
       ["CAV+Z91", "1131", "MSB"], ["CAV+Z91", "7110", "=Z39"], ["CAV+Z91", "7110", "=Z19"], ["CAV+ZF0", "1131", "MSB"]] },
     "55622": { von: "LFN", an: "NB", zeit: ["A", 2, "09:00"], bezug: "55616", antwort: true, jeZeitraum: true, felder: [
-      ["LOC+Z16", "3225", "malo"], ["STS+7", "9013", "=ZX6"], ["STS+7", "9013", "=ZW4"]] },
+      ["LOC+Z16", "3225", "malo"], ["STS+7", "9013", "=ZX6"], ["STS+7", "9013", "=ZW4"]],
+      zeitscheiben: { codes: ["A02"], leer: "Z55", daten: "Z48" },
+      felderBei: [{ codes: ["A02"], felder: [["NAD+Z59", "3035", "=Z59"], ["NAD+Z59", "3042", "erwarteteStrasse"], ["NAD+Z59", "3164", "ort"],
+        ["NAD+Z59", "3251", "plz"], ["NAD+Z59", "3207", "=DE"], ["RFF+Z46", "1154", "zeitraum", "NAD+Z59"]] }] },
     "55180": { von: "LFN", an: "NB", zeit: ["A", 2, "09:01"], bezug: "55175", antwort: true, jeZeitraum: true, felder: [
       ["STS+7", "9013", "=ZY2"]] },
     "55626": { von: "LFN", an: "NB", zeit: ["A", 2, "09:02"], bezug: "55620", antwort: true, jeZeitraum: true, felder: [
-      ["LOC+Z17", "3225", "melo"], ["STS+7", "9013", "=ZX7"]] }
+      ["LOC+Z17", "3225", "melo"], ["STS+7", "9013", "=ZX7"]] },
+    "21047": { format: "IFTSTA", von: "NB", an: "LFN", zeit: ["A", 4, "10:00"], bezug: "55622", bezugFeld: "RFF+ACW", felder: [],
+      felderBei: [
+        { codes: ["A01"], felder: [["STS+Z43", "4405", "=Z47"], ["STS+Z43", "9013", "=A01"], ["STS+Z43", "1131", "=E_0626"]] },
+        { codes: ["A02"], felder: [["STS+Z43", "4405", "=Z48"], ["STS+Z43", "9013", "=A02"], ["STS+Z43", "1131", "=E_0626"]] }] }
   },
 
   // Klartext zu Codes, die in den Nachrichten nur als Nummer stehen

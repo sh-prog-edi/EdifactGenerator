@@ -58,7 +58,10 @@ gleich([...new Set(erzeugt)].sort(), [...alle].sort(), 'jede Nachricht entsteht 
 
 const SD = { K: ['Kündigung'], E: ['Lieferende von LF an NB'], B: ['Lieferbeginn'] };
 for (const stand of w.EdiStand.staende()) {
+  lade(`${stand}/Berichte/IFTSTA/pruef-ids/_form-meta.js`);
+  const iftsta = w.formMeta;
   lade(`${stand}/${A.seite}/pruef-ids/_form-meta.js`);
+  w.formMeta = Object.assign({}, w.formMeta, { 21047: iftsta['21047'] });
   // Sequenzdiagramme der Anwendungsübersicht: alle Schritte, die eine Prüf-ID führen
   const schritte = {};
   Object.values(w.prozessketten[stand]).forEach(q => (q.ablaeufe || []).forEach(ab => ab.schritte.forEach(s =>
