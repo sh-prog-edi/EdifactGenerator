@@ -53,6 +53,7 @@
   }
   // n-ter Werktag nach bzw. vor einem Tag (der Tag selbst zählt nicht)
   function werktag(s, n) {
+    if (!istTag(s)) throw new Error("Kein Datum: " + s);   // sonst endete die Suche nie
     var schritt = n < 0 ? -1 : 1;
     for (var rest = Math.abs(n); rest > 0;) { s = plusTage(s, schritt); if (istWerktag(s)) rest--; }
     return s;

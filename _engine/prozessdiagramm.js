@@ -3,7 +3,8 @@
 // Zeichnet einen Teil des Ablaufs in der Form der GPKE: Rollen mit Lebenslinien, nummerierte Aktionen, „ref“ als
 // Schleife an der Rolle, Rahmen opt/alt/par mit ihrer Bedingung. Den Aufbau nennt `teil.diagramm` in den Ablaufdaten.
 //
-//   zeichne({ teil, aktionen, zustand(aktion) }) -> SVG-Text
+//   zeichne({ teil, aktionen, zustand(aktion), namen, kurz }) -> SVG-Text
+//   namen: { LFA: "E/G" } wer in diesem Lauf an einer Lebenslinie steht; kurz: Anzeigenamen der Rollen
 //   zustand: { stand: "fertig"|"teil"|"offen"|"verweis"|"entfaellt", aktuell, rolle (am Zug), blass, pids: [{ pid, da, gewaehlt }], tipp }
 // Farben und Schrift stehen als Klassen im CSS der Seite (prozesskette.html).
 (function (global) {
@@ -56,9 +57,9 @@
       var b = 41, start = anker === "middle" ? px - pids.length * b / 2 : px;
       return pids.map(function (p, i) {
         var kx = start + i * b;
-        return '<g class="dpid' + (p.da ? " da" : "") + (p.gewaehlt ? " gewaehlt" : "") + '"' + (p.da ? ' data-pid="' + esc(p.pid) + '" role="button" tabindex="0" aria-label="Nachricht ' + esc(p.pid) + ' öffnen"' : "") + ">"
+        return '<g class="dpid' + (p.da ? " da" : "") + (p.gewaehlt ? " gewaehlt" : "") + '"' + (p.da ? ' data-pid="' + esc(p.pid) + '" role="button" tabindex="0" aria-label="Nachricht ' + esc(p.pid.split("_")[0]) + ' öffnen"' : "") + ">"
           + '<rect x="' + (kx + 1) + '" y="' + (py - 11) + '" width="' + (b - 3) + '" height="15" rx="3"/>'
-          + '<text x="' + (kx + b / 2 - 0.5) + '" y="' + py + '" text-anchor="middle">' + esc(p.pid) + "</text></g>";
+          + '<text x="' + (kx + b / 2 - 0.5) + '" y="' + py + '" text-anchor="middle">' + esc(p.pid.split("_")[0]) + "</text></g>";
       }).join("");
     }
     function male(nr) {
@@ -121,9 +122,9 @@
     d.inhalt.forEach(male1);
     var linien = d.rollen.map(function (r) { return '<path class="dlinie" d="M' + x[r] + " 0V" + (y + 4) + '"/>'; }).join("");
     var kopf = d.rollen.map(function (r) {
-      var n = (d.namen || {})[r], b = n ? 74 : 58;
+      var n = (o.namen || {})[r] || (d.namen || {})[r], e = (o.kurz || {})[r] || r, b = n ? 82 : 58;
       return '<g class="drolle ' + esc(r) + '"><rect x="' + (x[r] - b / 2) + '" y="8" width="' + b + '" height="30" rx="3"/>'
-        + '<text x="' + x[r] + '" y="28" text-anchor="middle">' + esc(n ? n + " = " + r : r) + "</text></g>";
+        + '<text x="' + x[r] + '" y="28" text-anchor="middle">' + esc(n ? n + " = " + e : e) + "</text></g>";
     }).join("");
     // Zwei Bilder: Der Kopf mit den Rollen bleibt beim Blättern stehen. Bänder und Rahmen liegen unter den Lebenslinien.
     return '<svg class="diagramm kopf" viewBox="0 0 ' + BREITE + ' 39" aria-hidden="true">' + kopf + "</svg>"

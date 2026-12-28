@@ -61,13 +61,14 @@ GitHub-Action („Formatwache") hält sie bei Fehlerkorrekturen des BDEW automat
   und Zeichen zurückgerechnet; negative APERAK: Ortsangabe (FTX+Z02) im Rohtext gefunden —
   je Formatstand mit den Fehlercodes aus MIG/AHB CONTRL und AHB APERAK. Zuerst wird
   geprüft, ob die Antwort überhaupt zur Datei gehört.
-- **Prozesskette** (`prozesskette.html`): Lieferantenwechsel Strom nach GPKE als Simulation. Mit der Brille von LFN,
-  NB, LFA oder LFZ entscheiden, senden und empfangen; die Nachrichten entstehen aus einer gemeinsamen Ausgangslage, mit
+- **Prozesskette** (`prozesskette.html`): Lieferantenwechsel sowie Ein- und Auszug Strom nach GPKE als Simulation. Mit der Brille einer
+  Marktrolle entscheiden, senden und empfangen; die Nachrichten entstehen aus einer gemeinsamen Ausgangslage, mit
   Bezug, Termin, Frist und Prüfergebnis. Ein Prozessdiagramm in der
   Form der GPKE zeigt den aktuellen Schritt, „Alle“ dazu die Zeitleiste mit den 21 Aktionen des Lieferbeginns. Antwortcodes ergeben
   sich aus den Prüfschritten der Entscheidungsbäume, die man auch selbst beantworten kann: mit Ablehnungen, ausbleibender
-  Antwort, früherem Zuordnungsende, Aufhebung einer künftigen Zuordnung und abweichenden Stammdaten. Das Postfach einer Rolle
-  und die ganze Kette lassen sich als ZIP speichern.
+  Antwort, früherem Zuordnungsende, Aufhebung einer künftigen Zuordnung und abweichenden Stammdaten. Beim Ein-
+  und Auszug gehört die Ersatz-/Grundversorgung für die Zeit des Leerstands dazu. Das Postfach einer Rolle und die ganze Kette lassen
+  sich als ZIP speichern.
 - **Entscheidungsplan** (`entscheidungsplan.html`, in der Prozesskette ausklappbar): „Prozessablauf-Entscheidungsplan aus den
   Daten der Prozesskette“ mit allen Wegen, Bedingungen, Prüf-IDs und Antwortcodes. Er folgt dem Lauf der Simulation, auch im eigenen
   Fenster. Dazu jeder Entscheidungsbaum beider Formatstände als Plan. Speichern als PNG oder SVG.
@@ -239,6 +240,7 @@ EdifactGenerator/
 │   │   ├── ebd-antwortcodes.js    EBD-Antwortcodes mit Cluster (EBD 4.2/4.3)
 │   │   ├── ebd-pfade.js           Prüfschritte der Entscheidungsbäume und zwingende Antworten
 │   │   ├── ablauf-lieferbeginn.js Ablaufdaten der Prozesskette „Lieferantenwechsel Strom“ (von Hand gepflegt)
+│   │   ├── ablauf-einauszug.js    dasselbe für „Ein- und Auszug Strom“, baut auf dem Lieferantenwechsel auf
 │   │   ├── prozessketten.js       Geschäftsprozesse für die Folgenachrichten
 │   │   ├── af-regeln.js           Allgemeine Festlegungen (GLN-Prüfziffer, UNB↔NAD, Zählungen)
 │   │   ├── ahb-ergaenzungen.js    Regeln aus dem AHB-Fließtext, die nicht in der Tabelle stehen
@@ -368,6 +370,7 @@ node scripts/test_zeitscheiben.js      # Verwendungszeiträume (SG6 RFF + DTM+Z2
 node scripts/test_antwortregeln.js     # Antwortcodes nach Status und AHB-Bedingung
 node scripts/test_ebd_schritte.js      # mehrere EBD: Nachrichteninhalt und Prozessschritt
 node scripts/test_prozesskette.js      # Prozesskette im Browser, beide Wege; test_prozesskette_ablauf.js: Fristen und Ablaufdaten
+node scripts/test_prozesskette_umzug.js # Prozesskette Ein- und Auszug: alle Ausgangslagen und Verläufe
 node scripts/test_entscheidungsplan.js  # Entscheidungsplan: alle Entscheidungsbäume, ganze Kette, eigenes Fenster
 node scripts/test_versionsvergleich.js # Vergleich zweier Formatstände
 node scripts/test_codeauswahl.js       # Auswahl der zulässigen Codes im Formular

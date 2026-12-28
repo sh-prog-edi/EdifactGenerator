@@ -13,24 +13,24 @@
   var TRENNER = "|";
 
   // ---- Ausgangslage --------------------------------------------------------
-  // Beispieldaten: Lieferbeginn am Monatsersten, Kündigung am 13. und Anmeldung am 10. Werktag davor.
+  // Beispieldaten: Beginn am nächsten Monatsersten, dessen Termine (ablauf.lage.termine, je nach Fall) alle noch bevorstehen.
   // Gilt der Formatstand heute nicht, beginnt die Rechnung zwei Wochen nach seinem Geltungsbeginn.
-  function beispiellage(stand, heute) {
+  function beispiellage(stand, heute, ablauf, fall) {
     var gilt = function (tag) { return !global.EdiStand || global.EdiStand.standAm(tag) === stand; };
-    var ab = F.plusTage(stand.slice(0, 4) + "-" + stand.slice(4, 6) + "-01", 14);
-    var beginn = heute, kuendigung;
+    var beginn = heute, frueh, termine;
     var naechsterMonat = function () {
-      do { beginn = F.plusTage(beginn.slice(0, 8) + "28", 4).slice(0, 8) + "01"; kuendigung = F.werktag(beginn, -13); }
-      while (kuendigung < heute);
+      do {
+        beginn = F.plusTage(beginn.slice(0, 8) + "28", 4).slice(0, 8) + "01"; termine = ablauf.lage.termine(beginn, F, fall);
+        frueh = Object.keys(termine).filter(function (k) { return F.istTag(termine[k]); }).map(function (k) { return termine[k]; }).sort()[0];
+      } while (frueh < heute);
     };
     naechsterMonat();
-    if (!gilt(kuendigung) || !gilt(beginn)) { heute = beginn = ab; naechsterMonat(); }
-    return { beginn: beginn, kuendigung: kuendigung, anmeldung: F.werktag(kuendigung, 3), mitKuendigung: true,
-      mitLFZ: false, lfzBeginn: monatserster(beginn, 2), LFZ: "9900000000404",
+    if (!gilt(frueh) || !gilt(beginn)) { heute = beginn = F.plusTage(stand.slice(0, 4) + "-" + stand.slice(4, 6) + "-01", 14); naechsterMonat(); }
+    return Object.assign({ beginn: beginn,
       LFN: "9900000000101", LFA: "9900000000202", NB: "9900000000303", MSB: "9900000000505",
       malo: "51238696781", melo: "DE0001454576800000000000000003054", bilanzkreis: "11XMUSTER-LFN--8",
       nachname: "Mustermann", vorname: "Erika", strasse: "Musterweg", hausnummer: "12", plz: "12345", ort: "Musterstadt",
-      verbrauch: "3500" };
+      verbrauch: "3500" }, termine);
   }
 
   // Prüfziffer der Marktlokations-ID (BDEW, Identifikatoren in der Marktkommunikation)
@@ -50,14 +50,13 @@
 
   // Einwände gegen die Ausgangslage: [{ feld, text }]. Leere Liste = die Kette kann beginnen.
   function pruefeLage(lage, ablauf, stand) {
-    var e = [], feld = function (f, ok, text) { if (!ok) e.push({ feld: f, text: text }); };
-    var rollen = ["LFN", "LFA", "NB", "MSB"].concat(lage.mitLFZ ? ["LFZ"] : []);
-    rollen.forEach(function (r) { feld(r, /^\d{13}$/.test(lage[r]), "MP-ID " + r + ": 13 Ziffern angeben."); });
-    [["LFN", "LFA"], ["LFN", "NB"], ["LFA", "NB"]].concat(lage.mitLFZ ? [["LFN", "LFZ"], ["NB", "LFZ"]] : []).forEach(function (p) {
-      feld(p[1], lage[p[0]] !== lage[p[1]], p[0] + " und " + p[1] + " brauchen verschiedene MP-IDs."); });
+    var e = [], feld = function (f, ok, text) { if (!ok) e.push({ feld: f, text: text }); }, eigen = ablauf.lage.angaben(lage);
+    eigen.rollen.forEach(function (r) { feld(r, /^\d{13}$/.test(lage[r]), "MP-ID " + kurz(ablauf, r) + ": 13 Ziffern angeben."); });
+    eigen.verschieden.forEach(function (p) {
+      feld(p[1], lage[p[0]] !== lage[p[1]], kurz(ablauf, p[0]) + " und " + kurz(ablauf, p[1]) + " brauchen verschiedene MP-IDs."); });
     feld("malo", maloGueltig(lage.malo), "Die Marktlokations-ID braucht 11 Ziffern mit richtiger Prüfziffer.");
     feld("melo", /^DE[0-9A-Z]{31}$/.test(lage.melo), "Die Messlokations-ID braucht 33 Zeichen und beginnt mit DE.");
-    feld("bilanzkreis", eicGueltig(lage.bilanzkreis), "Der Bilanzkreis braucht 16 Zeichen mit richtigem Prüfzeichen (EIC).");
+    eigen.bilanzkreise.forEach(function (b) { feld(b, eicGueltig(lage[b]), "Der Bilanzkreis braucht 16 Zeichen mit richtigem Prüfzeichen (EIC)."); });
     feld("plz", /^\d{5}$/.test(lage.plz), "Die Postleitzahl braucht fünf Ziffern.");
     feld("verbrauch", /^(0|[1-9]\d{0,8})$/.test(lage.verbrauch), "Den Vorjahresverbrauch als ganze Zahl in kWh angeben.");
     [["nachname", "Nachname", 70], ["vorname", "Vorname", 70], ["strasse", "Straße", 35], ["hausnummer", "Hausnummer", 35], ["ort", "Ort", 35]]
@@ -65,25 +64,14 @@
         var w = lage[x[0]] || "";
         feld(x[0], w.trim() && w.length <= x[2] && w.indexOf(TRENNER) < 0, x[1] + ": 1 bis " + x[2] + " Zeichen, ohne „|“.");
       });
-    var termine = [["beginn", "Lieferbeginn"], ["anmeldung", "Anmeldung"]].concat(lage.mitKuendigung ? [["kuendigung", "Kündigung"]] : [],
-      lage.mitLFZ ? [["lfzBeginn", "Zuordnungsbeginn des LFZ"]] : []);
-    termine.forEach(function (t) { feld(t[0], F.istTag(lage[t[0]]), t[1] + ": Datum als TT.MM.JJJJ angeben."); });
-    if (termine.some(function (t) { return !F.istTag(lage[t[0]]); })) return e;
-
-    // Eine zu späte Anmeldung ist erlaubt: Der NB lehnt sie dann ab (E_0622, A07)
-    feld("anmeldung", lage.anmeldung < lage.beginn, "Die Anmeldung muss vor dem Lieferbeginn liegen.");
-    if (lage.mitLFZ) feld("lfzBeginn", lage.lfzBeginn > lage.beginn, "Der Zuordnungsbeginn des LFZ muss nach dem Lieferbeginn liegen.");
-    if (lage.mitKuendigung) feld("kuendigung", lage.kuendigung < lage.beginn, "Die Kündigung muss vor dem Lieferbeginn liegen.");
-    if (lage.mitKuendigung) {
-      var frueh = F.werktag(lage.kuendigung, 2);
-      feld("anmeldung", lage.anmeldung >= frueh, "Kündigung und Abmeldung brauchen zwei Werktage. Die Anmeldung hier frühestens auf den "
-        + F.datumMitTag(frueh) + " legen.");
-    }
+    eigen.termine.forEach(function (t) { feld(t[0], F.istTag(lage[t[0]]), t[1] + ": Datum als TT.MM.JJJJ angeben."); });
+    if (eigen.termine.some(function (t) { return !F.istTag(lage[t[0]]); })) return e;
+    ablauf.lage.einwaende(lage, feld, F);
     if (!e.length && global.EdiStand) {
-      var tage = Object.keys(ablauf.nachrichten).map(function (pid) { return F.deutsch(planzeit(ablauf, lage, pid)).tag; }).sort();
+      var tage = Object.keys(ablauf.nachrichten).filter(function (pid) { return !eigen.anker || eigen.anker.indexOf(ablauf.nachrichten[pid].zeit[0]) >= 0; }).map(function (pid) { return F.deutsch(planzeit(ablauf, lage, pid)).tag; }).sort();
       [tage[0], tage[tage.length - 1]].some(function (t) {
         var s = global.EdiStand.standAm(t);
-        feld("beginn", s === stand, "Am " + F.datum(t) + " gilt der Formatstand " + s + ", gewählt ist " + stand + ".");
+        feld(eigen.termine[0][0], s === stand, "Am " + F.datum(t) + " gilt der Formatstand " + s + ", gewählt ist " + stand + ".");
         return s !== stand;
       });
     }
@@ -91,10 +79,24 @@
   }
 
   // ---- Termine und Fristen -------------------------------------------------
+  // `zeit` einer Nachricht: [Anker, n-ter Werktag danach, Uhrzeit]; die Anker nennt der Ablauf.
   function planzeit(ablauf, lage, pid) {
-    var z = ablauf.nachrichten[pid].zeit;
-    var tag = z[0] === "A" ? lage.anmeldung : (lage.mitKuendigung ? lage.kuendigung : F.werktag(lage.anmeldung, -3));
+    var z = ablauf.nachrichten[pid].zeit, tag = ablauf.lage.anker(lage, F)[z[0]];
     return F.zeitpunkt(z[1] ? F.werktag(tag, z[1]) : tag, z[2]);
+  }
+  // Ausgangslage mit den Terminen, die erst der Lauf ergibt: Ein früher bestätigtes Ende verschiebt den Beginn des E/G
+  function stichtage(lauf) {
+    var ende = lauf.merkmale.luecke && angaben(lauf).ende;
+    return ende ? Object.assign({}, lauf.lage, { egBeginn: ende }) : lauf.lage;
+  }
+  // Anzeigename einer Marktrolle: der Schlüssel, wenn der Ablauf keinen anderen nennt (EG -> E/G)
+  function kurz(ablauf, rolle) { return (ablauf.kurz || {})[rolle] || rolle; }
+  // Prüf-ID einer Nachricht des Ablaufs. „55013_3“ ist dieselbe Prüf-ID in einem anderen Prozessschritt.
+  function pruefId(pid) { return pid.split("_")[0]; }
+  // Wer im Ablauf an der Stelle einer Rolle handelt: `statt: { wenn, LFA: "EG" }` an Aktion, Aufgabe oder Nachricht
+  function wer(merkmale, eintrag, rolle) {
+    var s = eintrag.statt;
+    return s && s[rolle] && trifftZu(merkmale, s.wenn) === true ? s[rolle] : rolle;
   }
   // Frist einer Aktion mit den Terminen dieser Lage: { text, art, spaetestens, fruehestens } (Zeitpunkte als Date,
   // `spaetestens` bei ÜT = Ende des Tages) oder null, wenn die GPKE keine nennt.
@@ -105,7 +107,9 @@
     if (f.nach) {
       tag = F.deutsch(planzeit(ablauf, lage, f.nach)).tag;
       tag = f.wt ? F.werktag(tag, f.wt) : F.plusTage(tag, f.tage);
+      if (f.fruehestensUm) { r.fruehestens = F.zeitpunkt(tag, f.fruehestensUm); r.text = "frühestens " + F.datumMitTag(tag) + ", " + f.fruehestensUm + " Uhr"; }
     } else {
+      if (f.vor === "egBeginn" && !lage.egBeginn) lage = Object.assign({}, lage, { egBeginn: lage.auszug });
       if (f.fruehestensWt) {
         var frueh = F.werktag(lage[f.vor], -f.fruehestensWt);
         r.fruehestens = F.zeitpunkt(frueh, f.fruehestensUm);
@@ -132,10 +136,15 @@
     return lauf;
   }
   function merkmale(lauf) {
-    var m = Object.assign({ kuendigung: !!lauf.lage.mitKuendigung, lfz: !!lauf.lage.mitLFZ }, lauf.ablauf.start), t = lauf.ablauf.tatsachen || {};
+    var m = Object.assign({}, lauf.ablauf.start, lauf.ablauf.lage.merkmale(lauf.lage, F)), t = lauf.ablauf.tatsachen || {};
     Object.keys(t).forEach(function (k) {
       m[k] = fristGehalten(frist(lauf.ablauf, lauf.lage, aktionZu(lauf.ablauf, t[k])), planzeit(lauf.ablauf, lauf.lage, t[k])) !== false; });
     lauf.entscheidungen.forEach(function (e) { Object.assign(m, option(lauf, e.aufgabe, e.option).setzt); });
+    // Abgeleitet: wahr, wenn eine der Bedingungen zutrifft; falsch, wenn keine mehr zutreffen kann
+    Object.keys(lauf.ablauf.abgeleitet || {}).forEach(function (k) {
+      var w = lauf.ablauf.abgeleitet[k].map(function (x) { return trifftZu(m, x); });
+      m[k] = w.indexOf(true) >= 0 ? true : w.indexOf(undefined) >= 0 ? undefined : false;
+    });
     return m;
   }
   function aufgabe(lauf, id) { return lauf.ablauf.aufgaben.find(function (a) { return a.id === id; }); }
@@ -162,6 +171,11 @@
   }
   function grund(lauf, aktion) { return textBei(lauf.merkmale, aktion.ohne); }
   function schluss(lauf) { return lauf.ablauf.schluss.find(function (x) { return trifftZu(lauf.merkmale, x.wenn) === true; }); }
+  // Sequenzdiagramme in der Reihenfolge, in der dieser Lauf sie durchläuft
+  function teile(lauf) {
+    var r = (lauf.ablauf.reihenfolge || []).find(function (x) { return trifftZu(lauf.merkmale, x[0]) === true; });
+    return r ? r[1].map(function (id) { return lauf.ablauf.teile.find(function (t) { return t.id === id; }); }) : lauf.ablauf.teile;
+  }
   function naechste(lauf) {
     var fertig = lauf.entscheidungen.map(function (e) { return e.aufgabe; });
     return lauf.ablauf.aufgaben.find(function (a) {
@@ -174,7 +188,7 @@
   // Prüfschritte die üblichen Antworten. Ergebnis: { schritte: [{ ebd, nr, frage, antwort, fest, grund }],
   // offen: { ebd, nr, frage } oder null, code, ebd }; code "" = die Bäume enden ohne Code.
   function pruefe(lauf, a, antworten, ueblich) {
-    var r = { schritte: [], offen: null, code: "", ebd: "" };
+    var r = { schritte: [], offen: null, code: "", ebd: "", merkmale: lauf.merkmale };
     (a.baeume || []).filter(function (b) { return trifftZu(lauf.merkmale, b.wenn) === true; }).some(function (b) {
       var baum = global.ebdPfade[lauf.stand][b.ebd], regel = lauf.ablauf.ebd[b.ebd], eigene = (antworten || {})[b.ebd] || {};
       var nr = Object.keys(baum.verzweigungen).sort(function (x, y) { return x - y; })[0], besucht = {};
@@ -196,16 +210,17 @@
   // Optionen, die zu einem Prüfergebnis passen; ohne Bäume alle. Solange ein Prüfschritt offen ist, nur die ohne Code.
   function moeglich(a, ergebnis) {
     return a.optionen.filter(function (o) {
-      return !o.codes || (!ergebnis.offen && o.codes.indexOf(ergebnis.code) >= 0); });
+      return trifftZu(ergebnis.merkmale, o.wenn) !== false && (!o.codes || !ergebnis.offen && o.codes.indexOf(ergebnis.code) >= 0); });
   }
   // Vorschlag für eine Eingabe: Wert der Ausgangslage mit Zusatz
   function vorschlag(lauf, eingabe) { return lauf.lage[eingabe.vorschlag[0]] + eingabe.vorschlag[1]; }
   // Früheres Zuordnungsende (GPKE Teil 2, 2.1.2 Nr. 4, Fall b): mindestens ein Werktag nach dem Eingang der Anmeldung und
-  // vor dem Lieferbeginn. null, wenn dazwischen kein Tag liegt.
+  // vor dem Lieferbeginn. null, wenn dazwischen kein Tag liegt. Folgt der E/G, sind es hier zwei Werktage: Der NB kündigt ihm
+  // die Zuordnung am Werktag davor an (2.3.2.2 Nr. 1, Frist I). Vorschlag ist der Tag des Auszugs, wenn er noch möglich ist.
   function fruehesEnde(lauf) {
-    var von = F.werktag(lauf.lage.anmeldung, 1), bis = F.plusTage(lauf.lage.beginn, -1);
+    var l = lauf.lage, von = F.werktag(l.anmeldung, lauf.ablauf.lage.endeAbWt), bis = F.plusTage(l.beginn, -1);
     if (von > bis) return null;
-    var vorschlag = F.werktag(lauf.lage.anmeldung, 4);
+    var vorschlag = l.auszug >= von ? l.auszug : F.werktag(l.anmeldung, 4);
     return { von: von, bis: bis, vorschlag: vorschlag <= bis ? vorschlag : von };
   }
 
@@ -262,12 +277,13 @@
     return { vertragsende: F.datum(e && e.code === "A05" ? termin : F.plusTage(l.beginn, -7)), naechsterTermin: F.datum(termin),
       kuendigungsfrist: String(n).padStart(2, "0") + "MM", zuordnungsende: F.datum(alle.ende || l.beginn), bemerkung: alle.bemerkung || "",
       wiederMoeglich: F.datum(F.plusTage(F.werktag(l.anmeldung, 1), 1)), LFN: l.LFN, LFA: l.LFA, NB: l.NB, MSB: l.MSB, malo: l.malo, melo: l.melo, beginn: F.datum(l.beginn),
-      LFZ: l.LFZ, lfzBeginn: l.mitLFZ ? F.datum(l.lfzBeginn) : "", erwarteteStrasse: l.strasse + TRENNER + TRENNER + (alle.hausnummerErwartet || ""),
+      auszug: l.auszug ? F.datum(l.auszug) : "", egBeginn: l.auszug ? F.datum(stichtage(lauf).egBeginn || l.auszug) : "", EG: l.EG, bilanzkreisEG: l.bilanzkreisEG,
+      versorgungsart: alle.versorgungsart, LFZ: l.LFZ, lfzBeginn: l.mitLFZ ? F.datum(l.lfzBeginn) : "", erwarteteStrasse: l.strasse + TRENNER + TRENNER + (alle.hausnummerErwartet || ""),
       eingangAnmeldung: F.datum(l.anmeldung), verbrauch: l.verbrauch, bilanzkreis: l.bilanzkreis,
       kunde: l.nachname + TRENNER + l.vorname, strasse: l.strasse + TRENNER + TRENNER + l.hausnummer, plz: l.plz, ort: l.ort,
       zeitraum: String(zeitscheiben(lauf, zeit).length) };
   }
-  var QUAL_DE = { LOC: ["3227"], DTM: ["2005"], STS: ["9015"], RFF: ["1153"], SEQ: ["1229"], PIA: ["4347"], CAV: ["7111"],
+  var QUAL_DE = { BGM: ["1001"], LOC: ["3227"], DTM: ["2005"], STS: ["9015"], RFF: ["1153"], SEQ: ["1229"], PIA: ["4347"], CAV: ["7111"],
     CCI: ["7059", "7037"], QTY: ["6063"], NAD: ["3035"], FTX: ["4451"] };
   function codesVon(inst, de) {
     return [].concat.apply([], (inst.des || []).filter(function (d) { return d.de === de; })
@@ -288,11 +304,13 @@
   function vorgabe(lauf, pid, meta, zeit, e) {
     var n = lauf.ablauf.nachrichten[pid], w = werte(lauf, zeit, e), zs = n.zeitscheiben, scheiben = [];
     if (zs && (!zs.codes || zs.codes.indexOf(e.code) >= 0)) scheiben = zeitscheiben(lauf, zeit, zs.leer, zs.daten);
+    // Partner, der hier an der Stelle einer anderen Rolle steht
+    Object.keys(n.statt || {}).forEach(function (r) { if (r !== "wenn") w[r] = lauf.lage[wer(lauf.merkmale, n, r)]; });
     lauf.entscheidungen.forEach(function (x) { w["code:" + x.aufgabe] = x.code; });
     var baue = function (x) { return feld(x, meta, w); };
     var bei = Object.keys(n.felderAb || {}).map(function (s) { return { ab: s, felder: n.felderAb[s] }; }).concat(n.felderBei || []);
     var felder = bei.filter(function (x) {
-      return (!x.codes || x.codes.indexOf(e.code) >= 0) && (!x.ab || lauf.stand >= x.ab) && (!x.vor || lauf.stand < x.vor);
+      return (!x.codes || x.codes.indexOf(e.code) >= 0) && (!x.ab || lauf.stand >= x.ab) && (!x.vor || lauf.stand < x.vor) && trifftZu(lauf.merkmale, x.wenn) === true;
     }).reduce(function (liste, x) { return liste.concat(x.felder); }, n.felder).map(baue);
     var wiederholungen = (n.exemplare || []).map(function (e) {
       var k = e.gruppe.split("+");
@@ -311,7 +329,7 @@
       wiederholungen.push({ seg: "STS", qualDe: "9015", qual: "E01", de: "9012", exemplare: status.slice(1) });
     }
     return { zeitpunkt: zeit, referenz: referenz(), trenner: TRENNER, wiederholungen: wiederholungen,
-      vorbelegung: { pruefi: pid, absender: lauf.lage[n.von], empfaenger: lauf.lage[n.an], felder: felder,
+      vorbelegung: { pruefi: pruefId(pid), absender: lauf.lage[wer(lauf.merkmale, n, n.von)], empfaenger: lauf.lage[wer(lauf.merkmale, n, n.an)], felder: felder,
         zeitscheiben: scheiben, positionen: [] } };
   }
   // Nachrichtenreferenz wie in den Generatorseiten (Millisekunden seit 2000), in einer Kette fortlaufend
@@ -324,7 +342,7 @@
   // ---- Erzeugen ------------------------------------------------------------
   // umgebung: { meta (Formular-Meta je Prüf-ID), stelleEin(format) (Engine und Bedingungen auf den Nachrichtentyp), pruefe(text) -> Promise(Ergebnis der Importprüfung) }
   function erzeuge(lauf, pid, e, umgebung) {
-    var n = lauf.ablauf.nachrichten[pid], meta = umgebung.meta[pid], zeit = planzeit(lauf.ablauf, lauf.lage, pid);
+    var n = lauf.ablauf.nachrichten[pid], meta = umgebung.meta[pid], zeit = planzeit(lauf.ablauf, stichtage(lauf), pid), nr = pruefId(pid);
     var E = global.AhbFormEngine, aus = global.document.getElementById("ediOut");
     if (!meta) return Promise.reject(new Error("Prüf-ID " + pid + " fehlt im Formatstand " + lauf.stand + "."));
     if (e.codeJe && e.codeJe[pid]) e = Object.assign({}, e, { code: e.codeJe[pid] });
@@ -332,14 +350,14 @@
     umgebung.stelleEin(n.format || "UTILMD");
     try {
       E.setzeVorgabe(vorgabe(lauf, pid, meta, zeit, e));
-      E.renderFor(pid, meta);
-      if (!E.generate(pid, meta)) throw new Error(pid + ": " + global.document.getElementById("errorBox").textContent);
+      E.renderFor(nr, meta);
+      if (!E.generate(nr, meta)) throw new Error(pid + ": " + global.document.getElementById("errorBox").textContent);
     } catch (f) { return Promise.reject(f); } finally { E.setzeVorgabe(null); }
     var text = aus.value;
     return umgebung.pruefe(text).then(function (p) {
       var stelle = function (tag) { return ((p.parsed.segmente.find(function (s) { return s.tag === tag; }) || { elemente: [] }).elemente[1] || [""])[0]; };
       var ide = stelle("IDE");
-      return { pid: pid, von: n.von, an: n.an, zeit: zeit, text: text, vorgang: ide, nummer: stelle("BGM"), aufgabe: e.aufgabe,
+      return { pid: pid, von: wer(lauf.merkmale, n, n.von), an: wer(lauf.merkmale, n, n.an), zeit: zeit, text: text, vorgang: ide, nummer: stelle("BGM"), aufgabe: e.aufgabe,
         code: e.ebd ? e.code : "", ebd: e.ebd, pruefung: p };
     });
   }
@@ -350,10 +368,10 @@
     var a = naechste(lauf);
     if (!a || a.id !== aufgabeId) return Promise.reject(new Error("Diese Entscheidung steht jetzt nicht an."));
     var erg = pruefe(lauf, a, wahl.antworten, wahl.ueblich);
-    var o = moeglich(a, erg).find(function (x) { return !wahl.option || x.id === wahl.option; });
+    var o = moeglich(a, erg).find(function (x) { return wahl.option ? x.id === wahl.option : !x.termin || fruehesEnde(lauf); });
     if (!o) return Promise.reject(new Error("Das passt nicht zum Ergebnis der Prüfung" + (erg.code ? " (" + erg.code + ")." : ".")));
     var e = { aufgabe: aufgabeId, option: o.id, code: o.codes ? erg.code : o.code || "", ebd: o.codes ? erg.ebd : o.ebd || "",
-      schritte: o.codes ? erg.schritte : [], codeJe: o.codeJe, angaben: {} };
+      schritte: o.codes ? erg.schritte : [], codeJe: o.codeJe, angaben: Object.assign({}, o.angaben) };
     if (o.bemerkung && o.bemerkung[e.code]) {
       e.angaben.bemerkung = String(wahl.bemerkung === undefined ? o.bemerkung[e.code] : wahl.bemerkung).trim();
       if (!e.angaben.bemerkung || e.angaben.bemerkung.length > 512) return Promise.reject(new Error("Die Bemerkung braucht 1 bis 512 Zeichen."));
@@ -375,7 +393,8 @@
       kette = kette.then(function () { return erzeuge(lauf, pid, e, umgebung); }).then(function (n) { neueNachrichten.push(n); });
     });
     return kette.then(function () {
-      lauf.nachrichten = lauf.nachrichten.concat(neueNachrichten);
+      // Nach der Zeit: Der E/G wird erst kurz vor seinem Beginn angekündigt, manchmal nach späteren Aufgaben
+      lauf.nachrichten = lauf.nachrichten.concat(neueNachrichten).sort(function (x, y) { return x.zeit - y.zeit; });
       lauf.entscheidungen.push(e);
       lauf.merkmale = merkmale(lauf);
       return neueNachrichten;
@@ -438,27 +457,48 @@
     var stand = function (id) {
       return id === jetzt ? (naechste(lauf) ? "aktuell" : "fertig") : dort[id] ? "fertig"
         : Object.keys(offen).some(function (k) { return offen[k].von === id || offen[k].nach === id; }) ? "" : "fern"; };
+    // Wer hier handelt, kann vom Weg dorthin abhängen; genannt wird, wer von hier aus noch möglich ist
+    var rollenVon = function (id) {
+      var a = aufgabe(lauf, id), l = [];
+      if (dort[id] || id === jetzt) return [wer(lauf.merkmale, a, a.rolle)];
+      [offen, alle].some(function (q) {
+        Object.keys(q).forEach(function (k) { if (q[k].von === id) q[k].merkmale.forEach(function (m) { var r = wer(m, a, a.rolle); if (l.indexOf(r) < 0) l.push(r); }); });
+        return l.length; });
+      return l;
+    };
     var kanten = Object.keys(alle).map(function (k) {
       var u = alle[k];
       [u.von, u.nach].forEach(function (id) {
         if (kenne[id]) return;
         kenne[id] = true;
-        if (id.indexOf("schluss:") === 0) knoten.push({ id: id, schluss: id.slice(8), gut: u.merkmale[0].zugeordnet === true, stand: stand(id) });
-        else knoten.push({ id: id, aufgabe: aufgabe(lauf, id), stand: stand(id) });
+        if (id.indexOf("schluss:") === 0) knoten.push({ id: id, schluss: id.slice(8), gut: !!lauf.ablauf.schluss.find(function (x) { return x.titel === id.slice(8); }).gut, stand: stand(id) });
+        else knoten.push({ id: id, aufgabe: aufgabe(lauf, id), rollen: rollenVon(id), stand: stand(id) });
       });
-      var gleiche = Object.keys(alle).map(function (x) { return alle[x]; }).filter(function (x) { return x.von === u.von && x.option === u.option; }), w = lauf.ablauf.weichen[u.von];
-      return { von: u.von, option: u.option, nach: u.nach, codes: weg[k] ? [weg[k].code].filter(Boolean) : (offen[k] || u).codes.slice().sort(), wenn: gleiche.length > 1 ? w[u.merkmale[0][w[0]] ? 1 : 2] : "",
+      var gleiche = Object.keys(alle).map(function (x) { return alle[x]; }).filter(function (x) { return x.von === u.von && x.option === u.option; });
+      return { von: u.von, option: u.option, nach: u.nach, codes: weg[k] ? [weg[k].code].filter(Boolean) : (offen[k] || u).codes.slice().sort(), wenn: gleiche.length > 1 ? weiche(lauf.ablauf.weichen[u.von], gleiche, u) : "",
         stand: weg[k] ? "fertig" : offen[k] ? "" : "fern" };
     });
-    return { anfang: zielVon(anfang), knoten: knoten, kanten: kanten, weg: begonnen };
+    return { anfang: zielVon(anfang), knoten: knoten, kanten: kanten, kurz: lauf.ablauf.kurz, weg: begonnen };
   }
+  // Bedingung zu einem von mehreren Zielen: die Texte der ersten Merkmale, die es von jedem anderen trennen
+  function weiche(liste, gleiche, u) {
+    var fest = function (x, m) { var w = x.merkmale.map(function (y) { return y[m] === true; }); return w.every(function (y) { return y === w[0]; }) ? w[0] : null; };
+    var andere = gleiche.filter(function (x) { return x !== u; });
+    return (liste || []).reduce(function (texte, w) {
+      var hier = fest(u, w[0]), rest = andere.filter(function (x) { var dort = fest(x, w[0]); return hier === null || dort === null || dort === hier; });
+      if (rest.length === andere.length) return texte;
+      andere = rest;
+      return texte.concat(w[hier ? 1 : 2]);
+    }, []).join(", ");
+  }
+
   // ---- Nachricht lesbar ----------------------------------------------------
   // [{ abschnitt, wert }] in der Reihenfolge der Nachricht, ohne Rahmensegmente. Abschnitte und Codenamen stammen aus
   // dem AHB (Formular-Meta), die Zuordnung der Segmente aus dem Validator.
   function lesbar(lauf, n) {
     var namen = lauf.ablauf.namen || {}, zeilen = [], instanzen = n.pruefung.meta.instanzen;
     var partner = {};
-    ["LFN", "LFA", "NB", "MSB"].concat(lauf.lage.mitLFZ ? ["LFZ"] : []).forEach(function (r) { partner[lauf.lage[r]] = (partner[lauf.lage[r]] ? partner[lauf.lage[r]] + "/" : "") + r; });
+    lauf.ablauf.lage.angaben(lauf.lage).rollen.forEach(function (r) { partner[lauf.lage[r]] = (partner[lauf.lage[r]] ? partner[lauf.lage[r]] + ", " : "") + kurz(lauf.ablauf, r); });
     n.pruefung.res.zeilen.forEach(function (z, i) {
       var inst = instanzen[z.instanz], seg = n.pruefung.parsed.segmente[i];
       if (!inst || inst.seg === "UNH") return;
@@ -500,8 +540,8 @@
     var liste = nachrichten.map(function (n) {
       var nr = String(lauf.nachrichten.indexOf(n) + 1).padStart(2, "0"), d = global.EdiSpeichern.uebertragungsdatei(n.text), z = F.deutsch(n.zeit);
       if (d.fehler) throw new Error(n.pid + ": " + d.fehler);
-      var pfad = nr + "_" + n.pid + "_" + n.von + "_an_" + n.an + "/" + d.name, b = lauf.ablauf.nachrichten[n.pid].bezug;
-      zeilen.push([nr, n.pid, bezeichnung(n.pid), n.von, n.an, F.datum(z.tag), z.uhr, n.vorgang || n.nummer, b || "",
+      var pfad = nr + "_" + pruefId(n.pid) + "_" + n.von + "_an_" + n.an + "/" + d.name, b = lauf.ablauf.nachrichten[n.pid].bezug;
+      zeilen.push([nr, pruefId(n.pid), bezeichnung(n.pid), kurz(lauf.ablauf, n.von), kurz(lauf.ablauf, n.an), F.datum(z.tag), z.uhr, n.vorgang || n.nummer, b || "",
         n.code ? n.code + " (" + n.ebd + ")" : "", n.pruefung.res ? n.pruefung.res.zusammenfassung.fehler : "", pfad]);
       return { name: pfad, bytes: d.bytes };
     });
@@ -512,10 +552,10 @@
   // Antworten, die der Absender einer Nachricht erwarten kann: [{ aktion, frist, da: [Nachricht] }]
   function erwartet(lauf, n) {
     return lauf.ablauf.aktionen.filter(function (a) {
-      return a.an === n.von && !a.verweis && trifftZu(lauf.merkmale, a.wenn) !== false && a.pids.some(function (p) {
+      return a.an === lauf.ablauf.nachrichten[n.pid].von && !a.verweis && trifftZu(lauf.merkmale, a.wenn) !== false && a.pids.some(function (p) {
         return (lauf.ablauf.nachrichten[p] || {}).bezug === n.pid && gehoertZu(lauf.ablauf, a, p); });
     }).map(function (a) {
-      return { aktion: a, frist: frist(lauf.ablauf, lauf.lage, a),
+      return { aktion: a, frist: frist(lauf.ablauf, stichtage(lauf), a),
         da: lauf.nachrichten.filter(function (x) { return gehoertZu(lauf.ablauf, a, x.pid) && lauf.ablauf.nachrichten[x.pid].bezug === n.pid; }) };
     });
   }
@@ -539,7 +579,7 @@
   }
 
   var api = { beispiellage: beispiellage, pruefeLage: pruefeLage, planzeit: planzeit, frist: frist, fristGehalten: fristGehalten,
-    neu: neu, merkmale: merkmale, naechste: naechste, nachricht: nachricht, bisherige: bisherige, aktionsstand: aktionsstand, aktionZu: aktionZu,
+    neu: neu, stichtage: stichtage, kurz: kurz, pruefId: pruefId, wer: wer, teile: teile, merkmale: merkmale, naechste: naechste, nachricht: nachricht, bisherige: bisherige, aktionsstand: aktionsstand, aktionZu: aktionZu,
     aktuelleAktionen: aktuelleAktionen,
     trifftZu: trifftZu, zeitscheiben: zeitscheiben, entscheide: entscheide, zurueckVor: zurueckVor,
     lesbar: lesbar, dateien: dateien, ablaufgraph: ablaufgraph, erwartet: erwartet, pruefweg: pruefweg, pruefe: pruefe, moeglich: moeglich, fruehesEnde: fruehesEnde, vorschlag: vorschlag, grund: grund, schluss: schluss, option: option, aufgabe: aufgabe, gehoertZu: gehoertZu,

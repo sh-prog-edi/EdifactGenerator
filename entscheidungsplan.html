@@ -20,6 +20,7 @@
   .standwahl{display:flex;align-items:center;gap:8px;margin:0;text-transform:none;letter-spacing:0;font-size:13.5px;color:var(--text);}
   .standwahl select{width:auto;}
   .kopfrechts{display:flex;gap:14px;align-items:center;flex-wrap:wrap;}
+  .standwahl[hidden]{display:none;}
   h1{font-size:20px;}
 </style>
 </head>
@@ -29,6 +30,8 @@
   <div class="top-bar">
     <h1>Prozessablauf-Entscheidungsplan aus den Daten der Prozesskette</h1>
     <div class="kopfrechts">
+      <label class="standwahl">Prozesskette <select id="kette"></select></label>
+      <label class="standwahl">Fall <select id="fall"></select></label>
       <label class="standwahl">Formatstand <select id="stand"></select></label>
       <div class="theme-toggle">
         <button id="tL" onclick="setTheme('light')">Hell</button><button id="tD" onclick="setTheme('dark')">Dunkel</button>
@@ -44,6 +47,7 @@
 <script src="_engine/theme.js"></script>
 <script src="_engine/version.js"></script>
 <script src="_engine/daten/ablauf-lieferbeginn.js"></script>
+<script src="_engine/daten/ablauf-einauszug.js"></script>
 <script src="_engine/daten/ebd-antwortcodes.js"></script>
 <script src="_engine/daten/ebd-pfade.js"></script>
 <script src="_engine/nachricht-speichern.js"></script>
@@ -54,14 +58,21 @@
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
-const A = ablaufLieferbeginn, STAND = EdiStand.aktiv(), P = EdiProzesskette;
+const STAND = EdiStand.aktiv(), P = EdiProzesskette, adresse = new URLSearchParams(location.search);
+const A = ediAblaeufe.find(a => a.id === adresse.get('kette')) || ediAblaeufe[0];
+const FALL = (A.faelle || []).find(f => f.id === adresse.get('fall')) || (A.faelle || [])[0];
+// Ohne Lauf: Beispieltermine, beim Lieferantenwechsel mit künftiger Zuordnung (LFZ), damit der Plan alle Wege zeigt
+const beispiel = Object.assign(P.beispiellage(STAND, EdiFristen.deutsch(new Date()).tag, A, FALL && FALL.id), 'mitLFZ' in A.lage.schalter ? { mitLFZ: true } : {});
 const ZIEL = location.origin === 'null' || location.protocol === 'file:' ? '*' : location.origin;
-const ansicht = EdiPlanAnsicht.neu($('ansicht'), { stand: STAND, ablauf: A, alle: true, plan: new URLSearchParams(location.search).get('plan') });
-const wechsle = stand => { location.replace(`?stand=${stand}&plan=${encodeURIComponent(ansicht.plan())}`); };
+const ansicht = EdiPlanAnsicht.neu($('ansicht'), { stand: STAND, ablauf: A, alle: true, plan: adresse.get('plan'), lage: beispiel });
+const wechsle = (stand, kette, fall) => { location.replace(`?stand=${stand}&kette=${kette}${fall ? '&fall=' + fall : ''}&plan=${encodeURIComponent(ansicht.plan())}`); };
 
 $('stand').innerHTML = EdiStand.staende().map(s => `<option${s === STAND ? ' selected' : ''}>${s}</option>`).join('');
-$('stand').onchange = e => wechsle(e.target.value);
-$('lage').textContent = 'Alle Wege des Lieferantenwechsels mit Kündigung und künftiger Zuordnung (LFZ), dazu jeder Entscheidungsbaum des Formatstands.';
+$('kette').innerHTML = ediAblaeufe.map(a => `<option value="${a.id}"${a === A ? ' selected' : ''}>${EdiGrund.esc(a.titel)}</option>`).join('');
+$('fall').innerHTML = (A.faelle || []).map(f => `<option value="${f.id}"${f === FALL ? ' selected' : ''}>${EdiGrund.esc(f.text)}</option>`).join('');
+$('fall').parentElement.hidden = !A.faelle;
+['stand', 'kette', 'fall'].forEach(id => { $(id).onchange = () => wechsle($('stand').value, $('kette').value, id === 'kette' ? '' : $('fall').value); });
+$('lage').textContent = `Alle Wege: ${A.titel}, ${FALL ? FALL.text : 'mit Kündigung und künftiger Zuordnung (LFZ)'}. Dazu jeder Entscheidungsbaum des Formatstands.`;
 ansicht.zeige(null);
 
 // Aus der Prozesskette geöffnet: ihrem Lauf folgen. Nachrichten nimmt die Seite nur vom öffnenden Fenster an.
@@ -72,14 +83,14 @@ if (window.opener) {
     // Beim Schließen oder Neuladen kommt die Abmeldung ohne Absender an
     if (d.edigenPlan === 'ende' && (!e.source || e.source === window.opener)) { $('lage').textContent = 'Die Prozesskette ist geschlossen oder neu geladen. Der Plan zeigt ihren letzten Stand.'; return; }
     if (e.source !== window.opener || d.edigenPlan !== 'lauf') return;
-    if (d.stand !== STAND) { if (EdiStand.staende().includes(d.stand)) wechsle(d.stand); return; }
+    if (d.stand !== STAND || d.kette !== A.id) { if (EdiStand.staende().includes(d.stand) && ediAblaeufe.some(a => a.id === d.kette)) wechsle(d.stand, d.kette); return; }
     try {
       const lauf = P.neu(A, STAND, d.lage);
       d.entscheidungen.forEach(x => { P.option(lauf, x.aufgabe, x.option).id; lauf.entscheidungen.push(x); });
       lauf.merkmale = P.merkmale(lauf);
       ansicht.zeige(lauf, { brille: d.brille, pruefung: d.pruefung });
-      $('stand').disabled = true;
-      $('lage').textContent = `Folgt der Prozesskette im anderen Fenster, Brille ${d.brille === 'ALLE' ? 'Alle' : d.brille}.`;
+      ['stand', 'kette', 'fall'].forEach(id => { $(id).disabled = true; });
+      $('lage').textContent = `Folgt der Prozesskette im anderen Fenster, Brille ${d.brille === 'ALLE' ? 'Alle' : P.kurz(A, d.brille)}.`;
     } catch (f) { console.error(f); $('lage').textContent = 'Der Stand der Prozesskette ließ sich nicht übernehmen.'; }
   });
   window.opener.postMessage({ edigenPlan: 'bereit' }, ZIEL);
