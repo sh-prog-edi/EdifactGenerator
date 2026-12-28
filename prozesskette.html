@@ -61,6 +61,19 @@
   .wahl{display:flex;gap:8px;flex-wrap:wrap;}
   .wahl button[disabled]{cursor:not-allowed;color:var(--muted);background:var(--readonly-bg);border-color:var(--border);}
   .wahl button small{display:block;font-weight:400;font-size:11.5px;}
+  .zusatz{margin-top:12px;max-width:460px;}
+  .nachknopf{margin:10px 0 0 !important;}
+  .wege{margin-top:14px;font-size:13.5px;border-top:1px solid var(--border);padding-top:10px;gap:4px 14px !important;}
+  .handpruefung{margin:0 0 10px !important;}
+  .handpruefung li.baumkopf{display:block;font-weight:700;color:var(--heading);border-top:none;padding-top:0;}
+  .handpruefung small{display:block;color:var(--muted);font-size:12px;}
+  ol.baum.handpruefung li{grid-template-columns:30px 1fr 92px;}
+  .handpruefung .fest{color:var(--muted);font-weight:400 !important;text-align:right;}
+  .janein{display:flex;justify-content:flex-end;}
+  .janein button{border:1px solid var(--border);background:var(--panel);color:var(--text);padding:3px 11px;font-size:13px;cursor:pointer;height:28px;}
+  .janein button:first-child{border-radius:5px 0 0 5px;} .janein button:last-child{border-radius:0 5px 5px 0;border-left:none;}
+  .janein button[aria-pressed="true"]{background:var(--btn-primary-bg);color:var(--btn-primary-text);border-color:var(--btn-primary-bg);}
+  .aufgabe .ergebnis{border-left:3px solid var(--rf);padding-left:10px;}
   .leer{color:var(--muted);font-size:14px;margin:0;}
 
   ol.post{list-style:none;margin:0;padding:0;}
@@ -250,6 +263,8 @@ const ROLLEN = Object.keys(A.rollen);
 const heute = F.deutsch(new Date()).tag;
 
 let lauf = null, brille = 'LFN', gewaehlt = null, ansicht = 'diagramm', diagrammTeil = null, umgebung = null, beschaeftigt = false;
+// Prüfung der anstehenden Aufgabe von Hand: Antworten je Entscheidungsbaum, null = übliche Antworten
+let pruefung = null, notiz = {};
 
 const rolle = r => `<span class="rolle ${esc(r)}">${esc(r)}</span>`;
 const zeitText = z => { const d = F.deutsch(z); return `${F.datumMitTag(d.tag)}, ${d.uhr} Uhr`; };
@@ -308,7 +323,7 @@ function beginne(l) {
   zeigeLageFehler(einwaende);
   if (einwaende.length) { $('lage').open = true; return false; }
   merke(l);
-  lauf = P.neu(A, STAND, l); gewaehlt = null; ansicht = 'diagramm'; diagrammTeil = null; melde('');
+  lauf = P.neu(A, STAND, l); gewaehlt = null; ansicht = 'diagramm'; diagrammTeil = null; vergissPruefung(); melde('');
   $('lageKurz').textContent = `Lieferbeginn ${F.datumMitTag(l.beginn)}, Marktlokation ${l.malo}, ${l.vorname} ${l.nachname}, Formatstand ${STAND}`;
   zeige();
   return true;
@@ -325,22 +340,27 @@ async function handle(aktion) {
   zeige();
 }
 const pause = () => new Promise(r => setTimeout(r));
+function vergissPruefung() { pruefung = null; notiz = {}; }
 function entscheide(aufgabeId, optionId) {
   return handle(async () => {
-    const neu = await P.entscheide(lauf, aufgabeId, optionId, umgebung);
-    diagrammTeil = null;
+    const neu = await P.entscheide(lauf, aufgabeId, { option: optionId, antworten: pruefung, ueblich: !pruefung, bemerkung: notiz.bemerkung,
+      ende: notiz.ende === undefined ? undefined : F.ausDatum(notiz.ende) || '' }, umgebung);
+    diagrammTeil = null; vergissPruefung();
     gewaehlt = neu.length ? neu[0].pid : gewaehlt;
     melde(neu.length ? 'Gesendet: ' + neu.map(n => `${n.pid} an ${n.an}`).join(', ') : 'Entscheidung übernommen, es geht keine Nachricht raus.');
   });
 }
 function spieleDurch(weg) {
   return handle(async () => {
-    diagrammTeil = null;
+    diagrammTeil = null; vergissPruefung();
     if (!P.naechste(lauf)) P.zurueckVor(lauf, lauf.entscheidungen[0].aufgabe);
     for (let a; (a = P.naechste(lauf));) {
       melde(`${a.rolle}: ${a.titel}`);
       await pause();
-      await P.entscheide(lauf, a.id, weg.wahl[a.id] || a.optionen[0].id, umgebung);
+      // Passt der Weg nicht zu den Terminen (etwa bei versäumter Frist), gilt die übliche Entscheidung
+      const w = Object.assign({ ueblich: true }, weg.wahl[a.id]);
+      const passt = P.moeglich(a, P.pruefe(lauf, a, w.antworten, true)).some(o => o.id === w.option);
+      await P.entscheide(lauf, a.id, passt ? w : { ueblich: true }, umgebung);
     }
     melde(`Durchgespielt: ${lauf.nachrichten.length} Nachrichten.`);
     gewaehlt = gewaehlt && P.nachricht(lauf, gewaehlt) ? gewaehlt : null;
@@ -348,7 +368,7 @@ function spieleDurch(weg) {
 }
 function zurueck(aufgabeId) {
   const vorher = lauf.nachrichten.length;
-  P.zurueckVor(lauf, aufgabeId); diagrammTeil = null;
+  P.zurueckVor(lauf, aufgabeId); diagrammTeil = null; vergissPruefung();
   const weg = vorher - lauf.nachrichten.length;
   melde(weg ? `Zurückgesetzt. ${weg === 1 ? 'Eine Nachricht ist' : weg + ' Nachrichten sind'} entfallen.` : 'Zurückgesetzt.');
   if (gewaehlt && !P.nachricht(lauf, gewaehlt)) gewaehlt = null;
@@ -368,34 +388,68 @@ function zeige() {
   $('links').innerHTML = aufgabeHtml(a) + (brille === 'ALLE' ? zeitleisteHtml() : postHtml()) + verlaufHtml();
   zeigeRechts();
 }
+// Knöpfe einer Aufgabe. Mit Entscheidungsbaum: die Optionen zum Ergebnis der Prüfung, dazu solche ohne Prüfung.
 function knoepfe(a) {
-  return `<div class="wahl">` + a.optionen.map((o, i) => o.spaeter
+  const erg = P.pruefe(lauf, a, pruefung, !pruefung), code = erg.code ? ` (${esc(erg.code)})` : '';
+  const optionen = P.moeglich(a, erg).filter(o => !o.termin || P.fruehesEnde(lauf));
+  let html = '<div class="wahl">' + optionen.map((o, i) => o.spaeter
     ? `<button class="go secondary" disabled>${esc(o.text)}<small>noch nicht verfügbar</small></button>`
-    : `<button class="go${i ? ' secondary' : ''}" data-aufgabe="${a.id}" data-option="${o.id}">${esc(o.text)}</button>`).join('') + '</div>';
+    : `<button class="go${i || !o.codes && a.baeume ? ' secondary' : ''}" data-aufgabe="${a.id}" data-option="${o.id}">${esc(o.text)}${o.codes ? code : ''}</button>`).join('') + '</div>';
+  optionen.forEach(o => {
+    if (o.bemerkung && o.bemerkung[erg.code]) html += `<div class="zusatz"><label for="z_bemerkung">Begründung in der Nachricht (${esc(erg.code)})</label>`
+      + `<textarea id="z_bemerkung" data-notiz="bemerkung" rows="2" maxlength="512">${esc(notiz.bemerkung === undefined ? o.bemerkung[erg.code] : notiz.bemerkung)}</textarea></div>`;
+    if (o.termin) { const t = P.fruehesEnde(lauf);
+      html += `<div class="zusatz"><label for="z_ende">${esc(o.termin)}, wenn früher bestätigt wird</label><input id="z_ende" data-notiz="ende" value="${esc(notiz.ende === undefined ? F.datum(t.vorschlag) : notiz.ende)}">`
+        + `<div class="hint">Möglich vom ${F.datum(t.von)} bis ${F.datum(t.bis)}: mindestens ein Werktag nach dem Eingang der Anmeldung.</div></div>`; }
+  });
+  return html;
+}
+const codeInfo = erg => erg.code ? ebdAntwortcodes[STAND].ebds[erg.ebd].codes[erg.code] : null;
+function ergebnisHtml(erg) {
+  const c = codeInfo(erg);
+  return `<p class="ergebnis">${c ? `Ergebnis <strong>${esc(erg.code)}</strong>: ${esc(c.text || c.cluster)}` : 'Ergebnis: kein Grund für eine Ablehnung'}</p>`;
+}
+// Prüfschritte der Entscheidungsbäume: aufgeklappt beantwortet man sie selbst, sonst gelten die üblichen Antworten
+function pruefungHtml(a) {
+  if (!a.baeume) return knoepfe(a);
+  if (!pruefung) return (/^Ablehnung$/.test((codeInfo(P.pruefe(lauf, a, null, true)) || {}).cluster) ? ergebnisHtml(P.pruefe(lauf, a, null, true)) : '') + knoepfe(a) + `<p class="nachknopf"><button class="textknopf" data-pruefen="1">Prüfschritte selbst beantworten</button></p>`;
+  const erg = P.pruefe(lauf, a, pruefung, false);
+  let ebd = '';
+  const zeile = (x, antwort) => (x.ebd !== ebd ? `<li class="baumkopf">${esc(ebd = x.ebd)}</li>` : '') + `<li><span>${esc(x.nr)}</span><span>${esc(x.frage)}${x.grund ? `<small>${esc(x.grund)}</small>` : ''}</span>${antwort}</li>`;
+  const jaNein = (x, w) => `<span class="janein">` + [[true, 'ja'], [false, 'nein']].map(([v, t]) =>
+    `<button data-ebd="${esc(x.ebd)}" data-nr="${esc(x.nr)}" data-antwort="${v}" aria-pressed="${w === v}">${t}</button>`).join('') + '</span>';
+  return `<ol class="baum handpruefung">` + erg.schritte.map(x => zeile(x, x.fest ? `<span class="fest" title="steht durch den Ablauf fest">${x.antwort ? 'ja' : 'nein'}</span>` : jaNein(x, x.antwort))).join('')
+    + (erg.offen ? zeile(erg.offen, jaNein(erg.offen)) : '') + '</ol>'
+    + (erg.offen ? '' : ergebnisHtml(erg))
+    + knoepfe(a) + `<p class="nachknopf"><button class="textknopf" data-pruefen="0">Übliche Antworten verwenden</button></p>`;
 }
 function durchspielen(a) {
   // Nur Wege anbieten, die zu den schon getroffenen Entscheidungen passen
-  const wege = A.wege.filter(w => !a || lauf.entscheidungen.every(e => !w.wahl[e.aufgabe] || w.wahl[e.aufgabe] === e.option));
-  return `<div class="leiste" style="margin-top:14px;font-size:13.5px"><span>${a ? 'Bis zum Ende durchspielen:' : 'Von vorn durchspielen:'}</span>`
-    + wege.map(w => `<button class="textknopf" data-weg="${w.id}">${esc(w.text)}</button>`).join('') + '</div>';
+  const wege = A.wege.filter(w => P.trifftZu(lauf.merkmale, w.wenn)).filter(w => !a || lauf.entscheidungen.every(e => !w.wahl[e.aufgabe] || w.wahl[e.aufgabe].option === e.option)
+    && (a.id === lauf.ablauf.aufgaben[0].id || Object.keys(w.wahl).some(id => !lauf.entscheidungen.some(e => e.aufgabe === id)) || w === A.wege[0]));
+  const eindeutig = wege.length ? wege : [{ id: 'ueblich', text: 'mit den üblichen Entscheidungen' }];
+  return `<div class="leiste wege"><span>${a ? 'Bis zum Ende durchspielen:' : 'Von vorn durchspielen:'}</span>`
+    + eindeutig.map(w => `<button class="textknopf" data-weg="${w.id}">${esc(w.text)}</button>`).join('') + '</div>';
 }
 function aufgabeHtml(a) {
-  if (!a) return `<div class="panel aufgabe ALLE"><h2>Die Kette ist abgeschlossen</h2><p>${esc(A.schluss)}</p>${durchspielen(null)}</div>`;
+  if (!a) { const e = P.schluss(lauf); return `<div class="panel aufgabe ALLE"><h2>${esc(e.titel)}</h2><p>${esc(e.text)}</p>${durchspielen(null)}</div>`; }
   if (brille !== a.rolle && brille !== 'ALLE') {
     const ruhe = A.ohneRolle[brille];
     return `<div class="panel aufgabe ${a.rolle}">` + (ruhe ? `<h2>Keine Rolle in diesem Ablauf</h2><p>${esc(ruhe)}</p>`
       : `<h2>${esc(brille)} wartet</h2><p>Am Zug ist ${rolle(a.rolle)}: ${esc(a.titel)}</p>`)
       + `<button class="go secondary" data-brille="${a.rolle}">Brille wechseln: ${a.rolle}</button>${durchspielen(a)}</div>`;
   }
-  const auf = a.auf && P.nachricht(lauf, a.auf);
+  const auf = a.auf && P.nachricht(lauf, a.auf), ebd = (a.baeume || []).filter(b => P.trifftZu(lauf.merkmale, b.wenn)).map(b => b.ebd);
   return `<div class="panel aufgabe ${a.rolle}"><h2>${rolle(a.rolle)} ist am Zug: ${esc(a.titel)}</h2>`
-    + (auf ? `<p>Es geht um die <button class="textknopf" data-pid="${auf.pid}" style="font-size:14px">${auf.pid} ${esc(name(auf.pid))}</button> von ${rolle(auf.von)}.${a.ebd ? ' Geprüft wird nach ' + esc(a.ebd) + '.' : ''}</p>` : '')
-    + (a.hinweis ? `<p>${esc(a.hinweis)}</p>` : '') + fristZeile(a) + knoepfe(a) + durchspielen(a) + '</div>';
+    + (auf ? `<p>Es geht um die <button class="textknopf" data-pid="${auf.pid}" style="font-size:14px">${auf.pid} ${esc(name(auf.pid))}</button> von ${rolle(auf.von)}.${ebd.length ? ' Geprüft wird nach ' + ebd.map(esc).join(' und ') + '.' : ''}</p>` : '')
+    + (a.hinweis ? `<p>${esc(a.hinweis)}</p>` : '') + fristZeile(a) + pruefungHtml(a) + durchspielen(a) + '</div>';
 }
 function fristZeile(a) {
-  const pids = a.optionen.reduce((l, o) => l.concat(o.nachrichten || []), []);
-  const aktion = pids.length ? P.aktionZu(A, pids[0]) : null, f = aktion && P.frist(A, lauf.lage, aktion);
-  return f && f.text ? `<p><strong>Frist:</strong> ${esc(f.text)}</p>` : '';
+  // Frist der Nachricht, die nach dem jetzigen Stand der Prüfung rausgeht
+  const pid = P.moeglich(a, P.pruefe(lauf, a, pruefung, true)).reduce((l, o) => l.concat(o.nachrichten || []), [])[0];
+  const aktion = pid ? P.aktionZu(A, pid) : null, f = aktion && P.frist(A, lauf.lage, aktion);
+  const spaet = f && P.fristGehalten(f, P.planzeit(A, lauf.lage, pid)) === false;
+  return f && f.text ? `<p><strong>Frist:</strong> ${esc(f.text)}${spaet ? ` <span class="marke schlecht">wird versäumt, Eingang ${zeitText(P.planzeit(A, lauf.lage, pid))}</span>` : ''}</p>` : '';
 }
 const pruefMarke = n => { const f = n.pruefung.res ? n.pruefung.res.zusammenfassung.fehler : 1;
   return f ? `<span class="marke schlecht">${f} Fehler</span>` : '<span class="marke gut">fehlerfrei</span>'; };
@@ -419,7 +473,7 @@ function zeitleisteHtml() {
         const s = P.aktionsstand(lauf, x), f = s === 'entfaellt' ? null : P.frist(A, lauf.lage, x);
         const an = x.anText || x.an;
         return `<tr class="${s}"><td class="nr">${x.zusatz ? '' : x.nr}</td><td>${esc(x.titel)}`
-          + (s === 'entfaellt' ? `<span class="klein">${esc(x.ohne)}</span>` : (x.hinweis ? `<span class="klein">${esc(x.hinweis)}</span>` : ''))
+          + (s === 'entfaellt' ? `<span class="klein">${esc(P.grund(lauf, x))}</span>` : (x.hinweis ? `<span class="klein">${esc(x.hinweis)}</span>` : ''))
           + `<div>${x.pids.map(p => { const n = P.gehoertZu(A, x, p) && P.nachricht(lauf, p);
             return n ? `<button class="pid" data-pid="${p}" aria-current="${p === gewaehlt}">${p}</button>` : `<span class="pid" title="${esc(name(p))}">${p}</span>`; }).join('')}</div></td>`
           + `<td>${rolle(x.von)}${an ? ' → ' + (x.anText ? esc(an) : rolle(an)) : ''}</td><td>${f && f.text ? esc(f.text) : ''}</td><td>${STANDTEXT[s]}</td></tr>`;
@@ -444,7 +498,7 @@ function zeigeRechts() {
   if (ansicht === 'nachricht') zeigeDetail(); else zeigeDiagramm();
 }
 function zeigeDiagramm() {
-  const aktuell = P.aktuelleAktionen(lauf), a = P.naechste(lauf);
+  const aktuell = P.aktuelleAktionen(lauf, pruefung), a = P.naechste(lauf);
   const teil = A.teile.find(t => t.id === (diagrammTeil || (aktuell[0] || { teil: 'B' }).teil));
   const beteiligt = x => brille === 'ALLE' || A.ohneRolle[brille] || x.von === brille || x.an === brille || (x.anText || '').includes(brille);
   const zustand = x => {
@@ -454,7 +508,7 @@ function zeigeDiagramm() {
       const n = P.gehoertZu(A, y, p) && P.nachricht(lauf, p);
       return { pid: p, da: sichtbar(n), gewaehlt: !!n && p === gewaehlt }; })));
     return { stand: s, rolle: a ? a.rolle : '', aktuell: dazu.some(y => aktuell.includes(y)), blass: !beteiligt(x), pids,
-      tipp: [x.titel.replace(/^ref /, 'Verweis: '), x.von + (x.anText || x.an ? ' an ' + (x.anText || x.an) : ''), s === 'entfaellt' ? 'Entfällt: ' + x.ohne : f && f.text ? 'Frist: ' + f.text : ''].filter(Boolean).join('\n') };
+      tipp: [x.titel.replace(/^ref /, 'Verweis: '), x.von + (x.anText || x.an ? ' an ' + (x.anText || x.an) : ''), s === 'entfaellt' ? 'Entfällt: ' + P.grund(lauf, x) : f && f.text ? 'Frist: ' + f.text : ''].filter(Boolean).join('\n') };
   };
   $('rechtsInhalt').innerHTML = `<div class="panel mitdiagramm"><div class="teile" role="group" aria-label="Sequenzdiagramm">`
     + A.teile.map(t => `<button data-teil="${t.id}" aria-pressed="${t === teil}">${esc(t.titel)}${aktuell.some(x => x.teil === t.id) ? `<span class="punkt ${a.rolle}" title="aktueller Schritt"></span>` : ''}</button>`).join('') + '</div>'
@@ -474,13 +528,18 @@ function zeigeDetail() {
   if (f && f.text) punkte.push(['Frist', esc(f.text) + (gehalten === null ? '' : gehalten ? ' <span class="marke gut">eingehalten</span>' : ' <span class="marke schlecht">nicht eingehalten</span>')]);
   punkte.push(['Prüfung', pruefMarke(n) + ' gegen AHB, MIG, EBD und Codelisten']);
   if (n.code) {
-    const ebd = A.nachrichten[n.pid].ebd, c = ebdAntwortcodes[STAND].ebds[ebd].codes[n.code];
+    const ebd = n.ebd, c = ebdAntwortcodes[STAND].ebds[ebd].codes[n.code];
     punkte.push(['Antwortcode', `<strong>${esc(n.code)}</strong> nach ${esc(ebd)}: ${esc(c.text || c.cluster)}`]);
   }
   // Sicht des Absenders: Was kommt zurück? Sicht des Empfängers: Was ist zu tun?
-  if (brille !== n.an) P.erwartet(lauf, n).forEach(x => punkte.push(['Rücklauf', x.da.length
-    ? x.da.map(d => `<button class="textknopf" data-pid="${d.pid}">${d.pid}</button> am ${zeitText(d.zeit)}`).join(', ')
-    : `${x.aktion.pids.map(esc).join(' oder ')} vom ${rolle(x.aktion.von)}, ${esc(x.frist.text)}`]));
+  if (brille !== n.an) {
+    const offen = {};
+    P.erwartet(lauf, n).forEach(x => {
+      if (x.da.length) punkte.push(['Rücklauf', x.da.map(d => `<button class="textknopf" data-pid="${d.pid}">${d.pid}</button> am ${zeitText(d.zeit)}`).join(', ')]);
+      else { const k = `vom ${rolle(x.aktion.von)}, ${esc(x.frist.text)}`; offen[k] = (offen[k] || []).concat(x.aktion.pids.filter(p => (A.nachrichten[p] || {}).bezug === n.pid)); }
+    });
+    Object.keys(offen).forEach(k => punkte.push(['Rücklauf', `${offen[k].map(esc).join(' oder ')} ${k}`]));
+  }
   const reaktionen = brille === n.von ? [] : A.aufgaben.filter(a => a.auf === n.pid && a.rolle === n.an && P.trifftZu(lauf.merkmale, a.wenn) !== false);
   const fehler = n.pruefung.res ? n.pruefung.res.global.meldungen.concat(n.pruefung.res.fehlendeMuss.map(m => 'Fehlt: ' + m), ...n.pruefung.res.zeilen.map(z => z.meldungen)) : [];
   $('rechtsInhalt').innerHTML = `<div class="panel detail"><h2>${n.pid} ${esc(name(n.pid))}</h2>`
@@ -497,10 +556,10 @@ function zeigeDetail() {
 function reaktionHtml(a) {
   const o = P.bisherige(lauf, a), dran = P.naechste(lauf) === a;
   let html = `<h3>${brille === 'ALLE' ? esc(a.rolle) + ': ' : ''}${esc(a.titel)}</h3>`;
-  if (!o) return html + (dran ? knoepfe(a) : `<p class="leer">Noch nicht entschieden, vorher ist ${rolle((P.naechste(lauf) || a).rolle)} am Zug.</p>`);
-  html += `<p style="margin:0;font-size:14px">Entschieden: <strong>${esc(o.text)}</strong></p>`;
+  if (!o) return html + (dran ? '<p class="leer">Die Entscheidung steht an, siehe links.</p>' : `<p class="leer">Noch nicht entschieden, vorher ist ${rolle((P.naechste(lauf) || a).rolle)} am Zug.</p>`);
+  html += `<p style="margin:0;font-size:14px">Entschieden: <strong>${esc(o.text)}</strong>${o.angaben.ende ? ` zum ${F.datum(o.angaben.ende)}` : ''}</p>`;
   return html + P.pruefweg(lauf, o).map(p => `<details class="auf"><summary>Prüfschritte ${esc(p.ebd)}${p.code ? ', Ergebnis ' + esc(p.code) : ', keine Ablehnung'}</summary>`
-    + `<ol class="baum">${p.schritte.map(s => `<li><span>${esc(s.nr)}</span><span>${esc(s.frage)}</span><span>${s.antwort}</span></li>`).join('')}</ol></details>`).join('');
+    + `<ol class="baum">${p.schritte.map(s => `<li><span>${esc(s.nr)}</span><span>${esc(s.frage)}</span><span>${s.antwort ? 'ja' : 'nein'}</span></li>`).join('')}</ol></details>`).join('');
 }
 
 document.addEventListener('click', e => {
@@ -510,12 +569,22 @@ document.addEventListener('click', e => {
   if (d.ansicht) { ansicht = d.ansicht; zeige(); }
   else if (d.teil) { diagrammTeil = d.teil; zeige(); }
   else if (d.brille) { brille = d.brille; zeige(); }
+  else if (d.pruefen) { pruefung = d.pruefen === '1' ? {} : null; notiz = {}; zeige(); }
+  else if (d.antwort) {
+    // Neue Antwort: spätere Prüfschritte desselben und der folgenden Bäume neu stellen
+    const a = P.naechste(lauf), weg = P.pruefe(lauf, a, pruefung, false).schritte.filter(x => !x.fest), neu = {};
+    const i = weg.findIndex(x => x.ebd === d.ebd && x.nr === d.nr);
+    (i < 0 ? weg : weg.slice(0, i)).forEach(x => { (neu[x.ebd] = neu[x.ebd] || {})[x.nr] = x.antwort; });
+    (neu[d.ebd] = neu[d.ebd] || {})[d.nr] = d.antwort === 'true';
+    pruefung = neu; notiz = {}; zeige();
+  }
   else if (d.aufgabe) entscheide(d.aufgabe, d.option);
-  else if (d.weg) spieleDurch(A.wege.find(w => w.id === d.weg));
+  else if (d.weg) spieleDurch(A.wege.find(w => w.id === d.weg) || { wahl: {} });
   else if (d.zurueck) zurueck(d.zurueck);
   else if (d.speichern) EdiSpeichern.speichere(P.nachricht(lauf, d.speichern).text, 'speicherHinweis');
   else if (d.pid) { gewaehlt = d.pid; ansicht = 'nachricht'; zeige(); if (window.innerWidth <= 1040) $('rechts').scrollIntoView({ behavior: 'smooth' }); }
 });
+document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.notiz) notiz[e.target.dataset.notiz] = e.target.value; });
 document.addEventListener('keydown', e => {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('g[data-pid]')) { e.preventDefault(); e.target.closest('g[data-pid]').dispatchEvent(new MouseEvent('click', { bubbles: true })); }
 });

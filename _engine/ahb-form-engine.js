@@ -402,7 +402,9 @@
     if (!a.optionen.length) return "";
     // Vorgewählt nur, wo die Antwort in jedem Fall anzugeben ist: IFTSTA 21000 führt STS+Z01 und
     // STS+Z02, von denen laut [3]/[4] genau eines in der Nachricht steht.
-    const vorwahl = gruppeImmerPflicht(inst) ? a.vorgabe : "";
+    // Ebenso der Code des dritten Marktbeteiligten in 55003 (STS+Z35), den [356] nur zum Antwortcode A50 verlangt.
+    const nurZuCode = (String(inst.expr || "").match(/\d+(?=\])/g) || []).some(nr => new RegExp(`^\\[${nr}\\] Wenn .*STS\\+E01\\+\\+.* vorhanden`, "m").test(inst.bedingungen || ""));
+    const vorwahl = gruppeImmerPflicht(inst) && !nurZuCode ? a.vorgabe : "";
     const option = o => `<option value="${escHtml(o.code)}" data-ebd="${escHtml(o.ebd)}"${o.v === vorwahl ? " selected" : ""}>${escHtml(o.t)}</option>`;
     // Mehrere EBD: nach EBD gegliedert, mit dessen Titel (REMADV 33002 nennt 27)
     const gruppen = [...new Set(a.optionen.map(o => o.ebd))];
@@ -2306,14 +2308,27 @@
         stand.set(b, st);
       }
     });
+    // Gruppe ohne Eingabefeld, deren Bedingung einen Code derselben SG8 nennt ([82]: CCI+Z69 „Art und Nutzung der technischen
+    // Einrichtung“ nur bei CAV+ZH7): Sie entsteht, wenn der Code gewählt ist. Bis 28.12.2026 entstand sie immer.
+    const codeFehlt = inst => {
+      const nr = (/^Muss \[(\d+)\]$/.exec(inst.sgExpr || "") || [])[1];
+      const text = nr ? (new RegExp(`^\\[${nr}\\] (.*)$`, "m").exec(inst.bedingungen || "") || [])[1] || "" : "";
+      const code = (/^Wenn in der ?selben SG8 .*CAV\+([A-Z0-9]+) \([^)]*\) vorhanden\.?$/.exec(text) || [])[1];
+      if (!code) return false;
+      const stellen = [];
+      liste.forEach((x, j) => { if (x.seg === "CAV") x.des.forEach((d, k) => {
+        const el = (d.codes || []).some(c => c[0] === code) && $(feldId(`${praefix}_${j}`, k));
+        if (el) stellen.push(el); }); });
+      return stellen.length > 0 && !stellen.some(el => el.value === code);
+    };
     const lage = b => {
       if (!b) return { an: true, pflicht: true };
       const st = stand.get(b);
       if (!st.lage) {
         const oben = lage(b.eltern);
         const pflicht = oben.pflicht && (b.pflicht || st.belegt);
-        st.lage = { pflicht, an: oben.an && (pflicht || st.belegt || !st.felder) };
-        if (oben.pflicht && !st.lage.an && /^Muss\b/.test(b.inst.sgExpr || "") && schalterErfuellt(b.inst, meta))
+        st.lage = { pflicht, an: oben.an && (pflicht || st.belegt || (!st.felder && !codeFehlt(b.inst))) };
+        if (oben.pflicht && !st.lage.an && /^Muss\b/.test(b.inst.sgExpr || "") && schalterErfuellt(b.inst, meta) && !codeFehlt(b.inst))
           offen.add(`${b.inst.seg}${qualifierText(b.inst)}${b.inst.section ? " (" + b.inst.section + ")" : ""}`);
       }
       return st.lage;

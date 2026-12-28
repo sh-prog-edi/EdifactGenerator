@@ -64,7 +64,9 @@ GitHub-Action („Formatwache") hält sie bei Fehlerkorrekturen des BDEW automat
 - **Prozesskette** (`prozesskette.html`): Lieferantenwechsel Strom nach GPKE als Simulation. Mit der Brille von LFN,
   NB oder LFA entscheiden, senden und empfangen; die Nachrichten entstehen aus einer gemeinsamen Ausgangslage, mit
   Bezug, Termin, Frist und Prüfergebnis. Ein Prozessdiagramm in der
-  Form der GPKE zeigt den aktuellen Schritt, „Alle“ dazu die Zeitleiste mit den 21 Aktionen des Lieferbeginns. Umgesetzt sind zwei Wege: Der LFA meldet selbst ab, oder er bestätigt die Anfrage des NB.
+  Form der GPKE zeigt den aktuellen Schritt, „Alle“ dazu die Zeitleiste mit den 21 Aktionen des Lieferbeginns. Antwortcodes ergeben
+  sich aus den Prüfschritten der Entscheidungsbäume, die man auch selbst beantworten kann: mit Ablehnungen, ausbleibender
+  Antwort und früherem Zuordnungsende.
 - **Versionsvergleich** (`versionsvergleich.html`): zwei Formatstände nebeneinander — Segmente,
   Status, Codes und Bedingungstexte je Prüf-ID, dazu Prozessschritte, MIG (auch APERAK und CONTRL),
   EBD und Codelisten, mit den Seiten der veröffentlichten PDF. Fachliche und redaktionelle Änderungen sind getrennt; eine Änderung,

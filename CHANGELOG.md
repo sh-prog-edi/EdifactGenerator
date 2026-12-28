@@ -4,6 +4,20 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **28.12.2026** – **Prozesskette: Ablehnungen, ausbleibende Antwort und früheres Zuordnungsende.**
+  - **Prüfschritte selbst beantworten:** Bei Kündigung, Abmeldung, Anmeldung und Anfrage führt die Seite durch den
+    Entscheidungsbaum (E_0614, E_0607, E_0622, E_0623, E_0624). Der Antwortcode ergibt sich daraus. Was der Ablauf vorgibt, steht
+    fest, etwa die Vorlauffrist. Ohne eigene Antworten gelten die üblichen.
+  - **Neue Nachrichten:** 55018, 55006, 55012 und 55003 mit den Angaben, die das AHB zum jeweiligen Code verlangt: nächster
+    Kündigungstermin und Frist, Vertragsende, Begründung, nicht umsetzbares Produkt, Code des LFA.
+  - **Anfrage an den LFA:** Er kann bestätigen, zu einem früheren Termin bestätigen, widersprechen oder schweigen. Ohne Antwort bis
+    09:00 Uhr gilt die Beendigung als bestätigt.
+  - **Zu späte Anmeldung:** ist jetzt eingebbar. Der NB lehnt sie mit A07 ab.
+  - **Nach abgelehnter Kündigung** entscheidet der LFN, ob er trotzdem anmeldet.
+  - **Vollformular 55035, 55060, 55616 und 55622 (202610):** CCI+Z69 „Art und Nutzung der technischen Einrichtung“ entsteht nur, wenn eine technische
+    Einrichtung vorhanden ist [82].
+  - **Vollformular 55003:** Der Antwortcode des LFA (STS+Z35) war immer vorausgewählt. Laut [356] gehört er nur zum Code A50.
+
 - **28.12.2026** – **Neue Seite „Prozesskette simulieren“ (`prozesskette.html`): Lieferantenwechsel Strom, verbrauchende Marktlokation.**
   - **Brillen:** LFN, NB und LFA haben je ein Postfach mit den eigenen Nachrichten. Der Absender sieht, welche Antwort er bis wann
     erwarten kann, der Empfänger den lesbaren Inhalt und die Prüfschritte des Entscheidungsbaums. „Alle“ zeigt die Zeitleiste mit

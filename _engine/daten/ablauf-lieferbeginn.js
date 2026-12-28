@@ -5,23 +5,34 @@
 // Grundlage: GPKE Teil 2 (BK6-24-174), Kap. 1.2 Kündigung, 2.5.1 Lieferende von LF an NB, 2.1 Lieferbeginn;
 // GPKE Teil 4, Kap. 1.4.2; WiM Strom Teil 2, Kap. 2.3; UTILMD AHB Strom, Kap. 5.4.5 (Stammdaten nach der Zuordnung).
 //
-// aktionen    Zeitleiste: jede Aktion der drei Sequenzdiagramme in ihrer Reihenfolge.
-//             `wenn`: Bedingung aus dem Sequenzdiagramm (Schlüssel der Lage, „!“ = nicht), `ohne`: Grund, wenn sie
-//             nicht zutrifft; `ref`: verweist auf ein anderes Sequenzdiagramm.
-// aufgaben    Was die Rollen nacheinander tun oder entscheiden. `spaeter`: noch nicht umgesetzt.
-//             `pruefung`: Weg durch die Entscheidungsbäume, j/n = Antwort auf den Prüfschritt
-//             (`jeZeitraum`: Schleife davor für jeden weiteren Verwendungszeitraum).
+// aktionen    Zeitleiste: jede Aktion der drei Sequenzdiagramme in ihrer Reihenfolge. `ref`: verweist auf ein anderes SD.
+// wenn        Bedingung über Merkmale des Laufs: „x“ trifft zu, „!x“ trifft nicht zu, „~x“ trifft nicht zu oder ist noch offen,
+//             Liste = alle zusammen, „nie“. Merkmale setzen die Optionen der Aufgaben (`setzt`).
+// ohne        Grund, wenn eine Aktion entfällt: Text oder Liste mit [Bedingung, Text] und einem Text am Schluss.
+// aufgaben    Was die Rollen nacheinander tun oder entscheiden. Mit `baeume` ergibt sich der Antwortcode aus den Prüfschritten
+//             der Entscheidungsbäume; möglich sind dann die Optionen mit diesem Code (`codes`, "" = Baum endet ohne Code) und
+//             solche ohne `codes`. `spaeter`: noch nicht umgesetzt.
+// ebd         Je Entscheidungsbaum: `fest` = Antworten, die der Ablauf vorgibt (Wert oder Merkmal, dazu der Grund), `normal` =
+//             übliche Antworten auf die freien Prüfschritte (Kette ohne Störung).
+// tatsachen   Merkmale aus den Terminen: Ist die Nachricht rechtzeitig?
 // diagramm    Aufbau des Sequenzdiagramms wie in der GPKE, gezeichnet von _engine/prozessdiagramm.js: Aktionsnummern und
 //             Rahmen { art: opt|alt|par, zweige: [{ wenn, inhalt }] }; `start`/`antwort`: Pfeilformen des Diagramms.
-// wege        Entscheidungen für „Durchspielen“; ohne Angabe gilt die erste Option.
+// wege        Entscheidungen für „Durchspielen“; ohne Angabe gelten die üblichen Antworten und die erste mögliche Option.
 // nachrichten Inhalt je Prüf-ID: [Segment+Qualifier, Datenelement, Wert]. „=X“ ist ein fester Wert, „-“ lässt
 //             das Segment weg, sonst der Name einer Angabe (werte() in _engine/prozesskette.js). Viertes Element: Gruppe, zu
 //             der das Feld gehört. `exemplare`: weitere Wiederholungen der Gruppe,
-//             `felderAb`: Felder, die es erst ab einem Formatstand gibt.
+//             `felderAb`: Felder, die es erst ab einem Formatstand gibt, `felderBei`: Felder zu
+//             bestimmten Antwortcodes (`ab`/`vor` Formatstand). `antwort`: trägt den Antwortcode der Entscheidung.
 // Fristen     art ÜT = Empfangstag, ÜZ = Empfangszeitpunkt; wt = Werktage, tage = Tage nach (`nach`) oder vor (`vor`).
 var ablaufLieferbeginn = {
   id: "lieferbeginn",
-  schluss: "Die Marktlokation ist ab Lieferbeginn dem LFN zugeordnet, die Zuordnung des LFA endet zum selben Zeitpunkt.",
+  schluss: [
+    { wenn: "ende", titel: "Der Wechsel wird nicht weiterverfolgt", text: "Der LFA hat die Kündigung abgelehnt, der LFN meldet die Marktlokation nicht an." },
+    { wenn: "abgelehnt", titel: "Die Anmeldung ist abgelehnt", text: "Die Marktlokation wird dem LFN nicht zugeordnet. Er klärt den Grund und meldet sie bei Bedarf neu an." },
+    { wenn: "luecke", titel: "Die Kette ist abgeschlossen", text: "Die Marktlokation ist ab Lieferbeginn dem LFN zugeordnet. Die Zuordnung des LFA endet früher; für die Zeit dazwischen beginnt der NB die Ersatz- oder Grundversorgung (Aktion 18)." },
+    { titel: "Die Kette ist abgeschlossen", text: "Die Marktlokation ist ab Lieferbeginn dem LFN zugeordnet, die Zuordnung des LFA endet zum selben Zeitpunkt." }],
+  start: { kuendigungAbgelehnt: false },
+  tatsachen: { abmeldungRechtzeitig: "55004", anmeldungRechtzeitig: "55001" },
   titel: "Lieferantenwechsel Strom",
   umfang: "verbrauchende Marktlokation, ohne Umzug",
   seite: "Stammdaten/UTILMD/Strom",
@@ -68,20 +79,20 @@ var ablaufLieferbeginn = {
       ohne: "Die Kette beginnt ohne Kündigung.", fristText: "keine, die GPKE empfiehlt die Kündigung vor der Anmeldung" },
     { teil: "K", nr: "2", titel: "Antwort auf Kündigung", von: "LFA", an: "LFN", pids: ["55017", "55018"], wenn: "kuendigung",
       ohne: "Die Kette beginnt ohne Kündigung.", frist: { art: "ÜT", nach: "55016", wt: 1 } },
-    { teil: "K", nr: "3", titel: "ref Lieferende von LF an NB", von: "LFA", an: "NB", ref: true, pids: ["55004"], wenn: "kuendigung",
-      ohne: "Die Kette beginnt ohne Kündigung.", hinweis: "Steht im nächsten Abschnitt.", verweis: "E1" },
+    { teil: "K", nr: "3", titel: "ref Lieferende von LF an NB", von: "LFA", an: "NB", ref: true, pids: ["55004"], wenn: ["kuendigung", "gekuendigt"],
+      ohne: [["!kuendigung", "Die Kette beginnt ohne Kündigung."], "Der LFA hat die Kündigung abgelehnt."], hinweis: "Steht im nächsten Abschnitt.", verweis: "E1" },
 
-    { teil: "E", nr: "1", titel: "Abmeldung", von: "LFA", an: "NB", pids: ["55004"], wenn: "abgemeldet",
-      ohne: "Der LFA hat nicht abgemeldet.", frist: { art: "ÜT", vor: "beginn", tagVorLetztemWerktag: true } },
-    { teil: "E", nr: "2", titel: "Beendigung der Zuordnung", von: "NB", an: "LFA", pids: ["55005"], wenn: "abgemeldet",
-      ohne: "Der LFA hat nicht abgemeldet.", frist: { art: "ÜZ", nach: "55004", wt: 1, um: "06:00" } },
-    { teil: "E", nr: "3", titel: "Ablehnung der Abmeldung", von: "NB", an: "LFA", pids: ["55006"], wenn: "nie",
-      ohne: "Der NB lehnt die Abmeldung nicht ab.", frist: { art: "ÜZ", nach: "55004", wt: 1, um: "06:00" } },
+    { teil: "E", nr: "1", titel: "Abmeldung", von: "LFA", an: "NB", pids: ["55004"], wenn: "abmeldung",
+      ohne: [["kuendigungAbgelehnt", "Der LFA hat die Kündigung abgelehnt, der Vertrag läuft weiter."], "Der LFA hat nicht abgemeldet."], frist: { art: "ÜT", vor: "beginn", tagVorLetztemWerktag: true } },
+    { teil: "E", nr: "2", titel: "Beendigung der Zuordnung", von: "NB", an: "LFA", pids: ["55005"], wenn: "abmeldungBestaetigt",
+      ohne: [["abmeldungAbgelehnt", "Der NB hat die Abmeldung abgelehnt."], "Der LFA hat nicht abgemeldet."], frist: { art: "ÜZ", nach: "55004", wt: 1, um: "06:00" } },
+    { teil: "E", nr: "3", titel: "Ablehnung der Abmeldung", von: "NB", an: "LFA", pids: ["55006"], wenn: "abmeldungAbgelehnt",
+      ohne: [["abmeldungBestaetigt", "Der NB hat die Abmeldung bestätigt."], "Der LFA hat nicht abgemeldet."], frist: { art: "ÜZ", nach: "55004", wt: 1, um: "06:00" } },
     { teil: "E", nr: "4", titel: "ref Abrechnungsdaten Netznutzungsabrechnung", von: "NB", an: "LFA", ref: true, pids: ["55218"],
-      wenn: "abgemeldetBestaetigt", ohne: "Der LFA hat nicht abgemeldet.", frist: { art: "ÜZ", nach: "55005", tage: 1, um: "00:00" },
+      wenn: "abmeldungBestaetigt", ohne: "Es gibt keine bestätigte Abmeldung.", frist: { art: "ÜZ", nach: "55005", tage: 1, um: "00:00" },
       hinweis: "Wenn die Netznutzung über den LFA abgerechnet wurde." },
     { teil: "E", nr: "5", titel: "ref Abrechnungsdaten Bilanzkreisabrechnung", von: "NB", an: "LFA", ref: true, pids: ["55126"],
-      wenn: "abgemeldetBestaetigt", ohne: "Der LFA hat nicht abgemeldet.", frist: { art: "ÜZ", nach: "55005", tage: 1, um: "00:00" } },
+      wenn: "abmeldungBestaetigt", ohne: "Es gibt keine bestätigte Abmeldung.", frist: { art: "ÜZ", nach: "55005", tage: 1, um: "00:00" } },
     { teil: "E", nr: "6", titel: "ref Lieferende von NB an LF", von: "NB", an: "LFA", ref: true, pids: ["55007", "55008", "55009"], wenn: "nie",
       ohne: "Die Marktlokation wird nicht stillgelegt." },
     { teil: "E", nr: "7", titel: "ref Beginn der Ersatz-/Grundversorgung", von: "NB", ref: true, pids: ["55013", "55014", "55015"], wenn: "nie",
@@ -89,111 +100,141 @@ var ablaufLieferbeginn = {
     { teil: "E", nr: "8", titel: "ref Herstellung einer 100-%-LF-Zuordnung", von: "NB", ref: true, pids: [], wenn: "nie",
       ohne: "Gilt nur für erzeugende Marktlokationen." },
 
-    { teil: "B", nr: "1", titel: "Anmeldung einer Zuordnung des LFN", von: "LFN", an: "NB", pids: ["55001"],
-      frist: { art: "ÜT", vor: "beginn", tagVorLetztemWerktag: true } },
-    { teil: "B", nr: "2", titel: "Information über existierende Zuordnung", von: "NB", an: "LFN", pids: ["55036"], wenn: "!abgemeldet",
-      ohne: "Die Marktlokation ist zum Lieferbeginn frei.", frist: { art: "ÜZ", nach: "55001", wt: 1, um: "07:00" } },
-    { teil: "B", nr: "3", titel: "Anfrage zur Beendigung der Zuordnung des LFA", von: "NB", an: "LFA", pids: ["55010"], wenn: "!abgemeldet",
-      ohne: "Die Marktlokation ist zum Lieferbeginn frei.", frist: { art: "ÜZ", nach: "55001", wt: 1, um: "07:00" }, hinweis: "Parallel zu Nr. 2." },
-    { teil: "B", nr: "4", titel: "Antwort auf Anfrage zur Beendigung der Zuordnung", von: "LFA", an: "NB", pids: ["55011", "55012"], wenn: "!abgemeldet",
-      ohne: "Der NB musste den LFA nicht anfragen.", frist: { art: "ÜZ", nach: "55001", wt: 1, um: "09:00" },
+    { teil: "B", nr: "1", titel: "Anmeldung einer Zuordnung des LFN", von: "LFN", an: "NB", pids: ["55001"], wenn: "~ende",
+      ohne: "Der LFN verfolgt den Wechsel nicht weiter.", frist: { art: "ÜT", vor: "beginn", tagVorLetztemWerktag: true } },
+    { teil: "B", nr: "2", titel: "Information über existierende Zuordnung", von: "NB", an: "LFN", pids: ["55036"], wenn: "angefragt",
+      ohne: [["ende", "Der LFN verfolgt den Wechsel nicht weiter."], ["frei", "Die Marktlokation ist zum Lieferbeginn frei."], "Der NB hat die Anmeldung schon nach der ersten Prüfung abgelehnt."], frist: { art: "ÜZ", nach: "55001", wt: 1, um: "07:00" } },
+    { teil: "B", nr: "3", titel: "Anfrage zur Beendigung der Zuordnung des LFA", von: "NB", an: "LFA", pids: ["55010"], wenn: "angefragt",
+      ohne: [["ende", "Der LFN verfolgt den Wechsel nicht weiter."], ["frei", "Die Marktlokation ist zum Lieferbeginn frei."], "Der NB hat die Anmeldung schon nach der ersten Prüfung abgelehnt."], frist: { art: "ÜZ", nach: "55001", wt: 1, um: "07:00" }, hinweis: "Parallel zu Nr. 2." },
+    { teil: "B", nr: "4", titel: "Antwort auf Anfrage zur Beendigung der Zuordnung", von: "LFA", an: "NB", pids: ["55011", "55012"], wenn: ["angefragt", "~lfaSchweigt"],
+      ohne: [["lfaSchweigt", "Der LFA hat bis 09:00 Uhr nicht geantwortet, die Beendigung gilt als bestätigt."], "Der NB musste den LFA nicht anfragen."], frist: { art: "ÜZ", nach: "55001", wt: 1, um: "09:00" },
       hinweis: "Ohne fristgerechte Antwort gilt die Beendigung als bestätigt." },
-    { teil: "B", nr: "5", titel: "Zuordnung des LFN zur Marktlokation", von: "NB", an: "LFN", pids: ["55002"],
-      frist: { art: "ÜZ", nach: "55001", wt: 1, um: "11:00" } },
-    { teil: "B", nr: "6", titel: "Ablehnung der Anmeldung", von: "NB", an: "LFN", pids: ["55003"], wenn: "nie",
-      ohne: "Der NB lehnt die Anmeldung nicht ab.", frist: { art: "ÜZ", nach: "55001", wt: 1, um: "11:00" } },
+    { teil: "B", nr: "5", titel: "Zuordnung des LFN zur Marktlokation", von: "NB", an: "LFN", pids: ["55002"], wenn: "zugeordnet",
+      ohne: [["ende", "Der LFN verfolgt den Wechsel nicht weiter."], "Der NB hat die Anmeldung abgelehnt."], frist: { art: "ÜZ", nach: "55001", wt: 1, um: "11:00" } },
+    { teil: "B", nr: "6", titel: "Ablehnung der Anmeldung", von: "NB", an: "LFN", pids: ["55003"], wenn: "abgelehnt",
+      ohne: [["ende", "Der LFN verfolgt den Wechsel nicht weiter."], "Der NB hat die Anmeldung bestätigt."], frist: { art: "ÜZ", nach: "55001", wt: 1, um: "11:00" } },
     { teil: "B", nr: "7", titel: "ref Abrechnungsdaten Netznutzungsabrechnung, an LFN", von: "NB", an: "LFN", ref: true, pids: ["55218"],
-      wenn: "zugeordnet", frist: { art: "ÜZ", nach: "55002", tage: 1, um: "00:00" } },
+      wenn: "zugeordnet", ohne: "Der LFN ist nicht zugeordnet.", frist: { art: "ÜZ", nach: "55002", tage: 1, um: "00:00" } },
     { teil: "B", nr: "8", titel: "ref Abrechnungsdaten Bilanzkreisabrechnung, an LFN", von: "NB", an: "LFN", ref: true, pids: ["55126"],
-      wenn: "zugeordnet", frist: { art: "ÜZ", nach: "55002", tage: 1, um: "00:00" }, hinweis: "Der ÜNB erhält nichts, solange der NB aggregiert." },
+      wenn: "zugeordnet", ohne: "Der LFN ist nicht zugeordnet.", frist: { art: "ÜZ", nach: "55002", tage: 1, um: "00:00" }, hinweis: "Der ÜNB erhält nichts, solange der NB aggregiert." },
     { teil: "B", nr: "9", titel: "ref Stammdatenänderung vom NB (verantwortlich) ausgehend", von: "NB", an: "LFN", ref: true,
-      pids: ["55616", "55175", "55620"], wenn: "zugeordnet", fristText: "unverzüglich nach der Zuordnung",
+      pids: ["55616", "55175", "55620"], wenn: "zugeordnet", ohne: "Der LFN ist nicht zugeordnet.", fristText: "unverzüglich nach der Zuordnung",
       hinweis: "Umfang nach UTILMD AHB Strom, Kap. 5.4.5. 55615, 55617 und 55618 nur, wenn es die Objekte gibt; 55691 nur bei einem NB-Wechsel." },
     { teil: "B", nr: "9", zusatz: "Rückmeldung", titel: "Rückmeldung auf Stammdatenänderung", von: "LFN", an: "NB", ref: true,
-      pids: ["55622", "55180", "55626"], wenn: "rueckmeldung", ohne: "Der LFN meldet sich nicht zurück, die Daten gelten als akzeptiert.",
+      pids: ["55622", "55180", "55626"], wenn: ["zugeordnet", "rueckmeldung"], ohne: [["!zugeordnet", "Der LFN ist nicht zugeordnet."], "Der LFN meldet sich nicht zurück, die Daten gelten als akzeptiert."],
       frist: { art: "ÜT", nach: "55616", wt: 2 } },
-    { teil: "B", nr: "10", titel: "Beendigung der Zuordnung des LFA", von: "NB", an: "LFA", pids: ["55037"], wenn: "!abgemeldet",
-      ohne: "Der NB musste den LFA nicht anfragen.", frist: { art: "ÜZ", nach: "55001", wt: 1, um: "12:00" } },
+    { teil: "B", nr: "10", titel: "Beendigung der Zuordnung des LFA", von: "NB", an: "LFA", pids: ["55037"], wenn: ["angefragt", "zugeordnet"],
+      ohne: [["!zugeordnet", "Der LFN ist nicht zugeordnet, die Zuordnung des LFA bleibt."], "Der NB musste den LFA nicht anfragen."], frist: { art: "ÜZ", nach: "55001", wt: 1, um: "12:00" } },
     { teil: "B", nr: "11", titel: "ref Abrechnungsdaten Netznutzungsabrechnung, an LFA", von: "NB", an: "LFA", ref: true, pids: ["55218"],
-      wenn: "beendet", ohne: "Der NB musste den LFA nicht anfragen.", frist: { art: "ÜZ", nach: "55037", tage: 1, um: "00:00" },
+      wenn: ["angefragt", "zugeordnet"], ohne: [["!zugeordnet", "Der LFN ist nicht zugeordnet, die Zuordnung des LFA bleibt."], "Der NB musste den LFA nicht anfragen."], frist: { art: "ÜZ", nach: "55037", tage: 1, um: "00:00" },
       hinweis: "Wenn die Netznutzung über den LFA abgerechnet wurde." },
     { teil: "B", nr: "12", titel: "ref Abrechnungsdaten Bilanzkreisabrechnung, an LFA", von: "NB", an: "LFA", ref: true, pids: ["55126"],
-      wenn: "beendet", ohne: "Der NB musste den LFA nicht anfragen.", frist: { art: "ÜZ", nach: "55037", tage: 1, um: "00:00" } },
+      wenn: ["angefragt", "zugeordnet"], ohne: [["!zugeordnet", "Der LFN ist nicht zugeordnet, die Zuordnung des LFA bleibt."], "Der NB musste den LFA nicht anfragen."], frist: { art: "ÜZ", nach: "55037", tage: 1, um: "00:00" } },
     { teil: "B", nr: "13", titel: "Aufhebung der Zuordnung des LFZ", von: "NB", an: "LFZ", pids: ["55038"], wenn: "nie",
       ohne: "Es gibt keinen LFZ.", frist: { art: "ÜZ", nach: "55001", wt: 1, um: "12:00" } },
     { teil: "B", nr: "14", titel: "ref Abrechnungsdaten Netznutzungsabrechnung, an LFZ", von: "NB", an: "LFZ", ref: true, pids: ["55218"],
       wenn: "nie", ohne: "Es gibt keinen LFZ." },
     { teil: "B", nr: "15", titel: "ref Abrechnungsdaten Bilanzkreisabrechnung, an LFZ", von: "NB", an: "LFZ", ref: true, pids: ["55126"],
       wenn: "nie", ohne: "Es gibt keinen LFZ." },
-    { teil: "B", nr: "16", titel: "ref Übermittlung der Berechnungsformel", von: "NB", an: "LFN", ref: true, pids: ["25001"], wenn: "zugeordnet",
+    { teil: "B", nr: "16", titel: "ref Übermittlung der Berechnungsformel", von: "NB", an: "LFN", ref: true, pids: ["25001"], wenn: "zugeordnet", ohne: "Der LFN ist nicht zugeordnet.",
       frist: { art: "ÜZ", vor: "beginn", wt: 1, um: "17:00", fruehestensWt: 13 }, hinweis: "Keine Antwort des LFN vorgesehen." },
     { teil: "B", nr: "17", titel: "ref Einrichtung der Konfigurationen aufgrund einer Zuordnung eines LF", von: "NB", anText: "MSB", ref: true,
-      pids: ["17134", "17135"], wenn: "zugeordnet", frist: { art: "ÜZ", vor: "beginn", wt: 1, um: "17:00", fruehestensWt: 13 },
+      pids: ["17134", "17135"], wenn: "zugeordnet", ohne: "Der LFN ist nicht zugeordnet.", frist: { art: "ÜZ", vor: "beginn", wt: 1, um: "17:00", fruehestensWt: 13 },
       hinweis: "Danach schickt der MSB dem LFN seine Stammdaten (55650, 55653)." },
-    { teil: "B", nr: "18", titel: "ref Beginn der Ersatz-/Grundversorgung", von: "NB", ref: true, pids: ["55013", "55014", "55015"], wenn: "nie",
-      ohne: "Zwischen LFA und LFN entsteht keine Lücke." },
+    { teil: "B", nr: "18", titel: "ref Beginn der Ersatz-/Grundversorgung", von: "NB", ref: true, pids: ["55013", "55014", "55015"], wenn: ["zugeordnet", "luecke"],
+      ohne: [["!zugeordnet", "Der LFN ist nicht zugeordnet."], "Zwischen LFA und LFN entsteht keine Lücke."], hinweis: "Für die Zeit zwischen dem Ende beim LFA und dem Lieferbeginn." },
     { teil: "B", nr: "19", titel: "ref Wiederherstellung der Anschlussnutzung bei Lieferbeginn", von: "NB", anText: "MSB", ref: true, pids: ["21040", "21039"],
       wenn: "nie", ohne: "Die Marktlokation ist nicht gesperrt." },
     { teil: "B", nr: "20", titel: "ref Herstellung einer 100-%-LF-Zuordnung", von: "NB", ref: true, pids: [], wenn: "nie",
       ohne: "Gilt nur für erzeugende Marktlokationen." },
     { teil: "B", nr: "21", titel: "ref Stammdatenänderung vom LF (verantwortlich) ausgehend", von: "LFN", an: "NB", anText: "NB und MSB", ref: true,
-      pids: ["55109", "55110"], wenn: "zugeordnet", frist: { art: "ÜZ", vor: "beginn", fruehestensWt: 1, fruehestensUm: "19:00" },
+      pids: ["55109", "55110"], wenn: "zugeordnet", ohne: "Der LFN ist nicht zugeordnet.", frist: { art: "ÜZ", vor: "beginn", fruehestensWt: 1, fruehestensUm: "19:00" },
       hinweis: "55109 an den NB, 55110 an den MSB." }
   ],
 
+  ebd: {
+    E_0614: { fest: { "10": [true], "20": [false, "Der Termin liegt in der Zukunft."], "60": [true, "Die 55016 nennt einen festen Termin."],
+        "100": [true, "Gewartet wird, bis sie da ist."], "500": [true] },
+      normal: { "40": false, "50": false, "70": true, "80": false, "90": false, "110": true, "120": false } },
+    E_0607: { fest: { "10": [true], "20": [false], "50": ["abmeldungRechtzeitig", "Ergibt sich aus dem Eingang der Abmeldung."], "60": [false, "Der Grund ist die Kündigung durch Kunde/LFN (ZT5)."],
+        "70": [false], "120": [false, "Bei einer Kündigung ist der Kunde nicht ausgezogen."] },
+      normal: { "100": false, "110": true, "140": false } },
+    E_0622: { fest: { "10": [true], "15": ["anmeldungRechtzeitig", "Ergibt sich aus dem Eingang der Anmeldung."], "16": [false] },
+      normal: { "30": true, "50": false, "60": true, "70": false } },
+    E_0623: { fest: { "10": [true], "20": ["angefragt"], "30": ["!lfaSchweigt"], "40": ["lfaWiderspruch"], "50": ["lfaA30"] },
+      normal: { "60": false } },
+    E_0624: { fest: { "5": [true, "Die Anfrage kam um 06:31 Uhr."], "10": [true], "40": [false, "Es ist ein Wechsel (E03)."] },
+      normal: { "20": true, "30": false, "70": false, "80": false, "90": false } }
+  },
+
   wege: [
-    { id: "abgemeldet", text: "LFA meldet selbst ab", wahl: { abmelden: "ja" } },
-    { id: "angefragt", text: "NB fragt LFA an", wahl: { abmelden: "nein" } }
+    { id: "abgemeldet", text: "LFA meldet selbst ab", wahl: { abmelden: { option: "ja" } } },
+    { id: "angefragt", text: "NB fragt LFA an", wenn: "anmeldungRechtzeitig", wahl: { abmelden: { option: "nein" }, anfrageAntwort: { option: "ja" } } },
+    { id: "schweigt", text: "LFA antwortet nicht", wenn: "anmeldungRechtzeitig", wahl: { abmelden: { option: "nein" }, anfrageAntwort: { option: "keine" } } },
+    { id: "widerspricht", text: "LFA widerspricht", wenn: "anmeldungRechtzeitig", wahl: { abmelden: { option: "nein" }, anfrageAntwort: { option: "nein", antworten: { E_0624: { "90": true } } } } },
+    { id: "kuendigungAbgelehnt", text: "LFA lehnt schon die Kündigung ab", wenn: "kuendigung", wahl: { kuendigungAntwort: { option: "nein", antworten: { E_0614: { "70": false } } },
+      nachAblehnung: { option: "anmelden" }, anfrageAntwort: { option: "nein", antworten: { E_0624: { "90": true } } } } }
   ],
 
   aufgaben: [
     { id: "kuendigen", rolle: "LFN", wenn: "kuendigung", titel: "Bisherigen Vertrag beim LFA kündigen",
       optionen: [{ id: "senden", text: "Kündigung senden", nachrichten: ["55016"] }] },
-    { id: "kuendigungAntwort", rolle: "LFA", wenn: "kuendigung", titel: "Kündigung annehmen?", ebd: "E_0614", auf: "55016",
+    { id: "kuendigungAntwort", rolle: "LFA", wenn: "kuendigung", titel: "Kündigung annehmen?", baeume: [{ ebd: "E_0614" }], auf: "55016",
       optionen: [
-        { id: "ja", text: "Bestätigen", nachrichten: ["55017"], code: "A09",
-          pruefung: [{ ebd: "E_0614", weg: "10j 20n 40n 50n 60j 70j 90n 120n" }] },
-        { id: "nein", text: "Ablehnen", spaeter: true }] },
-    { id: "abmelden", rolle: "LFA", titel: "Marktlokation beim NB abmelden?",
+        { id: "ja", text: "Bestätigen", codes: ["A09", "A03"], nachrichten: ["55017"], setzt: { gekuendigt: true } },
+        { id: "nein", text: "Ablehnen", codes: ["A04", "A05", "A06", "A08", "A99"], nachrichten: ["55018"],
+          bemerkung: { A08: "Die Vollmacht trägt keine Unterschrift des Kunden.", A99: "Bitte das Problem hier beschreiben." },
+          setzt: { gekuendigt: false, kuendigungAbgelehnt: true, abmeldung: false, abmeldungBestaetigt: false, abmeldungAbgelehnt: false, frei: false } }] },
+    { id: "nachAblehnung", rolle: "LFN", wenn: "kuendigungAbgelehnt", titel: "Die Kündigung ist abgelehnt. Trotzdem anmelden?", auf: "55016",
+      hinweis: "Die GPKE verbietet die Anmeldung nicht. Der NB fragt dann den LFA an, und der kann wegen der Vertragsbindung widersprechen.",
+      optionen: [
+        { id: "ende", text: "Wechsel nicht weiterverfolgen", nachrichten: [], setzt: { ende: true, angefragt: false, zugeordnet: false, abgelehnt: false, luecke: false } },
+        { id: "anmelden", text: "Trotzdem anmelden", nachrichten: [], setzt: {} }] },
+    { id: "abmelden", rolle: "LFA", wenn: "~kuendigungAbgelehnt", titel: "Marktlokation beim NB abmelden?",
       hinweis: "Nach einer bestätigten Kündigung muss der LFA unmittelbar abmelden. Unterbleibt das, muss der NB ihn später anfragen.",
       optionen: [
-        { id: "ja", text: "Abmeldung senden", nachrichten: ["55004"], setzt: { abgemeldet: true, beendet: false } },
-        { id: "nein", text: "Nicht abmelden (Versäumnis)", nachrichten: [], setzt: { abgemeldet: false, abgemeldetBestaetigt: false } }] },
-    { id: "abmeldungAntwort", rolle: "NB", wenn: "abgemeldet", titel: "Abmeldung bestätigen?", ebd: "E_0607", auf: "55004",
+        { id: "ja", text: "Abmeldung senden", nachrichten: ["55004"], setzt: { abmeldung: true } },
+        { id: "nein", text: "Nicht abmelden (Versäumnis)", nachrichten: [], setzt: { abmeldung: false, abmeldungBestaetigt: false, abmeldungAbgelehnt: false, frei: false } }] },
+    { id: "abmeldungAntwort", rolle: "NB", wenn: "abmeldung", titel: "Abmeldung bestätigen?", baeume: [{ ebd: "E_0607" }], auf: "55004",
       optionen: [
-        { id: "ja", text: "Bestätigen", nachrichten: ["55005"], code: "A11", pruefung: [{ ebd: "E_0607", weg: "10j 20n 50j 60n 70n 100n 140n" }],
-          setzt: { abgemeldetBestaetigt: true } },
-        { id: "nein", text: "Ablehnen", spaeter: true }] },
-    { id: "anmelden", rolle: "LFN", titel: "Marktlokation beim NB anmelden",
+        { id: "ja", text: "Bestätigen", codes: ["A11"], nachrichten: ["55005"], setzt: { abmeldungBestaetigt: true, abmeldungAbgelehnt: false, frei: true, angefragt: false, luecke: false } },
+        { id: "schon", text: "Ablehnen, Ende ist schon bestätigt", codes: ["A09"], nachrichten: ["55006"], setzt: { abmeldungBestaetigt: false, abmeldungAbgelehnt: true, frei: true, angefragt: false, luecke: false } },
+        { id: "nein", text: "Ablehnen", codes: ["A02", "A99"], nachrichten: ["55006"], bemerkung: { A99: "Bitte das Problem hier beschreiben." },
+          setzt: { abmeldungBestaetigt: false, abmeldungAbgelehnt: true, frei: false } }] },
+    { id: "anmelden", rolle: "LFN", wenn: "~ende", titel: "Marktlokation beim NB anmelden",
       optionen: [{ id: "senden", text: "Anmeldung senden", nachrichten: ["55001"] }] },
-    { id: "anfragen", rolle: "NB", wenn: "!abgemeldet", titel: "Marktlokation ist noch dem LFA zugeordnet", ebd: "E_0622", auf: "55001",
-      hinweis: "Kein Grund für eine sofortige Ablehnung. Bevor der NB die Anmeldung beantwortet, informiert er den LFN und fragt den LFA an.",
-      optionen: [{ id: "senden", text: "LFN informieren und LFA anfragen", nachrichten: ["55036", "55010"],
-        pruefung: [{ ebd: "E_0622", weg: "10j 15j 16n 30j 50n 60j 70n" }] }] },
-    { id: "anfrageAntwort", rolle: "LFA", wenn: "!abgemeldet", titel: "Beendigung der Zuordnung bestätigen?", ebd: "E_0624", auf: "55010",
+    { id: "anfragen", rolle: "NB", wenn: ["!frei", "~ende"], titel: "Anmeldung prüfen, Marktlokation ist noch dem LFA zugeordnet", baeume: [{ ebd: "E_0622" }], auf: "55001",
+      hinweis: "Ergibt die erste Prüfung keinen Ablehnungsgrund, informiert der NB den LFN und fragt den LFA an. Erst danach beantwortet er die Anmeldung.",
       optionen: [
-        { id: "ja", text: "Bestätigen", nachrichten: ["55011"], code: "A36",
-          pruefung: [{ ebd: "E_0624", weg: "5j 10j 20j 40n 70n 90n" }] },
-        { id: "frueher", text: "Zu einem früheren Termin bestätigen", spaeter: true },
-        { id: "nein", text: "Widersprechen", spaeter: true },
-        { id: "keine", text: "Nicht antworten", spaeter: true }] },
-    { id: "anmeldungAntwort", rolle: "NB", titel: "Anmeldung bestätigen?", ebd: "E_0623", auf: "55001",
+        { id: "senden", text: "LFN informieren und LFA anfragen", codes: [""], nachrichten: ["55036", "55010"], setzt: { angefragt: true } },
+        { id: "nein", text: "Anmeldung ablehnen", codes: ["A02", "A04", "A05", "A06", "A07"], nachrichten: ["55003"],
+          bemerkung: { A05: "Der angegebene Bilanzkreis ist dem LFN nicht zugeordnet." },
+          setzt: { angefragt: false, zugeordnet: false, abgelehnt: true, luecke: false } }] },
+    { id: "anfrageAntwort", rolle: "LFA", wenn: "angefragt", titel: "Beendigung der Zuordnung bestätigen?", baeume: [{ ebd: "E_0624" }], auf: "55010",
       optionen: [
-        { id: "ja", text: "Bestätigen", nachrichten: ["55002"], code: "A51",
-          pruefung: [{ ebd: "E_0622", weg: "10j 15j 16n 30j 50n 60j 70n", wenn: "abgemeldet" },
-            { ebd: "E_0623", weg: "10j 20n 60n", wenn: "abgemeldet" }, { ebd: "E_0623", weg: "10j 20j 30j 40n 60n", wenn: "!abgemeldet" }],
-          setzt: { zugeordnet: true } },
-        { id: "nein", text: "Ablehnen", spaeter: true }] },
-    { id: "beenden", rolle: "NB", wenn: "!abgemeldet", titel: "Dem LFA das Ende der Zuordnung mitteilen",
-      optionen: [{ id: "senden", text: "Beendigung senden", nachrichten: ["55037"], setzt: { beendet: true } }] },
-    { id: "stammdaten", rolle: "NB", titel: "Dem LFN die Stammdaten schicken",
+        { id: "ja", text: "Bestätigen", codes: ["A36", "A31", "A38"], nachrichten: ["55011"], setzt: { lfaSchweigt: false, lfaWiderspruch: false, lfaA30: false, luecke: false } },
+        { id: "frueher", text: "Zu einem früheren Termin bestätigen", codes: ["A36"], nachrichten: ["55011"], termin: "Zuordnungsende",
+          setzt: { lfaSchweigt: false, lfaWiderspruch: false, lfaA30: false, luecke: true } },
+        { id: "nein", text: "Widersprechen", codes: ["A35"], nachrichten: ["55012"], setzt: { lfaSchweigt: false, lfaWiderspruch: true, lfaA30: false, luecke: false } },
+        { id: "schon", text: "Ablehnen, Zuordnung ist schon beendet", codes: ["A30"], nachrichten: ["55012"], setzt: { lfaSchweigt: false, lfaWiderspruch: true, lfaA30: true, luecke: false } },
+        { id: "keine", text: "Nicht antworten", nachrichten: [], setzt: { lfaSchweigt: true, luecke: false } }] },
+    { id: "anmeldungAntwort", rolle: "NB", wenn: ["~ende", "~abgelehnt"], titel: "Anmeldung bestätigen?", auf: "55001",
+      baeume: [{ ebd: "E_0622", wenn: "frei" }, { ebd: "E_0623" }],
+      optionen: [
+        { id: "ja", text: "Bestätigen", codes: ["A51"], nachrichten: ["55002"], setzt: { zugeordnet: true, abgelehnt: false } },
+        { id: "nein", text: "Ablehnen", codes: ["A02", "A04", "A05", "A06", "A07", "A50", "A99"], nachrichten: ["55003"],
+          bemerkung: { A05: "Der angegebene Bilanzkreis ist dem LFN nicht zugeordnet.", A99: "Bitte das Problem hier beschreiben." },
+          setzt: { zugeordnet: false, abgelehnt: true, luecke: false } }] },
+    { id: "beenden", rolle: "NB", wenn: ["angefragt", "zugeordnet"], titel: "Dem LFA das Ende der Zuordnung mitteilen",
+      optionen: [{ id: "senden", text: "Beendigung senden", nachrichten: ["55037"] }] },
+    { id: "stammdaten", rolle: "NB", wenn: "zugeordnet", titel: "Dem LFN die Stammdaten schicken",
       hinweis: "Art und Anzahl ergeben sich aus den Objekten in der 55002: eine Marktlokation und eine Messlokation.",
       optionen: [{ id: "senden", text: "Stammdaten senden", nachrichten: ["55616", "55175", "55620"] }] },
-    { id: "rueckmelden", rolle: "LFN", titel: "Auf die Stammdaten zurückmelden?", ebd: "E_0408", auf: "55616",
+    { id: "rueckmelden", rolle: "LFN", wenn: "zugeordnet", titel: "Auf die Stammdaten zurückmelden?", auf: "55616",
       hinweis: "Ohne Rückmeldung gelten die Daten nach zwei Werktagen als akzeptiert.",
       optionen: [
-        { id: "ja", text: "Ohne Anmerkung übernommen", nachrichten: ["55622", "55180", "55626"], code: "A01", pruefung: [{ ebd: "E_0408", weg: "10n 30n", jeZeitraum: "10n 30j" }],
-          setzt: { rueckmeldung: true } },
+        { id: "ja", text: "Ohne Anmerkung übernommen", nachrichten: ["55622", "55180", "55626"], code: "A01", ebd: "E_0408",
+          pruefung: [{ ebd: "E_0408", weg: "10n 30n", jeZeitraum: "10n 30j" }], setzt: { rueckmeldung: true } },
         { id: "keine", text: "Keine Rückmeldung", nachrichten: [], setzt: { rueckmeldung: false } },
         { id: "nein", text: "Anderen Inhalt erwartet", spaeter: true }] }
   ],
@@ -203,12 +244,19 @@ var ablaufLieferbeginn = {
   nachrichten: {
     "55016": { von: "LFN", an: "LFA", zeit: ["K", 0, "08:30"], felder: [
       ["LOC+Z16", "3225", "malo"], ["DTM+93", "2380", "beginn"], ["STS+7", "9013", "=E03"], ["STS+7", "9013", "=ZW4"]] },
-    "55017": { von: "LFA", an: "LFN", zeit: ["K", 1, "10:00"], bezug: "55016", ebd: "E_0614", felder: [
+    "55017": { von: "LFA", an: "LFN", zeit: ["K", 1, "10:00"], bezug: "55016", antwort: true, felder: [
       ["DTM+93", "2380", "beginn"], ["STS+7", "9013", "=E03"], ["STS+7", "9013", "=ZW4"], ["QTY+Z09", "6060", "verbrauch"]] },
+    "55018": { von: "LFA", an: "LFN", zeit: ["K", 1, "10:00"], bezug: "55016", antwort: true, felder: [["STS+7", "9013", "=E03"]],
+      felderBei: [
+        { codes: ["A04", "A05"], felder: [["DTM+Z05", "2005", "=Z05"], ["DTM+Z05", "2380", "vertragsende"]] },
+        { codes: ["A05", "A06"], felder: [["DTM+157", "2380", "naechsterTermin"], ["DTM+Z01", "2380", "kuendigungsfrist"]] },
+        { codes: ["A08", "A99"], felder: [["FTX+ACB", "4440", "bemerkung"]] }] },
     "55004": { von: "LFA", an: "NB", zeit: ["K", 1, "10:30"], felder: [
       ["LOC+Z16", "3225", "malo"], ["DTM+93", "2380", "beginn"], ["STS+7", "9013", "=ZT5"], ["STS+7", "9013", "=ZW4"]] },
-    "55005": { von: "NB", an: "LFA", zeit: ["K", 2, "05:30"], bezug: "55004", ebd: "E_0607", felder: [
+    "55005": { von: "NB", an: "LFA", zeit: ["K", 2, "05:30"], bezug: "55004", antwort: true, felder: [
       ["DTM+93", "2380", "beginn"], ["STS+7", "9013", "=ZT5"], ["STS+7", "9013", "=ZW4"]] },
+    "55006": { von: "NB", an: "LFA", zeit: ["K", 2, "05:30"], bezug: "55004", antwort: true, felder: [["STS+7", "9013", "=ZT5"]],
+      felderBei: [{ codes: ["A99"], felder: [["FTX+ACB", "4440", "bemerkung"]] }] },
     "55001": { von: "LFN", an: "NB", zeit: ["A", 0, "14:00"], felder: [
       ["LOC+Z16", "3225", "malo"], ["DTM+92", "2380", "beginn"], ["STS+7", "9013", "=E03"], ["STS+7", "9013", "=ZW4"],
       ["SEQ+Z79", "1050", "=1"], ["PIA+5", "7140", "=9991000002008"], ["CAV+ZH9", "7110", "=9991000002115"], ["CAV+ZV4", "7110", "-"],
@@ -223,21 +271,28 @@ var ablaufLieferbeginn = {
     "55010": { von: "NB", an: "LFA", zeit: ["A", 1, "06:31"], felder: [
       ["LOC+Z16", "3225", "malo"], ["DTM+93", "2380", "beginn"], ["DTM+154", "2380", "eingangAnmeldung"],
       ["STS+7", "9013", "=E03"], ["STS+7", "9013", "=ZW4"], ["NAD+Z09", "3036", "kunde"], ["NAD+Z09", "3045", "=Z01"], ["NAD+VY", "3039", "LFN"]] },
-    "55011": { von: "LFA", an: "NB", zeit: ["A", 1, "08:30"], bezug: "55010", ebd: "E_0624", felder: [
-      ["DTM+93", "2380", "beginn"], ["STS+7", "9013", "=E03"]] },
-    "55002": { von: "NB", an: "LFN", zeit: ["A", 1, "10:30"], bezug: "55001", ebd: "E_0623", felder: [
+    "55011": { von: "LFA", an: "NB", zeit: ["A", 1, "08:30"], bezug: "55010", antwort: true, felder: [
+      ["DTM+93", "2380", "zuordnungsende"], ["STS+7", "9013", "=E03"]] },
+    "55012": { von: "LFA", an: "NB", zeit: ["A", 1, "08:30"], bezug: "55010", antwort: true, felder: [["STS+7", "9013", "=E03"]] },
+    "55003": { von: "NB", an: "LFN", zeit: ["A", 1, "10:30"], bezug: "55001", antwort: true, felder: [["STS+7", "9013", "=E03"], ["STS+7", "9013", "=ZW4"]],
+      felderBei: [
+        { codes: ["A06"], felder: [["DTM+Z07", "2380", "beginn"], ["DTM+Z08", "2380", "wiederMoeglich"]] },
+        { codes: ["A05"], ab: "202610", felder: [["SEQ+Z79", "1050", "=1"], ["PIA+5", "7140", "=9991000002082"]] },
+        { codes: ["A05"], vor: "202610", felder: [["FTX+ACB", "4440", "bemerkung"]] },
+        { codes: ["A50"], felder: [["STS+Z35", "1131", "=E_0624"], ["STS+Z35", "9013", "code:anfrageAntwort"], ["NAD+VY", "3039", "LFA"]] },
+        { codes: ["A99"], felder: [["FTX+ACB", "4440", "bemerkung"]] }] },
+    "55002": { von: "NB", an: "LFN", zeit: ["A", 1, "10:30"], bezug: "55001", antwort: true, felder: [
       ["LOC+Z16", "3225", "malo"], ["LOC+Z17", "3225", "melo"], ["DTM+92", "2380", "beginn"], ["STS+7", "9013", "=E03"], ["STS+7", "9013", "=ZW7"],
       ["RFF+Z60", "1154", "=1"], ["RFF+Z19", "1154", "melo"], ["CAV+Z91", "1131", "MSB", "SEQ+Z98"], ["CAV+Z91", "7110", "=Z39", "SEQ+Z98"],
       ["CAV+Z91", "7110", "=Z19", "SEQ+Z98"], ["CAV+Z91", "1131", "MSB", "SEQ+ZF3"], ["CAV+Z91", "7110", "=Z39", "SEQ+ZF3"],
       ["CAV+Z91", "7110", "=Z19", "SEQ+ZF3"], ["CAV+ZF0", "1131", "MSB"]] },
     "55037": { von: "NB", an: "LFA", zeit: ["A", 1, "11:30"], felder: [
-      ["LOC+Z16", "3225", "malo"], ["DTM+93", "2380", "beginn"], ["STS+7", "9013", "=ZC8"], ["STS+7", "9013", "=ZW4"]] },
+      ["LOC+Z16", "3225", "malo"], ["DTM+93", "2380", "zuordnungsende"], ["STS+7", "9013", "=ZC8"], ["STS+7", "9013", "=ZW4"]] },
     "55616": { von: "NB", an: "LFN", zeit: ["A", 1, "13:00"], zeitscheiben: true, felder: [
       ["LOC+Z16", "3225", "malo"], ["STS+7", "9013", "=ZX6"], ["STS+7", "9013", "=ZW4"], ["SEQ+Z01", "1050", "zeitraum"],
       ["CAV+Z91", "1131", "MSB"], ["CAV+Z91", "7110", "=Z39"], ["CAV+Z91", "7110", "=Z19"], ["CAV+E06", "7111", "=E06"], ["CAV+Z53", "7111", "=Z53"],
       ["NAD+DP", "3042", "strasse"], ["NAD+DP", "3164", "ort"], ["NAD+DP", "3251", "plz"], ["NAD+DP", "3207", "=DE"], ["RFF+Z46", "1154", "zeitraum", "NAD+DP"]],
-      felderAb: { "202610": [["SEQ+ZH6", "1050", "zeitraum"], ["CAV+ZH8", "7111", "=ZH8"],
-        ["CCI+Z69", "7059", "-"], ["CAV+Z64", "7111", "-"]] } },
+      felderAb: { "202610": [["SEQ+ZH6", "1050", "zeitraum"], ["CAV+ZH8", "7111", "=ZH8"]] } },
     "55175": { von: "NB", an: "LFN", zeit: ["A", 1, "13:01"], zeitscheiben: true, felder: [
       ["LOC+Z16", "3225", "malo"], ["LOC+Z16", "3224", "zeitraum"], ["LOC+Z17", "3225", "melo"], ["LOC+Z17", "3224", "zeitraum"],
       ["STS+7", "9013", "=ZY2"], ["SEQ+Z78", "1050", "zeitraum"], ["RFF+Z31", "1153", "=Z31"], ["RFF+Z31", "1154", "=9992000000026"],
@@ -247,11 +302,11 @@ var ablaufLieferbeginn = {
     "55620": { von: "NB", an: "LFN", zeit: ["A", 1, "13:02"], zeitscheiben: true, felder: [
       ["LOC+Z17", "3225", "melo"], ["STS+7", "9013", "=ZX7"], ["SEQ+Z18", "1050", "zeitraum"], ["RFF+Z05", "1154", "=NEIN"],
       ["CAV+Z91", "1131", "MSB"], ["CAV+Z91", "7110", "=Z39"], ["CAV+Z91", "7110", "=Z19"], ["CAV+ZF0", "1131", "MSB"]] },
-    "55622": { von: "LFN", an: "NB", zeit: ["A", 2, "09:00"], bezug: "55616", ebd: "E_0408", jeZeitraum: true, felder: [
+    "55622": { von: "LFN", an: "NB", zeit: ["A", 2, "09:00"], bezug: "55616", antwort: true, jeZeitraum: true, felder: [
       ["LOC+Z16", "3225", "malo"], ["STS+7", "9013", "=ZX6"], ["STS+7", "9013", "=ZW4"]] },
-    "55180": { von: "LFN", an: "NB", zeit: ["A", 2, "09:01"], bezug: "55175", ebd: "E_0408", jeZeitraum: true, felder: [
+    "55180": { von: "LFN", an: "NB", zeit: ["A", 2, "09:01"], bezug: "55175", antwort: true, jeZeitraum: true, felder: [
       ["STS+7", "9013", "=ZY2"]] },
-    "55626": { von: "LFN", an: "NB", zeit: ["A", 2, "09:02"], bezug: "55620", ebd: "E_0408", jeZeitraum: true, felder: [
+    "55626": { von: "LFN", an: "NB", zeit: ["A", 2, "09:02"], bezug: "55620", antwort: true, jeZeitraum: true, felder: [
       ["LOC+Z17", "3225", "melo"], ["STS+7", "9013", "=ZX7"]] }
   },
 
