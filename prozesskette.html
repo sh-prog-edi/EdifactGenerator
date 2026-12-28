@@ -13,15 +13,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Prozesskette simulieren</title>
 <link rel="stylesheet" href="_engine/edigen.css">
+<link rel="stylesheet" href="_engine/entscheidungsplan.css">
 <style>
-  /* Farbe je Marktrolle: in Brille, Aufgabe und Nachrichtenliste gleich */
-  :root, [data-theme="light"]{ --r-LFN:#0f6e84; --r-NB:#6a4c9c; --r-LFA:#a35200; --r-LFZ:#6b7280; --r-MSB:#6b7280; --r-ALLE:#004b6c; }
-  [data-theme="dark"]{ --r-LFN:#5cc3da; --r-NB:#b79be6; --r-LFA:#f0a45c; --r-LFZ:#9aa7b0; --r-MSB:#9aa7b0; --r-ALLE:#5fb8dd; }
+  /* Farbe je Marktrolle: in Brille, Aufgabe und Nachrichtenliste gleich; LFN, NB, LFA und LFZ stehen in entscheidungsplan.css */
+  :root, [data-theme="light"]{ --r-MSB:#6b7280; --r-ALLE:#004b6c; }
+  [data-theme="dark"]{ --r-MSB:#9aa7b0; --r-ALLE:#5fb8dd; }
   .wrap{max-width:1500px;}
   button{font-family:inherit;}
   button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--heading);outline-offset:2px;}
   .rolle{font-weight:700;color:var(--rf,var(--text));white-space:nowrap;}
   .LFN{--rf:var(--r-LFN);} .NB{--rf:var(--r-NB);} .LFA{--rf:var(--r-LFA);} .LFZ{--rf:var(--r-LFZ);} .MSB{--rf:var(--r-MSB);} .ALLE{--rf:var(--r-ALLE);}
+
+  .planpanel{position:relative;padding-top:14px;padding-bottom:14px;}
+  .planpanel summary{cursor:pointer;font-size:15px;font-weight:700;color:var(--heading);padding:5px 220px 5px 0;}
+  .planpanel details[open]>summary{margin-bottom:10px;}
+  .planpanel .fensterknopf{position:absolute;right:20px;top:13px;}
+  @media(max-width:700px){.planpanel summary{padding-right:0;} .planpanel .fensterknopf{position:static;margin-top:8px;}}
+  .planpanel .planrahmen{height:min(66vh,760px);}
 
   details.lage>summary{cursor:pointer;font-size:15px;font-weight:700;color:var(--heading);}
   details.lage>summary span{font-weight:400;font-size:13.5px;color:var(--text);margin-left:8px;}
@@ -206,6 +214,10 @@
   </div>
 
   <div class="brillen" id="brillen" role="group" aria-label="Brille"></div>
+  <div class="panel planpanel">
+    <details id="plan"><summary>Prozessablauf-Entscheidungsplan aus den Daten der Prozesskette</summary><div id="planAnsicht"></div></details>
+    <button class="fensterknopf" id="planFenster">In eigenem Fenster öffnen</button>
+  </div>
   <div id="meldung" class="okbox" role="status"></div>
   <div class="bahn">
     <div id="links"><p class="lade">Prüfgrundlage wird geladen …</p></div>
@@ -257,6 +269,8 @@
 <script src="_engine/fristen.js"></script>
 <script src="_engine/prozesskette.js"></script>
 <script src="_engine/prozessdiagramm.js"></script>
+<script src="_engine/entscheidungsplan.js"></script>
+<script src="_engine/entscheidungsplan-ansicht.js"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -393,7 +407,31 @@ function zeige() {
   document.querySelector('.bahn').classList.toggle('weit', brille === 'ALLE');
   $('links').innerHTML = aufgabeHtml(a) + (brille === 'ALLE' ? zeitleisteHtml() : postHtml()) + verlaufHtml();
   zeigeRechts();
+  zeigePlan();
 }
+// ---- Entscheidungsplan: ausgeklappt auf der Seite und im eigenen Fenster, beide folgen dem Lauf ----
+let planAnsicht = null, planFenster = null;
+const PLANZIEL = location.origin === 'null' || location.protocol === 'file:' ? '*' : location.origin;
+function zeigePlan() {
+  if ($('plan').open && lauf) {
+    planAnsicht = planAnsicht || EdiPlanAnsicht.neu($('planAnsicht'), { stand: STAND, ablauf: A });
+    planAnsicht.zeige(lauf, { brille, pruefung });
+  }
+  sendePlan();
+}
+function sendePlan() {
+  if (planFenster && !planFenster.closed && lauf) planFenster.postMessage({ edigenPlan: 'lauf', stand: STAND, lage: lauf.lage, brille, pruefung,
+    entscheidungen: lauf.entscheidungen.map(({ aufgabe, option, code, ebd, schritte, angaben }) => ({ aufgabe, option, code, ebd, schritte, angaben })) }, PLANZIEL);
+}
+$('plan').addEventListener('toggle', () => { if ($('plan').open) zeigePlan(); });
+$('planFenster').onclick = () => {
+  const plan = planAnsicht && $('plan').open ? planAnsicht.plan() : 'kette';
+  planFenster = window.open(`entscheidungsplan.html?stand=${STAND}&plan=${encodeURIComponent(plan)}`, 'edigenEntscheidungsplan', 'width=1200,height=900');
+  if (planFenster) planFenster.focus(); else melde('Der Browser hat das Fenster blockiert. Bitte Pop-ups für diese Seite erlauben.');
+};
+// Das Planfenster meldet sich, sobald es geladen ist
+window.addEventListener('message', e => { if (planFenster && e.source === planFenster && e.data && e.data.edigenPlan === 'bereit') sendePlan(); });
+window.addEventListener('pagehide', () => { if (planFenster && !planFenster.closed) planFenster.postMessage({ edigenPlan: 'ende' }, PLANZIEL); });
 // Knöpfe einer Aufgabe. Mit Entscheidungsbaum: die Optionen zum Ergebnis der Prüfung, dazu solche ohne Prüfung.
 function knoepfe(a) {
   const erg = P.pruefe(lauf, a, pruefung, !pruefung), code = erg.code ? ` (${esc(erg.code)})` : '';

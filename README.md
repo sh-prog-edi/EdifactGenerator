@@ -68,6 +68,9 @@ GitHub-Action („Formatwache") hält sie bei Fehlerkorrekturen des BDEW automat
   sich aus den Prüfschritten der Entscheidungsbäume, die man auch selbst beantworten kann: mit Ablehnungen, ausbleibender
   Antwort, früherem Zuordnungsende, Aufhebung einer künftigen Zuordnung und abweichenden Stammdaten. Das Postfach einer Rolle
   und die ganze Kette lassen sich als ZIP speichern.
+- **Entscheidungsplan** (`entscheidungsplan.html`, in der Prozesskette ausklappbar): „Prozessablauf-Entscheidungsplan aus den
+  Daten der Prozesskette“ mit allen Wegen, Bedingungen, Prüf-IDs und Antwortcodes. Er folgt dem Lauf der Simulation, auch im eigenen
+  Fenster. Dazu jeder Entscheidungsbaum beider Formatstände als Plan. Speichern als PNG oder SVG.
 - **Versionsvergleich** (`versionsvergleich.html`): zwei Formatstände nebeneinander — Segmente,
   Status, Codes und Bedingungstexte je Prüf-ID, dazu Prozessschritte, MIG (auch APERAK und CONTRL),
   EBD und Codelisten, mit den Seiten der veröffentlichten PDF. Fachliche und redaktionelle Änderungen sind getrennt; eine Änderung,
@@ -195,6 +198,7 @@ EdifactGenerator/
 ├── umbau.html                     Produktivnachricht -> Testnachricht (generischer Umbau)
 ├── ablehnung-abgleich.html        Eigene Nachricht gegen die Ablehnung (neg. CONTRL / APERAK)
 ├── prozesskette.html             Simulation einer Prozesskette mit der Brille der Marktrollen
+├── entscheidungsplan.html        Prozessablauf-Entscheidungsplan im eigenen Fenster, alle Entscheidungsbäume
 ├── versionsvergleich.html        Vergleich zweier Formatstände (AHB je Prüf-ID, Bedingungen, Prozessschritte, MIG, EBD, Codelisten)
 ├── github_status.bat             Stand der GitHub-Workflows abfragen (werkzeuge/github_status.ps1)
 ├── _vorlagen/                     Vorlagen der Generatorseiten und UTILMD-Vollformulare (werkzeuge/baue_seiten.py)
@@ -217,6 +221,7 @@ EdifactGenerator/
 │   ├── versionsvergleich.js       Versionsvergleich: Zuordnung und Bewertung; -ansicht.js: Anzeige und Bericht
 │   ├── prozesskette.js            Prozesskette: Ausgangslage, Ablauf, Fristen, Nachrichten
 │   ├── prozessdiagramm.js         Sequenzdiagramm der Prozesskette (SVG) mit dem aktuellen Schritt
+│   ├── entscheidungsplan.js       Entscheidungsplan: Aufbau, Anordnung, SVG; -ansicht.js: Bedienung; .css: Leiste und Rahmen
 │   ├── fristen.js                 Werktage, Feiertage und Zeitumrechnung nach GPKE
 │   ├── layout.js                  Spaltenhöhe an den sichtbaren Bildschirm binden
 │   ├── nachricht-speichern.js     Übertragungsdatei nach den Allgemeinen Festlegungen 2.12
@@ -363,6 +368,7 @@ node scripts/test_zeitscheiben.js      # Verwendungszeiträume (SG6 RFF + DTM+Z2
 node scripts/test_antwortregeln.js     # Antwortcodes nach Status und AHB-Bedingung
 node scripts/test_ebd_schritte.js      # mehrere EBD: Nachrichteninhalt und Prozessschritt
 node scripts/test_prozesskette.js      # Prozesskette im Browser, beide Wege; test_prozesskette_ablauf.js: Fristen und Ablaufdaten
+node scripts/test_entscheidungsplan.js  # Entscheidungsplan: alle Entscheidungsbäume, ganze Kette, eigenes Fenster
 node scripts/test_versionsvergleich.js # Vergleich zweier Formatstände
 node scripts/test_codeauswahl.js       # Auswahl der zulässigen Codes im Formular
 node scripts/test_layout_kalender.js   # Eingabemaske und Kalender bleiben im Fenster sichtbar

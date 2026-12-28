@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<!-- Content-Security-Policy (Sicherheitsaudit SEC-08): nur eigene Skripte/Styles, keine
+     fremden Verbindungen, kein <base>, keine Formularziele. 'unsafe-inline' bleibt nötig,
+     solange die Seiten Inline-Skripte und onclick-Handler nutzen. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<!-- Schutz gegen Einbetten in fremde Seiten (Audit 4, BSEC-07): eingebettet bleibt die
+     Seite unsichtbar und versucht, sich als Hauptfenster zu öffnen. -->
+<style id="edigenEinbettschutz">html{display:none !important}</style>
+<script>if (self === top) { document.getElementById('edigenEinbettschutz').remove(); } else { try { top.location = self.location.href; } catch (e) {} }</script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Prozessablauf-Entscheidungsplan</title>
+<link rel="stylesheet" href="_engine/edigen.css">
+<link rel="stylesheet" href="_engine/entscheidungsplan.css">
+<style>
+  .wrap{max-width:none;display:flex;flex-direction:column;height:100vh;padding-bottom:34px;}
+  #ansicht{flex:1 1 auto;} #ansicht .planrahmen{flex:1 1 auto;min-height:300px;}
+  .standwahl{display:flex;align-items:center;gap:8px;margin:0;text-transform:none;letter-spacing:0;font-size:13.5px;color:var(--text);}
+  .standwahl select{width:auto;}
+  .kopfrechts{display:flex;gap:14px;align-items:center;flex-wrap:wrap;}
+  h1{font-size:20px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="crumbs"><a href="index.html">Startseite</a> / <a href="prozesskette.html">Prozesskette</a> / <strong>Entscheidungsplan</strong></div>
+  <div class="top-bar">
+    <h1>Prozessablauf-Entscheidungsplan aus den Daten der Prozesskette</h1>
+    <div class="kopfrechts">
+      <label class="standwahl">Formatstand <select id="stand"></select></label>
+      <div class="theme-toggle">
+        <button id="tL" onclick="setTheme('light')">Hell</button><button id="tD" onclick="setTheme('dark')">Dunkel</button>
+      </div>
+    </div>
+  </div>
+  <p class="sub" id="lage" style="margin-bottom:10px"></p>
+  <div id="ansicht"></div>
+</div>
+
+<script src="_engine/grundlagen.js"></script>
+<script src="_engine/stand.js"></script>
+<script src="_engine/theme.js"></script>
+<script src="_engine/version.js"></script>
+<script src="_engine/daten/ablauf-lieferbeginn.js"></script>
+<script src="_engine/daten/ebd-antwortcodes.js"></script>
+<script src="_engine/daten/ebd-pfade.js"></script>
+<script src="_engine/nachricht-speichern.js"></script>
+<script src="_engine/fristen.js"></script>
+<script src="_engine/prozesskette.js"></script>
+<script src="_engine/entscheidungsplan.js"></script>
+<script src="_engine/entscheidungsplan-ansicht.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const A = ablaufLieferbeginn, STAND = EdiStand.aktiv(), P = EdiProzesskette;
+const ZIEL = location.origin === 'null' || location.protocol === 'file:' ? '*' : location.origin;
+const ansicht = EdiPlanAnsicht.neu($('ansicht'), { stand: STAND, ablauf: A, alle: true, plan: new URLSearchParams(location.search).get('plan') });
+const wechsle = stand => { location.replace(`?stand=${stand}&plan=${encodeURIComponent(ansicht.plan())}`); };
+
+$('stand').innerHTML = EdiStand.staende().map(s => `<option${s === STAND ? ' selected' : ''}>${s}</option>`).join('');
+$('stand').onchange = e => wechsle(e.target.value);
+$('lage').textContent = 'Alle Wege des Lieferantenwechsels mit Kündigung und künftiger Zuordnung (LFZ), dazu jeder Entscheidungsbaum des Formatstands.';
+ansicht.zeige(null);
+
+// Aus der Prozesskette geöffnet: ihrem Lauf folgen. Nachrichten nimmt die Seite nur vom öffnenden Fenster an.
+if (window.opener) {
+  window.addEventListener('message', e => {
+    const d = e.data;
+    if ((ZIEL !== '*' && e.origin !== ZIEL) || !d) return;
+    // Beim Schließen oder Neuladen kommt die Abmeldung ohne Absender an
+    if (d.edigenPlan === 'ende' && (!e.source || e.source === window.opener)) { $('lage').textContent = 'Die Prozesskette ist geschlossen oder neu geladen. Der Plan zeigt ihren letzten Stand.'; return; }
+    if (e.source !== window.opener || d.edigenPlan !== 'lauf') return;
+    if (d.stand !== STAND) { if (EdiStand.staende().includes(d.stand)) wechsle(d.stand); return; }
+    try {
+      const lauf = P.neu(A, STAND, d.lage);
+      d.entscheidungen.forEach(x => { P.option(lauf, x.aufgabe, x.option).id; lauf.entscheidungen.push(x); });
+      lauf.merkmale = P.merkmale(lauf);
+      ansicht.zeige(lauf, { brille: d.brille, pruefung: d.pruefung });
+      $('stand').disabled = true;
+      $('lage').textContent = `Folgt der Prozesskette im anderen Fenster, Brille ${d.brille === 'ALLE' ? 'Alle' : d.brille}.`;
+    } catch (f) { console.error(f); $('lage').textContent = 'Der Stand der Prozesskette ließ sich nicht übernehmen.'; }
+  });
+  window.opener.postMessage({ edigenPlan: 'bereit' }, ZIEL);
+}
+</script>
+</body>
+</html>
