@@ -1571,6 +1571,7 @@
     pruefeGruppenanfang(pk, i, seg, kand, idx);
     pk.cursor = idx;
     pk.matchZahl[idx]++;
+    pk.zuordnung(i, idx);
     const inst = pk.instanzen[idx];
     if (inst.seg === "IDE" && inst.sg === "SG4") pk.vorgangNr++;
     pk.matchVorgang[idx].add(pk.vorgangNr);
@@ -2230,6 +2231,7 @@
       index: i, raw: s.raw, tag: s.tag, meldungen: [], hinweise: [] }));
     pk.F = (i, txt) => zeilen[i].meldungen.push(txt);
     pk.H = (i, txt) => zeilen[i].hinweise.push(txt);
+    pk.zuordnung = (i, idx) => { zeilen[i].instanz = idx; };   // Stelle im AHB, für lesbare Ansichten
     pk.global_ = { meldungen: [], hinweise: [] };
     pk.parsed.fehler.forEach(f => pk.global_.meldungen.push(f));
 

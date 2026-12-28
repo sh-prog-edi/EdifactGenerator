@@ -61,6 +61,10 @@ GitHub-Action („Formatwache") hält sie bei Fehlerkorrekturen des BDEW automat
   und Zeichen zurückgerechnet; negative APERAK: Ortsangabe (FTX+Z02) im Rohtext gefunden —
   je Formatstand mit den Fehlercodes aus MIG/AHB CONTRL und AHB APERAK. Zuerst wird
   geprüft, ob die Antwort überhaupt zur Datei gehört.
+- **Prozesskette** (`prozesskette.html`): Lieferantenwechsel Strom nach GPKE als Simulation. Mit der Brille von LFN,
+  NB oder LFA entscheiden, senden und empfangen; die Nachrichten entstehen aus einer gemeinsamen Ausgangslage, mit
+  Bezug, Termin, Frist und Prüfergebnis. „Alle“ zeigt die 21 Aktionen des Sequenzdiagramms Lieferbeginn. Umgesetzt
+  sind zwei Wege: Der LFA meldet selbst ab, oder er bestätigt die Anfrage des NB.
 - **Versionsvergleich** (`versionsvergleich.html`): zwei Formatstände nebeneinander — Segmente,
   Status, Codes und Bedingungstexte je Prüf-ID, dazu Prozessschritte, MIG (auch APERAK und CONTRL),
   EBD und Codelisten, mit den Seiten der veröffentlichten PDF. Fachliche und redaktionelle Änderungen sind getrennt; eine Änderung,
@@ -100,7 +104,7 @@ GitHub-Action („Formatwache") hält sie bei Fehlerkorrekturen des BDEW automat
 Prüf-ID-Formularen** (UTILMD Strom 187/189, UTILMD Gas 88/89). Der Validator deckt
 dieselben Formatstände über die zentrale Registry ab (`_engine/daten/validator-registry.js`).
 
-- **Regression grün**: 87 Läufe (`npm run regression`) — alle Prüf-IDs erzeugen fehlerfrei,
+- **Regression grün**: 89 Läufe (`npm run regression`) — alle Prüf-IDs erzeugen fehlerfrei,
   Golden-Snapshots unverändert, Abgleich gegen AHB, MIG, EBD und Prozess-Meta ohne Befund,
   Node- und Browser-Tests (Playwright).
 - **Formatwache in Betrieb** seit Dezember 2026: täglich per externem Auslöser plus zwei
@@ -187,6 +191,7 @@ EdifactGenerator/
 ├── validator.html                 Universeller Import/Validator + Antwort-Panel
 ├── umbau.html                     Produktivnachricht -> Testnachricht (generischer Umbau)
 ├── ablehnung-abgleich.html        Eigene Nachricht gegen die Ablehnung (neg. CONTRL / APERAK)
+├── prozesskette.html             Simulation einer Prozesskette mit der Brille der Marktrollen
 ├── versionsvergleich.html        Vergleich zweier Formatstände (AHB je Prüf-ID, Bedingungen, Prozessschritte, MIG, EBD, Codelisten)
 ├── github_status.bat             Stand der GitHub-Workflows abfragen (werkzeuge/github_status.ps1)
 ├── _vorlagen/                     Vorlagen der Generatorseiten und UTILMD-Vollformulare (werkzeuge/baue_seiten.py)
@@ -207,6 +212,8 @@ EdifactGenerator/
 │   ├── kalender.js                Kalenderblatt der Datumsfelder (selbst positioniert)
 │   ├── codeauswahl.js             Auswahl der zulässigen Codes je Prüf-ID mit Klartext und Suche
 │   ├── versionsvergleich.js       Versionsvergleich: Zuordnung und Bewertung; -ansicht.js: Anzeige und Bericht
+│   ├── prozesskette.js            Prozesskette: Ausgangslage, Ablauf, Fristen, Nachrichten
+│   ├── fristen.js                 Werktage, Feiertage und Zeitumrechnung nach GPKE
 │   ├── layout.js                  Spaltenhöhe an den sichtbaren Bildschirm binden
 │   ├── nachricht-speichern.js     Übertragungsdatei nach den Allgemeinen Festlegungen 2.12
 │   ├── daten/                     Formatübergreifende Datenbasis:
@@ -221,6 +228,7 @@ EdifactGenerator/
 │   │   ├── vergleich/             Inhalt der AHB, MIG, EBD und Codelisten je Formatstand für den Versionsvergleich
 │   │   ├── ebd-antwortcodes.js    EBD-Antwortcodes mit Cluster (EBD 4.2/4.3)
 │   │   ├── ebd-pfade.js           Prüfschritte der Entscheidungsbäume und zwingende Antworten
+│   │   ├── ablauf-lieferbeginn.js Ablaufdaten der Prozesskette „Lieferantenwechsel Strom“ (von Hand gepflegt)
 │   │   ├── prozessketten.js       Geschäftsprozesse für die Folgenachrichten
 │   │   ├── af-regeln.js           Allgemeine Festlegungen (GLN-Prüfziffer, UNB↔NAD, Zählungen)
 │   │   ├── ahb-ergaenzungen.js    Regeln aus dem AHB-Fließtext, die nicht in der Tabelle stehen
@@ -283,7 +291,7 @@ Golden-Ziele plus sämtliche Testskripte:
 ```bash
 npm install            # einmalig: Playwright (Version passend zum Browser gepinnt)
 npm run smoke          # Node-Kern ohne Browser (< 1 Minute)
-npm run regression     # volle Regression: 87 Läufe, rund 15 Minuten
+npm run regression     # volle Regression: 89 Läufe, rund 15 Minuten
 npm run golden:update  # Golden-Snapshots NEU einfrieren — nur bei GEWOLLTER Änderung
 npm run paket          # Paketprüfung: nichts im Repo, was nicht hineingehört
 npm run referenz       # echte (lokale) Referenznachrichten prüfen, siehe docs/REFERENZNACHRICHTEN.md
@@ -349,6 +357,7 @@ node scripts/test_version_zustaendigkeit.js  # Kalender-Zuständigkeit der Forma
 node scripts/test_zeitscheiben.js      # Verwendungszeiträume (SG6 RFF + DTM+Z25/Z26)
 node scripts/test_antwortregeln.js     # Antwortcodes nach Status und AHB-Bedingung
 node scripts/test_ebd_schritte.js      # mehrere EBD: Nachrichteninhalt und Prozessschritt
+node scripts/test_prozesskette.js      # Prozesskette im Browser, beide Wege; test_prozesskette_ablauf.js: Fristen und Ablaufdaten
 node scripts/test_versionsvergleich.js # Vergleich zweier Formatstände
 node scripts/test_codeauswahl.js       # Auswahl der zulässigen Codes im Formular
 node scripts/test_layout_kalender.js   # Eingabemaske und Kalender bleiben im Fenster sichtbar
