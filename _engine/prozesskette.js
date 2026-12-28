@@ -26,6 +26,7 @@
     naechsterMonat();
     if (!gilt(kuendigung) || !gilt(beginn)) { heute = beginn = ab; naechsterMonat(); }
     return { beginn: beginn, kuendigung: kuendigung, anmeldung: F.werktag(kuendigung, 3), mitKuendigung: true,
+      mitLFZ: false, lfzBeginn: monatserster(beginn, 2), LFZ: "9900000000404",
       LFN: "9900000000101", LFA: "9900000000202", NB: "9900000000303", MSB: "9900000000505",
       malo: "51238696781", melo: "DE0001454576800000000000000003054", bilanzkreis: "11XMUSTER-LFN--8",
       nachname: "Mustermann", vorname: "Erika", strasse: "Musterweg", hausnummer: "12", plz: "12345", ort: "Musterstadt",
@@ -50,9 +51,9 @@
   // Einwände gegen die Ausgangslage: [{ feld, text }]. Leere Liste = die Kette kann beginnen.
   function pruefeLage(lage, ablauf, stand) {
     var e = [], feld = function (f, ok, text) { if (!ok) e.push({ feld: f, text: text }); };
-    var rollen = ["LFN", "LFA", "NB", "MSB"];
+    var rollen = ["LFN", "LFA", "NB", "MSB"].concat(lage.mitLFZ ? ["LFZ"] : []);
     rollen.forEach(function (r) { feld(r, /^\d{13}$/.test(lage[r]), "MP-ID " + r + ": 13 Ziffern angeben."); });
-    [["LFN", "LFA"], ["LFN", "NB"], ["LFA", "NB"]].forEach(function (p) {
+    [["LFN", "LFA"], ["LFN", "NB"], ["LFA", "NB"]].concat(lage.mitLFZ ? [["LFN", "LFZ"], ["NB", "LFZ"]] : []).forEach(function (p) {
       feld(p[1], lage[p[0]] !== lage[p[1]], p[0] + " und " + p[1] + " brauchen verschiedene MP-IDs."); });
     feld("malo", maloGueltig(lage.malo), "Die Marktlokations-ID braucht 11 Ziffern mit richtiger Prüfziffer.");
     feld("melo", /^DE[0-9A-Z]{31}$/.test(lage.melo), "Die Messlokations-ID braucht 33 Zeichen und beginnt mit DE.");
@@ -64,12 +65,14 @@
         var w = lage[x[0]] || "";
         feld(x[0], w.trim() && w.length <= x[2] && w.indexOf(TRENNER) < 0, x[1] + ": 1 bis " + x[2] + " Zeichen, ohne „|“.");
       });
-    var termine = [["beginn", "Lieferbeginn"], ["anmeldung", "Anmeldung"]].concat(lage.mitKuendigung ? [["kuendigung", "Kündigung"]] : []);
+    var termine = [["beginn", "Lieferbeginn"], ["anmeldung", "Anmeldung"]].concat(lage.mitKuendigung ? [["kuendigung", "Kündigung"]] : [],
+      lage.mitLFZ ? [["lfzBeginn", "Zuordnungsbeginn des LFZ"]] : []);
     termine.forEach(function (t) { feld(t[0], F.istTag(lage[t[0]]), t[1] + ": Datum als TT.MM.JJJJ angeben."); });
     if (termine.some(function (t) { return !F.istTag(lage[t[0]]); })) return e;
 
     // Eine zu späte Anmeldung ist erlaubt: Der NB lehnt sie dann ab (E_0622, A07)
     feld("anmeldung", lage.anmeldung < lage.beginn, "Die Anmeldung muss vor dem Lieferbeginn liegen.");
+    if (lage.mitLFZ) feld("lfzBeginn", lage.lfzBeginn > lage.beginn, "Der Zuordnungsbeginn des LFZ muss nach dem Lieferbeginn liegen.");
     if (lage.mitKuendigung) feld("kuendigung", lage.kuendigung < lage.beginn, "Die Kündigung muss vor dem Lieferbeginn liegen.");
     if (lage.mitKuendigung) {
       var frueh = F.werktag(lage.kuendigung, 2);
@@ -129,7 +132,7 @@
     return lauf;
   }
   function merkmale(lauf) {
-    var m = Object.assign({ kuendigung: !!lauf.lage.mitKuendigung }, lauf.ablauf.start), t = lauf.ablauf.tatsachen || {};
+    var m = Object.assign({ kuendigung: !!lauf.lage.mitKuendigung, lfz: !!lauf.lage.mitLFZ }, lauf.ablauf.start), t = lauf.ablauf.tatsachen || {};
     Object.keys(t).forEach(function (k) {
       m[k] = fristGehalten(frist(lauf.ablauf, lauf.lage, aktionZu(lauf.ablauf, t[k])), planzeit(lauf.ablauf, lauf.lage, t[k])) !== false; });
     lauf.entscheidungen.forEach(function (e) { Object.assign(m, option(lauf, e.aufgabe, e.option).setzt); });
@@ -195,6 +198,8 @@
     return a.optionen.filter(function (o) {
       return !o.codes || (!ergebnis.offen && o.codes.indexOf(ergebnis.code) >= 0); });
   }
+  // Vorschlag für eine Eingabe: Wert der Ausgangslage mit Zusatz
+  function vorschlag(lauf, eingabe) { return lauf.lage[eingabe.vorschlag[0]] + eingabe.vorschlag[1]; }
   // Früheres Zuordnungsende (GPKE Teil 2, 2.1.2 Nr. 4, Fall b): mindestens ein Werktag nach dem Eingang der Anmeldung und
   // vor dem Lieferbeginn. null, wenn dazwischen kein Tag liegt.
   function fruehesEnde(lauf) {
@@ -231,7 +236,7 @@
   // Aktionen, die als Nächstes anstehen: Nachrichten der anstehenden Aufgabe, nach den bisherigen Antworten auf die
   // Prüfschritte und sonst nach den üblichen
   function aktuelleAktionen(lauf, antworten) {
-    var a = naechste(lauf), o = a && moeglich(a, pruefe(lauf, a, antworten, true)).find(function (x) { return !x.spaeter && x.nachrichten.length; });
+    var a = naechste(lauf), o = a && moeglich(a, pruefe(lauf, a, antworten, true)).find(function (x) { return x.nachrichten.length; });
     return o ? o.nachrichten.map(function (pid) { return aktionZu(lauf.ablauf, pid); })
       .filter(function (x, i, alle) { return alle.indexOf(x) === i; }) : [];
   }
@@ -240,10 +245,11 @@
   // Verwendungszeiträume nach UTILMD AHB, [131] und [401]: erst „keine Daten“ ab dem Tag nach dem Nachrichtendatum
   // bis zum Lieferbeginn (Z53), dann „gültige Daten“ ab Lieferbeginn (Z49). Beginnt die Lieferung schon am
   // Folgetag, bleibt nur der zweite.
-  function zeitscheiben(lauf, zeit) {
+  // Eine Rückmeldung nennt dieselben Zeiten mit eigenen Kennungen (`leer`, `daten`).
+  function zeitscheiben(lauf, zeit, leer, daten) {
     var ab = F.plusTage(F.deutsch(zeit).tag, 1), beginn = lauf.lage.beginn, z = [];
-    if (ab < beginn) z.push({ code: "Z53", id: "1", ab: F.datum(ab), bis: F.datum(beginn) });
-    z.push({ code: "Z49", id: String(z.length + 1), ab: F.datum(beginn) });
+    if (ab < beginn) z.push({ code: leer || "Z53", id: "1", ab: F.datum(ab), bis: F.datum(beginn) });
+    z.push({ code: daten || "Z49", id: String(z.length + 1), ab: F.datum(beginn) });
     return z;
   }
   function monatserster(s, n) { return s.slice(0, 8) + "01" === s && !n ? s : monatserster(F.plusTage(s.slice(0, 8) + "28", 4).slice(0, 8) + "01", (n || 1) - 1); }
@@ -256,6 +262,7 @@
     return { vertragsende: F.datum(e && e.code === "A05" ? termin : F.plusTage(l.beginn, -7)), naechsterTermin: F.datum(termin),
       kuendigungsfrist: String(n).padStart(2, "0") + "MM", zuordnungsende: F.datum(alle.ende || l.beginn), bemerkung: alle.bemerkung || "",
       wiederMoeglich: F.datum(F.plusTage(F.werktag(l.anmeldung, 1), 1)), LFN: l.LFN, LFA: l.LFA, NB: l.NB, MSB: l.MSB, malo: l.malo, melo: l.melo, beginn: F.datum(l.beginn),
+      LFZ: l.LFZ, lfzBeginn: l.mitLFZ ? F.datum(l.lfzBeginn) : "", erwarteteStrasse: l.strasse + TRENNER + TRENNER + (alle.hausnummerErwartet || ""),
       eingangAnmeldung: F.datum(l.anmeldung), verbrauch: l.verbrauch, bilanzkreis: l.bilanzkreis,
       kunde: l.nachname + TRENNER + l.vorname, strasse: l.strasse + TRENNER + TRENNER + l.hausnummer, plz: l.plz, ort: l.ort,
       zeitraum: String(zeitscheiben(lauf, zeit).length) };
@@ -279,7 +286,8 @@
     return f;
   }
   function vorgabe(lauf, pid, meta, zeit, e) {
-    var n = lauf.ablauf.nachrichten[pid], w = werte(lauf, zeit, e), scheiben = zeitscheiben(lauf, zeit);
+    var n = lauf.ablauf.nachrichten[pid], w = werte(lauf, zeit, e), zs = n.zeitscheiben, scheiben = [];
+    if (zs && (!zs.codes || zs.codes.indexOf(e.code) >= 0)) scheiben = zeitscheiben(lauf, zeit, zs.leer, zs.daten);
     lauf.entscheidungen.forEach(function (x) { w["code:" + x.aufgabe] = x.code; });
     var baue = function (x) { return feld(x, meta, w); };
     var bei = Object.keys(n.felderAb || {}).map(function (s) { return { ab: s, felder: n.felderAb[s] }; }).concat(n.felderBei || []);
@@ -291,16 +299,20 @@
       return { seg: k[0], qualDe: QUAL_DE[k[0]][0], qual: k[1], exemplare: e.saetze.map(function (s) { return s.map(baue); }),
         de: QUAL_DE[k[0]][0] };
     });
-    if (n.bezug) felder.push(baue(["RFF+TN", "1154", "=" + nachricht(lauf, n.bezug).vorgang]));
+    if (n.bezugFeld) felder.push(baue([n.bezugFeld, "1154", "=" + nachricht(lauf, n.bezug).nummer]));
+    else if (n.bezug) felder.push(baue(["RFF+TN", "1154", "=" + nachricht(lauf, n.bezug).vorgang]));
     if (n.antwort) felder.push(baue(["STS+E01", "1131", "=" + e.ebd]), baue(["STS+E01", "9013", "=" + e.code]));
     if (n.jeZeitraum) {
-      felder.push(baue(["STS+E01", "9012", "=1"]));
-      wiederholungen.push({ seg: "STS", qualDe: "9015", qual: "E01", de: "9012",
-        exemplare: scheiben.slice(1).map(function (z) { return [baue(["STS+E01", "9012", "=" + z.id])]; }) });
+      // Je Verwendungszeitraum der beantworteten Nachricht ein Status (AHB [2011]). Der Code der Entscheidung gilt dem
+      // letzten, dem Zeitraum mit Daten; „keine Daten“ davor bleibt ohne Anmerkung (A01).
+      var status = zeitscheiben(lauf, nachricht(lauf, n.bezug).zeit).map(function (z, i, alle) {
+        return [baue(["STS+E01", "9012", "=" + z.id]), baue(["STS+E01", "9013", "=" + (i === alle.length - 1 ? e.code : "A01")])]; });
+      felder = felder.concat(status[0]);
+      wiederholungen.push({ seg: "STS", qualDe: "9015", qual: "E01", de: "9012", exemplare: status.slice(1) });
     }
     return { zeitpunkt: zeit, referenz: referenz(), trenner: TRENNER, wiederholungen: wiederholungen,
       vorbelegung: { pruefi: pid, absender: lauf.lage[n.von], empfaenger: lauf.lage[n.an], felder: felder,
-        zeitscheiben: n.zeitscheiben ? scheiben : [], positionen: [] } };
+        zeitscheiben: scheiben, positionen: [] } };
   }
   // Nachrichtenreferenz wie in den Generatorseiten (Millisekunden seit 2000), in einer Kette fortlaufend
   var letzteReferenz = 0;
@@ -310,12 +322,14 @@
   }
 
   // ---- Erzeugen ------------------------------------------------------------
-  // umgebung: { meta (Formular-Meta des Formatstands), pruefe(text) -> Promise(Ergebnis der Importprüfung) }
+  // umgebung: { meta (Formular-Meta je Prüf-ID), stelleEin(format) (Engine und Bedingungen auf den Nachrichtentyp), pruefe(text) -> Promise(Ergebnis der Importprüfung) }
   function erzeuge(lauf, pid, e, umgebung) {
     var n = lauf.ablauf.nachrichten[pid], meta = umgebung.meta[pid], zeit = planzeit(lauf.ablauf, lauf.lage, pid);
     var E = global.AhbFormEngine, aus = global.document.getElementById("ediOut");
     if (!meta) return Promise.reject(new Error("Prüf-ID " + pid + " fehlt im Formatstand " + lauf.stand + "."));
+    if (e.codeJe && e.codeJe[pid]) e = Object.assign({}, e, { code: e.codeJe[pid] });
     aus.value = "";
+    umgebung.stelleEin(n.format || "UTILMD");
     try {
       E.setzeVorgabe(vorgabe(lauf, pid, meta, zeit, e));
       E.renderFor(pid, meta);
@@ -323,9 +337,10 @@
     } catch (f) { return Promise.reject(f); } finally { E.setzeVorgabe(null); }
     var text = aus.value;
     return umgebung.pruefe(text).then(function (p) {
-      var ide = (p.parsed.segmente.find(function (s) { return s.tag === "IDE"; }) || { elemente: [[], []] }).elemente[1][0];
-      return { pid: pid, von: n.von, an: n.an, zeit: zeit, text: text, vorgang: ide, aufgabe: e.aufgabe,
-        code: n.antwort ? e.code : "", ebd: n.antwort ? e.ebd : "", pruefung: p };
+      var stelle = function (tag) { return ((p.parsed.segmente.find(function (s) { return s.tag === tag; }) || { elemente: [] }).elemente[1] || [""])[0]; };
+      var ide = stelle("IDE");
+      return { pid: pid, von: n.von, an: n.an, zeit: zeit, text: text, vorgang: ide, nummer: stelle("BGM"), aufgabe: e.aufgabe,
+        code: e.ebd ? e.code : "", ebd: e.ebd, pruefung: p };
     });
   }
   // Entscheidung treffen: erzeugt ihre Nachrichten und schreibt den Lauf fort.
@@ -335,10 +350,10 @@
     var a = naechste(lauf);
     if (!a || a.id !== aufgabeId) return Promise.reject(new Error("Diese Entscheidung steht jetzt nicht an."));
     var erg = pruefe(lauf, a, wahl.antworten, wahl.ueblich);
-    var o = moeglich(a, erg).find(function (x) { return !x.spaeter && (!wahl.option || x.id === wahl.option); });
+    var o = moeglich(a, erg).find(function (x) { return !wahl.option || x.id === wahl.option; });
     if (!o) return Promise.reject(new Error("Das passt nicht zum Ergebnis der Prüfung" + (erg.code ? " (" + erg.code + ")." : ".")));
     var e = { aufgabe: aufgabeId, option: o.id, code: o.codes ? erg.code : o.code || "", ebd: o.codes ? erg.ebd : o.ebd || "",
-      schritte: o.codes ? erg.schritte : [], angaben: {} };
+      schritte: o.codes ? erg.schritte : [], codeJe: o.codeJe, angaben: {} };
     if (o.bemerkung && o.bemerkung[e.code]) {
       e.angaben.bemerkung = String(wahl.bemerkung === undefined ? o.bemerkung[e.code] : wahl.bemerkung).trim();
       if (!e.angaben.bemerkung || e.angaben.bemerkung.length > 512) return Promise.reject(new Error("Die Bemerkung braucht 1 bis 512 Zeichen."));
@@ -348,6 +363,12 @@
       if (!t) return Promise.reject(new Error("Zwischen der Anmeldung und dem Lieferbeginn liegt kein möglicher Tag."));
       if (!tag || tag < t.von || tag > t.bis) return Promise.reject(new Error(o.termin + ": " + F.datum(t.von) + " bis " + F.datum(t.bis) + " ist möglich."));
       e.angaben.ende = tag;
+    }
+    if (o.eingabe) {
+      var i = o.eingabe, w = String(wahl[i.feld] === undefined ? vorschlag(lauf, i) : wahl[i.feld]).trim();
+      if (!w || w.length > i.max || w.indexOf(TRENNER) >= 0) return Promise.reject(new Error(i.text + ": 1 bis " + i.max + " Zeichen, ohne „|“."));
+      if (w === lauf.lage[i.vorschlag[0]]) return Promise.reject(new Error(i.text + ": Der Wert weicht nicht von der Ausgangslage ab."));
+      e.angaben[i.feld] = w;
     }
     var kette = Promise.resolve(), neueNachrichten = [];
     o.nachrichten.forEach(function (pid) {
@@ -375,7 +396,7 @@
   function lesbar(lauf, n) {
     var namen = lauf.ablauf.namen || {}, zeilen = [], instanzen = n.pruefung.meta.instanzen;
     var partner = {};
-    ["LFN", "LFA", "NB", "MSB"].forEach(function (r) { partner[lauf.lage[r]] = (partner[lauf.lage[r]] ? partner[lauf.lage[r]] + "/" : "") + r; });
+    ["LFN", "LFA", "NB", "MSB"].concat(lauf.lage.mitLFZ ? ["LFZ"] : []).forEach(function (r) { partner[lauf.lage[r]] = (partner[lauf.lage[r]] ? partner[lauf.lage[r]] + "/" : "") + r; });
     n.pruefung.res.zeilen.forEach(function (z, i) {
       var inst = instanzen[z.instanz], seg = n.pruefung.parsed.segmente[i];
       if (!inst || inst.seg === "UNH") return;
@@ -408,6 +429,22 @@
     if (namen[w]) return namen[w] + " (" + w + ")";
     if (d.de === "1156" || d.de === "9012" || d.de === "3224") return "Zeitraum-ID " + w;
     return w;
+  }
+
+  // Nachrichten als Dateien für ein ZIP: je Nachricht ein Ordner mit laufender Nummer, darin die Übertragungsdatei mit dem
+  // Namen nach den Allgemeinen Festlegungen (2.12), dazu eine Übersicht als CSV. bezeichnung(pid) -> Text
+  function dateien(lauf, nachrichten, bezeichnung) {
+    var zeilen = [["Nr", "Prüf-ID", "Bezeichnung", "Von", "An", "Datum", "Uhrzeit", "Vorgang", "Bezug", "Antwortcode", "Fehler im Validator", "Datei"]];
+    var liste = nachrichten.map(function (n) {
+      var nr = String(lauf.nachrichten.indexOf(n) + 1).padStart(2, "0"), d = global.EdiSpeichern.uebertragungsdatei(n.text), z = F.deutsch(n.zeit);
+      if (d.fehler) throw new Error(n.pid + ": " + d.fehler);
+      var pfad = nr + "_" + n.pid + "_" + n.von + "_an_" + n.an + "/" + d.name, b = lauf.ablauf.nachrichten[n.pid].bezug;
+      zeilen.push([nr, n.pid, bezeichnung(n.pid), n.von, n.an, F.datum(z.tag), z.uhr, n.vorgang || n.nummer, b || "",
+        n.code ? n.code + " (" + n.ebd + ")" : "", n.pruefung.res ? n.pruefung.res.zusammenfassung.fehler : "", pfad]);
+      return { name: pfad, bytes: d.bytes };
+    });
+    var csv = zeilen.map(function (z) { return z.map(function (w) { return '"' + String(w).replace(/"/g, '""') + '"'; }).join(";"); }).join("\r\n") + "\r\n";
+    return [{ name: "Uebersicht.csv", bytes: new TextEncoder().encode("\ufeff" + csv) }].concat(liste);
   }
 
   // Antworten, die der Absender einer Nachricht erwarten kann: [{ aktion, frist, da: [Nachricht] }]
@@ -443,7 +480,7 @@
     neu: neu, naechste: naechste, nachricht: nachricht, bisherige: bisherige, aktionsstand: aktionsstand, aktionZu: aktionZu,
     aktuelleAktionen: aktuelleAktionen,
     trifftZu: trifftZu, zeitscheiben: zeitscheiben, entscheide: entscheide, zurueckVor: zurueckVor,
-    lesbar: lesbar, erwartet: erwartet, pruefweg: pruefweg, pruefe: pruefe, moeglich: moeglich, fruehesEnde: fruehesEnde, grund: grund, schluss: schluss, option: option, aufgabe: aufgabe, gehoertZu: gehoertZu,
+    lesbar: lesbar, dateien: dateien, erwartet: erwartet, pruefweg: pruefweg, pruefe: pruefe, moeglich: moeglich, fruehesEnde: fruehesEnde, vorschlag: vorschlag, grund: grund, schluss: schluss, option: option, aufgabe: aufgabe, gehoertZu: gehoertZu,
     maloGueltig: maloGueltig, eicGueltig: eicGueltig };
   global.EdiProzesskette = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

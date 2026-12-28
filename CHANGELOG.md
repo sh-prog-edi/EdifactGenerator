@@ -4,6 +4,17 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **28.12.2026** – **Prozesskette: LFZ, abweichende Stammdaten und Speichern als ZIP.**
+  - **LFZ:** Die Ausgangslage kennt jetzt einen Lieferanten, der erst für später zugeordnet ist. Der NB hebt dessen Zuordnung mit
+    55038 auf (Aktion 13), und die Brille LFZ hat ein eigenes Postfach.
+  - **Abweichende Stammdaten:** Erwartet der LFN eine andere Anschrift, schickt er die 55622 mit A02 und seinen erwarteten Daten.
+    Der NB antwortet mit dem Bearbeitungsstand 21047 (IFTSTA, E_0626): Änderung ja oder nein. Die erneute Stammdatenänderung
+    danach ist nicht simuliert.
+  - **Rückmeldungen:** nennen jeden Verwendungszeitraum der beantworteten Nachricht, auch wenn sie erst am Tag des Lieferbeginns
+    gesendet werden.
+  - **ZIP:** Postfach oder ganze Kette als ZIP, je Nachricht die Übertragungsdatei in einem nummerierten Ordner, dazu eine
+    Übersicht als CSV.
+
 - **28.12.2026** – **Prozesskette: Ablehnungen, ausbleibende Antwort und früheres Zuordnungsende.**
   - **Prüfschritte selbst beantworten:** Bei Kündigung, Abmeldung, Anmeldung und Anfrage führt die Seite durch den
     Entscheidungsbaum (E_0614, E_0607, E_0622, E_0623, E_0624). Der Antwortcode ergibt sich daraus. Was der Ablauf vorgibt, steht

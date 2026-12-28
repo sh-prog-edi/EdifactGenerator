@@ -74,6 +74,7 @@
   .janein button:first-child{border-radius:5px 0 0 5px;} .janein button:last-child{border-radius:0 5px 5px 0;border-left:none;}
   .janein button[aria-pressed="true"]{background:var(--btn-primary-bg);color:var(--btn-primary-text);border-color:var(--btn-primary-bg);}
   .aufgabe .ergebnis{border-left:3px solid var(--rf);padding-left:10px;}
+  .go.klein{padding:8px 14px;font-size:13.5px;}
   .leer{color:var(--muted);font-size:14px;margin:0;}
 
   ol.post{list-style:none;margin:0;padding:0;}
@@ -251,6 +252,7 @@
 <script src="_engine/ahb-validator.js"></script>
 <script src="_engine/import-pruefung.js"></script>
 <script src="_engine/nachricht-speichern.js"></script>
+<script src="_engine/zip.js"></script>
 <script src="_engine/ahb-form-engine.js"></script>
 <script src="_engine/fristen.js"></script>
 <script src="_engine/prozesskette.js"></script>
@@ -274,22 +276,26 @@ const name = pid => ((umgebung && umgebung.meta[pid]) || {}).beschreibung || '';
 const FELDER = [
   ['Termine'], ['stand', 'Formatstand'], ['mitKuendigung', 'LFN kündigt für den Kunden beim LFA'],
   ['kuendigung', 'Kündigung am'], ['anmeldung', 'Anmeldung am'], ['beginn', 'Lieferbeginn'],
+  ['Künftige Zuordnung'], ['mitLFZ', 'Für später ist schon ein anderer Lieferant (LFZ) zugeordnet'], ['LFZ', 'LFZ (MP-ID)'], ['lfzBeginn', 'Zuordnungsbeginn des LFZ'],
   ['Marktpartner (MP-ID)'], ['LFN', 'LFN'], ['LFA', 'LFA'], ['NB', 'NB'], ['MSB', 'MSB (grundzuständig)'],
   ['Lieferstelle'], ['malo', 'Marktlokation'], ['melo', 'Messlokation', 'breit'], ['bilanzkreis', 'Bilanzkreis des LFN (EIC)'], ['verbrauch', 'Vorjahresverbrauch in kWh'],
   ['Kunde und Lieferanschrift'], ['nachname', 'Nachname'], ['vorname', 'Vorname'], ['strasse', 'Straße'], ['hausnummer', 'Hausnummer'], ['plz', 'Postleitzahl'], ['ort', 'Ort']
 ];
-const DATUM = ['kuendigung', 'anmeldung', 'beginn'];
+const DATUM = ['kuendigung', 'anmeldung', 'beginn', 'lfzBeginn'];
+const SCHALTER = { mitKuendigung: ['kuendigung'], mitLFZ: ['LFZ', 'lfzBeginn'] };   // Haken und die Felder, die er freigibt
 function zeigeLage(l) {
   $('lageFelder').innerHTML = FELDER.map(([id, text, klasse]) => {
     if (!text) return `<h3>${esc(id)}</h3>`;
     if (id === 'stand') return `<div><label for="l_stand">${text}</label><select id="l_stand">`
       + EdiStand.staende().map(s => `<option${s === STAND ? ' selected' : ''}>${s}</option>`).join('') + '</select></div>';
-    if (id === 'mitKuendigung') return `<div class="breit" style="align-self:end;padding-bottom:9px"><label class="haken"><input type="checkbox" id="l_${id}"${l[id] ? ' checked' : ''}> ${text}</label></div>`;
+    if (SCHALTER[id]) return `<div class="breit" style="align-self:end;padding-bottom:9px"><label class="haken"><input type="checkbox" id="l_${id}"${l[id] ? ' checked' : ''}> ${text}</label></div>`;
     const wert = DATUM.includes(id) ? F.datum(l[id]) : l[id];
     return `<div class="${klasse || ''}"><label for="l_${id}">${text}</label><input id="l_${id}" value="${esc(wert)}"${DATUM.includes(id) ? ' placeholder="TT.MM.JJJJ"' : ''}></div>`;
   }).join('');
-  $('l_kuendigung').disabled = !l.mitKuendigung;
-  $('l_mitKuendigung').onchange = e => { $('l_kuendigung').disabled = !e.target.checked; };
+  Object.keys(SCHALTER).forEach(id => {
+    const stelle = () => SCHALTER[id].forEach(f => { $('l_' + f).disabled = !$('l_' + id).checked; });
+    $('l_' + id).onchange = stelle; stelle();
+  });
   $('l_stand').onchange = e => { merke(leseLage()); location.search = '?stand=' + e.target.value; };
   zeigeLageFehler([]);
 }
@@ -297,7 +303,7 @@ function leseLage() {
   const l = {};
   FELDER.forEach(([id, text]) => {
     if (!text || id === 'stand') return;
-    if (id === 'mitKuendigung') l[id] = $('l_' + id).checked;
+    if (SCHALTER[id]) l[id] = $('l_' + id).checked;
     else l[id] = DATUM.includes(id) ? (F.ausDatum($('l_' + id).value) || '') : $('l_' + id).value.trim();
   });
   return l;
@@ -344,7 +350,7 @@ function vergissPruefung() { pruefung = null; notiz = {}; }
 function entscheide(aufgabeId, optionId) {
   return handle(async () => {
     const neu = await P.entscheide(lauf, aufgabeId, { option: optionId, antworten: pruefung, ueblich: !pruefung, bemerkung: notiz.bemerkung,
-      ende: notiz.ende === undefined ? undefined : F.ausDatum(notiz.ende) || '' }, umgebung);
+      hausnummerErwartet: notiz.hausnummerErwartet, ende: notiz.ende === undefined ? undefined : F.ausDatum(notiz.ende) || '' }, umgebung);
     diagrammTeil = null; vergissPruefung();
     gewaehlt = neu.length ? neu[0].pid : gewaehlt;
     melde(neu.length ? 'Gesendet: ' + neu.map(n => `${n.pid} an ${n.an}`).join(', ') : 'Entscheidung übernommen, es geht keine Nachricht raus.');
@@ -392,15 +398,16 @@ function zeige() {
 function knoepfe(a) {
   const erg = P.pruefe(lauf, a, pruefung, !pruefung), code = erg.code ? ` (${esc(erg.code)})` : '';
   const optionen = P.moeglich(a, erg).filter(o => !o.termin || P.fruehesEnde(lauf));
-  let html = '<div class="wahl">' + optionen.map((o, i) => o.spaeter
-    ? `<button class="go secondary" disabled>${esc(o.text)}<small>noch nicht verfügbar</small></button>`
-    : `<button class="go${i || !o.codes && a.baeume ? ' secondary' : ''}" data-aufgabe="${a.id}" data-option="${o.id}">${esc(o.text)}${o.codes ? code : ''}</button>`).join('') + '</div>';
+  let html = '<div class="wahl">' + optionen.map((o, i) =>
+    `<button class="go${i || !o.codes && a.baeume ? ' secondary' : ''}" data-aufgabe="${a.id}" data-option="${o.id}">${esc(o.text)}${o.codes ? code : ''}</button>`).join('') + '</div>';
   optionen.forEach(o => {
     if (o.bemerkung && o.bemerkung[erg.code]) html += `<div class="zusatz"><label for="z_bemerkung">Begründung in der Nachricht (${esc(erg.code)})</label>`
       + `<textarea id="z_bemerkung" data-notiz="bemerkung" rows="2" maxlength="512">${esc(notiz.bemerkung === undefined ? o.bemerkung[erg.code] : notiz.bemerkung)}</textarea></div>`;
     if (o.termin) { const t = P.fruehesEnde(lauf);
       html += `<div class="zusatz"><label for="z_ende">${esc(o.termin)}, wenn früher bestätigt wird</label><input id="z_ende" data-notiz="ende" value="${esc(notiz.ende === undefined ? F.datum(t.vorschlag) : notiz.ende)}">`
         + `<div class="hint">Möglich vom ${F.datum(t.von)} bis ${F.datum(t.bis)}: mindestens ein Werktag nach dem Eingang der Anmeldung.</div></div>`; }
+    if (o.eingabe) html += `<div class="zusatz"><label for="z_eingabe">${esc(o.eingabe.text)} (nur bei „${esc(o.text)}“)</label>`
+      + `<input id="z_eingabe" data-notiz="${esc(o.eingabe.feld)}" maxlength="${o.eingabe.max}" value="${esc(notiz[o.eingabe.feld] === undefined ? P.vorschlag(lauf, o.eingabe) : notiz[o.eingabe.feld])}"></div>`;
   });
   return html;
 }
@@ -431,11 +438,12 @@ function durchspielen(a) {
   return `<div class="leiste wege"><span>${a ? 'Bis zum Ende durchspielen:' : 'Von vorn durchspielen:'}</span>`
     + eindeutig.map(w => `<button class="textknopf" data-weg="${w.id}">${esc(w.text)}</button>`).join('') + '</div>';
 }
+const ruhe = r => { const x = A.ohneRolle[r]; return x && P.trifftZu(lauf.merkmale, x.wenn) ? x.text : ''; };
 function aufgabeHtml(a) {
   if (!a) { const e = P.schluss(lauf); return `<div class="panel aufgabe ALLE"><h2>${esc(e.titel)}</h2><p>${esc(e.text)}</p>${durchspielen(null)}</div>`; }
   if (brille !== a.rolle && brille !== 'ALLE') {
-    const ruhe = A.ohneRolle[brille];
-    return `<div class="panel aufgabe ${a.rolle}">` + (ruhe ? `<h2>Keine Rolle in diesem Ablauf</h2><p>${esc(ruhe)}</p>`
+    const still = ruhe(brille);
+    return `<div class="panel aufgabe ${a.rolle}">` + (still ? `<h2>Keine Rolle in diesem Ablauf</h2><p>${esc(still)}</p>`
       : `<h2>${esc(brille)} wartet</h2><p>Am Zug ist ${rolle(a.rolle)}: ${esc(a.titel)}</p>`)
       + `<button class="go secondary" data-brille="${a.rolle}">Brille wechseln: ${a.rolle}</button>${durchspielen(a)}</div>`;
   }
@@ -454,19 +462,32 @@ function fristZeile(a) {
 const pruefMarke = n => { const f = n.pruefung.res ? n.pruefung.res.zusammenfassung.fehler : 1;
   return f ? `<span class="marke schlecht">${f} Fehler</span>` : '<span class="marke gut">fehlerfrei</span>'; };
 function postHtml() {
-  if (A.ohneRolle[brille]) return '';
+  if (ruhe(brille)) return '';
   const eigene = lauf.nachrichten.filter(n => n.von === brille || n.an === brille);
   return `<div class="panel"><h2>Postfach ${rolle(brille)}</h2>` + (eigene.length ? '<ol class="post">' + eigene.map(n => {
     const d = F.deutsch(n.zeit), aus = n.von === brille;
     return `<li><button data-pid="${n.pid}" aria-current="${n.pid === gewaehlt}"><span class="zeit">${F.datumMitTag(d.tag).slice(0, 8)} ${d.uhr}</span>`
       + `<span><strong>${n.pid}</strong> ${esc(name(n.pid))}</span>${pruefMarke(n)}`
       + `<span class="weg">${aus ? '↑ gesendet an ' + rolle(n.an) : '↓ empfangen von ' + rolle(n.von)}</span></button></li>`;
-  }).join('') + '</ol>' : `<p class="leer">Bisher hat ${esc(brille)} nichts gesendet oder empfangen.</p>`) + '</div>';
+  }).join('') + '</ol>' + zipKnopf('Postfach als ZIP speichern') : `<p class="leer">Bisher hat ${esc(brille)} nichts gesendet oder empfangen.</p>`) + '</div>';
+}
+const zipKnopf = text => `<div class="leiste" style="margin:12px 0"><button class="go secondary klein" data-zip="1">${text}</button><span class="okbox" id="zipHinweis" style="display:none"></span></div>`;
+// Nachrichten der Brille (bei „Alle“ der ganzen Kette) in ihrer Reihenfolge als ZIP
+function speichereZip() {
+  const el = $('zipHinweis'), eigene = lauf.nachrichten.filter(sichtbar);
+  let text;
+  try {
+    const datei = `Prozesskette_${brille === 'ALLE' ? 'alle' : brille}_${STAND}_${lauf.lage.malo}.zip`;
+    EdiSpeichern.lade(datei, EdiZip.baue(P.dateien(lauf, eigene, name)), 'application/zip');
+    text = `Gespeichert: ${datei}, ${eigene.length} Nachrichten und eine Übersicht`;
+  } catch (e) { text = 'Nicht gespeichert: ' + e.message; }
+  el.textContent = text; el.style.display = 'inline-block';
 }
 function zeitleisteHtml() {
   const STANDTEXT = { fertig: '<span class="marke gut">erledigt</span>', teil: '<span class="marke">teilweise</span>', offen: '<span class="marke">offen</span>',
     verweis: '<span class="marke">nur Hinweis</span>', entfaellt: '<span class="marke">entfällt</span>' };
   return `<div class="panel"><h2>Zeitleiste</h2><p class="leer" style="font-size:13.5px">„ref“ verweist auf ein anderes Sequenzdiagramm. Grün umrandete Prüf-IDs sind erzeugt und lassen sich öffnen.</p>`
+    + (lauf.nachrichten.length ? zipKnopf('Kette als ZIP speichern') : '')
     + '<div class="rollbar"><table class="zl"><thead><tr><th>Nr.</th><th>Aktion</th><th>Von, an</th><th>Frist</th><th>Stand</th></tr></thead><tbody>'
     + A.teile.map(t => `<tr class="teil"><td colspan="5">${esc(t.titel)}<span>${esc(t.quelle)}</span></td></tr>`
       + A.aktionen.filter(x => x.teil === t.id).map(x => {
@@ -500,7 +521,7 @@ function zeigeRechts() {
 function zeigeDiagramm() {
   const aktuell = P.aktuelleAktionen(lauf, pruefung), a = P.naechste(lauf);
   const teil = A.teile.find(t => t.id === (diagrammTeil || (aktuell[0] || { teil: 'B' }).teil));
-  const beteiligt = x => brille === 'ALLE' || A.ohneRolle[brille] || x.von === brille || x.an === brille || (x.anText || '').includes(brille);
+  const beteiligt = x => brille === 'ALLE' || ruhe(brille) || x.von === brille || x.an === brille || (x.anText || '').includes(brille);
   const zustand = x => {
     // Die Rückmeldung auf Aktion 9 führt die GPKE nicht als eigenen Pfeil; sie zählt zur selben Nummer
     const dazu = A.aktionen.filter(y => y.teil === x.teil && y.nr === x.nr), s = P.aktionsstand(lauf, x), f = s === 'entfaellt' ? null : P.frist(A, lauf.lage, x);
@@ -582,6 +603,7 @@ document.addEventListener('click', e => {
   else if (d.weg) spieleDurch(A.wege.find(w => w.id === d.weg) || { wahl: {} });
   else if (d.zurueck) zurueck(d.zurueck);
   else if (d.speichern) EdiSpeichern.speichere(P.nachricht(lauf, d.speichern).text, 'speicherHinweis');
+  else if (d.zip) speichereZip();
   else if (d.pid) { gewaehlt = d.pid; ansicht = 'nachricht'; zeige(); if (window.innerWidth <= 1040) $('rechts').scrollIntoView({ behavior: 'smooth' }); }
 });
 document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.notiz) notiz[e.target.dataset.notiz] = e.target.value; });
@@ -595,11 +617,22 @@ $('beispiel').onclick = () => zeigeLage(P.beispiellage(STAND, heute));
   $('untertitel').textContent = `${A.titel}, ${A.umfang}.`;
   zeigeLage(gemerkt());
   try {
-    const eintrag = validatorRegistry.find(e => e.stand === STAND && e.format === 'UTILMD' && e.sparte === 'Strom');
-    AhbFormEngine.konfiguriere({ formatConfig: formatConfig, darPrefix: 'PKT', posSgRegex: /^SG([4-9]|1[0-2])$/, makoDatum: true });
-    const meta = (await EdiSeite.ladeMeta(eintrag)).alle;
-    window.EdiBedingungen = await EdiSeite.ladeBedingungen(eintrag.metaPfad);
-    umgebung = { meta: meta, pruefe: EdiImportPruefung.pruefe };
+    // Nachrichtentypen der Kette: Formular-Meta, Bedingungen und Einstellung der Engine wie auf ihrer Generatorseite
+    const formate = { UTILMD: { sparte: 'Strom', posSgRegex: /^SG([4-9]|1[0-2])$/ }, IFTSTA: { sparte: '', posSgRegex: /^SG(4|14|25)$/ } };
+    const meta = {};
+    for (const [typ, f] of Object.entries(formate)) {
+      const eintrag = validatorRegistry.find(e => e.stand === STAND && e.format === typ && e.sparte === f.sparte);
+      const alle = (await EdiSeite.ladeMeta(eintrag)).alle;
+      Object.keys(A.nachrichten).filter(p => (A.nachrichten[p].format || 'UTILMD') === typ).forEach(p => { meta[p] = alle[p]; });
+      if (typ === 'UTILMD') Object.keys(alle).forEach(p => { meta[p] = alle[p]; });
+      f.bedingungen = await EdiSeite.ladeBedingungen(eintrag.metaPfad);
+      f.config = Object.assign({}, formatConfig, { unhKennung: eintrag.unh });
+    }
+    umgebung = { meta: meta, pruefe: EdiImportPruefung.pruefe, stelleEin: typ => {
+      const f = formate[typ];
+      window.EdiBedingungen = f.bedingungen;
+      AhbFormEngine.konfiguriere({ formatConfig: f.config, darPrefix: 'PKT', posSgRegex: f.posSgRegex, makoDatum: true });
+    } };
   } catch (e) { $('links').innerHTML = `<div class="errbox" style="display:block">Prüfgrundlage nicht ladbar: ${esc(e.message)}</div>`; return; }
   if (!beginne(leseLage())) $('links').innerHTML = '<div class="panel"><p class="leer">Bitte zuerst die Ausgangslage berichtigen.</p></div>';
 })();

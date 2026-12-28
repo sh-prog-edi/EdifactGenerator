@@ -62,11 +62,12 @@ GitHub-Action („Formatwache") hält sie bei Fehlerkorrekturen des BDEW automat
   je Formatstand mit den Fehlercodes aus MIG/AHB CONTRL und AHB APERAK. Zuerst wird
   geprüft, ob die Antwort überhaupt zur Datei gehört.
 - **Prozesskette** (`prozesskette.html`): Lieferantenwechsel Strom nach GPKE als Simulation. Mit der Brille von LFN,
-  NB oder LFA entscheiden, senden und empfangen; die Nachrichten entstehen aus einer gemeinsamen Ausgangslage, mit
+  NB, LFA oder LFZ entscheiden, senden und empfangen; die Nachrichten entstehen aus einer gemeinsamen Ausgangslage, mit
   Bezug, Termin, Frist und Prüfergebnis. Ein Prozessdiagramm in der
   Form der GPKE zeigt den aktuellen Schritt, „Alle“ dazu die Zeitleiste mit den 21 Aktionen des Lieferbeginns. Antwortcodes ergeben
   sich aus den Prüfschritten der Entscheidungsbäume, die man auch selbst beantworten kann: mit Ablehnungen, ausbleibender
-  Antwort und früherem Zuordnungsende.
+  Antwort, früherem Zuordnungsende, Aufhebung einer künftigen Zuordnung und abweichenden Stammdaten. Das Postfach einer Rolle
+  und die ganze Kette lassen sich als ZIP speichern.
 - **Versionsvergleich** (`versionsvergleich.html`): zwei Formatstände nebeneinander — Segmente,
   Status, Codes und Bedingungstexte je Prüf-ID, dazu Prozessschritte, MIG (auch APERAK und CONTRL),
   EBD und Codelisten, mit den Seiten der veröffentlichten PDF. Fachliche und redaktionelle Änderungen sind getrennt; eine Änderung,
@@ -219,6 +220,7 @@ EdifactGenerator/
 │   ├── fristen.js                 Werktage, Feiertage und Zeitumrechnung nach GPKE
 │   ├── layout.js                  Spaltenhöhe an den sichtbaren Bildschirm binden
 │   ├── nachricht-speichern.js     Übertragungsdatei nach den Allgemeinen Festlegungen 2.12
+│   ├── zip.js                     Mehrere Übertragungsdateien als ZIP bündeln
 │   ├── daten/                     Formatübergreifende Datenbasis:
 │   │   ├── validator-registry.js  Registry (Typ/Formatstand/Prüf-ID → Meta-Pfad + Seite)
 │   │   ├── mig-aufbau.js          Segmentaufbau (Element -> Datenelementfolge) aus dem MIG
