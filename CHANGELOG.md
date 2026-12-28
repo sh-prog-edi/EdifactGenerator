@@ -4,6 +4,23 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **28.12.2026** – **Neue Seite „Prozesskette simulieren“ (`prozesskette.html`): Lieferantenwechsel Strom, verbrauchende Marktlokation.**
+  - **Brillen:** LFN, NB und LFA haben je ein Postfach mit den eigenen Nachrichten. Der Absender sieht, welche Antwort er bis wann
+    erwarten kann, der Empfänger den lesbaren Inhalt und die Prüfschritte des Entscheidungsbaums. „Alle“ zeigt die Zeitleiste mit
+    Kündigung, Lieferende und den 21 Aktionen des Sequenzdiagramms Lieferbeginn.
+  - **Prozessdiagramm:** Kündigung, Lieferende und Lieferbeginn als Sequenzdiagramm in der Form der GPKE, mit Rollen, Aktionsnummern
+    und den Rahmen opt, alt und par. Der aktuelle Schritt ist markiert, Erledigtes grün, Entfallendes blass. Ein Klick auf eine
+    erzeugte Prüf-ID öffnet die Nachricht.
+  - **Zwei Wege:** Der LFA meldet nach der Kündigung selbst ab (12 Nachrichten), oder der NB fragt ihn an, und er bestätigt
+    (14 Nachrichten). Aktion 9 umfasst 55616, 55175 und 55620 mit den Rückmeldungen 55622, 55180 und 55626.
+  - **Fristen:** Werktage und Feiertage nach GPKE Teil 1, Kap. 7. Eine zu späte Anmeldung weist die Seite mit dem letzten
+    möglichen Tag ab.
+  - Ablehnungen, ausbleibende Antworten und der LFZ sind noch nicht umgesetzt. CONTRL und APERAK sind ausgeblendet.
+  - **Vollformular, befristete Anmeldung:** In 55001, 55002, 55013 bis 55015, 55607 und 55608 war der Transaktionsgrund für das
+    Lieferende bei befristeter Anmeldung vorausgewählt („STS+7++E03+ZW4+E01“). Er bleibt jetzt ohne Auswahl weg.
+  - **Vollformular, Lokationsbündel:** RFF+Z31 und RFF+Z33 verlangten eine laufende Nummer (DE1156), die laut [32] und [242] nur
+    bei mehreren Lokationsbündeln anzugeben ist. Ohne Eingabe entfällt sie.
+
 - **27.12.2026** – **Version 0.12.0-beta. Befunde des siebten Sicherheitsaudits behoben (ESEC-01 bis ESEC-08, `docs/SICHERHEIT.md`).**
   - **Formatwache:** Findet der Leser in einem PDF nichts, bleiben die Daten auf dem bisherigen Stand, und ein Issue nennt das
     Dokument. Bisher wäre ein Pull Request entstanden, der die zugehörigen Daten löscht. Der Lauf bricht auch ab, wenn einem Format

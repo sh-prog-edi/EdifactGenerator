@@ -58,7 +58,23 @@
 
   // Referenzvergabe wie im UTILMD-Generator: Millisekunden seit 01.01.2000 (UTC),
   // 12-stellig, passt in DE0020/DE0062 (an..14).
-  function nachrichtRef() { return String(Date.now() - Date.UTC(2000, 0, 1)); }
+  function nachrichtRef() { return (VORGABE && VORGABE.referenz) || String(Date.now() - Date.UTC(2000, 0, 1)); }
+
+  // ---- Vorgabe einer Prozesskette (_engine/prozesskette.js) ----------------
+  // Die Kette füllt das Formular selbst und bestimmt Zeitpunkt und Referenz jeder Nachricht:
+  //   setzeVorgabe({ vorbelegung,       // Aufbau wie #antwort=
+  //                  zeitpunkt,         // Date: Erstellung (UNB, DTM+137) statt der Uhrzeit des Rechners
+  //                  referenz,          // Nachrichtenreferenz (UNB/UNH/BGM/IDE)
+  //                  trenner,           // trennt in Name und Straße die Teile der Datenelementgruppe
+  //                  wiederholungen })  // weitere Exemplare einer Gruppe, siehe planeWiederholungen
+  // Sie gilt ab dem nächsten renderFor(); setzeVorgabe(null) stellt das Verhalten der Generatorseiten her.
+  let VORGABE = null;
+  function setzeVorgabe(v) {
+    VORGABE = v ? Object.assign({ weg: new Set() }, v) : null;
+    VORB = v ? pruefeVorbelegung(v.vorbelegung) : undefined;
+    vorbAngewendet = false;
+  }
+  function jetzt() { return VORGABE && VORGABE.zeitpunkt ? new Date(VORGABE.zeitpunkt.getTime()) : new Date(); }
 
   // Vorgangsnummer (SG4 IDE DE7402, an..35): <Präfix><DAR>, bei mehreren Vorgängen je
   // Nachricht zusätzlich "-<lfd. Nr.>". Derselbe Aufbau gilt in den kuratierten
@@ -74,9 +90,9 @@
   // die Nummer über beide hinweg eindeutig (Fachaudit 3, F3-15).
   function listenNummer(dar) { return `${VORGANG_PRAEFIX}${dar}-L`; }
   function heuteDeutsch(ph) {
-    const d = new Date(); const p = n => String(n).padStart(2, "0");
+    const d = jetzt(); const p = n => String(n).padStart(2, "0");
     const datum = `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()}`;
-    return /HH:MM/.test(ph || "") ? `${datum} ${p(d.getHours())}:${p(d.getMinutes())}` : datum;
+    return /HH:MM/.test(ph || "") || (VORGABE && VORGABE.zeitpunkt) ? `${datum} ${p(d.getHours())}:${p(d.getMinutes())}` : datum;
   }
 
   // ---- MaKo-Terminumrechnung (deutsche Prozesszeit -> UTC) -----------------
@@ -647,8 +663,11 @@
         if (feld) return feld;
     }
     if (inst.seg === "STS" && deE.de === "9013" && (deE.pos || 0) >= 3 && codes.length) {
-      const bedingt = !/^[MR]$/.test(deE.migSt || "") && !pflicht;
-      const vorgabe = bevorzugteErgaenzung(codes.map(c => c[0]));
+      // „Soll“ steht nur am Transaktionsgrund für das Lieferende bei befristeter Anmeldung (55001, 55002, 55013 …):
+      // Ohne Auswahl bleibt er weg. Bis 28.12.2026 war E01 vorausgewählt, jede Anmeldung galt damit als befristet.
+      const soll = codes.every(c => /^S\b/.test(c[2] || ""));
+      const bedingt = soll || (!/^[MR]$/.test(deE.migSt || "") && !pflicht);
+      const vorgabe = soll ? "" : bevorzugteErgaenzung(codes.map(c => c[0]));
       const opts = (bedingt ? `<option value="">– keine Angabe –</option>` : "") +
         codes.map(([c, n]) => `<option value="${escHtml(c)}"${c === vorgabe ? " selected" : ""}>${escHtml(c)}${n ? " – " + escHtml(n.slice(0, 60)) : ""}</option>`).join("");
       return `<div class="field"><label>DE${escHtml(deE.de)}: ${escHtml(deE.name || "")} (Element ${(deE.pos || 0) + 1})${bedingungsSpan(deE)}</label><select id="${id}">${opts}</select></div>`;
@@ -922,14 +941,16 @@
     try {
       const h = (global.location && global.location.hash) || "";
       const m = /[#&]antwort=([^&]+)/.exec(h);
-      const v = m ? JSON.parse(decodeURIComponent(m[1])) : null;
-      if (!v || typeof v !== "object" || Array.isArray(v)) return false;
-      // Der Link kann von überall kommen: nur den erwarteten Aufbau weitergeben
-      const objekte = x => (Array.isArray(x) ? x : []).filter(o => o && typeof o === "object" && !Array.isArray(o));
-      const alle = Array.isArray(v.positionen) ? v.positionen : [];
-      return Object.assign({}, v, { felder: objekte(v.felder), zeitscheiben: objekte(v.zeitscheiben).slice(0, MAX_POSITIONEN),
-        positionen: alle.slice(0, MAX_POSITIONEN).map(objekte), positionenImLink: alle.length });
+      return pruefeVorbelegung(m ? JSON.parse(decodeURIComponent(m[1])) : null);
     } catch (e) { return false; }
+  }
+  // Der Link kann von überall kommen: nur den erwarteten Aufbau weitergeben
+  function pruefeVorbelegung(v) {
+    if (!v || typeof v !== "object" || Array.isArray(v)) return false;
+    const objekte = x => (Array.isArray(x) ? x : []).filter(o => o && typeof o === "object" && !Array.isArray(o));
+    const alle = Array.isArray(v.positionen) ? v.positionen : [];
+    return Object.assign({}, v, { felder: objekte(v.felder), zeitscheiben: objekte(v.zeitscheiben).slice(0, MAX_POSITIONEN),
+      positionen: alle.slice(0, MAX_POSITIONEN).map(objekte), positionenImLink: alle.length });
   }
   // Wird dieselbe Generatorseite mit neuem #antwort=-Fragment geöffnet (kein
   // Reload bei reiner Hash-Navigation), Vorbelegung zurücksetzen und neu anwenden.
@@ -948,7 +969,19 @@
     }
     return inst.des.some(d => d.de === f.de);
   }
+  // `unter`: { seg, qual } — das Feld gehört zur Gruppe, die dieses Segment eröffnet (CAV+Z91 unter SEQ+Z98)
+  function stehtUnter(liste, j, u) {
+    if (!u) return true;
+    let x = j;
+    while (x >= 0 && liste[x].seg !== u.seg) x--;
+    return x >= 0 && liste[x].des.some(d => (d.codes || []).some(c => c[0] === u.qual));
+  }
   function setzeFeld(pfad, inst, f) {
+    // Vorgabe einer Prozesskette: Segment mit festem Code weglassen (CAV+ZV4 bei Produkten ohne Wertedetails)
+    if (VORGABE && VORGABE.weg) {
+      if (f.weg) { VORGABE.weg.add(pfad); return true; }
+      VORGABE.weg.delete(pfad);
+    }
     // Dieselbe Datenelementnummer kann mehrfach vorkommen (STS: DE 9013 je
     // Wiederholung der Gruppe C556). Vorrang hat der Eintrag, dessen Codeliste den
     // zu setzenden Wert führt — sonst landete die Ergänzung ZW4 im Transaktionsgrund.
@@ -1013,7 +1046,7 @@
         if (f.bereich === "pos" && prefix !== "p1") continue;
         liste.forEach((inst, j) => {
           if (gesetzt && !f.alle) return;
-          if (instPasst(inst, f) && setzeFeld(`${prefix}_${j}`, inst, f)) gesetzt = true;
+          if (instPasst(inst, f) && stehtUnter(liste, j, f.unter) && setzeFeld(`${prefix}_${j}`, inst, f)) gesetzt = true;
         });
         if (gesetzt && !f.alle) break;
       }
@@ -1714,9 +1747,11 @@
       const ref = hat1154 ? g("1154") : "";
       // DE1156 (Zeitraum-ID) steht als dritte Komponente der C506: RFF+Z49::1'
       // (Verwendungszeitraum der Daten, Bedingung [126]).
-      const hat1156 = inst.des.some(d => d.de === "1156");
+      // In RFF+Z31/Z33 trägt sie dagegen die laufende Nummer des Lokationsbündels, laut [32]/[242] nur bei mehreren
+      // Lokationsbündeln: ohne Eingabe „RFF+Z31:9992000000026“ (bis 28.12.2026 galt sie dort als Pflicht).
+      const e1156 = inst.des.find(d => d.de === "1156"), hat1156 = !!e1156;
       const zeitraum = hat1156 ? g("1156") : "";
-      if (hat1156) {
+      if (hat1156 && (zeitraum || !hat1154 || !/\[(32|242)\]/.test(e1156.expr || ""))) {
         if (!zeitraum && pflicht) {
           // Testmodus: Muss-Referenz ohne Eingabe wie bisher als Platzhalter.
           if (CFG.testmodus && hat1154) { out.push(`RFF+${q}:${ref ? edi(ref) : "REF-" + q}'`); return; }
@@ -1786,8 +1821,12 @@
         // C080: DE3036 (bis zu fünfmal) und an 6. Stelle DE3045 (Struktur von
         // Personennamen Z01/Z02) — wie bei MS/MR oben (Testfirma:::::Z02).
         const struktur = name ? g("3045") : "";
-        const c080 = edi(name || "") + (struktur ? ":::::" + struktur : "");
-        s += `+${edi(zusatz || "")}+${c080}+${edi(strasse || "")}+${edi(ort || "")}++${edi(plz || "")}+${edi(land || "")}`;
+        // Eine Vorgabe kann die Teile einer Gruppe einzeln liefern (Familienname|Vorname, Straße||Hausnummer)
+        const stellen = w => (VORGABE && VORGABE.trenner ? String(w || "").split(VORGABE.trenner) : [w || ""]).map(edi);
+        const c080 = stellen(name);
+        while (struktur && c080.length < 5) c080.push("");
+        if (struktur) c080.push(struktur);
+        s += `+${edi(zusatz || "")}+${c080.join(":")}+${stellen(strasse).join(":")}+${edi(ort || "")}++${edi(plz || "")}+${edi(land || "")}`;
       }
       // Leere Datenelemente am Segmentende entfallen (Syntaxregel: keine
       // abschließenden Trennzeichen) — „NAD+Z09+++Name'" statt „…+Name+++++'".
@@ -2315,6 +2354,37 @@
     return unsIdx >= 0 && (posIdx >= 0 ? unsIdx < posIdx : unsCodes.length === 1 && unsCodes[0] === "D");
   }
 
+  // Weitere Exemplare einer Gruppe aus der Vorgabe, etwa drei Produkte in einem Produktpaket:
+  //   { seg, qualDe, qual, exemplare: [[{seg, qualDe, qual, de, wert}, …], …] }
+  // Das erste Exemplar steht im Formular. Für jedes weitere werden dessen Felder kurz auf die Werte
+  // des Exemplars gestellt und die Instanzen der Gruppe noch einmal ausgegeben.
+  // Ergebnis: letzte Instanz der Gruppe -> [{ von, bis, exemplare }]
+  function planeWiederholungen(pos) {
+    const plan = new Map();
+    ((VORGABE && VORGABE.wiederholungen) || []).forEach(w => {
+      const von = pos.findIndex(inst => instPasst(inst, Object.assign({ de: w.qualDe }, w)));
+      if (von < 0) return;
+      let bis = von;
+      if (pos[von].seg === "SEQ")
+        while (bis + 1 < pos.length && SEQ_GRUPPE[pos[bis + 1].sg] && pos[bis + 1].seg !== "SEQ") bis++;
+      plan.set(bis, (plan.get(bis) || []).concat({ von, bis, exemplare: w.exemplare || [] }));
+    });
+    return plan;
+  }
+  function emittiereExemplare(w, praefix, pos, ctx, uebersprungen) {
+    const felder = [], weg = new Set(VORGABE.weg);
+    for (let x = w.von; x <= w.bis; x++) pos[x].des.forEach((d, k) => { const el = $(feldId(`${praefix}_${x}`, k)); if (el) felder.push([el, el.value]); });
+    w.exemplare.forEach(satz => {
+      satz.forEach(f => {
+        for (let x = w.von; x <= w.bis; x++)
+          if (instPasst(pos[x], f) && setzeFeld(`${praefix}_${x}`, pos[x], Object.assign({ ohneAntwortcodes: true }, f))) break;
+      });
+      for (let x = w.von; x <= w.bis; x++) if (!uebersprungen(`${praefix}_${x}`)) emittiere(pos[x], `${praefix}_${x}`, ctx);
+    });
+    felder.forEach(([el, wertVorher]) => { el.value = wertVorher; });
+    VORGABE.weg = weg;
+  }
+
   // Positionsteil: je Positionsblock alle Instanzen, weitere Verwendungszeiträume und
   // die Paarregel der Messperiode (aus generate).
   function emittierePositionen(pos, meta, ctx, uebersprungen, nachInstanz) {
@@ -2328,6 +2398,7 @@
     const wdhListe = i => (SICHT && SICHT.posAktiv)
       ? ((typeof SICHT.zeitraumWdh === "function" ? SICHT.zeitraumWdh() : []) || [])
       : zeitraumBloecke(i);
+    const exemplare = planeWiederholungen(pos);
     bloecke.forEach(i => {
       ctx.hat163 = ctx.hat164 = false;
       pos.forEach((inst, j) => {
@@ -2344,6 +2415,7 @@
           wdhListe(i).forEach(nr => {
             for (let x = zg.von; x <= zg.bis; x++) emittiere(pos[x], `p${i}w${nr}_${x}`, ctx);
           });
+        (exemplare.get(j) || []).forEach(w => emittiereExemplare(w, `p${i}`, pos, ctx, uebersprungen));
         if (nachInstanz) nachInstanz(inst, `p${i}_${j}`, ctx);
       });
       // Regel [11]: Messperiode nur mit Beginn UND Ende
@@ -2403,7 +2475,7 @@
     if (kontaktName && !mail && (meta.instanzen || []).some(i => i.seg === "COM"))
       errors.push("Zum Ansprechpartner gehört laut AHB eine Kommunikationsverbindung (COM) — E-Mail angeben.");
 
-    const now = new Date(); const pad = n => String(n).padStart(2, '0');
+    const now = jetzt(); const pad = n => String(n).padStart(2, '0');
     const unbDate = `${String(now.getUTCFullYear()).slice(2)}${pad(now.getUTCMonth() + 1)}${pad(now.getUTCDate())}`;
     const unbTime = `${pad(now.getUTCHours())}${pad(now.getUTCMinutes())}`;
     // Referenzvergabe wie UTILMD: eine 12-stellige Nachrichtenreferenz für
@@ -2446,7 +2518,7 @@
           if (div.dataset.eintrag) for (let j = eintragStart(pos) - 1; j >= 0; j--) ctx.plan.set(`${p}_${j}`, { aus: true });
         });
     }
-    const uebersprungen = pfad => SICHT ? SICHT.unterdrueckt && SICHT.unterdrueckt.has(pfad) : (ctx.plan.get(pfad) || {}).aus;
+    const uebersprungen = pfad => VORGABE && VORGABE.weg.has(pfad) ? true : SICHT ? SICHT.unterdrueckt && SICHT.unterdrueckt.has(pfad) : (ctx.plan.get(pfad) || {}).aus;
     // UNS+D an seiner AHB-Stelle innerhalb des Kopfes (MSCONS), sonst nach dem Kopf
     const unsImKopf = hatUNS && unsVorPositionen && unsStelle !== undefined && unsStelle < kopf.length;
     kopf.forEach((inst, j) => {
@@ -2509,6 +2581,7 @@
       setzeSicht, teile, ebdKontext, bevorzugteErgaenzung, zweiWerteCav, zweitesCavFeld,
       aktualisiereZeitanzeige, zeitraumGruppe,
       neueReferenz: () => { aktuelleRef = nachrichtRef(); return aktuelleRef; },
+      setzeVorgabe,
       setzeKontext: (pruefi, meta) => { aktuellePruefi = pruefi; aktuelleMeta = meta; },
     };
   }
