@@ -2,8 +2,8 @@
 // Plan wählen, zoomen, als Bild speichern. Dieselbe Ansicht steht ausklappbar in prozesskette.html und
 // für sich in entscheidungsplan.html.
 //
-//   neu(element, { stand, ablauf, alle, plan }) -> { zeige(lauf, { brille, pruefung }), plan() }
-//   alle: auch Entscheidungsbäume anbieten, die in der Prozesskette nicht vorkommen
+//   neu(element, { stand, ablauf, alle, plan, lage }) -> { zeige(lauf, { brille, pruefung }), plan() }
+//   lage: Ausgangslage, solange kein Lauf übergeben ist. alle: auch Entscheidungsbäume anbieten, die in der Prozesskette nicht vorkommen
 (function (global) {
   "use strict";
   var doc = global.document, P = global.EdiProzesskette, E = global.EdiEntscheidungsplan, esc = global.EdiGrund.esc;
@@ -31,7 +31,7 @@
     // Gegangener Weg durch einen Entscheidungsbaum; nur mit der Brille dessen, der prüft
     function weg(ebd) {
       if (!lauf) return null;
-      var darf = function (a) { return sicht.brille === "ALLE" || sicht.brille === a.rolle; };
+      var darf = function (a) { return sicht.brille === "ALLE" || sicht.brille === P.wer(lauf.merkmale, a, a.rolle); };
       var a = P.naechste(lauf);
       if (a && darf(a) && (a.baeume || []).some(function (b) { return b.ebd === ebd && P.trifftZu(lauf.merkmale, b.wenn) === true; })) {
         // Ohne eigene Antworten nur, was der Ablauf vorgibt: Der Rest ist noch nicht entschieden
@@ -46,7 +46,7 @@
       return treffer;
     }
     function baue(fest) {
-      var kette = plan === "kette", l = lauf || P.neu(A, o.stand, Object.assign(P.beispiellage(o.stand, global.EdiFristen.deutsch(new Date()).tag), { mitLFZ: true }));
+      var kette = plan === "kette", l = lauf || P.neu(A, o.stand, o.lage);
       var p = kette ? E.kette(P.ablaufgraph(l)) : E.baum(pfade[plan], (codes[plan] || {}).codes, weg(plan));
       if (kette && !lauf) p.knoten.forEach(function (k) { k.stand = ""; });
       var unter = (kette ? A.titel + ", " + A.umfang : name(plan)) + ", Formatstand " + o.stand;

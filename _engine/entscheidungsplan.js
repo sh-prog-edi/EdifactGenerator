@@ -17,13 +17,13 @@
   // Name -> [Variable der Seite, Farbe im gespeicherten Bild]
   var FARBEN = { text: ["--text", "#2a3138"], leise: ["--muted", "#5f6b78"], flaeche: ["--panel", "#ffffff"], akzent: ["--accent-bg", "#e3eef4"],
     kopf: ["--heading", "#004b6c"], gut: ["--ok", "#1a7f37"], gutbg: ["--ok-bg", "#e6f5ea"], schlecht: ["--warn", "#a94442"], schlechtbg: ["--warn-bg", "#f2dede"],
-    LFN: ["--r-LFN", "#0f6e84"], NB: ["--r-NB", "#6a4c9c"], LFA: ["--r-LFA", "#a35200"], LFZ: ["--r-LFZ", "#6b7280"] };
+    LFN: ["--r-LFN", "#0f6e84"], NB: ["--r-NB", "#6a4c9c"], LFA: ["--r-LFA", "#a35200"], LFZ: ["--r-LFZ", "#6b7280"], EG: ["--r-EG", "#2f7d3b"] };
   var STIL = ".plan text{font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12.5px;fill:{text}}"
     + ".plan .z{font-size:11px;fill:{leise}}.plan .fett{font-weight:700}"
     + ".plan .form{fill:{flaeche};stroke:{leise};stroke-width:1.4}.plan .schritt .form,.plan .start .form{fill:{akzent}}"
     + ".plan .gut .form{fill:{gutbg};stroke:{gut}}.plan .schlecht .form{fill:{schlechtbg};stroke:{schlecht}}"
     + ".plan .zurueck .form{stroke-dasharray:4 3}"
-    + ["LFN", "NB", "LFA", "LFZ"].map(function (r) { return ".plan ." + r + " .form{stroke:{" + r + "}}.plan ." + r + " .r{fill:{" + r + "};font-weight:700}"; }).join("")
+    + ["LFN", "NB", "LFA", "LFZ", "EG"].map(function (r) { return ".plan ." + r + " .form{stroke:{" + r + "}}.plan ." + r + " .r{fill:{" + r + "};font-weight:700}"; }).join("")
     + ".plan .linie{fill:none;stroke:{leise};stroke-width:1.3}.plan .spitze{fill:{leise}}.plan .schild{fill:{flaeche}}"
     + ".plan .fertig .linie{stroke:{gut};stroke-width:2.6}.plan .fertig .spitze{fill:{gut}}.plan .k.fertig .form{stroke:{gut};stroke-width:2.6}"
     + ".plan .fertig .schild+text{font-weight:600}"
@@ -67,14 +67,14 @@
       var a = k.aufgabe, frage = graph.kanten.filter(function (x) { return x.von === k.id; }).some(function (x, i, alle) { return x.option !== alle[0].option; });
       var ebd = (a.baeume || a.optionen.reduce(function (l, o) { return l.concat((o.pruefung || []).slice(0, 1)); }, [])).map(function (b) { return b.ebd; })
         .filter(function (e, i, l) { return l.indexOf(e) === i; });
-      knoten.push({ id: k.id, art: frage ? "frage" : "schritt", rolle: a.rolle, text: a.titel, stand: k.stand, ebd: ebd[ebd.length - 1],
+      knoten.push({ id: k.id, art: frage ? "frage" : "schritt", rolle: k.rollen[0], rollentext: k.rollen.map(function (r) { return (graph.kurz || {})[r] || r; }).join(" oder "), text: a.titel, stand: k.stand, ebd: ebd[ebd.length - 1],
         zusatz: ebd.length ? "Prüfschritte: " + ebd.join(" und ") : "", tipp: a.hinweis || "" });
     });
     var kanten = [{ von: "start", nach: graph.anfang, text: [], stand: graph.weg ? "fertig" : "" }];
     graph.kanten.forEach(function (x) {
       var zeilen = umbruch(x.option.text, 170, 12.5);
       if (x.wenn) zeilen = zeilen.concat(umbruch("[" + x.wenn + "]", 170, 12.5));
-      if (x.option.nachrichten.length) zeilen = zeilen.concat(umbruch(x.option.nachrichten.join(", "), 170, 12.5));
+      if (x.option.nachrichten.length) zeilen = zeilen.concat(umbruch(x.option.nachrichten.map(function (p) { return p.split("_")[0]; }).join(", "), 170, 12.5));
       var je = x.option.codeJe || {}, anders = Object.keys(je), codes = x.codes.join(", ");
       if (anders.length) codes = anders.map(function (p) { return p + ": " + je[p]; }).join(", ") + ", sonst " + codes;
       if (codes) zeilen = zeilen.concat(umbruch("(" + codes + ")", 170, 12.5));
@@ -140,7 +140,7 @@
     var n = k.text.length, innen = k.art === "start" ? 50 : k.art === "frage" || k.art === "schritt" ? (n > 260 ? 360 : n > 110 ? 270 : 206) : k.art === "zurueck" ? 84 : 150;
     var z = [];
     if (k.kopf) umbruch(k.kopf, innen, 13.5).forEach(function (t) { z.push(["fett", t]); });
-    if (k.rolle) z.push(["r", k.rolle]);
+    if (k.rolle) z.push(["r", k.rollentext]);
     if (k.nr) z.push(["z fett", k.nr]);
     if (k.text) {
       var t = umbruch(k.text, innen, 12.7);
@@ -171,10 +171,10 @@
     var nach = {}, K = {}, knoten = plan.knoten.map(function (k) { return Object.assign({}, k); });
     knoten.forEach(function (k) { K[k.id] = k; k.aus = []; k.ein = []; messe(k); });
     var kanten = plan.kanten.map(function (e) { var x = Object.assign({}, e, { a: K[e.von], b: K[e.nach] }); x.a.aus.push(x); x.b.ein.push(x); return x; });
-    // Ein Ende neben einer weiterführenden Frage: rechts neben den Kasten
+    // Ein Ende neben einer weiterführenden Frage: rechts neben den Kasten, wenn die Beschriftung in eine Zeile passt
     knoten.forEach(function (k) {
-      var enden = k.aus.filter(function (e) { return !e.b.aus.length && e.b.ein.length === 1; });
-      if (k.art === "frage" && enden.length && enden.length < k.aus.length) { k.neben = enden[0]; enden[0].b.beistand = k; }
+      var enden = k.aus.filter(function (e) { return !e.b.aus.length && e.b.ein.length === 1 && e.text.length === 1; });
+      if (k.art === "frage" && enden.length && k.aus.some(function (e) { return e.b.aus.length; })) { k.neben = enden[0]; enden[0].b.beistand = k; }
     });
     var haupt = knoten.filter(function (k) { return !k.beistand; });
     kanten = kanten.filter(function (e) { return !e.b.beistand; });

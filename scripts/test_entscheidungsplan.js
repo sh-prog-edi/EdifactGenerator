@@ -14,12 +14,14 @@ function gleich(ist, soll, text) {
   if (JSON.stringify(ist) !== JSON.stringify(soll)) { fehler++; console.log(` FAIL ${text}: ${JSON.stringify(ist)} statt ${JSON.stringify(soll)}`); }
 }
 ['ebd-pfade.js', 'ebd-antwortcodes.js'].forEach(d => vm.runInThisContext(fs.readFileSync(path.join(wurzel, '_engine/daten', d), 'utf8')));
-const E = require('../_engine/entscheidungsplan.js'), P = require('../_engine/prozesskette.js'), A = require('../_engine/daten/ablauf-lieferbeginn.js');
+const E = require('../_engine/entscheidungsplan.js'), P = require('../_engine/prozesskette.js'), A = require('../_engine/daten/ablauf-lieferbeginn.js'), U = require('../_engine/daten/ablauf-einauszug.js');
 
 // Überdeckungen: Kästen und Beschriftungen als Rechtecke, Pfeile als ihre senkrechten Strecken
 function ueberdeckt(z) {
   const flaechen = z.lage.knoten.map(k => [k.x - k.w / 2, k.y - k.h / 2, k.x + k.w / 2, k.y + k.h / 2, k.id])
     .concat(...z.lage.kanten.map(e => e.punkte.filter(p => p.schild).map(p => [p.x - p.w / 2, p.y - p.h / 2, p.x + p.w / 2, p.y + p.h / 2, e.von + '>' + e.nach])));
+  z.lage.knoten.filter(k => k.neben).forEach(k => { const n = k.neben, x = k.x + k.w / 2, r = n.b.x - n.b.w / 2;
+    flaechen.push([x + 1, k.y - 4 - n.text.length * 16, r - 1, k.y, k.id + '>' + n.b.id]); });
   const strecken = [].concat(...z.lage.kanten.map(e => e.punkte.filter(p => !p.schild).map(p => [p.x, p.oben, p.x, p.unten, e.von + '>' + e.nach])));
   const treffer = [], schneidet = (a, b) => a[0] < b[2] - 0.5 && b[0] < a[2] - 0.5 && a[1] < b[3] - 0.5 && b[1] < a[3] - 0.5;
   flaechen.sort((a, b) => a[1] - b[1]);
@@ -51,7 +53,7 @@ for (const stand of ['202604', '202610']) {
 
   // ---- Ganze Kette, alle Ausgangslagen ----
   for (const mitKuendigung of [true, false]) for (const mitLFZ of [true, false]) for (const spaet of [false, true]) {
-    const lage = Object.assign(P.beispiellage(stand, '2026-12-28'), { mitKuendigung, mitLFZ }), wo = `${stand} Kündigung ${mitKuendigung}, LFZ ${mitLFZ}, spät ${spaet}`;
+    const lage = Object.assign(P.beispiellage(stand, '2026-12-28', A), { mitKuendigung, mitLFZ }), wo = `${stand} Kündigung ${mitKuendigung}, LFZ ${mitLFZ}, spät ${spaet}`;
     if (spaet) lage.anmeldung = require('../_engine/fristen.js').werktag(lage.beginn, -1);
     const g = P.ablaufgraph(P.neu(A, stand, lage)), ids = g.knoten.filter(k => k.aufgabe).map(k => k.id);
     const nie = [].concat(mitKuendigung ? [] : ['kuendigen', 'kuendigungAntwort', 'nachAblehnung'], spaet ? ['anfrageAntwort', 'beenden', 'aufheben', 'stammdaten', 'rueckmelden', 'bearbeitungsstand'] : mitLFZ ? [] : ['aufheben']);
@@ -63,6 +65,20 @@ for (const stand of ['202604', '202610']) {
     });
     gleich(g.knoten.filter(k => k.schluss && g.kanten.some(e => e.von === k.id)), [], `${wo}: Schluss ohne Folge`);
     gleich(g.knoten.filter(k => k.aufgabe && !g.kanten.some(e => e.von === k.id)).map(k => k.id), [], `${wo}: jede Aufgabe geht weiter`);
+    gleich(ueberdeckt(E.zeichne(E.kette(g), {})).slice(0, 3), [], `${wo}: nichts überdeckt`);
+  }
+  // Ein- und Auszug: dieselben Regeln für jeden Fall; an der Stelle des LFA steht je nach Weg der E/G
+  for (const fall of U.faelle) for (const spaet of [false, true]) {
+    const lage = P.beispiellage(stand, '2026-12-28', U, fall.id), wo = `${stand} ${fall.id}, spät ${spaet}`, F = require('../_engine/fristen.js');
+    if (spaet) { lage.abmeldung = F.werktag(lage.auszug, -1); lage.anmeldung = F.werktag(lage.beginn, -1); }
+    const g = P.ablaufgraph(P.neu(U, stand, lage)), rollen = Object.fromEntries(g.knoten.filter(k => k.rollen).map(k => [k.id, k.rollen.join()]));
+    g.kanten.forEach(k => {
+      const gleiche = g.kanten.filter(x => x.von === k.von && x.option === k.option);
+      gleich([new Set(gleiche.map(x => x.wenn)).size, gleiche.length > 1 && !k.wenn], [gleiche.length, false], `${wo} ${k.von} ${k.option.id}: Bedingung je Ziel`);
+    });
+    gleich(g.knoten.filter(k => k.schluss ? g.kanten.some(e => e.von === k.id) : !g.kanten.some(e => e.von === k.id)).map(k => k.id), [], `${wo}: Aufgaben gehen weiter, Schlüsse nicht`);
+    gleich(rollen.anfrageAntwort, spaet || fall.id === 'nurAuszug' ? undefined : fall.id === 'spaeter' ? 'LFA,EG' : 'LFA', `${wo}: wer die Anfrage beantwortet`);
+    gleich([!!rollen.ankuendigenVorher, !!rollen.ankuendigen], spaet ? [false, false] : [['spaeter', 'nurAuszug'].includes(fall.id), fall.id !== 'nurAuszug'], `${wo}: E/G vor und nach dem Einzug`);
     gleich(ueberdeckt(E.zeichne(E.kette(g), {})).slice(0, 3), [], `${wo}: nichts überdeckt`);
   }
 }
@@ -120,6 +136,16 @@ for (const stand of ['202604', '202610']) {
     await w.waitForFunction(() => /letzten Stand/.test(document.getElementById('lage').textContent), null, { timeout: 3000 }).catch(() => {});
     gleich(/letzten Stand/.test(await w.textContent('#lage')), true, `${stand}: Hinweis nach dem Neuladen der Prozesskette`);
     await w.close(); await p.close();
+
+    // Ein- und Auszug: Plan im Fenster übernimmt den Anwendungsfall, Kästen nennen den E/G
+    const u = await kontext.newPage(); beobachte(u, stand + ' Umzug');
+    await u.goto(`${ROOT}prozesskette.html?stand=${stand}&kette=einauszug`); await u.waitForSelector('[data-weg]');
+    await u.click('[data-fall="spaeter"]');
+    const [uf] = await Promise.all([kontext.waitForEvent('page'), u.click('#planFenster')]); beobachte(uf, stand + ' Umzug Fenster');
+    await uf.waitForFunction(() => /^Folgt/.test(document.getElementById('lage').textContent));
+    gleich([(await lies(uf)).jetzt, await uf.$eval('#kette', x => x.value), await uf.$eval('#fall', x => x.disabled)], [['abmelden'], 'einauszug', true], `${stand}: Fenster zeigt den Umzug`);
+    gleich(/LFA oder E\/G/.test(await uf.textContent('.planrahmen [data-knoten="anfrageAntwort"]')), true, `${stand}: LFA oder E/G`);
+    await uf.close(); await u.close();
 
     // Seite für sich: alle Entscheidungsbäume zur Auswahl
     const s = await kontext.newPage(); beobachte(s, stand + ' allein');

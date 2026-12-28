@@ -4,6 +4,17 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **28.12.2026** – **Prozesskette: Ein- und Auszug Strom.**
+  - **Neuer Anwendungsfall:** Der LFA meldet den Auszug ab, der LFN den Einzug an, beides mit dem Transaktionsgrund E01. Weiß der LFA
+    nichts vom Auszug, fragt ihn der NB beim Einzug an.
+  - **Ersatz-/Grundversorgung (GPKE Teil 2, Kap. 2.3.2):** Steht die Marktlokation leer, ordnet der NB sie dem E/G zu: 55013, Antwort
+    55014 oder 55015 nach E_0615, ohne Antwort eine zweite 55013 mit der Kategorie Z89. Ist der Einzug schon bekannt, ist die
+    Zuordnung befristet. Sonst fragt der NB beim Einzug den E/G statt des LFA an.
+  - **Vier fertige Ausgangslagen:** Leerstand bis zum Einzug, Einzug direkt nach dem Auszug, Einzug erst nach dem Auszug gemeldet, nur
+    Auszug.
+  - **Entscheidungsplan:** auch für den neuen Anwendungsfall, im eigenen Fenster je Ausgangslage. Lange Beschriftungen neben einem
+    Kasten verdecken keine anderen mehr.
+
 - **28.12.2026** – **Prozessablauf-Entscheidungsplan aus den Daten der Prozesskette (`entscheidungsplan.html`).**
   - **Ganze Kette:** alle Wege des Lieferantenwechsels als Plan, mit Rolle, Bedingung, Prüf-IDs und Antwortcodes. Er entsteht aus den
     Ablaufdaten und gilt für die gewählte Ausgangslage. Der aktuelle Schritt ist markiert, der gegangene Weg grün, nicht mehr

@@ -5,6 +5,11 @@
 // Grundlage: GPKE Teil 2 (BK6-24-174), Kap. 1.2 Kündigung, 2.5.1 Lieferende von LF an NB, 2.1 Lieferbeginn;
 // GPKE Teil 4, Kap. 1.4.2; WiM Strom Teil 2, Kap. 2.3; UTILMD AHB Strom, Kap. 5.4.5 (Stammdaten nach der Zuordnung).
 //
+// lage        Ausgangslage: Beispieltermine, Merkmale, Anker für `zeit`, Prüfregeln und Eingabefelder. `schalter`: Haken und die
+//             Felder, die er freigibt.
+// kurz        Anzeigename einer Rolle, wenn er vom Schlüssel abweicht. `reihenfolge`: Folge der Sequenzdiagramme je Merkmal.
+// abgeleitet  Merkmale aus anderen: Liste von Bedingungen, eine genügt.
+// statt       An Aktion, Aufgabe oder Nachricht: { wenn, LFA: "EG" } setzt unter dieser Bedingung eine andere Rolle ein.
 // aktionen    Zeitleiste: jede Aktion der drei Sequenzdiagramme in ihrer Reihenfolge. `ref`: verweist auf ein anderes SD.
 // wenn        Bedingung über Merkmale des Laufs: „x“ trifft zu, „!x“ trifft nicht zu, „~x“ trifft nicht zu oder ist noch offen,
 //             Liste = alle zusammen, „nie“. Merkmale setzen die Optionen der Aufgaben (`setzt`).
@@ -15,7 +20,8 @@
 // ebd         Je Entscheidungsbaum: `fest` = Antworten, die der Ablauf vorgibt (Wert oder Merkmal, dazu der Grund), `normal` =
 //             übliche Antworten auf die freien Prüfschritte (Kette ohne Störung).
 // tatsachen   Merkmale aus den Terminen: Ist die Nachricht rechtzeitig?
-// weichen     Für den Entscheidungsplan, je Aufgabe, deren Option zu verschiedenen Schritten führt: [Merkmal, Text wenn ja, Text wenn nein].
+// weichen     Für den Entscheidungsplan, je Aufgabe, deren Option zu verschiedenen Schritten führt: [[Merkmal, Text wenn ja, Text wenn nein], …];
+//             genannt werden die Merkmale, die das Ziel von den anderen trennen.
 // diagramm    Aufbau des Sequenzdiagramms wie in der GPKE, gezeichnet von _engine/prozessdiagramm.js: Aktionsnummern und
 //             Rahmen { art: opt|alt|par, zweige: [{ wenn, inhalt }] }; `start`/`antwort`: Pfeilformen des Diagramms.
 // wege        Entscheidungen für „Durchspielen“; ohne Angabe gelten die üblichen Antworten und die erste mögliche Option.
@@ -23,22 +29,58 @@
 //             das Segment weg, sonst der Name einer Angabe (werte() in _engine/prozesskette.js). Viertes Element: Gruppe, zu
 //             der das Feld gehört. `exemplare`: weitere Wiederholungen der Gruppe,
 //             `felderAb`: Felder, die es erst ab einem Formatstand gibt, `felderBei`: Felder zu
-//             bestimmten Antwortcodes (`ab`/`vor` Formatstand). `antwort`: trägt den Antwortcode der Entscheidung,
+//             bestimmten Antwortcodes (`ab`/`vor` Formatstand, `wenn` Merkmal). `antwort`: trägt den Antwortcode der Entscheidung,
 //             `codeJe` einer Option den abweichenden Code einzelner Nachrichten. `format`: Nachrichtentyp, sonst UTILMD.
 //             `zeitscheiben`: Verwendungszeiträume, bei Rückmeldungen mit eigenen Kennungen und nur zu bestimmten Codes.
 //             `bezugFeld`: Bezug über die Nachrichtennummer (BGM) statt über die Vorgangsnummer (RFF+TN).
 // Fristen     art ÜT = Empfangstag, ÜZ = Empfangszeitpunkt; wt = Werktage, tage = Tage nach (`nach`) oder vor (`vor`).
 var ablaufLieferbeginn = {
   id: "lieferbeginn",
+  // Ausgangslage dieses Ablaufs. F: Kalender (_engine/fristen.js)
+  lage: {
+    // Beispieltermine zum Lieferbeginn: Kündigung am 13. und Anmeldung am 10. Werktag davor
+    termine: function (beginn, F) {
+      var kuendigung = F.werktag(beginn, -13), spaeter = beginn;
+      for (var i = 0; i < 2; i++) spaeter = F.plusTage(spaeter.slice(0, 8) + "28", 4).slice(0, 8) + "01";
+      return { kuendigung: kuendigung, anmeldung: F.werktag(kuendigung, 3), mitKuendigung: true, mitLFZ: false, lfzBeginn: spaeter, LFZ: "9900000000404" };
+    },
+    merkmale: function (l) { return { kuendigung: !!l.mitKuendigung, lfz: !!l.mitLFZ }; },
+    anker: function (l, F) { return { A: l.anmeldung, K: l.mitKuendigung ? l.kuendigung : F.werktag(l.anmeldung, -3) }; },
+    endeAbWt: 1,
+    angaben: function (l) {
+      return { rollen: ["LFN", "LFA", "NB", "MSB"].concat(l.mitLFZ ? ["LFZ"] : []), bilanzkreise: ["bilanzkreis"],
+        verschieden: [["LFN", "LFA"], ["LFN", "NB"], ["LFA", "NB"]].concat(l.mitLFZ ? [["LFN", "LFZ"], ["NB", "LFZ"]] : []),
+        termine: [["beginn", "Lieferbeginn"], ["anmeldung", "Anmeldung"]].concat(l.mitKuendigung ? [["kuendigung", "Kündigung"]] : [],
+          l.mitLFZ ? [["lfzBeginn", "Zuordnungsbeginn des LFZ"]] : []) };
+    },
+    einwaende: function (l, feld, F) {
+      // Eine zu späte Anmeldung ist erlaubt: Der NB lehnt sie dann ab (E_0622, A07)
+      feld("anmeldung", l.anmeldung < l.beginn, "Die Anmeldung muss vor dem Lieferbeginn liegen.");
+      if (l.mitLFZ) feld("lfzBeginn", l.lfzBeginn > l.beginn, "Der Zuordnungsbeginn des LFZ muss nach dem Lieferbeginn liegen.");
+      if (!l.mitKuendigung) return;
+      feld("kuendigung", l.kuendigung < l.beginn, "Die Kündigung muss vor dem Lieferbeginn liegen.");
+      var frueh = F.werktag(l.kuendigung, 2);
+      feld("anmeldung", l.anmeldung >= frueh, "Kündigung und Abmeldung brauchen zwei Werktage. Die Anmeldung hier frühestens auf den " + F.datumMitTag(frueh) + " legen.");
+    },
+    kurz: function (l, F) { return "Lieferbeginn " + F.datumMitTag(l.beginn); },
+    felder: [
+      ["Termine"], ["stand", "Formatstand"], ["mitKuendigung", "LFN kündigt für den Kunden beim LFA"],
+      ["kuendigung", "Kündigung am"], ["anmeldung", "Anmeldung am"], ["beginn", "Lieferbeginn"],
+      ["Künftige Zuordnung"], ["mitLFZ", "Für später ist schon ein anderer Lieferant (LFZ) zugeordnet"], ["LFZ", "LFZ (MP-ID)"], ["lfzBeginn", "Zuordnungsbeginn des LFZ"],
+      ["Marktpartner (MP-ID)"], ["LFN", "LFN"], ["LFA", "LFA"], ["NB", "NB"], ["MSB", "MSB (grundzuständig)"],
+      ["Lieferstelle"], ["malo", "Marktlokation"], ["melo", "Messlokation", "breit"], ["bilanzkreis", "Bilanzkreis des LFN (EIC)"], ["verbrauch", "Vorjahresverbrauch in kWh"],
+      ["Kunde und Lieferanschrift"], ["nachname", "Nachname"], ["vorname", "Vorname"], ["strasse", "Straße"], ["hausnummer", "Hausnummer"], ["plz", "Postleitzahl"], ["ort", "Ort"]],
+    schalter: { mitKuendigung: ["kuendigung"], mitLFZ: ["LFZ", "lfzBeginn"] }
+  },
   schluss: [
     { wenn: "ende", titel: "Der Wechsel wird nicht weiterverfolgt", text: "Der LFA hat die Kündigung abgelehnt, der LFN meldet die Marktlokation nicht an." },
     { wenn: "abgelehnt", titel: "Die Anmeldung ist abgelehnt", text: "Die Marktlokation wird dem LFN nicht zugeordnet. Er klärt den Grund und meldet sie bei Bedarf neu an." },
-    { wenn: "korrektur", titel: "Die Kette ist abgeschlossen", text: "Die Marktlokation ist ab Lieferbeginn dem LFN zugeordnet. Der NB berichtigt die Anschrift und startet die Stammdatenänderung mit einer neuen 55616 noch einmal; bis dahin gelten die bisherigen Daten." },
-    { wenn: "luecke", titel: "Die Kette ist abgeschlossen", text: "Die Marktlokation ist ab Lieferbeginn dem LFN zugeordnet. Die Zuordnung des LFA endet früher; für die Zeit dazwischen beginnt der NB die Ersatz- oder Grundversorgung (Aktion 18)." },
-    { titel: "Die Kette ist abgeschlossen", text: "Die Marktlokation ist ab Lieferbeginn dem LFN zugeordnet, die Zuordnung des LFA endet zum selben Zeitpunkt." }],
+    { wenn: "korrektur", gut: true, titel: "Die Kette ist abgeschlossen", text: "Die Marktlokation ist ab Lieferbeginn dem LFN zugeordnet. Der NB berichtigt die Anschrift und startet die Stammdatenänderung mit einer neuen 55616 noch einmal; bis dahin gelten die bisherigen Daten." },
+    { wenn: "luecke", gut: true, titel: "Die Kette ist abgeschlossen", text: "Die Marktlokation ist ab Lieferbeginn dem LFN zugeordnet. Die Zuordnung des LFA endet früher; für die Zeit dazwischen beginnt der NB die Ersatz- oder Grundversorgung (Aktion 18)." },
+    { gut: true, titel: "Die Kette ist abgeschlossen", text: "Die Marktlokation ist ab Lieferbeginn dem LFN zugeordnet, die Zuordnung des LFA endet zum selben Zeitpunkt." }],
   weichen: {
-    anmelden: ["frei", "Marktlokation ist frei", "noch dem LFA zugeordnet"],
-    anmeldungAntwort: ["angefragt", "LFA war angefragt", "LFA war nicht angefragt"] },
+    anmelden: [["frei", "Marktlokation ist frei", "noch dem LFA zugeordnet"]],
+    anmeldungAntwort: [["angefragt", "LFA war angefragt", "LFA war nicht angefragt"]] },
   start: { kuendigungAbgelehnt: false },
   tatsachen: { abmeldungRechtzeitig: "55004", anmeldungRechtzeitig: "55001" },
   titel: "Lieferantenwechsel Strom",
@@ -351,4 +393,6 @@ var ablaufLieferbeginn = {
     "9992000000026": "Verbrauch mit einer Messlokation (Standard)", "9992000001016": "Marktlokation der Struktur", "9992000001032": "Messlokation der Struktur"
   }
 };
+// Alle Abläufe der Seite, in der Reihenfolge der Auswahl; weitere Dateien tragen sich hier ein
+var ediAblaeufe = [ablaufLieferbeginn];
 if (typeof module !== "undefined" && module.exports) module.exports = ablaufLieferbeginn;

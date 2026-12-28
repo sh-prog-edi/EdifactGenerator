@@ -223,7 +223,7 @@ const BEZUG = { 55017: '55016', 55005: '55004', 55036: '55001', 55011: '55010', 
     await p.click('details.lage summary'); await p.check('#l_mitLFZ');
     await p.fill('#l_lfzBeginn', await p.inputValue('#l_beginn')); await p.click('#uebernehmen');
     gleich(/nach dem Lieferbeginn/.test(await p.textContent('#lageFehler')), true, `${stand}: Beginn des LFZ muss später liegen`);
-    const lfz = await p.evaluate(() => { const t = P.beispiellage(STAND, heute).lfzBeginn; document.getElementById('l_lfzBeginn').value = F.datum(t); return F.zeitpunkt(t).toISOString().replace(/\D/g, '').slice(0, 12); });
+    const lfz = await p.evaluate(() => { const t = P.beispiellage(STAND, heute, A).lfzBeginn; document.getElementById('l_lfzBeginn').value = F.datum(t); return F.zeitpunkt(t).toISOString().replace(/\D/g, '').slice(0, 12); });
     await p.click('#uebernehmen');
     await p.click('[data-weg="abweichung"]');
     await p.waitForFunction(() => /^(Durchgespielt|Nicht möglich)/.test(document.getElementById('meldung').textContent));
