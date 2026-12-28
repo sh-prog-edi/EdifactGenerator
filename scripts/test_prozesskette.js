@@ -2,6 +2,7 @@
 //   - jede Nachricht ist im Validator fehlerfrei, auch auf der Validatorseite selbst
 //   - Absender, Empfänger, Bezug (RFF+TN), Termine, Nachrichtenzeitpunkt und Referenzen stimmen
 //   - Wiederholungen: drei Produkte in der 55001, zwei Lokationen in der 55175, Rückmeldung je Verwendungszeitraum
+//   - Prozessdiagramm: Aufbau wie in der GPKE, folgt dem aktuellen Schritt
 //   - Brillen: jede Rolle sieht nur ihre Nachrichten; Zurücksetzen entfernt alles Spätere
 //   - die Vorgabe wirkt nur in der Prozesskette; befristete Anmeldung im Vollformular ohne Vorauswahl
 'use strict';
@@ -78,11 +79,37 @@ const BEZUG = { 55017: '55016', 55005: '55004', 55036: '55001', 55011: '55010', 
     gleich(await page.$$eval('table.zl button.pid', b => b.map(x => x.dataset.pid).sort()), [...WEGE[weg]].sort(), `${wo}: Zeitleiste`);
     await page.click('table.zl [data-pid="55002"]');
     gleich(/A51.*E_0623.*01\.02\.|A51.*E_0623/s.test(await page.textContent('#rechts')), true, `${wo}: Detail der 55002`);
+    // Prozessdiagramm: alle 21 Aktionen, erzeugte Nachrichten lassen sich öffnen, am Ende kein aktueller Schritt
+    await page.click('[data-ansicht="diagramm"]');
+    gleich(await page.$$eval('#rechts [data-aktion]', g => g.map(x => x.dataset.aktion)), Array.from({ length: 21 }, (_, k) => 'B' + (k + 1)), `${wo}: Aktionen im Diagramm`);
+    gleich(await page.$$eval('#rechts [data-aktuell]', g => g.length), 0, `${wo}: abgeschlossen, kein aktueller Schritt`);
+    gleich(await page.$$eval('#rechts .dakt.fertig', g => g.map(x => x.dataset.aktion)), weg === 'angefragt' ? ['B1', 'B2', 'B3', 'B4', 'B5', 'B9', 'B10'] : ['B1', 'B5', 'B9'], `${wo}: erledigte Aktionen`);
+    await page.focus('#rechts g[data-pid="55001"]'); await page.keyboard.press('Enter');
+    gleich((await page.textContent('#rechts h2')).slice(0, 5), '55001', `${wo}: Nachricht aus dem Diagramm geöffnet`);
     // Zurück vor die Anmeldung: nur Kündigung und Abmeldung bleiben
     await page.click('[data-zurueck="anmelden"]');
     gleich(await page.evaluate(() => lauf.nachrichten.map(x => x.pid)), WEGE[weg].slice(0, WEGE[weg].indexOf('55001')), `${wo}: zurückgesetzt`);
     await page.close();
   }
+
+  // Diagramm folgt dem aktuellen Schritt: Teil und Aktionsnummern je Aufgabe, in der Farbe der Rolle am Zug
+  const folge = await oeffne('202610', 'Europe/Berlin');
+  const schritte = await folge.evaluate(async () => {
+    const o = [];
+    for (let a; (a = P.naechste(lauf));) {
+      const g = Array.from(document.querySelectorAll('#rechts [data-aktuell]')), r = g.length ? g[0].getBoundingClientRect() : null, k = document.querySelector('.diagrammrahmen').getBoundingClientRect();
+      o.push([a.id, g.map(x => x.dataset.aktion).join(), g.every(x => x.classList.contains(a.rolle)), !!r && r.top >= k.top && r.bottom <= k.bottom]);
+      await entscheide(a.id, a.id === 'abmelden' ? 'nein' : a.optionen[0].id);
+    }
+    return o;
+  });
+  gleich(schritte, [['kuendigen', 'K1'], ['kuendigungAntwort', 'K2'], ['abmelden', 'E1'], ['anmelden', 'B1'], ['anfragen', 'B2,B3'], ['anfrageAntwort', 'B4'],
+    ['anmeldungAntwort', 'B5'], ['beenden', 'B10'], ['stammdaten', 'B9'], ['rueckmelden', 'B9']].map(x => x.concat(true, true)), 'aktueller Schritt im Diagramm, sichtbar im Ausschnitt');
+  await folge.click('[data-brille="LFA"]');
+  gleich(await folge.$$eval('#rechts g[data-pid]', g => g.map(x => x.dataset.pid)), ['55010', '55011', '55037'], 'Diagramm mit Brille LFA: nur eigene Nachrichten zu öffnen');
+  await folge.click('[data-teil="K"]');
+  gleich(await folge.$$eval('#rechts [data-aktion]', g => g.map(x => x.dataset.aktion)), ['K1', 'K2', 'K3'], 'anderer Teil wählbar');
+  await folge.close();
 
   // Von Hand: Brille wechseln, entscheiden, ohne Kündigung, Lieferbeginn ohne Zeitraum „keine Daten“, Sonderzeichen
   const page = await oeffne('202610', 'Europe/Berlin');

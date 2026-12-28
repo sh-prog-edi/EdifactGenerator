@@ -11,6 +11,8 @@
 // aufgaben    Was die Rollen nacheinander tun oder entscheiden. `spaeter`: noch nicht umgesetzt.
 //             `pruefung`: Weg durch die Entscheidungsbäume, j/n = Antwort auf den Prüfschritt
 //             (`jeZeitraum`: Schleife davor für jeden weiteren Verwendungszeitraum).
+// diagramm    Aufbau des Sequenzdiagramms wie in der GPKE, gezeichnet von _engine/prozessdiagramm.js: Aktionsnummern und
+//             Rahmen { art: opt|alt|par, zweige: [{ wenn, inhalt }] }; `start`/`antwort`: Pfeilformen des Diagramms.
 // wege        Entscheidungen für „Durchspielen“; ohne Angabe gilt die erste Option.
 // nachrichten Inhalt je Prüf-ID: [Segment+Qualifier, Datenelement, Wert]. „=X“ ist ein fester Wert, „-“ lässt
 //             das Segment weg, sonst der Name einer Angabe (werte() in _engine/prozesskette.js). Viertes Element: Gruppe, zu
@@ -29,9 +31,37 @@ var ablaufLieferbeginn = {
     LFN: "Lieferant neu", NB: "Netzbetreiber", LFA: "Lieferant alt", LFZ: "Lieferant mit künftiger Zuordnung"
   },
   teile: [
-    { id: "K", titel: "Kündigung", quelle: "GPKE Teil 2, Kap. 1.2", wenn: "kuendigung" },
-    { id: "E", titel: "Lieferende von LF an NB", quelle: "GPKE Teil 2, Kap. 2.5.1" },
-    { id: "B", titel: "Lieferbeginn", quelle: "GPKE Teil 2, Kap. 2.1" }
+    { id: "K", titel: "Kündigung", quelle: "GPKE Teil 2, Kap. 1.2", wenn: "kuendigung",
+      diagramm: { rollen: ["LFN", "LFA"], start: ["1"], antwort: ["2"], inhalt: ["1", "2",
+        { art: "opt", zweige: [{ wenn: "wenn die Kündigung bestätigt und Lieferende noch nicht gestartet wurde", inhalt: ["3"] }] }] } },
+    { id: "E", titel: "Lieferende von LF an NB", quelle: "GPKE Teil 2, Kap. 2.5.1",
+      diagramm: { rollen: ["LFA", "NB"], namen: { LFA: "LF" }, start: ["1"], antwort: ["2", "3"], inhalt: ["1",
+        { art: "alt", zweige: [{ wenn: "wenn Voraussetzungen erfüllt sind", inhalt: ["2"] }, { wenn: "else", inhalt: ["3"] }] },
+        { art: "opt", zweige: [{ wenn: "bei Beendigung der Zuordnung des LF (Durchführung unverzüglich)", inhalt: [
+          { art: "opt", zweige: [{ wenn: "bei einer verbrauchenden Marktlokation und wenn mit dem LF vereinbart wurde, dass die Netznutzungsabrechnung über diesen abgewickelt wird", inhalt: ["4"] }] },
+          "5",
+          { art: "opt", zweige: [{ wenn: "wenn eine Stilllegung der Marktlokation vorliegt", inhalt: ["6"] }] }] }] },
+        { art: "opt", zweige: [{ wenn: "bei Beendigung der Zuordnung des LF (Durchführung abhängig vom Zuordnungsende)", inhalt: [
+          { art: "opt", zweige: [{ wenn: "bei einer verbrauchenden Marktlokation und wenn E/G erforderlich", inhalt: ["7"] }] },
+          { art: "opt", zweige: [{ wenn: "bei einer erzeugenden Marktlokation und wenn eine 100-%-LF-Zuordnung hergestellt werden muss", inhalt: ["8"] }] }] }] }] } },
+    { id: "B", titel: "Lieferbeginn", quelle: "GPKE Teil 2, Kap. 2.1",
+      diagramm: { rollen: ["LFN", "NB", "LFA", "LFZ"], start: ["1"], antwort: ["5", "6"], inhalt: ["1",
+        { art: "opt", zweige: [{ wenn: "wenn Anfrage zur Beendigung der Zuordnung des LFA erforderlich", inhalt: ["2", "3", "4"] }] },
+        { art: "alt", zweige: [{ wenn: "wenn Voraussetzungen erfüllt sind", inhalt: ["5"] }, { wenn: "else", inhalt: ["6"] }] },
+        { art: "opt", zweige: [{ wenn: "bei Zuordnung des LFN (Durchführung unverzüglich)", inhalt: [
+          { art: "par", zweige: [
+            { wenn: "immer, gegenüber LFN durchführen", inhalt: [
+              { art: "opt", zweige: [{ wenn: "bei einer verbrauchenden Marktlokation", inhalt: ["7"] }] }, "8", "9"] },
+            { wenn: "wenn Anfrage zur Beendigung der Zuordnung des LFA versandt wurde, gegenüber LFA durchführen", inhalt: ["10",
+              { art: "opt", zweige: [{ wenn: "bei einer verbrauchenden Marktlokation und wenn die Netznutzungsabrechnung über den LFA abgewickelt wird", inhalt: ["11"] }] }, "12"] },
+            { wenn: "wenn der Zuordnungszeitraum des LFN über den Zuordnungsbeginn des LFZ andauert, gegenüber LFZ durchführen", inhalt: ["13",
+              { art: "opt", zweige: [{ wenn: "bei einer verbrauchenden Marktlokation und wenn die Netznutzungsabrechnung über den LFZ abgewickelt wird", inhalt: ["14"] }] }, "15"] }] }] }] },
+        { art: "opt", zweige: [{ wenn: "bei Zuordnung des LFN (Durchführung abhängig vom Zuordnungsbeginn)", inhalt: ["16", "17",
+          { art: "opt", zweige: [{ wenn: "bei einer verbrauchenden Marktlokation", inhalt: [
+            { art: "opt", zweige: [{ wenn: "wenn E/G erforderlich", inhalt: ["18"] }] },
+            { art: "opt", zweige: [{ wenn: "bei einer gesperrten Marktlokation", inhalt: ["19"] }] }] }] },
+          { art: "opt", zweige: [{ wenn: "bei einer erzeugenden Marktlokation und wenn eine 100-%-LF-Zuordnung hergestellt werden muss", inhalt: ["20"] }] },
+          "21"] }] }] } }
   ],
   aktionen: [
     { teil: "K", nr: "1", titel: "Kündigung", von: "LFN", an: "LFA", pids: ["55016"], wenn: "kuendigung",
@@ -52,7 +82,7 @@ var ablaufLieferbeginn = {
       hinweis: "Wenn die Netznutzung über den LFA abgerechnet wurde." },
     { teil: "E", nr: "5", titel: "ref Abrechnungsdaten Bilanzkreisabrechnung", von: "NB", an: "LFA", ref: true, pids: ["55126"],
       wenn: "abgemeldetBestaetigt", ohne: "Der LFA hat nicht abgemeldet.", frist: { art: "ÜZ", nach: "55005", tage: 1, um: "00:00" } },
-    { teil: "E", nr: "6", titel: "ref Stilllegung der Marktlokation", von: "NB", ref: true, pids: [], wenn: "nie",
+    { teil: "E", nr: "6", titel: "ref Lieferende von NB an LF", von: "NB", an: "LFA", ref: true, pids: ["55007", "55008", "55009"], wenn: "nie",
       ohne: "Die Marktlokation wird nicht stillgelegt." },
     { teil: "E", nr: "7", titel: "ref Beginn der Ersatz-/Grundversorgung", von: "NB", ref: true, pids: ["55013", "55014", "55015"], wenn: "nie",
       ohne: "Der LFN schließt nahtlos an." },

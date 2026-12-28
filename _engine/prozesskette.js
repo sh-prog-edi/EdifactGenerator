@@ -173,6 +173,13 @@
   }
   function aktionZu(ablauf, pid) { return ablauf.aktionen.find(function (a) { return gehoertZu(ablauf, a, pid); }) || null; }
 
+  // Aktionen, die als Nächstes anstehen: Nachrichten der anstehenden Aufgabe (erste mögliche Option, die etwas sendet)
+  function aktuelleAktionen(lauf) {
+    var a = naechste(lauf), o = a && a.optionen.find(function (x) { return !x.spaeter && x.nachrichten.length; });
+    return o ? o.nachrichten.map(function (pid) { return aktionZu(lauf.ablauf, pid); })
+      .filter(function (x, i, alle) { return alle.indexOf(x) === i; }) : [];
+  }
+
   // ---- Inhalt einer Nachricht ----------------------------------------------
   // Verwendungszeiträume nach UTILMD AHB, [131] und [401]: erst „keine Daten“ ab dem Tag nach dem Nachrichtendatum
   // bis zum Lieferbeginn (Z53), dann „gültige Daten“ ab Lieferbeginn (Z49). Beginnt die Lieferung schon am
@@ -349,6 +356,7 @@
 
   var api = { beispiellage: beispiellage, pruefeLage: pruefeLage, planzeit: planzeit, frist: frist, fristGehalten: fristGehalten,
     neu: neu, naechste: naechste, nachricht: nachricht, bisherige: bisherige, aktionsstand: aktionsstand, aktionZu: aktionZu,
+    aktuelleAktionen: aktuelleAktionen,
     trifftZu: trifftZu, zeitscheiben: zeitscheiben, entscheide: entscheide, zurueckVor: zurueckVor,
     lesbar: lesbar, erwartet: erwartet, pruefweg: pruefweg, option: option, aufgabe: aufgabe, gehoertZu: gehoertZu,
     maloGueltig: maloGueltig, eicGueltig: eicGueltig };

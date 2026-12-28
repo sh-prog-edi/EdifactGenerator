@@ -44,6 +44,14 @@ const lade = f => vm.runInContext(fs.readFileSync(path.join(wurzel, f), 'utf8'),
 const P = w.EdiProzesskette, alle = Object.keys(A.nachrichten);
 gleich(A.aktionen.filter(a => a.teil === 'B' && !a.zusatz).map(a => a.nr), Array.from({ length: 21 }, (_, i) => String(i + 1)), 'SD Lieferbeginn: 21 Aktionen');
 A.aktionen.forEach(a => { if (a.wenn && !['zugeordnet'].includes(a.wenn)) gleich(!!a.ohne, true, `Aktion ${a.teil}${a.nr}: Grund für „entfällt“`); });
+// Das Diagramm führt jede Aktion genau einmal, in der Reihenfolge der GPKE, und nur mit gezeichneten Rollen
+A.teile.forEach(t => {
+  const nummern = [], sammle = e => typeof e === 'string' ? nummern.push(e) : e.zweige.forEach(z => z.inhalt.forEach(sammle));
+  t.diagramm.inhalt.forEach(sammle);
+  const eigene = A.aktionen.filter(a => a.teil === t.id && !a.zusatz);
+  gleich(nummern, eigene.map(a => a.nr), `Diagramm ${t.titel}: Aktionen`);
+  gleich(eigene.filter(a => !a.ref).every(a => [a.von, a.an].every(r => t.diagramm.rollen.includes(r))), true, `Diagramm ${t.titel}: Rollen`);
+});
 const erzeugt = A.aufgaben.flatMap(a => a.optionen.flatMap(o => o.nachrichten || []));
 gleich([...erzeugt].sort(), [...alle].sort(), 'jede Nachricht entsteht in genau einer Aufgabe');
 

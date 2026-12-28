@@ -63,8 +63,8 @@ GitHub-Action („Formatwache") hält sie bei Fehlerkorrekturen des BDEW automat
   geprüft, ob die Antwort überhaupt zur Datei gehört.
 - **Prozesskette** (`prozesskette.html`): Lieferantenwechsel Strom nach GPKE als Simulation. Mit der Brille von LFN,
   NB oder LFA entscheiden, senden und empfangen; die Nachrichten entstehen aus einer gemeinsamen Ausgangslage, mit
-  Bezug, Termin, Frist und Prüfergebnis. „Alle“ zeigt die 21 Aktionen des Sequenzdiagramms Lieferbeginn. Umgesetzt
-  sind zwei Wege: Der LFA meldet selbst ab, oder er bestätigt die Anfrage des NB.
+  Bezug, Termin, Frist und Prüfergebnis. Ein Prozessdiagramm in der
+  Form der GPKE zeigt den aktuellen Schritt, „Alle“ dazu die Zeitleiste mit den 21 Aktionen des Lieferbeginns. Umgesetzt sind zwei Wege: Der LFA meldet selbst ab, oder er bestätigt die Anfrage des NB.
 - **Versionsvergleich** (`versionsvergleich.html`): zwei Formatstände nebeneinander — Segmente,
   Status, Codes und Bedingungstexte je Prüf-ID, dazu Prozessschritte, MIG (auch APERAK und CONTRL),
   EBD und Codelisten, mit den Seiten der veröffentlichten PDF. Fachliche und redaktionelle Änderungen sind getrennt; eine Änderung,
@@ -213,6 +213,7 @@ EdifactGenerator/
 │   ├── codeauswahl.js             Auswahl der zulässigen Codes je Prüf-ID mit Klartext und Suche
 │   ├── versionsvergleich.js       Versionsvergleich: Zuordnung und Bewertung; -ansicht.js: Anzeige und Bericht
 │   ├── prozesskette.js            Prozesskette: Ausgangslage, Ablauf, Fristen, Nachrichten
+│   ├── prozessdiagramm.js         Sequenzdiagramm der Prozesskette (SVG) mit dem aktuellen Schritt
 │   ├── fristen.js                 Werktage, Feiertage und Zeitumrechnung nach GPKE
 │   ├── layout.js                  Spaltenhöhe an den sichtbaren Bildschirm binden
 │   ├── nachricht-speichern.js     Übertragungsdatei nach den Allgemeinen Festlegungen 2.12

@@ -8,6 +8,9 @@ Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschron
   - **Brillen:** LFN, NB und LFA haben je ein Postfach mit den eigenen Nachrichten. Der Absender sieht, welche Antwort er bis wann
     erwarten kann, der Empfänger den lesbaren Inhalt und die Prüfschritte des Entscheidungsbaums. „Alle“ zeigt die Zeitleiste mit
     Kündigung, Lieferende und den 21 Aktionen des Sequenzdiagramms Lieferbeginn.
+  - **Prozessdiagramm:** Kündigung, Lieferende und Lieferbeginn als Sequenzdiagramm in der Form der GPKE, mit Rollen, Aktionsnummern
+    und den Rahmen opt, alt und par. Der aktuelle Schritt ist markiert, Erledigtes grün, Entfallendes blass. Ein Klick auf eine
+    erzeugte Prüf-ID öffnet die Nachricht.
   - **Zwei Wege:** Der LFA meldet nach der Kündigung selbst ab (12 Nachrichten), oder der NB fragt ihn an, und er bestätigt
     (14 Nachrichten). Aktion 9 umfasst 55616, 55175 und 55620 mit den Rückmeldungen 55622, 55180 und 55626.
   - **Fristen:** Werktage und Feiertage nach GPKE Teil 1, Kap. 7. Eine zu späte Anmeldung weist die Seite mit dem letzten
