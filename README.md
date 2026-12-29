@@ -252,6 +252,9 @@ EdifactGenerator/
 │   │   ├── ablauf-stammdaten.js  dasselbe für „Stammdatenänderung Strom“
 │   │   ├── ablauf-bilanzkreistreue.js  dasselbe für „Stammdaten zur Bilanzkreistreue Strom“
 │   │   ├── ablauf-geschaeftsdaten.js  dasselbe für „Geschäftsdatenanfrage Strom“
+│   │   ├── ablauf-erzeugung.js   dasselbe für „Lieferantenwechsel Strom, Erzeugung“
+│   │   ├── ablauf-neuanlage-erzeugung.js  dasselbe für „Neuanlage Strom, Erzeugung“
+│   │   ├── ablauf-zuordnung.js   dasselbe für „100-%-LF-Zuordnung Strom, Erzeugung“
 │   │   ├── ablauf-steuerung.js    dasselbe für „Steuerung bestellen und beenden Strom“
 │   │   ├── ablauf-versorgung.js   Baustein „Beginn der Ersatz-/Grundversorgung“ für die drei
 │   │   ├── prozessketten.js       Geschäftsprozesse für die Folgenachrichten
@@ -383,7 +386,7 @@ node scripts/test_zeitscheiben.js      # Verwendungszeiträume (SG6 RFF + DTM+Z2
 node scripts/test_antwortregeln.js     # Antwortcodes nach Status und AHB-Bedingung
 node scripts/test_ebd_schritte.js      # mehrere EBD: Nachrichteninhalt und Prozessschritt
 node scripts/test_prozesskette.js      # Prozesskette im Browser, beide Wege; test_prozesskette_ablauf.js: Fristen und Ablaufdaten
-node scripts/test_prozesskette_umzug.js # Prozesskette Ein- und Auszug: alle Ausgangslagen und Verläufe; ebenso test_prozesskette_neuanlage.js, test_prozesskette_lieferende.js, test_prozesskette_abrechnungsdaten.js, test_prozesskette_netznutzung.js, test_prozesskette_sperren.js, test_prozesskette_konfigurationen.js und test_prozesskette_stammdaten.js (Stammdatenänderung, Bilanzkreistreue, Geschäftsdatenanfrage)
+node scripts/test_prozesskette_umzug.js # Prozesskette Ein- und Auszug: alle Ausgangslagen und Verläufe; ebenso test_prozesskette_neuanlage.js, test_prozesskette_lieferende.js, test_prozesskette_abrechnungsdaten.js, test_prozesskette_netznutzung.js, test_prozesskette_sperren.js, test_prozesskette_konfigurationen.js, test_prozesskette_stammdaten.js (Stammdatenänderung, Bilanzkreistreue, Geschäftsdatenanfrage) und test_prozesskette_erzeugung.js
 node scripts/test_entscheidungsplan.js  # Entscheidungsplan: alle Entscheidungsbäume, ganze Kette, eigenes Fenster
 node scripts/test_versionsvergleich.js # Vergleich zweier Formatstände
 node scripts/test_codeauswahl.js       # Auswahl der zulässigen Codes im Formular

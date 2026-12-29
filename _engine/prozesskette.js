@@ -267,7 +267,7 @@
     if (z === false) return "entfaellt";
     if (aktion.verweis) return "verweis";
     var eigene = lauf.nachrichten.filter(function (n) { return gehoertZu(lauf.ablauf, aktion, n.pid); });
-    if (eigene.length) return aktion.ref && eigene.length < aktion.pids.length ? "teil" : "fertig";
+    if (eigene.length) return aktion.ref && eigene.length < aktion.pids.filter(function (p) { return trifftZu(lauf.merkmale, (aktion.nurWenn || {})[p]) !== false; }).length ? "teil" : "fertig";
     if ((aktion.ref || aktion.pids.length) && !aktion.pids.some(function (p) { return gehoertZu(lauf.ablauf, aktion, p); })) return z ? "verweis" : "offen";
     return "offen";
   }
@@ -356,7 +356,7 @@
     }).reduce(function (liste, x) { return liste.concat(x.felder); }, n.felder).map(baue);
     var wiederholungen = (n.exemplare || []).map(function (e) {
       var k = e.gruppe.split("+");
-      return { seg: k[0], qualDe: QUAL_DE[k[0]][0], qual: k[1], exemplare: e.saetze.map(function (s) { return s.map(baue); }),
+      return { seg: k[0], qualDe: QUAL_DE[k[0]][0], qual: k[1], exemplare: e.saetze.filter(function (s) { return Array.isArray(s) || trifftZu(lauf.merkmale, s.wenn) === true; }).map(function (s) { return (s.felder || s).map(baue); }),
         de: QUAL_DE[k[0]][0] };
     });
     // Gruppen je Verwendungszeitraum mit Daten: die erste steht im Formular, weitere folgen als Exemplare
