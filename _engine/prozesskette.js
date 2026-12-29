@@ -108,9 +108,9 @@
   // `spaetestens` bei ÜT = Ende des Tages) oder null, wenn die GPKE keine nennt.
   function frist(ablauf, lage, aktion) {
     var f = aktion.fristRueck && rueckwirkend(ablauf, lage, aktion) ? aktion.fristRueck : aktion.frist, fest = ablauf.lage.frist && ablauf.lage.frist(lage, F, aktion);
-    // Frist mit festen Tagen, die nur der Ablauf kennt: { art, von, bis }
-    if (fest) return { art: fest.art, fruehestens: fest.von ? F.zeitpunkt(fest.von) : undefined, spaetestens: F.zeitpunkt(F.plusTage(fest.bis, 1)),
-      text: (fest.von ? "frühestens " + F.datumMitTag(fest.von) + ", " : "") + "spätestens " + F.datumMitTag(fest.bis) };
+    // Frist mit festen Tagen, die nur der Ablauf kennt: { art, von, bis, um }
+    if (fest) return { art: fest.art, fruehestens: fest.von ? F.zeitpunkt(fest.von) : undefined, spaetestens: fest.um ? F.zeitpunkt(fest.bis, fest.um) : F.zeitpunkt(F.plusTage(fest.bis, 1)),
+      text: (fest.von ? "frühestens " + F.datumMitTag(fest.von) + ", " : "") + "spätestens " + F.datumMitTag(fest.bis) + (fest.um ? ", " + fest.um + " Uhr" : "") };
     if (f && f.text) return { text: f.text };
     if (!f) return aktion.fristText ? { text: aktion.fristText } : null;
     var tag, r = { art: f.art };
@@ -277,6 +277,8 @@
     var n = ablauf.nachrichten[pid];
     return !!n && !aktion.verweis && aktion.pids.indexOf(pid) >= 0 && n.von === aktion.von && n.an === aktion.an;
   }
+  // Prüf-IDs einer Aktion ohne die Nachrichten, die es in dieser Lage nicht gibt (`wenn` an der Nachricht)
+  function pidsVon(lauf, aktion) { return aktion.pids.filter(function (p) { return trifftZu(lauf.merkmale, (lauf.ablauf.nachrichten[p] || {}).wenn) !== false; }); }
   function aktionZu(ablauf, pid) { return ablauf.aktionen.find(function (a) { return gehoertZu(ablauf, a, pid); }) || null; }
 
   // Aktionen, die als Nächstes anstehen: Nachrichten der anstehenden Aufgabe, nach den bisherigen Antworten auf die
@@ -644,7 +646,7 @@
   }
 
   var api = { beispiellage: beispiellage, pruefeLage: pruefeLage, planzeit: planzeit, frist: frist, fristGehalten: fristGehalten,
-    neu: neu, stichtage: stichtage, kurz: kurz, pruefId: pruefId, wer: wer, teile: teile, merkmale: merkmale, naechste: naechste, nachricht: nachricht, beantwortet: beantwortet, bisherige: bisherige, aktionsstand: aktionsstand, aktionZu: aktionZu,
+    neu: neu, stichtage: stichtage, kurz: kurz, pruefId: pruefId, wer: wer, teile: teile, merkmale: merkmale, naechste: naechste, nachricht: nachricht, pidsVon: pidsVon, beantwortet: beantwortet, bisherige: bisherige, aktionsstand: aktionsstand, aktionZu: aktionZu,
     aktuelleAktionen: aktuelleAktionen,
     trifftZu: trifftZu, zeitscheiben: zeitscheiben, entscheide: entscheide, zurueckVor: zurueckVor,
     lesbar: lesbar, dateien: dateien, ablaufgraph: ablaufgraph, erwartet: erwartet, pruefweg: pruefweg, pruefe: pruefe, moeglich: moeglich, fruehesEnde: fruehesEnde, vorschlag: vorschlag, bemerkungsvorschlag: bemerkungsvorschlag, grund: grund, schluss: schluss, option: option, aufgabe: aufgabe, gehoertZu: gehoertZu,

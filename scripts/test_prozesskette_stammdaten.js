@@ -142,6 +142,7 @@ const WERTE = [['energie', '13019', "BGM+7+", "IMD++Z35'"], ['leistung', '13016'
       await G.click(`[data-fall="${/lastgang/.test(art) ? 'lastgang' : 'werte'}"]`); await setze(G, { werteart: art });
       const n = await spiele(G, 'ueblich'), wo = `${stand} Werte ${art}`; await geprueft(n, wo);
       gleich([n[1].pid, n[0].text.includes(bgm), n[1].text.includes(bgm), !imd || n[0].text.includes(imd)], [pid, true, true, true], `${wo}: Kategorie`);
+      if (art === 'energie') gleich(n[1].text.includes("STS+10+Z36'STS+10+Z37'"), true, `${wo}: Zählerstände zu Beginn und Ende`);
       if (/lastgang/.test(art)) gleich([(n[1].text.match(/LIN\+/g) || []).length, (n[1].text.match(/QTY\+220/g) || []).length, (n[1].text.match(/DTM\+163/g) || []).length], [1, 96, 97], `${wo}: ein Tag in Viertelstunden`);
     }
     await setze(G, { bis: await G.evaluate(() => F.datum(F.plusTage(lauf.lage.von, 5))) }); gleich(/zeigt die Kette einen Tag/.test(await G.textContent('#lageFehler')), true, `${stand}: Lastgang nur für einen Tag`);
