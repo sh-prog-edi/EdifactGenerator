@@ -1,12 +1,17 @@
 // kette_verlaeufe.js — für die Browser-Tests der Prozesskette: spielt auf der geöffneten Seite jeden Verlauf der Ausgangslage durch
 // (jede Option mit jedem Antwortcode, den die Prüfschritte ergeben) und sammelt Mängel: Fehler im Validator, versäumte Fristen,
 // offene Aktionen, fehlende Gründe und Texte.
-//   verlaeufe(seite, luecke) -> { verlaeufe, maengel, codes }
+//   verlaeufe(seite, luecke, einmal) -> { verlaeufe, maengel, codes }
+//   einmal: Führen mehrere Antwortcodes zum selben Stand (Merkmale und Nachrichten), geht es dort nur einmal weiter.
 //   luecke(m): Bleibt die Marktlokation bei diesen Merkmalen ohne Lieferanten? Dann muss der Schluss eine Ablehnung nennen.
 'use strict';
-const alle = async () => {
+const alle = async einmal => {
+  const staende = new Set();
   const maengel = new Set(), codes = new Set(), enden = {}; let verlaeufe = 0;
   const geh = async lf => {
+    const stand = JSON.stringify([lf.merkmale, lf.nachrichten.map(n => n.pid)]);
+    if (einmal && staende.has(stand)) return;
+    staende.add(stand);
     const a = P.naechste(lf);
     if (!a) {
       verlaeufe++;
@@ -38,8 +43,8 @@ const alle = async () => {
   await geh(P.neu(A, STAND, lauf.lage));
   return { verlaeufe, maengel: [...maengel], enden, codes: [...codes].sort() };
 };
-module.exports = async (seite, luecke) => {
-  const r = await seite.evaluate(alle);
+module.exports = async (seite, luecke, einmal) => {
+  const r = await seite.evaluate(alle, !!einmal);
   Object.entries(r.enden).forEach(([k, wie]) => { const [m, titel] = JSON.parse(k); if (luecke(m) && !/abgelehnt/.test(titel)) r.maengel.push(`Lücke ohne Hinweis nach ${wie}`); });
   r.maengel = r.maengel.slice(0, 5);
   return r;

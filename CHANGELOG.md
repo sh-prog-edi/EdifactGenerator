@@ -4,6 +4,18 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **29.12.2026** – **Prozesskette: Lieferschein und Netznutzungsabrechnung Strom.**
+  - **Neuer Anwendungsfall (GPKE Teil 2, Kap. 3.2 und 3.3):** Messwerte vor dem Lieferbeginn (13015), Lieferschein (13019, 13016) mit
+    Rückmeldung nach E_0456 (21035), Widerspruch (29002) oder Storno (13006), Rechnung (31001, 31002), Zahlungsavis und Ablehnung
+    (33001, 33003, 33004), Widerspruch des NB (29001), Storno der Rechnung (31004) mit Antwort nach E_0459 und neue Rechnung.
+  - **Drei Rechnungen:** Jahresrechnung mit Grund- und Arbeitspreis, Monatsrechnung mit Leistungspreis nach einem Lieferbeginn im
+    laufenden Jahr, Abschlagsrechnung. Mengen und Preise sind änderbar, Beträge und Umsatzsteuer werden gerechnet.
+  - **Fehler des NB:** Eine falsche Menge im Lieferschein oder ein falscher Preis in der Rechnung lässt sich einbauen. Der LF kann ihn
+    bemerken oder übersehen, der NB korrigiert mit Storno und neuer Rechnung.
+  - **Prüfweg der Rechnung:** Der Weg durch E_0406 und E_0407 steht mit allen Prüfschritten je Position bei der Antwort.
+  - **Nicht enthalten:** Konzessionsabgabe, Umlagen, bezahlte Abschläge in der Jahresrechnung, Sonderrechnung, 13. Rechnung.
+  - **Seite:** Prüf-IDs einer möglichen Wiederholung stehen im Diagramm erst, wenn es sie gibt.
+
 - **29.12.2026** – **Prozesskette: Abrechnungsdaten Strom.**
   - **Neuer Anwendungsfall (GPKE Teil 2, Kap. 3.1):** geänderte Abrechnungsdaten für Netznutzung (55218, 55220) und
     Bilanzkreisabrechnung (55126, 55156, an den ÜNB 55613, 55614), mit Rückmeldung je Verwendungszeitraum und Bearbeitungsstand (21047).

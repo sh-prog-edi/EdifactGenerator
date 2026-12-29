@@ -991,7 +991,8 @@
     inst.des.forEach((d, i) => { if (d.de === f.de) treffer.push(i); });
     if (!treffer.length) return false;
     const k = treffer.find(i => (inst.des[i].codes || []).some(c => c[0] === f.wert));
-    return setzeFeldAn(pfad, inst, f, typeof k === "number" ? k : treffer[0]);
+    // `stelle`: das wievielte gleichnamige Datenelement (FTX: vier DE4440 mit eigener Bedeutung)
+    return setzeFeldAn(pfad, inst, f, typeof k === "number" ? k : treffer[f.stelle || 0]);
   }
   function setzeFeldAn(pfad, inst, f, k) {
     const el = $(feldId(pfad, k));

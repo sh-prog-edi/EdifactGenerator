@@ -61,7 +61,7 @@ GitHub-Action („Formatwache") hält sie bei Fehlerkorrekturen des BDEW automat
   und Zeichen zurückgerechnet; negative APERAK: Ortsangabe (FTX+Z02) im Rohtext gefunden —
   je Formatstand mit den Fehlercodes aus MIG/AHB CONTRL und AHB APERAK. Zuerst wird
   geprüft, ob die Antwort überhaupt zur Datei gehört.
-- **Prozesskette** (`prozesskette.html`): Lieferantenwechsel, Ein- und Auszug, Neuanlage, Lieferende von NB an LF und Änderung der Abrechnungsdaten (Strom) nach GPKE als Simulation. Mit der Brille einer
+- **Prozesskette** (`prozesskette.html`): Lieferantenwechsel, Ein- und Auszug, Neuanlage, Lieferende von NB an LF, Änderung der Abrechnungsdaten und Netznutzungsabrechnung (Strom) nach GPKE als Simulation. Mit der Brille einer
   Marktrolle entscheiden, senden und empfangen; die Nachrichten entstehen aus einer gemeinsamen Ausgangslage, mit
   Bezug, Termin, Frist und Prüfergebnis. Ein Prozessdiagramm in der
   Form der GPKE zeigt den aktuellen Schritt, „Alle“ dazu die Zeitleiste mit den 21 Aktionen des Lieferbeginns. Antwortcodes ergeben
@@ -69,7 +69,8 @@ GitHub-Action („Formatwache") hält sie bei Fehlerkorrekturen des BDEW automat
   Antwort, früherem Zuordnungsende, Aufhebung einer künftigen Zuordnung und abweichenden Stammdaten. Beim Ein-
   und Auszug gehört die Ersatz-/Grundversorgung für die Zeit des Leerstands dazu, bei der Neuanlage der tägliche Prüflauf des NB über
   60 Werktage, beim Lieferende auch die Nachrichten an den MSB nach einer Stilllegung.
-  Abrechnungsdaten ändern LF, NB oder ÜNB, mit Bestellung per ORDERS oder Meldung eines Datenschiefstands. Das Postfach einer Rolle und die ganze Kette lassen sich als ZIP speichern.
+  Abrechnungsdaten ändern LF, NB oder ÜNB, mit Bestellung per ORDERS oder Meldung eines Datenschiefstands.
+  Die Netznutzungsabrechnung reicht vom Lieferschein über die Rechnung bis zu Reklamation, Storno und neuer Rechnung, auf Wunsch mit einem Fehler des NB. Das Postfach einer Rolle und die ganze Kette lassen sich als ZIP speichern.
 - **Entscheidungsplan** (`entscheidungsplan.html`, in der Prozesskette ausklappbar): „Prozessablauf-Entscheidungsplan aus den
   Daten der Prozesskette“ mit allen Wegen, Bedingungen, Prüf-IDs und Antwortcodes. Er folgt dem Lauf der Simulation, auch im eigenen
   Fenster. Dazu jeder Entscheidungsbaum beider Formatstände als Plan. Speichern als PNG oder SVG.
@@ -245,6 +246,7 @@ EdifactGenerator/
 │   │   ├── ablauf-neuanlage.js    dasselbe für „Neuanlage Strom“
 │   │   ├── ablauf-lieferende.js   dasselbe für „Lieferende von NB an LF Strom“
 │   │   ├── ablauf-abrechnungsdaten.js dasselbe für „Abrechnungsdaten Strom“ (Netznutzung und Bilanzkreis)
+│   │   ├── ablauf-netznutzung.js  dasselbe für „Lieferschein und Netznutzungsabrechnung Strom“
 │   │   ├── ablauf-versorgung.js   Baustein „Beginn der Ersatz-/Grundversorgung“ für die drei
 │   │   ├── prozessketten.js       Geschäftsprozesse für die Folgenachrichten
 │   │   ├── af-regeln.js           Allgemeine Festlegungen (GLN-Prüfziffer, UNB↔NAD, Zählungen)
@@ -375,7 +377,7 @@ node scripts/test_zeitscheiben.js      # Verwendungszeiträume (SG6 RFF + DTM+Z2
 node scripts/test_antwortregeln.js     # Antwortcodes nach Status und AHB-Bedingung
 node scripts/test_ebd_schritte.js      # mehrere EBD: Nachrichteninhalt und Prozessschritt
 node scripts/test_prozesskette.js      # Prozesskette im Browser, beide Wege; test_prozesskette_ablauf.js: Fristen und Ablaufdaten
-node scripts/test_prozesskette_umzug.js # Prozesskette Ein- und Auszug: alle Ausgangslagen und Verläufe; ebenso test_prozesskette_neuanlage.js, test_prozesskette_lieferende.js und test_prozesskette_abrechnungsdaten.js
+node scripts/test_prozesskette_umzug.js # Prozesskette Ein- und Auszug: alle Ausgangslagen und Verläufe; ebenso test_prozesskette_neuanlage.js, test_prozesskette_lieferende.js, test_prozesskette_abrechnungsdaten.js und test_prozesskette_netznutzung.js
 node scripts/test_entscheidungsplan.js  # Entscheidungsplan: alle Entscheidungsbäume, ganze Kette, eigenes Fenster
 node scripts/test_versionsvergleich.js # Vergleich zweier Formatstände
 node scripts/test_codeauswahl.js       # Auswahl der zulässigen Codes im Formular
