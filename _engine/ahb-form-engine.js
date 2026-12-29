@@ -2005,7 +2005,8 @@
         if (Array.isArray(v)) v = v.filter(Boolean)[0] || "";     // Altbestand: Mehrfachauswahl
         if (!v) return;
         setze(stelle[0], stelle[1], edi(String(v)));
-        if (deE.de === "9013") hat9013 = true;
+        // Die vorausgewählte Ergänzung (STS+Z35 der 55080: ZW5/ZW3) ist noch keine Angabe, erst der Antwortcode davor
+        if (deE.de === "9013" && (k9013 < 0 || (deE.pos || 0) < 3)) hat9013 = true;
         if (deE.de === "4405") hat4405 = true;
       });
       if (!elemente.length || !elemente[0] || !elemente[0][0]) return;   // ohne Statuskategorie kein Segment

@@ -17,6 +17,7 @@
 // aktionen    Zeitleiste: jede Aktion der drei Sequenzdiagramme in ihrer Reihenfolge. `ref`: verweist auf ein anderes SD.
 // wenn        Bedingung über Merkmale des Laufs: „x“ trifft zu, „!x“ trifft nicht zu, „~x“ trifft nicht zu oder ist noch offen,
 //             Liste = alle zusammen, „nie“. Merkmale setzen die Optionen der Aufgaben (`setzt`).
+// nurWenn     An einer Aktion: { Prüf-ID: Bedingung }, die übrigen Prüf-IDs reichen für „erledigt“.
 // ohne        Grund, wenn eine Aktion entfällt: Text oder Liste mit [Bedingung, Text] und einem Text am Schluss.
 // aufgaben    Was die Rollen nacheinander tun oder entscheiden. Mit `baeume` ergibt sich der Antwortcode aus den Prüfschritten
 //             der Entscheidungsbäume; möglich sind dann die Optionen mit diesem Code (`codes`, "" = Baum endet ohne Code) und
@@ -33,7 +34,7 @@
 // wege        Entscheidungen für „Durchspielen“; ohne Angabe gelten die üblichen Antworten und die erste mögliche Option.
 // nachrichten Inhalt je Prüf-ID: [Segment+Qualifier, Datenelement, Wert]. „=X“ ist ein fester Wert, „-“ lässt
 //             das Segment weg, sonst der Name einer Angabe (werte() in _engine/prozesskette.js). Viertes Element: Gruppe, zu
-//             der das Feld gehört. `exemplare`: weitere Wiederholungen der Gruppe,
+//             der das Feld gehört. `exemplare`: weitere Wiederholungen der Gruppe ({ wenn, felder } statt der Liste: nur unter einer Bedingung),
 //             `felderAb`: Felder, die es erst ab einem Formatstand gibt, `felderBei`: Felder zu
 //             bestimmten Antwortcodes (`ab`/`vor` Formatstand, `wenn` Merkmal). `antwort`: trägt den Antwortcode der Entscheidung,
 //             `codeJe` einer Option den abweichenden Code einzelner Nachrichten. `format`: Nachrichtentyp, sonst UTILMD.

@@ -4,6 +4,18 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **29.12.2026** – **Prozesskette: Erzeugende Marktlokationen Strom.**
+  - **Lieferantenwechsel (GPKE Teil 2, Kap. 1.2, 2.5.1 und 2.1):** Anmeldung (55077, 55078, 55080) in den Geschäftsvorfällen 1 (ganze
+    Marktlokation), 2 (bestehende Tranche) und 3 (neue Tranche), mit Wechsel aus der Einspeise- oder Ausfallvergütung und den Fristen je
+    Veräußerungsform. Stammdaten mit Technischer Ressource (55617) und Tranche (55619).
+  - **Neuanlage (Kap. 2.2):** Anmeldung (55601, 55603, 55605) für die ganze Marktlokation oder eine Tranche, mit der täglichen Suche.
+  - **100-%-LF-Zuordnung (Kap. 2.4):** alle vier Fälle (55607, 55608, 55609, 55037), auch nur für den Rest und rückwirkend.
+  - **Grenzen:** Vor dem Wechsel gibt es einen LFA; Tranchen werden prozentual gebildet. Steuerbare Ressource und
+    Netzlokation sind nicht enthalten.
+  - **Offener Widerspruch in den Dokumenten:** Bleibt die Marktprämie, erlaubt die GPKE einen untermonatlichen Beginn mit kurzer Frist.
+    E_0622 verlangt auch dann den Monatsersten und einen Monat Vorlauf (A27, A28). Die Kette folgt dem Entscheidungsbaum.
+  - **Generator UTILMD 55080:** STS+Z35 stand auch ohne Antwort des LFA in der Nachricht, nur mit der vorausgewählten Lokationsart.
+
 - **29.12.2026** – **Prozesskette: Stammdatenänderung, Bilanzkreistreue und Geschäftsdatenanfrage Strom.**
   - **Stammdatenänderung (GPKE Teil 4, Kap. 1.4 und 1.5):** NB, LF oder MSB ändert ein Stammdatum, die Berechtigten prüfen und melden
     zurück (21047 bei Abweichung). Zur Wahl stehen Messstellenbetreiber, Anschrift, Prognose, Kundenname, Zählerwechsel und
