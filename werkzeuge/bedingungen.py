@@ -106,7 +106,11 @@ def deute_bedingung(text: str) -> dict | None:
     if rest_im_text and rest_im_text not in " ,.;:)(":
         return None
 
+    # „STS+Z37+Z13+A04/ A05/A06:E_0472“: Der Code gilt nur zusammen mit diesem Entscheidungsbaum
+    ebd = re.match(r"\s*:\s*(E_\d{4})\b", text[ende.end():])
+
     return {
+        **({"ebd": ebd[1]} if ebd else {}),
         "art": "code_fehlt" if verneint else "code_vorhanden",
         "sg": sg,
         "seg": segment,
@@ -155,6 +159,9 @@ def schaltregeln(ausdruck: str, texte: dict[str, str]) -> tuple[list[dict], bool
                 or (len(einzeln) > 1 and einzeln[0]["art"] == "code_fehlt"):
             offen = True
             continue
-        regeln.append({**{k: einzeln[0][k] for k in ("art", "sg", "seg", "qualifier")},
-                       "codes": list(dict.fromkeys(c for r in einzeln for c in r["codes"])), "nr": "/".join(voraussetzungen)})
+        regel = {**{k: einzeln[0][k] for k in ("art", "sg", "seg", "qualifier")},
+                 "codes": list(dict.fromkeys(c for r in einzeln for c in r["codes"])), "nr": "/".join(voraussetzungen)}
+        if all("ebd" in r for r in einzeln):     # sonst träfe A01 aus E_0501 auch auf A01 aus E_0472 zu
+            regel["mitEbd"] = [f"{c}:{r['ebd']}" for r in einzeln for c in r["codes"]]
+        regeln.append(regel)
     return regeln, offen

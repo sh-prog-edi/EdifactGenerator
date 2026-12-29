@@ -611,6 +611,9 @@ def regeln(ausdruck):
 ok(regeln("Muss [279] ∧ [572]") == [("code_vorhanden", "STS", ["ZW4", "ZAP"])], "F3-32: alle Codes der Aufzählung „ZW4 / ZAP“")
 ok(regeln("Muss [2061] ∧ ([479] ⊻ [480])") == [("code_vorhanden", "STS", ["ZW3", "ZW4"])], "Alternativen in Klammern: ZW3 oder ZW4")
 ok(regeln("Muss [41]") == [("code_vorhanden", "IMD", ["SOR"])] and regeln("Muss [50]") == [("code_fehlt", "IMD", ["SOR"])], "Rechnungsart IMD++SOR")
+sperr = {"83": "Wenn STS+Z37+Z13+A04/ A05/A06:E_0472 in dieser SG14 vorhanden", "85": "Wenn STS+Z37+Z32+A01: E_0501 in dieser SG14 vorhanden"}
+ok(bdg.schaltregeln("Muss ([83] ⊻ [85])", sperr)[0][0]["mitEbd"] == ["A04:E_0472", "A05:E_0472", "A06:E_0472", "A01:E_0501"] and "mitEbd" not in bdg.schaltregeln("Muss [480]", texte)[0][0],
+   "Code nur zusammen mit seinem Entscheidungsbaum (21039)")
 ok(regeln("Muss [96] Soll [46]") == [] and regeln("Muss [167]") == [] and bdg.schaltregeln("Muss [167]", texte)[1], "keine Regel bei zwei Vorgaben oder nicht deutbarer Voraussetzung")
 def teil(sg, seg, sg_expr=None, expr="Muss"):
     return {"sg": sg, "seg": seg, "expr": expr, "des": [], **({"sgExpr": sg_expr} if sg_expr else {}),

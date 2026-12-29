@@ -1437,6 +1437,11 @@
     alleInstanzPfade(meta).forEach(([inst, pfad]) => {
       if (inst.seg !== regel.seg) return;
       if (regel.sg && (inst.sg || "") !== regel.sg) return;
+      if (regel.mitEbd) {   // Code und Entscheidungsbaum desselben Status: „A04:E_0472“
+        const des = inst.des || [], w = de => { const k = des.findIndex(d => d.de === de), v = k < 0 ? "" : wert(pfad, k); return String((Array.isArray(v) ? v[0] : v) || ((des[k] || {}).codes || []).length === 1 && des[k].codes[0][0] || "").split(":")[0]; };
+        if (regel.mitEbd.includes(w("9013") + ":" + w("1131"))) gefunden = true;
+        return;
+      }
       (inst.des || []).forEach((deE, k) => {
         const w = wert(pfad, k);
         const werte = Array.isArray(w) ? w : (w ? [w] : []);
