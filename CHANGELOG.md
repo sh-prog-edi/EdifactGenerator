@@ -4,6 +4,17 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **29.12.2026** – **Prozesskette: Sperren und Entsperren Strom.**
+  - **Neuer Anwendungsfall (GPKE Teil 2, Kap. 3.5):** Sperrauftrag des LF (17115) mit Antwort nach E_0470 (19116, 19117), Anfrage beim
+    MSB (17116, Antwort 19118 oder 19119 nach E_0488), Ergebnis an LF, MSB und ÜNB (21039), Entsperrauftrag (17117) mit Information
+    an den MSB (21040), Stornierung (39000, 19128, 19129, 39001) und Entsperren bei Lieferbeginn.
+  - **Sechs fertige Ausgangslagen:** Sperrauftrag, Termin mit Gerichtsvollzieher, Sperren und wieder entsperren, Sperrauftrag
+    stornieren, Entsperrauftrag, Lieferbeginn an einer gesperrten Marktlokation.
+  - **Nicht enthalten:** die Abrechnung der Sperrkosten und die Übermittlung der Zählerstände, beide stehen als Verweis in der Zeitleiste.
+  - **Validator und Formular (IFTSTA 21025, 21027, 21033, 21039, 21047):** Einen Freitext verlangt das AHB hier je Antwortcode und
+    Entscheidungsbaum. Geprüft wurde nur der Code: 21039 mit A01 nach E_0472 brauchte fälschlich den Freitext, den das AHB für A01
+    nach E_0501 vorsieht. Jetzt zählt beides zusammen.
+
 - **29.12.2026** – **Prozesskette: Lieferschein und Netznutzungsabrechnung Strom.**
   - **Neuer Anwendungsfall (GPKE Teil 2, Kap. 3.2 und 3.3):** Messwerte vor dem Lieferbeginn (13015), Lieferschein (13019, 13016) mit
     Rückmeldung nach E_0456 (21035), Widerspruch (29002) oder Storno (13006), Rechnung (31001, 31002), Zahlungsavis und Ablehnung

@@ -1842,7 +1842,7 @@
   function regelErfuellt(pk, r) {
     const [von, bis] = pk.vorgangBereich || [pk.a, pk.b];
     const da = pk.segs.slice(von, bis + 1).some(seg => seg.tag === r.seg
-      && (seg.elemente || []).some((el, k) => k > 0 && el.some(x => r.codes.includes(x))));
+      && (seg.elemente || []).some((el, k) => k > 0 && (r.mitEbd ? r.mitEbd.includes(el[0] + ":" + el[1]) : el.some(x => r.codes.includes(x)))));
     return r.art === "code_fehlt" ? !da : da;
   }
   // Damit sind auch die Bedingungsnummern der Regeln entschieden: { "480": true }. Eine Regel für
