@@ -28,7 +28,7 @@
 //             genannt werden die Merkmale, die das Ziel von den anderen trennen.
 // hauptteil   Sequenzdiagramm, das die Seite zeigt, wenn gerade keine Aktion ansteht; ohne Angabe „B“.
 // diagramm    Aufbau des Sequenzdiagramms wie in der GPKE, gezeichnet von _engine/prozessdiagramm.js: Aktionsnummern und
-//             Rahmen { art: opt|alt|par, zweige: [{ wenn, inhalt }] }; `start`/`antwort`: Pfeilformen des Diagramms.
+//             Rahmen { art: opt|alt|par, zweige: [{ wenn, inhalt }] }; `start`/`antwort`: Pfeilformen des Diagramms. `stellen`: eigene Plätze der Rollen (x).
 // wege        Entscheidungen für „Durchspielen“; ohne Angabe gelten die üblichen Antworten und die erste mögliche Option.
 // nachrichten Inhalt je Prüf-ID: [Segment+Qualifier, Datenelement, Wert]. „=X“ ist ein fester Wert, „-“ lässt
 //             das Segment weg, sonst der Name einer Angabe (werte() in _engine/prozesskette.js). Viertes Element: Gruppe, zu
@@ -39,6 +39,7 @@
 //             `zeitscheiben`: Verwendungszeiträume, bei Rückmeldungen mit eigenen Kennungen und nur zu bestimmten Codes.
 //             `jeScheibe`: Gruppen, die sich je Zeitraum wiederholen (`je`: Angabe mit mehreren Werten, `einmal`: nur einmal am Schluss).
 //             `positionen`: { aus, felder } wiederholt den Positionsteil je Eintrag der Angabe `aus` (Rechnung, Messwerte).
+//             `mehr` am Eintrag: Gruppen, die sich nur in dieser Position wiederholen ({ gruppe, unter, saetze }).
 //             `bezugFeld`: Bezug über die Nachrichtennummer (BGM) statt über die Vorgangsnummer (RFF+TN); [Segment, DE], wenn er nicht in einem RFF steht,
 //             false ohne solches Feld.
 // Fristen     art ÜT = Empfangstag, ÜZ = Empfangszeitpunkt; wt = Werktage, tage = Tage nach (`nach`) oder vor (`vor`).

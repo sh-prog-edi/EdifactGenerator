@@ -4,6 +4,27 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **29.12.2026** – **Prozesskette: Konfigurationen und Steuerung Strom.**
+  - **Konfiguration bestellen (GPKE Teil 3, Kap. 1.3.2, 1.3.3, 1.3.5.4 und 1.3.6):** Bilanzierungsverfahren (17120) und Zählzeit des
+    NB (17123) über den NB, Bestellung des NB beim MSB (17121), Zählzeit des LF direkt beim MSB, einrichten oder abbestellen. Mit
+    weiterem MSB (17118, 19127), Antworten (21043) und Beendigung durch den MSB oder den weiteren MSB (21044, 17129).
+  - **Steuerung bestellen und beenden (Kap. 1.3.3 bis 1.3.6):** Schaltzeit, Leistungskurve oder Ad-hoc-Steuerkanal für LF oder NB,
+    kostenfrei (17130) oder mit Anfrage und Angebot (35004, 15004, 17131), Reklamation (17128, 19130) und Beendigung (17129, 19131).
+  - **Nicht enthalten:** Werte nach Typ 2, Austausch der Definitionen (UTILTS), Preisblatt A mit Abrechnung und der Steuerbefehl
+    selbst (Kap. 1.2, 2 und 3). Die Reklamation beim weiteren MSB (Kap. 1.3.4.4) entfällt, weil 17128 nur Produkte einer Lokation führt.
+  - **Generator ORDERS 17118:** Das freigestellte IMD+Z60 (Zählzeit des LF abbestellen) stand immer in der Nachricht, die Produkte
+    ließen sich deshalb nicht bestellen. Jetzt hat es einen Haken; ohne ihn stehen die Produkte zur Wahl. Denselben Haken haben alle
+    Segmente, die nur aus festen Codes bestehen und „Soll“ sind.
+  - **Generator ORDERS 17118, 17121 und 17123:** CCI+Z41 (keine Zählzeit) verlangte trotzdem den Code einer Zählzeitdefinition.
+  - **Validator:** Eine Untergruppe ohne ihre übergeordnete Gruppe (SG30 ohne LIN der SG29) und fehlende Produkte der 17118 blieben
+    unbemerkt.
+  - **Sperren und Entsperren, 19117 zum Entsperrauftrag:** Die Nachricht nannte bei jeder Ablehnung A01 statt des Codes aus den
+    Prüfschritten.
+  - **Abrechnungsdaten, 21047 mit A06:** Der NB ändert nichts, schickt aber seine Daten erneut. Die Nachricht nannte den Status Z48
+    mit falschem Code; nun steht Z47 mit A06 darin und die Abrechnungsdaten folgen. Die Wege „NB bleibt bei seinen Daten“ und „NB
+    schickt seine Daten erneut“ stehen jetzt zur Wahl.
+  - **Tests:** Jeder Verlauf aller Ketten vergleicht den Antwortcode der Nachricht mit dem Ergebnis der Prüfschritte.
+
 - **29.12.2026** – **Prozesskette: Sperren und Entsperren Strom.**
   - **Neuer Anwendungsfall (GPKE Teil 2, Kap. 3.5):** Sperrauftrag des LF (17115) mit Antwort nach E_0470 (19116, 19117), Anfrage beim
     MSB (17116, Antwort 19118 oder 19119 nach E_0488), Ergebnis an LF, MSB und ÜNB (21039), Entsperrauftrag (17117) mit Information

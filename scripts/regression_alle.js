@@ -168,6 +168,7 @@ const BROWSER_TESTS = [
     'scripts/test_prozesskette_abrechnungsdaten.js',
     'scripts/test_prozesskette_netznutzung.js',
     'scripts/test_prozesskette_sperren.js',
+    'scripts/test_prozesskette_konfigurationen.js',
     'scripts/test_entscheidungsplan.js',
     'scripts/test_codeauswahl.js',
     'scripts/test_layout_kalender.js',        // läuft rund 4 Minuten

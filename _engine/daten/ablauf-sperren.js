@@ -81,7 +81,7 @@ var ablaufSperren = (function (L) {
   var AJT = "Einzelheiten zu einer Anpassung/Änderung";
   var orders = function (zeit, von, an, bgm, felder, bei) { return { format: "ORDERS", von: von, an: an, zeit: zeit, felder: [["BGM+" + bgm, "1001", "=" + bgm], ["LOC+172", "3225", "malo"]].concat(felder), felderBei: bei || [] }; };
   var treffpunkt = [["NAD+Z24", "3042", "strasse"], ["NAD+Z24", "3164", "ort"], ["NAD+Z24", "3251", "plz"], ["NAD+Z24", "3207", "=DE"]];
-  var ordrsp = function (zeit, von, an, bezug, bgm, feld, bei) { return { format: "ORDRSP", von: von, an: an, zeit: zeit, bezug: bezug, bezugFeld: feld || "RFF+ON", felder: [["BGM+Z51", "1001", bgm], ["AJT", "1082", "ebd", "", AJT], ["AJT", "4465", "antwortcode", "", AJT]], felderBei: bei || [] }; };
+  var ordrsp = function (zeit, von, an, bezug, bgm, feld, bei) { return { format: "ORDRSP", von: von, an: an, zeit: zeit, bezug: bezug, bezugFeld: feld || "RFF+ON", felder: [["BGM+Z51", "1001", bgm], ["AJT", "4465", "antwortcode", "", AJT], ["AJT", "1082", "ebd", "", AJT]], felderBei: bei || [] }; };
   var ordchg = function (zeit, an, bezug) { return { format: "ORDCHG", von: an === "NB" ? "LFN" : "NB", an: an, zeit: zeit, bezug: bezug, bezugFeld: "RFF+ON", felder: [["BGM+Z51", "1001", "stornoArt"], ["BGM+Z51", "1225", "=1"]] }; };
   var text = function (codes) { return [{ codes: codes, felder: [["FTX+AAP", "4440", "bemerkung"]] }]; };
   // Auftragsstatus: q = Z37 Sperren oder Z38 Entsperren; `gut` Codes für Erfolg

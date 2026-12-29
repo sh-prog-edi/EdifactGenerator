@@ -1,7 +1,7 @@
 /* entscheidungsplan.css - Prozessablauf-Entscheidungsplan: Leiste, Rahmen, Farbe je Marktrolle.
    Die Farben im Bild selbst stehen in entscheidungsplan.js, damit ein gespeichertes Bild sie mitnimmt. */
-:root, [data-theme="light"]{ --r-LFN:#0f6e84; --r-NB:#6a4c9c; --r-LFA:#a35200; --r-LFZ:#6b7280; --r-EG:#2f7d3b; --r-MSB:#9c3a5f; --r-MSBZ:#6b7280; --r-UENB:#a35200; }
-[data-theme="dark"]{ --r-LFN:#5cc3da; --r-NB:#b79be6; --r-LFA:#f0a45c; --r-LFZ:#9aa7b0; --r-EG:#7fd08c; --r-MSB:#eb93b3; --r-MSBZ:#9aa7b0; --r-UENB:#f0a45c; }
+:root, [data-theme="light"]{ --r-LFN:#0f6e84; --r-NB:#6a4c9c; --r-LFA:#a35200; --r-LFZ:#6b7280; --r-EG:#2f7d3b; --r-MSB:#9c3a5f; --r-MSBZ:#6b7280; --r-UENB:#a35200; --r-WMSB:#7a5c00; }
+[data-theme="dark"]{ --r-LFN:#5cc3da; --r-NB:#b79be6; --r-LFA:#f0a45c; --r-LFZ:#9aa7b0; --r-EG:#7fd08c; --r-MSB:#eb93b3; --r-MSBZ:#9aa7b0; --r-UENB:#f0a45c; --r-WMSB:#d9bd5a; }
 .planansicht{display:flex;flex-direction:column;min-height:0;}
 .planleiste{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;}
 .planleiste label{display:flex;align-items:center;gap:8px;margin:0;flex:0 1 460px;min-width:0;text-transform:none;letter-spacing:0;font-size:13.5px;color:var(--text);}

@@ -16,7 +16,8 @@ function gleich(ist, soll, text) {
 ['ebd-pfade.js', 'ebd-antwortcodes.js'].forEach(d => vm.runInThisContext(fs.readFileSync(path.join(wurzel, '_engine/daten', d), 'utf8')));
 const E = require('../_engine/entscheidungsplan.js'), P = require('../_engine/prozesskette.js'), A = require('../_engine/daten/ablauf-lieferbeginn.js'), U = require('../_engine/daten/ablauf-einauszug.js'),
   N = require('../_engine/daten/ablauf-neuanlage.js'), Z = require('../_engine/daten/ablauf-lieferende.js'), D = require('../_engine/daten/ablauf-abrechnungsdaten.js'),
-  R = require('../_engine/daten/ablauf-netznutzung.js'), S = require('../_engine/daten/ablauf-sperren.js');
+  R = require('../_engine/daten/ablauf-netznutzung.js'), S = require('../_engine/daten/ablauf-sperren.js'),
+  K = require('../_engine/daten/ablauf-konfigurationen.js'), T = require('../_engine/daten/ablauf-steuerung.js');
 
 // Überdeckungen: Kästen und Beschriftungen als Rechtecke, Pfeile als ihre senkrechten Strecken
 function ueberdeckt(z) {
@@ -84,6 +85,7 @@ for (const stand of ['202604', '202610']) {
     gleich(ueberdeckt(E.zeichne(E.kette(g), {})).slice(0, 3), [], `${wo}: nichts überdeckt`);
   }
   // Übrige Abläufe: Aufgaben je Ausgangslage
+  const KM = ['nbBestellt', 'msbPruefen'], KL = ['lfBestelltMsb', 'msbPruefenLf'], KW = ['wPruefen', 'wUmsetzen', 'gesamt', 'gesamtNein'];
   const EG = ['ankuendigen', 'egAntwort', 'egZuordnen'], NACH = ['stammdaten', 'rueckmelden', 'bearbeitungsstand'];
   const LE = ['endeAnkuendigen', 'antworten', 'beenden'], DN = ['netzDaten', 'netzMelden', 'netzStand'], DB = ['bilanzDaten', 'bilanzMelden', 'bilanzStand'], SA = ['auftrag', 'auftragPruefen', 'anfragen', 'anfragePruefen', 'ablehnungPruefen'], RG = ['rechnung', 'rechnungPruefen', 'nichtzahlung', 'erneutPruefen'], DU = ['bilanzDaten', 'bilanzMelden', 'uenbMelden', 'bilanzStand', 'uenbStand'];
   for (const [A, fall, soll] of [[N, 'sofort', ['anmelden', 'pruefen', ...NACH, ...EG]], [N, 'spaeter', ['anmelden', 'pruefen', 'pruefenTaeglich', ...NACH, ...EG]],
@@ -94,7 +96,11 @@ for (const stand of ['202604', '202610']) {
     [R, 'preis', ['lieferschein', 'lieferscheinPruefen', 'lieferscheinReklamation', ...RG, 'nachZahlung', 'stornoPruefen', 'neueRechnung', 'neueRechnungPruefen']],
     [R, 'menge', ['lieferschein', 'lieferscheinPruefen', 'lieferscheinReklamation', 'neuenLieferscheinPruefen', ...RG, 'nachZahlung', 'stornoPruefen', 'lieferscheinKorrektur', 'neueRechnung', 'neueRechnungPruefen']],
     [S, 'sperren', [...SA, 'sperrErgebnis']], [S, 'danach', [...SA, 'sperrErgebnis', 'entsperrAuftragDanach', 'entsperrPruefenDanach', 'entsperrErgebnis']], [S, 'storno', [...SA, 'stornieren', 'stornoPruefen']],
-    [S, 'entsperren', ['entsperrAuftrag', 'entsperrPruefen', 'entsperrErgebnis']], [S, 'lieferbeginn', ['informieren', 'lieferbeginnErgebnis']]]) {
+    [S, 'entsperren', ['entsperrAuftrag', 'entsperrPruefen', 'entsperrErgebnis']], [S, 'lieferbeginn', ['informieren', 'lieferbeginnErgebnis']],
+    [K, 'prognose', ['lfBestellt', 'nbPruefen', ...KM, 'nbMitteilung', ...KW, 'nbAntwort']], [K, 'nbzeit', ['lfBestellt', 'nbPruefen', ...KM, 'nbMitteilung', 'gesamt', 'nbAntwort']], [K, 'nbselbst', [...KM, ...KW]], [K, 'lfzeit', [...KL, ...KW]], [K, 'lfzeitWeg', [...KL, 'gesamt']],
+    [K, 'msbEnde', [...KL, ...KW, 'msbBeendet', 'wBeendigungPruefen']], [K, 'weitererEnde', [...KL, ...KW, 'wBeendet', 'endePruefen', 'wEndeAntwort']],
+    [T, 'bestellen', ['bestellen', 'bestellungPruefen', 'einrichten']], [T, 'angebot', ['anfragen', 'anfragePruefen', 'angebotPruefen', 'bestellungPruefen', 'einrichten']], [T, 'nb', ['bestellenNb', 'bestellungPruefenNb', 'einrichtenNb']],
+    [T, 'reklamation', ['bestellen', 'bestellungPruefen', 'einrichten', 'reklamieren', 'reklamationPruefen']], [T, 'beenden', ['bestellen', 'bestellungPruefen', 'einrichten', 'beenden', 'endePruefen']], [T, 'msbEnde', ['bestellen', 'bestellungPruefen', 'einrichten', 'msbBeendet']]]) {
     const g = P.ablaufgraph(P.neu(A, stand, P.beispiellage(stand, '2026-12-28', A, fall))), wo = `${stand} ${A.titel} ${fall}`, ids = g.knoten.filter(k => k.aufgabe).map(k => k.id);
     gleich(A.aufgaben.map(a => a.id).filter(id => ids.includes(id)), soll, `${wo}: Aufgaben`);
     g.kanten.forEach(k => { const gleiche = g.kanten.filter(x => x.von === k.von && x.option === k.option);

@@ -30,7 +30,7 @@
   }
 
   function zeichne(o) {
-    var d = o.teil.diagramm, xs = STELLEN[d.rollen.length], x = {}, baender = [], rahmen = [], oben = [], y = 10;
+    var d = o.teil.diagramm, xs = d.stellen || STELLEN[d.rollen.length], x = {}, baender = [], rahmen = [], oben = [], y = 10;
     d.rollen.forEach(function (r, i) { x[r] = xs[i]; });
     var aktion = function (nr) { return o.aktionen.find(function (a) { return a.teil === o.teil.id && a.nr === nr && !a.zusatz; }); };
     var text = function (zeilen, px, py, anker, klasse) {
@@ -124,7 +124,9 @@
     var kopf = d.rollen.map(function (r) {
       var n = (o.namen || {})[r] || (d.namen || {})[r], e = (o.kurz || {})[r] || r, b = n ? 82 : 58;
       return '<g class="drolle ' + esc(r) + '"><rect x="' + (x[r] - b / 2) + '" y="8" width="' + b + '" height="30" rx="3"/>'
-        + '<text x="' + x[r] + '" y="28" text-anchor="middle">' + esc(n ? n + " = " + e : e) + "</text></g>";
+        // Zwei Wörter stehen untereinander wie in der GPKE („weiterer MSB“)
+        + (n || e.indexOf(" ") < 0 ? '<text x="' + x[r] + '" y="28" text-anchor="middle">' + esc(n ? n + " = " + e : e) + "</text>"
+          : e.split(" ").map(function (w, i) { return '<text class="klein" x="' + x[r] + '" y="' + (21 + 12 * i) + '" text-anchor="middle">' + esc(w) + "</text>"; }).join("")) + "</g>";
     }).join("");
     // Zwei Bilder: Der Kopf mit den Rollen bleibt beim Blättern stehen. Bänder und Rahmen liegen unter den Lebenslinien.
     return '<svg class="diagramm kopf" viewBox="0 0 ' + BREITE + ' 39" aria-hidden="true">' + kopf + "</svg>"
