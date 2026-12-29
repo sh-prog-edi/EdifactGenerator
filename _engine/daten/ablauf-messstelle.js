@@ -177,12 +177,17 @@ var ablaufMessstelle = (function () {
     var t = tag.split("-").map(Number), m = t[1] - 1 + n, erster = (t[0] + Math.floor(m / 12)) + "-" + String((m % 12 + 12) % 12 + 1).padStart(2, "0") + "-01", letzter = F.plusTage(F.plusTage(erster.slice(0, 8) + "28", 4).slice(0, 8) + "01", -1);
     return erster.slice(0, 8) + String(Math.min(t[2], Number(letzter.slice(8)))).padStart(2, "0");
   }
+  // Artikel-ID der Preisobergrenze (POG) nach dem Jahresverbrauch der Marktlokation (Codeliste der Artikelnummern und Artikel-ID, Kap. 3.5.1)
+  var POG = [[100000, "001"], [50000, "002"], [20000, "003"], [10000, "004"], [6000, "006"], [-1, "024"]];
+  function pog(verbrauch) { return "4-02-0-" + POG.find(function (p) { return Number(verbrauch) > p[0]; })[1]; }
+  // Dieselben Stufen gegenüber dem NB (Kap. 3.5.2), nur die unterste hat eine andere Nummer
+  function pogNb(verbrauch) { return pog(verbrauch).replace("4-02", "4-03").replace(/024$/, "015"); }
 
   // ---- Ausgangslage ----
   var GERAETE = [["wechsel", "Alle Geräte wechseln", ["gateway"]], ["uebernahme", "Alle Geräte übernehmen", ["gateway"]], ["beides", "Zähler wechseln, technische Steuereinrichtung übernehmen", ["gateway", "steuergeraet"]]];
   var ALTGERAETE = [["mme", "moderne Messeinrichtung (mME)", []], ["ims", "intelligentes Messsystem (iMS)", ["gateway"]]];
   return {
-    mitStammdaten: mitStammdaten, teile: teile, anLf: anLf, monate: monate, ajt: ajt, start: { wechselNein: false, ortNein: false, uebernahmeNein: false },
+    mitStammdaten: mitStammdaten, teile: teile, anLf: anLf, monate: monate, pog: pog, pogNb: pogNb, ajt: ajt, start: { wechselNein: false, ortNein: false, uebernahmeNein: false },
     // Scheitert ein Teil, ist der Gesamtvorgang gescheitert
     abgeleitet: { geraeteNein: ["wechselNein", "ortNein", "uebernahmeNein"] },
     // Bei „beides“ hängt der nächste Schritt davon ab, ob der MSBA dem Wechsel des Zählers widersprochen hat

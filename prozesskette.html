@@ -274,6 +274,8 @@
 <script src="_engine/daten/ablauf-msb-ende.js"></script>
 <script src="_engine/daten/ablauf-melo-aenderung.js"></script>
 <script src="_engine/daten/ablauf-ersteinbau.js"></script>
+<script src="_engine/daten/ablauf-rechnungsabwicklung.js"></script>
+<script src="_engine/daten/ablauf-msb-abrechnung.js"></script>
 <script>
 // Datendateien des gewählten Formatstands (die Seite liegt in der Projektwurzel, daher nicht EdiStand.lade)
 ['_format.js', '_prozess-meta.js'].forEach(function (d) {
@@ -332,7 +334,7 @@ function abgeschaltet(l) {
   Object.keys(SCHALTER).forEach(s => { if (!l[s] || aus.has(s)) SCHALTER[s].forEach(f => { if (!aus.has(s) || !frei(f)) aus.add(f); }); });   // ohne den Haken gibt der Eintrag der Liste das Feld frei
   return [...aus];
 }
-const DATUM = ['kuendigung', 'abmeldung', 'auszug', 'anmeldung', 'beginn', 'lfzBeginn', 'angelegt', 'inbetriebnahme', 'ankuendigung', 'ende', 'ausbau', 'deaktivierung', 'msbzBeginn', 'ausloesung', 'aenderung', 'von', 'bis', 'versand', 'auftrag', 'termin', 'stornoAm', 'reklamiertAm', 'entsperrAuftrag', 'lieferbeginn', 'anfrage', 'anzeige', 'wechsel', 'inbetriebsetzung', 'verschoben', 'verlaengert', 'uebernahme', 'moeglich', 'info', 'fensterBis', 'neuerTermin'];
+const DATUM = ['kuendigung', 'abmeldung', 'auszug', 'anmeldung', 'beginn', 'lfzBeginn', 'angelegt', 'inbetriebnahme', 'ankuendigung', 'ende', 'ausbau', 'deaktivierung', 'msbzBeginn', 'ausloesung', 'aenderung', 'von', 'bis', 'versand', 'auftrag', 'termin', 'stornoAm', 'reklamiertAm', 'entsperrAuftrag', 'lieferbeginn', 'anfrage', 'anzeige', 'wechsel', 'inbetriebsetzung', 'verschoben', 'verlaengert', 'uebernahme', 'moeglich', 'info', 'fensterBis', 'neuerTermin', 'mitteilung', 'fruehestens', 'beendigung', 'blatt'];
 let gezeigt = {};   // auch Angaben ohne eigenes Feld: Sie gelten beim Wechsel des Anwendungsfalls weiter
 function zeigeLage(l) {
   gezeigt = l;
@@ -720,7 +722,7 @@ function zeigeFall() {
       MSCONS: { sparte: '', posSgRegex: /^SG(9|10)$/ }, INVOIC: { sparte: '', posSgRegex: /^SG26$/ }, REMADV: { sparte: '', posSgRegex: /^SG5$/ }, COMDIS: { sparte: '', posSgRegex: /^SG2$/ },
       ORDCHG: { sparte: '', posSgRegex: /^SG(2[0-9]|3[0-9])$/ },
       ORDERS: { sparte: '', posSgRegex: /^SG(29|30|34|38)$/ }, ORDRSP: { sparte: '', posSgRegex: /^SG(2[0-9]|3[0-9])$/ },
-      REQOTE: { sparte: '', posSgRegex: /^SG(2[0-9]|3[0-9])$/ }, QUOTES: { sparte: '', posSgRegex: /^SG(2[0-9]|3[0-9])$/ } };
+      REQOTE: { sparte: '', posSgRegex: /^SG(2[0-9]|3[0-9])$/ }, QUOTES: { sparte: '', posSgRegex: /^SG(2[0-9]|3[0-9])$/ }, PRICAT: { sparte: '', posSgRegex: /^SG(36|40)$/ } };
     const formate = Object.fromEntries(Object.entries(alleFormate).filter(([typ]) => typ === 'UTILMD' || Object.values(A.nachrichten).some(n => n.format === typ)));
     const meta = {};
     for (const [typ, f] of Object.entries(formate)) {
