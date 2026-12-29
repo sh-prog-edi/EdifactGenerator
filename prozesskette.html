@@ -251,7 +251,9 @@
 <script src="_engine/theme.js"></script>
 <script src="_engine/version.js"></script>
 <script src="_engine/daten/ablauf-lieferbeginn.js"></script>
+<script src="_engine/daten/ablauf-versorgung.js"></script>
 <script src="_engine/daten/ablauf-einauszug.js"></script>
+<script src="_engine/daten/ablauf-neuanlage.js"></script>
 <script>
 // Datendateien des gewählten Formatstands (die Seite liegt in der Projektwurzel, daher nicht EdiStand.lade)
 ['_format.js', '_prozess-meta.js'].forEach(function (d) {
@@ -302,7 +304,7 @@ const name = pid => ((umgebung && umgebung.meta[pid]) || {}).beschreibung || '';
 
 // ---- Ausgangslage ---------------------------------------------------------
 const FELDER = A.lage.felder, SCHALTER = A.lage.schalter;   // Haken und die Felder, die er freigibt
-const DATUM = ['kuendigung', 'abmeldung', 'auszug', 'anmeldung', 'beginn', 'lfzBeginn'];
+const DATUM = ['kuendigung', 'abmeldung', 'auszug', 'anmeldung', 'beginn', 'lfzBeginn', 'angelegt', 'inbetriebnahme'];
 function zeigeLage(l) {
   $('lageFelder').innerHTML = FELDER.map(([id, text, klasse]) => {
     if (!text) return `<h3>${esc(id)}</h3>`;
@@ -355,6 +357,7 @@ function beginne(l) {
   merke(l);
   lauf = P.neu(A, STAND, l); gewaehlt = null; ansicht = 'diagramm'; diagrammTeil = null; vergissPruefung(); melde('');
   $('lageKurz').textContent = `${A.lage.kurz(l, F)}, Marktlokation ${l.malo}, ${l.vorname} ${l.nachname}, Formatstand ${STAND}`;
+  if (ruhe(brille)) brille = wer(P.naechste(lauf), P.naechste(lauf).rolle);   // in dieser Lage ohne Rolle: zu dem, der beginnt
   zeigeFall();
   zeige();
   return true;
@@ -482,7 +485,7 @@ function pruefungHtml(a) {
 function durchspielen(a) {
   // Nur Wege anbieten, die zu den schon getroffenen Entscheidungen passen
   const wege = A.wege.filter(w => P.trifftZu(lauf.merkmale, w.wenn)).filter(w => !a || lauf.entscheidungen.every(e => !w.wahl[e.aufgabe] || w.wahl[e.aufgabe].option === e.option)
-    && (a.id === lauf.ablauf.aufgaben[0].id || Object.keys(w.wahl).some(id => !lauf.entscheidungen.some(e => e.aufgabe === id)) || w === A.wege[0]));
+    && (!lauf.entscheidungen.length || !Object.keys(w.wahl).length || Object.keys(w.wahl).some(id => !lauf.entscheidungen.some(e => e.aufgabe === id)) || w === A.wege[0]));
   const eindeutig = wege.length ? wege : [{ id: 'ueblich', text: 'mit den üblichen Entscheidungen' }];
   return `<div class="leiste wege"><span>${a ? 'Bis zum Ende durchspielen:' : 'Von vorn durchspielen:'}</span>`
     + eindeutig.map(w => `<button class="textknopf" data-weg="${w.id}">${esc(w.text)}</button>`).join('') + '</div>';
@@ -573,7 +576,7 @@ function zeigeRechts() {
 const vertreten = () => Object.fromEntries(A.aktionen.filter(x => x.statt).flatMap(x => [x.von, x.an].filter(r => r && wer(x, r) !== r).map(r => [r, kurz(wer(x, r))])));
 function zeigeDiagramm() {
   const aktuell = P.aktuelleAktionen(lauf, pruefung), a = P.naechste(lauf);
-  const teile = P.teile(lauf), dran = a && wer(a, a.rolle), teil = teile.find(t => t.id === (diagrammTeil || (aktuell[0] || { teil: 'B' }).teil)) || teile[teile.length - 1];
+  const teile = P.teile(lauf), dran = a && wer(a, a.rolle), teil = teile.find(t => t.id === (diagrammTeil || (aktuell[0] || { teil: A.hauptteil || 'B' }).teil)) || teile[teile.length - 1];
   const beteiligt = x => brille === 'ALLE' || ruhe(brille) || wer(x, x.von) === brille || x.an && wer(x, x.an) === brille || (x.anText || '').includes(brille);
   const zustand = x => {
     // Die Rückmeldung auf Aktion 9 führt die GPKE nicht als eigenen Pfeil; sie zählt zur selben Nummer

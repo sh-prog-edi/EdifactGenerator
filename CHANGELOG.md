@@ -4,6 +4,17 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **28.12.2026** – **Prozesskette: Neuanlage Strom.**
+  - **Neuer Anwendungsfall (GPKE Teil 2, Kap. 2.2):** Der Lieferant meldet eine neue verbrauchende Marktlokation an (55600), ohne ihre
+    ID zu kennen. Der NB sucht sie mit Zählernummer, Kunde und Anschrift und antwortet nach E_0608 mit 55602 oder 55604.
+  - **Täglicher Prüflauf:** Findet der NB die Marktlokation nicht gleich, sucht er bis zu 60 Werktage weiter. Eine Ablehnung wegen
+    Nichtidentifikation gibt es erst danach (A07).
+  - **Beginn:** Der LF nennt den voraussichtlichen Beginn, zugeordnet wird er zum Tag der Inbetriebnahme, auch rückwirkend.
+  - **Ersatz-/Grundversorgung:** Bleibt die neue Marktlokation ohne Lieferanten, ordnet der NB sie dem E/G zu (Grund Z37). Liegt der
+    Beginn nicht in der Zukunft, gelten die Fristen II aus Kap. 2.3.2.
+  - **Vier fertige Ausgangslagen:** sofort gefunden, erst später angelegt, nicht gefunden, kein Lieferant meldet an.
+  - **Seite:** Hat die gewählte Brille in einer Ausgangslage keine Rolle, wechselt sie zu der Rolle, die beginnt.
+
 - **28.12.2026** – **Prozesskette: Ein- und Auszug Strom.**
   - **Neuer Anwendungsfall:** Der LFA meldet den Auszug ab, der LFN den Einzug an, beides mit dem Transaktionsgrund E01. Weiß der LFA
     nichts vom Auszug, fragt ihn der NB beim Einzug an.

@@ -14,7 +14,8 @@ function gleich(ist, soll, text) {
   if (JSON.stringify(ist) !== JSON.stringify(soll)) { fehler++; console.log(` FAIL ${text}: ${JSON.stringify(ist)} statt ${JSON.stringify(soll)}`); }
 }
 ['ebd-pfade.js', 'ebd-antwortcodes.js'].forEach(d => vm.runInThisContext(fs.readFileSync(path.join(wurzel, '_engine/daten', d), 'utf8')));
-const E = require('../_engine/entscheidungsplan.js'), P = require('../_engine/prozesskette.js'), A = require('../_engine/daten/ablauf-lieferbeginn.js'), U = require('../_engine/daten/ablauf-einauszug.js');
+const E = require('../_engine/entscheidungsplan.js'), P = require('../_engine/prozesskette.js'), A = require('../_engine/daten/ablauf-lieferbeginn.js'), U = require('../_engine/daten/ablauf-einauszug.js'),
+  N = require('../_engine/daten/ablauf-neuanlage.js');
 
 // Überdeckungen: Kästen und Beschriftungen als Rechtecke, Pfeile als ihre senkrechten Strecken
 function ueberdeckt(z) {
@@ -79,6 +80,17 @@ for (const stand of ['202604', '202610']) {
     gleich(g.knoten.filter(k => k.schluss ? g.kanten.some(e => e.von === k.id) : !g.kanten.some(e => e.von === k.id)).map(k => k.id), [], `${wo}: Aufgaben gehen weiter, Schlüsse nicht`);
     gleich(rollen.anfrageAntwort, spaet || fall.id === 'nurAuszug' ? undefined : fall.id === 'spaeter' ? 'LFA,EG' : 'LFA', `${wo}: wer die Anfrage beantwortet`);
     gleich([!!rollen.ankuendigenVorher, !!rollen.ankuendigen], spaet ? [false, false] : [['spaeter', 'nurAuszug'].includes(fall.id), fall.id !== 'nurAuszug'], `${wo}: E/G vor und nach dem Einzug`);
+    gleich(ueberdeckt(E.zeichne(E.kette(g), {})).slice(0, 3), [], `${wo}: nichts überdeckt`);
+  }
+  // Neuanlage: Aufgaben je Ausgangslage
+  const EG = ['ankuendigen', 'egAntwort', 'egZuordnen'], NACH = ['stammdaten', 'rueckmelden', 'bearbeitungsstand'];
+  for (const [fall, soll] of [['sofort', ['anmelden', 'pruefen', ...NACH, ...EG]], ['spaeter', ['anmelden', 'pruefen', 'pruefenTaeglich', ...NACH, ...EG]],
+    ['nichtGefunden', ['anmelden', 'pruefen', 'pruefenTaeglich']], ['ohneLieferant', EG]]) {
+    const g = P.ablaufgraph(P.neu(N, stand, P.beispiellage(stand, '2026-12-28', N, fall))), wo = `${stand} Neuanlage ${fall}`, ids = g.knoten.filter(k => k.aufgabe).map(k => k.id);
+    gleich(N.aufgaben.map(a => a.id).filter(id => ids.includes(id)), soll, `${wo}: Aufgaben`);
+    g.kanten.forEach(k => { const gleiche = g.kanten.filter(x => x.von === k.von && x.option === k.option);
+      gleich([new Set(gleiche.map(x => x.wenn)).size, gleiche.length > 1 && !k.wenn], [gleiche.length, false], `${wo} ${k.von} ${k.option.id}: Bedingung je Ziel`); });
+    gleich(g.knoten.filter(k => k.schluss ? g.kanten.some(e => e.von === k.id) : !g.kanten.some(e => e.von === k.id)).map(k => k.id), [], `${wo}: Aufgaben gehen weiter, Schlüsse nicht`);
     gleich(ueberdeckt(E.zeichne(E.kette(g), {})).slice(0, 3), [], `${wo}: nichts überdeckt`);
   }
 }

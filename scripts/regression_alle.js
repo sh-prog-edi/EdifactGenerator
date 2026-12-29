@@ -163,6 +163,7 @@ const BROWSER_TESTS = [
     'scripts/test_versionsvergleich.js',
     'scripts/test_prozesskette.js',
     'scripts/test_prozesskette_umzug.js',
+    'scripts/test_prozesskette_neuanlage.js',
     'scripts/test_entscheidungsplan.js',
     'scripts/test_codeauswahl.js',
     'scripts/test_layout_kalender.js',        // läuft rund 4 Minuten

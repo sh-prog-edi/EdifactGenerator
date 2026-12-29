@@ -1,5 +1,5 @@
 // test_prozesskette_ablauf.js — Fristenrechnung (_engine/fristen.js) und Ablaufdaten der Prozesskette
-// (_engine/daten/ablauf-lieferbeginn.js, ablauf-einauszug.js):
+// (_engine/daten/ablauf-lieferbeginn.js, ablauf-einauszug.js, ablauf-neuanlage.js, ablauf-versorgung.js):
 //   - Feiertage und Werktage nach GPKE Teil 1, Kap. 7; Beispiele der Anwendungshilfe zum Lieferantenwechsel in 24 Stunden
 //   - Zeitumrechnung unabhängig von der Zeitzone des Rechners
 //   - jede Aktion mit eigener Nachricht steht so in der Anwendungsübersicht (Prüf-ID, Richtung, Sequenzdiagramm, Schritt)
@@ -10,7 +10,8 @@
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const { spawnSync } = require('child_process');
 const wurzel = path.join(__dirname, '..');
-const F = require('../_engine/fristen.js'), LW = require('../_engine/daten/ablauf-lieferbeginn.js'), UMZUG = require('../_engine/daten/ablauf-einauszug.js');
+const F = require('../_engine/fristen.js'), LW = require('../_engine/daten/ablauf-lieferbeginn.js'), UMZUG = require('../_engine/daten/ablauf-einauszug.js'),
+  NEU = require('../_engine/daten/ablauf-neuanlage.js');
 let gesamt = 0, fehler = 0;
 function gleich(ist, soll, text) {
   gesamt++;
@@ -43,10 +44,11 @@ const w = { console }; w.window = w; w.globalThis = w; vm.createContext(w);
 const lade = f => vm.runInContext(fs.readFileSync(path.join(wurzel, f), 'utf8'), w, { filename: f });
 ['stand.js', 'fristen.js', 'prozesskette.js', 'daten/prozessketten.js', 'daten/ebd-pfade.js', 'daten/ebd-antwortcodes.js'].forEach(f => lade('_engine/' + f));
 const P = w.EdiProzesskette;
-for (const A of [LW, UMZUG]) {
+for (const A of [LW, UMZUG, NEU]) {
 const alle = Object.keys(A.nachrichten);
-gleich(A.aktionen.filter(a => a.teil === 'B' && !a.zusatz).map(a => a.nr), Array.from({ length: 21 }, (_, i) => String(i + 1)), 'SD Lieferbeginn: 21 Aktionen');
-if (A === UMZUG) gleich(A.aktionen.filter(a => a.teil === 'G').map(a => a.nr), Array.from({ length: 9 }, (_, i) => String(i + 1)), 'SD Beginn der Ersatz-/Grundversorgung: 9 Aktionen');
+if (A === NEU) gleich(A.aktionen.filter(a => a.teil === 'N' && !a.zusatz).map(a => a.nr), Array.from({ length: 10 }, (_, i) => String(i + 1)), 'SD Neuanlage: 10 Aktionen');
+else gleich(A.aktionen.filter(a => a.teil === 'B' && !a.zusatz).map(a => a.nr), Array.from({ length: 21 }, (_, i) => String(i + 1)), 'SD Lieferbeginn: 21 Aktionen');
+if (A !== LW) gleich(A.aktionen.filter(a => a.teil === 'G').map(a => a.nr), Array.from({ length: 9 }, (_, i) => String(i + 1)), 'SD Beginn der Ersatz-/Grundversorgung: 9 Aktionen');
 A.aktionen.forEach(a => { if (a.wenn) gleich(!!a.ohne, true, `Aktion ${a.teil}${a.nr}: Grund für „entfällt“`); });
 // Das Diagramm führt jede Aktion genau einmal, in der Reihenfolge der GPKE, und nur mit gezeichneten Rollen
 A.teile.forEach(t => {
@@ -61,7 +63,7 @@ gleich(doppelt, [], 'eindeutige Aufgaben');
 const erzeugt = A.aufgaben.flatMap(a => a.optionen.flatMap(o => o.nachrichten || []));
 gleich([...new Set(erzeugt)].sort(), [...alle].sort(), 'jede Nachricht entsteht in einer Aufgabe');
 
-const SD = { K: ['Kündigung'], E: ['Lieferende von LF an NB'], B: ['Lieferbeginn'], G: ['Beginn der Ersatz-/Grundversorgung'] };
+const SD = { K: ['Kündigung'], E: ['Lieferende von LF an NB'], B: ['Lieferbeginn'], G: ['Beginn der Ersatz-/Grundversorgung'], N: ['Neuanlage'] };
 const partei = r => (r === 'EG' ? 'LF' : r.slice(0, 2));   // die Anwendungsübersicht führt den E/G als LF
 for (const stand of w.EdiStand.staende()) {
   lade(`${stand}/Berichte/IFTSTA/pruef-ids/_form-meta.js`);
@@ -73,7 +75,7 @@ for (const stand of w.EdiStand.staende()) {
   Object.values(w.prozessketten[stand]).forEach(q => (q.ablaeufe || []).forEach(ab => ab.schritte.forEach(s =>
     (schritte[s.pid] = schritte[s.pid] || []).push({ sd: ab.seq, schritt: s.schritt, von: s.vonRolle, an: s.anRolle }))));
   A.aktionen.forEach(a => a.pids.forEach(pid => {
-    if (a.ref || ['55016', '55004', '55001', '55013', '55013_3'].includes(pid)) return;   // Auslöser stehen als Quelle, nicht als Schritt
+    if (a.ref || ['55016', '55004', '55001', '55600', '55013', '55013_3'].includes(pid)) return;   // Auslöser stehen als Quelle, nicht als Schritt
     gleich((schritte[pid] || []).some(s => SD[a.teil].includes(s.sd) && s.schritt === a.nr && s.von.startsWith(partei(a.von)) && s.an.startsWith(partei(a.an))),
       true, `${stand} ${pid}: ${SD[a.teil]}, Schritt ${a.nr}, ${a.von} an ${a.an} laut Anwendungsübersicht`);
   }));
@@ -84,7 +86,8 @@ for (const stand of w.EdiStand.staende()) {
   const lage = P.beispiellage(stand, '2026-12-28', A, fall);
   gleich(P.pruefeLage(lage, A, stand), [], `${stand} ${A.id} ${fall}: Beispieldaten ohne Einwand`);
   alle.forEach(pid => {
-    if (A.nachrichten[pid].zeit[0] === 'A' && lage.mitEinzug === false) return;
+    if ('AP'.includes(A.nachrichten[pid].zeit[0]) && (lage.mitEinzug === false || lage.mitAnmeldung === false)) return;
+    if (A.nachrichten[pid].zeit[0] === 'G' && lage.mitAnlage === false) return;
     const z = P.planzeit(A, lage, pid), f = P.frist(A, lage, P.aktionZu(A, pid));
     gleich(P.fristGehalten(f, z) !== false, true, `${stand} ${pid}: Frist ${f && f.text}, gesendet ${z.toISOString()}`);
     const b = A.nachrichten[pid].bezug;
@@ -99,9 +102,16 @@ for (const stand of w.EdiStand.staende()) {
     gleich(w.EdiStand.staende().some(s => !!w.ebdPfade[s][e].verzweigungen[nr]), true, `${stand} ${e} ${nr}: Prüfschritt vorhanden`))));
   A.aufgaben.filter(a => a.baeume).forEach(a => {
     const erreicht = new Set(), wo = `${stand} ${a.id}`;
-    [true, false].forEach(rechtzeitig => [true, false].forEach(frei => ['ja', 'nein', 'A30', 'schweigt'].forEach(lfa => {
-      lauf.merkmale = { kuendigung: true, einzug: true, leerstand: true, eg: true, abmeldungRechtzeitig: rechtzeitig, anmeldungRechtzeitig: rechtzeitig, frei, angefragt: !frei,
-        lfaSchweigt: lfa === 'schweigt', lfaWiderspruch: lfa === 'nein' || lfa === 'A30', lfaA30: lfa === 'A30' };
+    // Neuanlage: Die erste Prüfung findet die Marktlokation oder nicht, die tägliche endet mit Fund oder Fristablauf
+    if (A === NEU) [true, false].forEach(rechtzeitig => [true, false].forEach(gefunden => {
+      if (a.id === 'pruefenTaeglich' && !rechtzeitig) return;
+      durchgehen({ anmeldung: true, anmeldungRechtzeitig: rechtzeitig, gefunden, abgelaufen: a.id === 'pruefenTaeglich' && !gefunden, zugeordnet: true, eg: true });
+    }));
+    else [true, false].forEach(rechtzeitig => [true, false].forEach(frei => ['ja', 'nein', 'A30', 'schweigt'].forEach(lfa => durchgehen(
+      { kuendigung: true, einzug: true, leerstand: true, eg: true, abmeldungRechtzeitig: rechtzeitig, anmeldungRechtzeitig: rechtzeitig, frei, angefragt: !frei,
+        lfaSchweigt: lfa === 'schweigt', lfaWiderspruch: lfa === 'nein' || lfa === 'A30', lfaA30: lfa === 'A30' }))));
+    function durchgehen(merkmale) {
+      lauf.merkmale = merkmale;
       const geh = antworten => {
         const erg = P.pruefe(lauf, a, antworten, false);
         if (!erg.offen) { erreicht.add(erg.code); gleich(P.moeglich(a, erg).some(o => o.codes), true, `${wo}: Option zu ${erg.ebd} ${erg.code || 'ohne Code'}`); return; }
@@ -110,7 +120,7 @@ for (const stand of w.EdiStand.staende()) {
       };
       geh({});
       gleich(P.pruefe(lauf, a, null, true).offen, null, `${wo}: mit den üblichen Antworten vollständig`);
-    })));
+    }
     gleich([...new Set(a.optionen.flatMap(o => o.codes || []))].sort(), [...erreicht].sort(), `${wo}: genau die erreichbaren Codes`);
     a.optionen.forEach(o => (o.codes || []).filter(Boolean).forEach(c => {
       const ebd = a.baeume.map(b => b.ebd).find(e => codes[e].codes[c]), meta = pid => w.formMeta[pid].beschreibung;
@@ -134,6 +144,23 @@ const endeU = P.fruehesEnde(P.neu(UMZUG, '202610', umzug));
 gleich([endeU.von, endeU.bis, endeU.vorschlag], ['2027-01-12', '2027-01-31', '2027-01-18'], 'früheres Ende: ab zwei Werktagen, Vorschlag ist der Auszug');
 const frE = P.frist(UMZUG, umzug, P.aktionZu(UMZUG, '55013'));
 gleich([frE.fruehestens, frE.spaetestens].map(d => d.toISOString().slice(0, 16)), ['2027-01-14T23:00', '2027-01-15T12:00'], 'Ankündigung beim E/G: letzter Werktag vor dem Beginn, bis 13:00 Uhr');
+
+// ---- Neuanlage: Antworttag, rückwirkender Beginn und Ankündigung beim E/G ----
+const neu = (fall, aend) => { const l = Object.assign(P.beispiellage('202610', '2026-12-28', NEU, fall), aend); return P.neu(NEU, '202610', l); };
+const einwandN = aend => P.pruefeLage(Object.assign(P.beispiellage('202610', '2026-12-28', NEU), aend), NEU, '202610').map(e => e.feld);
+const tagVon = (l, pid) => F.deutsch(P.planzeit(NEU, P.stichtage(l), pid)).tag, fristVon = (l, pid) => P.frist(NEU, P.stichtage(l), P.aktionZu(NEU, pid));
+gleich(['anmeldung', 'beginn', 'angelegt', 'inbetriebnahme'].map(k => neu('spaeter').lage[k]), ['2027-01-18', '2027-02-01', '2027-02-05', '2027-02-03'], 'Beispieltermine: später angelegt');
+gleich([tagVon(neu('sofort'), '55602'), tagVon(neu('spaeter'), '55602'), tagVon(neu('nichtGefunden'), '55604')], ['2027-01-19', '2027-02-05', '2027-04-15'], 'Antwort: am nächsten Werktag, bei Anlage, am 60. Werktag');
+gleich(tagVon(neu('spaeter', { angelegt: '2027-02-06' }), '55602'), '2027-02-08', 'am Samstag angelegt: Antwort am Montag');
+gleich(fristVon(neu('nichtGefunden'), '55604').spaetestens.toISOString().slice(0, 16), '2027-04-15T22:00', 'Ablehnung bis 0 Uhr des 61. Werktags');
+gleich([tagVon(neu('ohneLieferant'), '55013'), fristVon(neu('ohneLieferant'), '55014').spaetestens.toISOString().slice(0, 16)], ['2027-01-29', '2027-01-29T14:00'], 'E/G, Frist I: Antwort bis 15 Uhr am selben Tag');
+const rueckN = neu('ohneLieferant', { angelegt: '2027-02-05', inbetriebnahme: '2027-02-03' });
+gleich([tagVon(rueckN, '55013'), fristVon(rueckN, '55014').spaetestens.toISOString().slice(0, 16), P.planzeit(NEU, P.stichtage(rueckN), '55013_3').toISOString().slice(0, 16)],
+  ['2027-02-05', '2027-02-08T14:00', '2027-02-08T14:30'], 'E/G, Frist II: Ankündigung bei Anlage, Antwort bis 15 Uhr des nächsten Werktags');
+gleich(fristVon(rueckN, '55013').text, 'unverzüglich, der Beginn liegt nicht in der Zukunft', 'E/G, Frist II: Ankündigung unverzüglich');
+gleich([neu('sofort'), neu('sofort', { anmeldung: '2027-01-28' }), neu('sofort', { anmeldung: '2027-01-29' })].map(l => l.merkmale.anmeldungRechtzeitig), [true, true, false], 'Neuanlage: Vorlauffrist zum voraussichtlichen Beginn');
+gleich([einwandN({ mitAnmeldung: false, mitAnlage: false }), einwandN({ anmeldung: '2027-02-01' }), einwandN({ zaehler: 'A|B' }), einwandN({ NBN: '9900000000303' }), einwandN({ mitAnlage: false, angelegt: '', inbetriebnahme: '' }),
+  einwandN({ mitAnmeldung: false, anmeldung: '', beginn: '', zaehler: '' })], [['mitAnlage'], ['anmeldung'], ['zaehler'], ['NB'], [], []], 'Neuanlage: Einwände');
 
 // ---- Lieferantenwechsel: Einwände ----
 const A = LW, gut = P.beispiellage('202610', '2026-12-28', A), einwand = aend => P.pruefeLage(Object.assign({}, gut, aend), A, '202610').map(e => e.feld);

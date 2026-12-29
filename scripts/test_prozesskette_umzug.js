@@ -7,6 +7,7 @@
 'use strict';
 const { chromium } = require('playwright');
 const path = require('path');
+const verlaeufe = require('./kette_verlaeufe.js');
 const { spawnSync } = require('child_process');
 const ROOT = 'file://' + path.join(__dirname, '..') + '/';
 let gesamt = 0, fehler = 0;
@@ -95,45 +96,10 @@ const FOLGE = {
     // Alle Verläufe
     for (const fall of Object.keys(FOLGE)) {
       await p.click(`[data-fall="${fall}"]`);
-      const r = await p.evaluate(async () => {
-        const maengel = new Set(), codes = new Set(); let verlaeufe = 0;
-        const geh = async lf => {
-          const a = P.naechste(lf);
-          if (!a) {
-            verlaeufe++;
-            const wie = lf.entscheidungen.map(e => e.option).join(' ');
-            A.aktionen.forEach(x => { const s = P.aktionsstand(lf, x);
-              if (s === 'offen') maengel.add(`${x.teil}${x.nr} offen nach ${wie}`);
-              if (s === 'entfaellt' && !P.grund(lf, x)) maengel.add(`${x.teil}${x.nr} ohne Grund nach ${wie}`); });
-            lf.nachrichten.forEach(n => {
-              if (P.aktionsstand(lf, P.aktionZu(A, n.pid)) !== 'fertig') maengel.add(`${n.pid}: Aktion nicht erledigt nach ${wie}`);
-              if (P.fristGehalten(P.frist(A, P.stichtage(lf), P.aktionZu(A, n.pid)), n.zeit) === false) maengel.add(`${n.pid}: Frist versäumt nach ${wie}`); });
-            if (!P.schluss(lf)) maengel.add(`kein Schluss nach ${wie}`);
-            // Wer beliefert ab dem Auszug? Entweder schließt jemand an, oder der Schluss nennt die offene Zuordnung
-            const m = lf.merkmale;
-            if (m.auszugOk && !m.egZugeordnet && !/abgelehnt/.test(P.schluss(lf).titel) && !(m.zugeordnet && !m.leerstand)) maengel.add(`Lücke ohne E/G nach ${wie}`);
-            return;
-          }
-          const gesehen = new Set(), wege = [];
-          const frage = ant => { const e = P.pruefe(lf, a, ant, false); if (!e.offen) return wege.push([ant, e]);
-            [true, false].forEach(v => frage(Object.assign({}, ant, { [e.offen.ebd]: Object.assign({}, ant[e.offen.ebd], { [e.offen.nr]: v }) }))); };
-          frage({});
-          for (const [antworten, e] of wege) for (const o of P.moeglich(a, e)) {
-            if (gesehen.has(o.id + e.code) || (o.termin && !P.fruehesEnde(lf))) continue;
-            gesehen.add(o.id + e.code);
-            const k = Object.assign({}, lf, { entscheidungen: lf.entscheidungen.slice(), nachrichten: lf.nachrichten.slice() });
-            const neu = await P.entscheide(k, a.id, { option: o.id, antworten }, umgebung).catch(x => { maengel.add(`${a.id}/${o.id} ${e.code}: ${x.message}`); return null; });
-            if (!neu) continue;
-            neu.forEach(n => { if (n.code) codes.add(n.pid + n.code); if (n.pruefung.res.zusammenfassung.fehler) maengel.add(`${n.pid} ${n.code}: Fehler im Validator`); });
-            await geh(k);
-          }
-        };
-        await geh(P.neu(A, STAND, lauf.lage));
-        return { verlaeufe, maengel: [...maengel].slice(0, 5), codes: [...codes].filter(c => /^550(06|11|12|15)/.test(c)).sort().join(' ') };
-      });
+      const r = await verlaeufe(p, m => m.auszugOk && !m.egZugeordnet && !(m.zugeordnet && !m.leerstand));
       gleich(r.maengel, [], `${stand} ${fall}: ${r.verlaeufe} Verläufe`);
       gleich(r.verlaeufe > 20, true, `${stand} ${fall}: Verläufe durchlaufen`);
-      gleich(r.codes, '55006A10 55006A99 ' + (fall === 'nurAuszug' ? '' : '55011A31 55011A34 55012A30 55012A32 55012A33 ') + '55015A02 55015A04 55015A05 55015A99', `${stand} ${fall}: Antwortcodes`);
+      gleich(r.codes.filter(c => /^550(06|11|12|15)/.test(c)).join(' '), '55006A10 55006A99 ' + (fall === 'nurAuszug' ? '' : '55011A31 55011A34 55012A30 55012A32 55012A33 ') + '55015A02 55015A04 55015A05 55015A99', `${stand} ${fall}: Antwortcodes`);
     }
 
     // Früheres Ende beim LFA: Der E/G beginnt mit diesem Tag; A31 nimmt den Termin der eigenen Abmeldung
