@@ -17,7 +17,7 @@
   // Name -> [Variable der Seite, Farbe im gespeicherten Bild]
   var FARBEN = { text: ["--text", "#2a3138"], leise: ["--muted", "#5f6b78"], flaeche: ["--panel", "#ffffff"], akzent: ["--accent-bg", "#e3eef4"],
     kopf: ["--heading", "#004b6c"], gut: ["--ok", "#1a7f37"], gutbg: ["--ok-bg", "#e6f5ea"], schlecht: ["--warn", "#a94442"], schlechtbg: ["--warn-bg", "#f2dede"],
-    LFN: ["--r-LFN", "#0f6e84"], NB: ["--r-NB", "#6a4c9c"], LFA: ["--r-LFA", "#a35200"], LFZ: ["--r-LFZ", "#6b7280"], EG: ["--r-EG", "#2f7d3b"] };
+    LFN: ["--r-LFN", "#0f6e84"], NB: ["--r-NB", "#6a4c9c"], LFA: ["--r-LFA", "#a35200"], LFZ: ["--r-LFZ", "#6b7280"], EG: ["--r-EG", "#2f7d3b"], MSB: ["--r-MSB", "#9c3a5f"], MSBZ: ["--r-MSBZ", "#6b7280"] };
   var STIL = ".plan text{font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12.5px;fill:{text}}"
     + ".plan .z{font-size:11px;fill:{leise}}.plan .fett{font-weight:700}"
     + ".plan .form{fill:{flaeche};stroke:{leise};stroke-width:1.4}.plan .schritt .form,.plan .start .form{fill:{akzent}}"

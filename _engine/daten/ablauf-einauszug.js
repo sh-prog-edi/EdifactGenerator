@@ -151,7 +151,7 @@ var ablaufEinAuszug = (function (L, V) {
         ["Auszug (Termine gelten ab 0 Uhr)"], ["stand", "Formatstand"], ["abmeldung", "Abmeldung durch den LFA am"], ["auszug", "Zuordnungsende (Tag nach dem Auszug)"],
         ["Einzug"], ["mitEinzug", "Ein neuer Kunde zieht ein"], ["anmeldung", "Anmeldung durch den LFN am"], ["beginn", "Einzug, Lieferbeginn"],
         ["Marktpartner (MP-ID)"], ["LFA", "LFA"], ["LFN", "LFN"], ["EG", "E/G"], ["NB", "NB"], ["MSB", "MSB (grundzuständig)"],
-        ["Lieferstelle"], ["malo", "Marktlokation"], ["melo", "Messlokation", "breit"], ["bilanzkreis", "Bilanzkreis des LFN (EIC)"], ["bilanzkreisEG", "Bilanzkreis des E/G (EIC)"], ["verbrauch", "Vorjahresverbrauch in kWh"],
+        ["Lieferstelle", "", "Kennt der LFN die ID der Marktlokation nicht, fragt er sie vorher per API-Webdienst beim NB ab. Der NB antwortet spätestens nach 2 Stunden (GPKE Teil 2, Kap. 1.1)."], ["malo", "Marktlokation"], ["melo", "Messlokation", "breit"], ["bilanzkreis", "Bilanzkreis des LFN (EIC)"], ["bilanzkreisEG", "Bilanzkreis des E/G (EIC)"], ["verbrauch", "Vorjahresverbrauch in kWh"],
         ["Neuer Kunde und Lieferanschrift"], ["nachname", "Nachname"], ["vorname", "Vorname"], ["strasse", "Straße"], ["hausnummer", "Hausnummer"], ["plz", "Postleitzahl"], ["ort", "Ort"]],
       schalter: { mitEinzug: ["anmeldung", "beginn", "LFN", "bilanzkreis"] }
     },

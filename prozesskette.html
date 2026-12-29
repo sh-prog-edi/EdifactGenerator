@@ -16,13 +16,13 @@
 <link rel="stylesheet" href="_engine/entscheidungsplan.css">
 <style>
   /* Farbe je Marktrolle: in Brille, Aufgabe und Nachrichtenliste gleich; die Marktrollen der Abläufe stehen in entscheidungsplan.css */
-  :root, [data-theme="light"]{ --r-MSB:#6b7280; --r-ALLE:#004b6c; }
-  [data-theme="dark"]{ --r-MSB:#9aa7b0; --r-ALLE:#5fb8dd; }
+  :root, [data-theme="light"]{ --r-ALLE:#004b6c; }
+  [data-theme="dark"]{ --r-ALLE:#5fb8dd; }
   .wrap{max-width:1500px;}
   button{font-family:inherit;}
   button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--heading);outline-offset:2px;}
   .rolle{font-weight:700;color:var(--rf,var(--text));white-space:nowrap;}
-  .LFN{--rf:var(--r-LFN);} .NB{--rf:var(--r-NB);} .LFA{--rf:var(--r-LFA);} .LFZ{--rf:var(--r-LFZ);} .EG{--rf:var(--r-EG);} .MSB{--rf:var(--r-MSB);} .ALLE{--rf:var(--r-ALLE);}
+  .LFN{--rf:var(--r-LFN);} .NB{--rf:var(--r-NB);} .LFA{--rf:var(--r-LFA);} .LFZ{--rf:var(--r-LFZ);} .EG{--rf:var(--r-EG);} .MSB{--rf:var(--r-MSB);} .MSBZ{--rf:var(--r-MSBZ);} .ALLE{--rf:var(--r-ALLE);}
 
   .fallwahl{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding-top:14px;padding-bottom:14px;}
   .fallwahl label{margin:0;} .fallwahl select{width:auto;max-width:100%;}
@@ -45,6 +45,8 @@
   @media(max-width:560px){.felder .breit{grid-column:auto;}}
   .felder input.falsch{border-color:var(--warn);}
   .felder h3{grid-column:1/-1;font-size:13px;margin:6px 0 -4px;color:var(--heading);}
+  .felder input:disabled,.felder select:disabled{opacity:.5;}
+  .felder p.hinweis{grid-column:1/-1;margin:0;font-size:13px;color:var(--muted);}
   .haken{display:flex;align-items:center;gap:8px;text-transform:none;letter-spacing:0;font-size:14px;color:var(--text);font-weight:400;}
   .haken input{width:auto;}
   .leiste{display:flex;gap:10px;flex-wrap:wrap;align-items:center;}
@@ -254,6 +256,7 @@
 <script src="_engine/daten/ablauf-versorgung.js"></script>
 <script src="_engine/daten/ablauf-einauszug.js"></script>
 <script src="_engine/daten/ablauf-neuanlage.js"></script>
+<script src="_engine/daten/ablauf-lieferende.js"></script>
 <script>
 // Datendateien des gewählten Formatstands (die Seite liegt in der Projektwurzel, daher nicht EdiStand.lade)
 ['_format.js', '_prozess-meta.js'].forEach(function (d) {
@@ -300,24 +303,32 @@ const kurz = r => P.kurz(A, r), nummer = P.pruefId;
 const rolle = r => `<span class="rolle ${esc(r)}">${esc(kurz(r))}</span>`;
 const wer = (eintrag, r) => P.wer(lauf.merkmale, eintrag, r);   // wer in diesem Lauf an der Stelle einer Rolle handelt
 const zeitText = z => { const d = F.deutsch(z); return `${F.datumMitTag(d.tag)}, ${d.uhr} Uhr`; };
-const name = pid => ((umgebung && umgebung.meta[pid]) || {}).beschreibung || '';
+const name = pid => (((umgebung && umgebung.meta[pid]) || {}).beschreibung || '') + ((A.nachrichten[pid] || {}).zusatz ? ', ' + A.nachrichten[pid].zusatz : '');
 
 // ---- Ausgangslage ---------------------------------------------------------
-const FELDER = A.lage.felder, SCHALTER = A.lage.schalter;   // Haken und die Felder, die er freigibt
-const DATUM = ['kuendigung', 'abmeldung', 'auszug', 'anmeldung', 'beginn', 'lfzBeginn', 'angelegt', 'inbetriebnahme'];
+const FELDER = A.lage.felder, SCHALTER = A.lage.schalter, AUSWAHL = A.lage.auswahl || {};   // Haken und Auswahllisten mit den Feldern, die sie freigeben
+// Felder, die in dieser Lage keine Rolle spielen: hinter einem leeren Haken oder nur bei einem anderen Eintrag der Liste
+function abgeschaltet(l) {
+  const aus = new Set();
+  Object.keys(AUSWAHL).forEach(a => { const frei = (AUSWAHL[a].find(w => w[0] === l[a]) || [, , []])[2];
+    AUSWAHL[a].forEach(w => w[2].forEach(f => { if (!frei.includes(f)) aus.add(f); })); });
+  Object.keys(SCHALTER).forEach(s => { if (!l[s] || aus.has(s)) SCHALTER[s].forEach(f => aus.add(f)); });
+  return [...aus];
+}
+const DATUM = ['kuendigung', 'abmeldung', 'auszug', 'anmeldung', 'beginn', 'lfzBeginn', 'angelegt', 'inbetriebnahme', 'ankuendigung', 'ende', 'ausbau', 'deaktivierung', 'msbzBeginn'];
 function zeigeLage(l) {
   $('lageFelder').innerHTML = FELDER.map(([id, text, klasse]) => {
-    if (!text) return `<h3>${esc(id)}</h3>`;
+    if (!text) return `<h3>${esc(id)}</h3>${klasse ? `<p class="hinweis">${esc(klasse)}</p>` : ''}`;   // Überschrift mit Hinweis
     if (id === 'stand') return `<div><label for="l_stand">${text}</label><select id="l_stand">`
       + EdiStand.staende().map(s => `<option${s === STAND ? ' selected' : ''}>${s}</option>`).join('') + '</select></div>';
     if (SCHALTER[id]) return `<div class="breit" style="align-self:end;padding-bottom:9px"><label class="haken"><input type="checkbox" id="l_${id}"${l[id] ? ' checked' : ''}> ${text}</label></div>`;
+    if (AUSWAHL[id]) return `<div class="${klasse || ''}"><label for="l_${id}">${text}</label><select id="l_${id}">` + AUSWAHL[id].map(w => `<option value="${w[0]}"${w[0] === l[id] ? ' selected' : ''}>${esc(w[1])}</option>`).join('') + '</select></div>';
     const wert = DATUM.includes(id) ? F.datum(l[id]) : l[id];
     return `<div class="${klasse || ''}"><label for="l_${id}">${text}</label><input id="l_${id}" value="${esc(wert)}"${DATUM.includes(id) ? ' placeholder="TT.MM.JJJJ"' : ''}></div>`;
   }).join('');
-  Object.keys(SCHALTER).forEach(id => {
-    const stelle = () => SCHALTER[id].forEach(f => { $('l_' + f).disabled = !$('l_' + id).checked; });
-    $('l_' + id).onchange = stelle; stelle();
-  });
+  const stelle = () => { const aus = abgeschaltet(leseLage()); FELDER.forEach(([id, text]) => { if (text) $('l_' + id).disabled = aus.includes(id); }); };
+  Object.keys(SCHALTER).concat(Object.keys(AUSWAHL)).forEach(id => { $('l_' + id).onchange = stelle; });
+  stelle();
   $('l_stand').onchange = e => { merke(leseLage()); location.search = `?stand=${e.target.value}&kette=${A.id}`; };
   zeigeLageFehler([]);
 }
@@ -336,21 +347,21 @@ function zeigeLageFehler(liste) {
   $('lageFehler').style.display = liste.length ? 'block' : 'none';
   $('lageFehler').innerHTML = [...new Set(liste.map(f => f.text))].map(esc).join('<br>');
 }
-// Stammdaten über den Wechsel des Formatstands hinweg behalten (nur dieser Browser-Tab); Termine rechnet jeder Stand neu
-function merke(l) { try { sessionStorage.setItem('edigenKette', JSON.stringify(l)); } catch (e) { /* ohne Speicher */ } }
+// Stammdaten über den Wechsel des Formatstands hinweg behalten (nur dieser Browser-Tab); Termine rechnet jeder Stand neu.
+// Haken gelten nur für ihren Anwendungsfall.
+function merke(l) { try { sessionStorage.setItem('edigenKette', JSON.stringify(Object.assign({ kette: A.id }, l))); } catch (e) { /* ohne Speicher */ } }
 function gemerkt() {
   const l = P.beispiellage(STAND, heute, A);
   try {
     const alt = JSON.parse(sessionStorage.getItem('edigenKette')) || {};
-    Object.keys(l).forEach(k => { if (!DATUM.includes(k) && typeof alt[k] === typeof l[k]) l[k] = alt[k]; });
+    Object.keys(l).forEach(k => { if (!DATUM.includes(k) && !AUSWAHL[k] && !(SCHALTER[k] && alt.kette !== A.id) && typeof alt[k] === typeof l[k]) l[k] = alt[k]; });
   } catch (e) { /* ohne Speicher oder unlesbar: Beispieldaten */ }
   return l;
 }
 function beginne(l) {
   // Abgeschaltete Felder zählen nicht; leer oder unlesbar gelten für sie die Beispieldaten
   const vorgabe = P.beispiellage(STAND, heute, A);
-  Object.keys(SCHALTER).filter(s => !l[s]).forEach(s => SCHALTER[s].forEach(f => {
-    if (!l[f]) { l[f] = vorgabe[f]; $('l_' + f).value = DATUM.includes(f) ? F.datum(l[f]) : l[f]; } }));
+  abgeschaltet(l).filter(f => !SCHALTER[f] && !l[f]).forEach(f => { l[f] = vorgabe[f]; $('l_' + f).value = DATUM.includes(f) ? F.datum(l[f]) : l[f]; });
   const einwaende = P.pruefeLage(l, A, STAND);
   zeigeLageFehler(einwaende);
   if (einwaende.length) { $('lage').open = true; return false; }
@@ -673,7 +684,7 @@ $('kette').innerHTML = ediAblaeufe.map(a => `<option value="${a.id}"${a === A ? 
 $('kette').onchange = e => { merke(leseLage()); location.search = `?stand=${STAND}&kette=${e.target.value}`; };
 // Fertige Ausgangslagen setzen nur ihre Termine und Haken; Marktpartner und Lieferstelle bleiben
 $('faelle').innerHTML = (A.faelle || []).map(f => `<button data-fall="${f.id}">${esc(f.text)}</button>`).join('');
-function falltermine(id) { const l = P.beispiellage(STAND, heute, A, id); return Object.fromEntries(Object.entries(l).filter(([k]) => DATUM.includes(k) || k in SCHALTER)); }
+function falltermine(id) { const l = P.beispiellage(STAND, heute, A, id); return Object.fromEntries(Object.entries(l).filter(([k]) => DATUM.includes(k) || k in SCHALTER || k in AUSWAHL)); }
 function zeigeFall() {
   document.querySelectorAll('#faelle button').forEach(b => {
     const t = falltermine(b.dataset.fall); b.setAttribute('aria-pressed', Object.keys(t).every(k => lauf.lage[k] === t[k] || !lauf.lage.mitEinzug && t.mitEinzug === false && ['anmeldung', 'beginn'].includes(k))); });

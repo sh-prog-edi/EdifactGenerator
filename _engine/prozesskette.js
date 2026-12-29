@@ -104,7 +104,10 @@
   // Frist einer Aktion mit den Terminen dieser Lage: { text, art, spaetestens, fruehestens } (Zeitpunkte als Date,
   // `spaetestens` bei ÜT = Ende des Tages) oder null, wenn die GPKE keine nennt.
   function frist(ablauf, lage, aktion) {
-    var f = aktion.fristRueck && rueckwirkend(ablauf, lage, aktion) ? aktion.fristRueck : aktion.frist;
+    var f = aktion.fristRueck && rueckwirkend(ablauf, lage, aktion) ? aktion.fristRueck : aktion.frist, fest = ablauf.lage.frist && ablauf.lage.frist(lage, F, aktion);
+    // Frist mit festen Tagen, die nur der Ablauf kennt: { art, von, bis }
+    if (fest) return { art: fest.art, fruehestens: fest.von ? F.zeitpunkt(fest.von) : undefined, spaetestens: F.zeitpunkt(F.plusTage(fest.bis, 1)),
+      text: (fest.von ? "frühestens " + F.datumMitTag(fest.von) + ", " : "") + "spätestens " + F.datumMitTag(fest.bis) };
     if (f && f.text) return { text: f.text };
     if (!f) return aktion.fristText ? { text: aktion.fristText } : null;
     var tag, r = { art: f.art };
@@ -242,7 +245,7 @@
     if (aktion.verweis) return "verweis";
     var eigene = lauf.nachrichten.filter(function (n) { return gehoertZu(lauf.ablauf, aktion, n.pid); });
     if (eigene.length) return aktion.ref && eigene.length < aktion.pids.length ? "teil" : "fertig";
-    if (aktion.pids.length && !aktion.pids.some(function (p) { return gehoertZu(lauf.ablauf, aktion, p); })) return z ? "verweis" : "offen";
+    if ((aktion.ref || aktion.pids.length) && !aktion.pids.some(function (p) { return gehoertZu(lauf.ablauf, aktion, p); })) return z ? "verweis" : "offen";
     return "offen";
   }
   // Entsteht die Prüf-ID in dieser Aktion? Richtung und Bedarf müssen passen (55004 steht zweimal in der Zeitleiste)
@@ -275,18 +278,17 @@
   function monatserster(s, n) { return s.slice(0, 8) + "01" === s && !n ? s : monatserster(F.plusTage(s.slice(0, 8) + "28", 4).slice(0, 8) + "01", (n || 1) - 1); }
   function angaben(lauf) { return Object.assign.apply(Object, [{}].concat(lauf.entscheidungen.map(function (e) { return e.angaben || {}; }))); }
   function werte(lauf, zeit, e) {
-    var l = lauf.lage, alle = Object.assign(angaben(lauf), (e || {}).angaben), heute = F.deutsch(zeit).tag;
+    var l = lauf.lage, alle = Object.assign(angaben(lauf), (e || {}).angaben), heute = F.deutsch(zeit).tag, eigene = lauf.ablauf.lage.werte ? lauf.ablauf.lage.werte(stichtage(lauf), alle, F) : {};
+    var immer = { NB: l.NB, MSB: l.MSB, LFN: l.LFN, LFA: l.LFA, LFZ: l.LFZ, lfzBeginn: l.mitLFZ ? F.datum(l.lfzBeginn) : "", malo: l.malo, melo: l.melo, verbrauch: l.verbrauch, bilanzkreis: l.bilanzkreis,
+      kunde: l.nachname + TRENNER + l.vorname, strasse: l.strasse + TRENNER + TRENNER + l.hausnummer, plz: l.plz, ort: l.ort, bemerkung: alle.bemerkung || "" };
+    if (!l.anmeldung) return Object.assign(immer, eigene);
     // Abgelehnte Kündigung: kürzeste Frist „n Monate zum Monatsende“, mit der der Vertrag erst nach dem Wunschtermin endet
     var n = 1, termin;
     while ((termin = monatserster(heute, n + 1)) <= l.beginn) n++;
-    var eigene = lauf.ablauf.lage.werte ? lauf.ablauf.lage.werte(stichtage(lauf), alle, F) : {};
-    return Object.assign({ vertragsende: F.datum(e && e.code === "A05" ? termin : F.plusTage(l.beginn, -7)), naechsterTermin: F.datum(termin),
-      kuendigungsfrist: String(n).padStart(2, "0") + "MM", zuordnungsende: F.datum(alle.ende || l.beginn), bemerkung: alle.bemerkung || "",
-      wiederMoeglich: F.datum(F.plusTage(F.werktag(l.anmeldung, 1), 1)), LFN: l.LFN, LFA: l.LFA, NB: l.NB, MSB: l.MSB, malo: l.malo, melo: l.melo, beginn: F.datum(l.beginn),
-      LFZ: l.LFZ, lfzBeginn: l.mitLFZ ? F.datum(l.lfzBeginn) : "", erwarteteStrasse: l.strasse + TRENNER + TRENNER + (alle.hausnummerErwartet || ""),
-      eingangAnmeldung: F.datum(l.anmeldung), verbrauch: l.verbrauch, bilanzkreis: l.bilanzkreis,
-      kunde: l.nachname + TRENNER + l.vorname, strasse: l.strasse + TRENNER + TRENNER + l.hausnummer, plz: l.plz, ort: l.ort,
-      zeitraum: String(zeitscheiben(lauf, zeit).length) }, eigene);
+    return Object.assign(immer, { vertragsende: F.datum(e && e.code === "A05" ? termin : F.plusTage(l.beginn, -7)), naechsterTermin: F.datum(termin),
+      kuendigungsfrist: String(n).padStart(2, "0") + "MM", zuordnungsende: F.datum(alle.ende || l.beginn),
+      wiederMoeglich: F.datum(F.plusTage(F.werktag(l.anmeldung, 1), 1)), beginn: F.datum(l.beginn), erwarteteStrasse: l.strasse + TRENNER + TRENNER + (alle.hausnummerErwartet || ""),
+      eingangAnmeldung: F.datum(l.anmeldung), zeitraum: String(zeitscheiben(lauf, zeit).length) }, eigene);
   }
   var QUAL_DE = { BGM: ["1001"], LOC: ["3227"], DTM: ["2005"], STS: ["9015"], RFF: ["1153"], SEQ: ["1229"], PIA: ["4347"], CAV: ["7111"],
     CCI: ["7059", "7037"], QTY: ["6063"], NAD: ["3035"], FTX: ["4451"] };
@@ -541,11 +543,11 @@
   // Nachrichten als Dateien für ein ZIP: je Nachricht ein Ordner mit laufender Nummer, darin die Übertragungsdatei mit dem
   // Namen nach den Allgemeinen Festlegungen (2.12), dazu eine Übersicht als CSV. bezeichnung(pid) -> Text
   function dateien(lauf, nachrichten, bezeichnung) {
-    var zeilen = [["Nr", "Prüf-ID", "Bezeichnung", "Von", "An", "Datum", "Uhrzeit", "Vorgang", "Bezug", "Antwortcode", "Fehler im Validator", "Datei"]];
+    var ordner = function (r) { return kurz(lauf.ablauf, r).replace("/", ""); }, zeilen = [["Nr", "Prüf-ID", "Bezeichnung", "Von", "An", "Datum", "Uhrzeit", "Vorgang", "Bezug", "Antwortcode", "Fehler im Validator", "Datei"]];
     var liste = nachrichten.map(function (n) {
       var nr = String(lauf.nachrichten.indexOf(n) + 1).padStart(2, "0"), d = global.EdiSpeichern.uebertragungsdatei(n.text), z = F.deutsch(n.zeit);
       if (d.fehler) throw new Error(n.pid + ": " + d.fehler);
-      var pfad = nr + "_" + pruefId(n.pid) + "_" + n.von + "_an_" + n.an + "/" + d.name, b = lauf.ablauf.nachrichten[n.pid].bezug;
+      var pfad = nr + "_" + pruefId(n.pid) + "_" + ordner(n.von) + "_an_" + ordner(n.an) + "/" + d.name, b = lauf.ablauf.nachrichten[n.pid].bezug;
       zeilen.push([nr, pruefId(n.pid), bezeichnung(n.pid), kurz(lauf.ablauf, n.von), kurz(lauf.ablauf, n.an), F.datum(z.tag), z.uhr, n.vorgang || n.nummer, b || "",
         n.code ? n.code + " (" + n.ebd + ")" : "", n.pruefung.res ? n.pruefung.res.zusammenfassung.fehler : "", pfad]);
       return { name: pfad, bytes: d.bytes };
