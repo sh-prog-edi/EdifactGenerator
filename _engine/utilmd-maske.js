@@ -160,11 +160,16 @@
                          stillQualifier: deCodes(e.inst, '3227').length > 1 ? { de: '3227', code: m[1] } : null } : null;
         }
         if (id === 'STS_E01') {
-            const e = sucheInstanz(L, i => i.seg === 'STS' && hatCode(i, '9015', 'E01'));
-            if (!e) return null;
+            // Antwort auf eine Liste (55066, 55196, 55202, 55224): Das STS+E01 der Liste steht nur ohne Vorgang ([238]),
+            // sonst trägt es der Vorgang. `listenE`: die Stelle der Liste, siehe nurListe().
+            const erste = sucheInstanz(L, i => i.seg === 'STS' && hatCode(i, '9015', 'E01'));
+            if (!erste) return null;
+            const zweite = /\[238\]/.test(erste.inst.expr || '')
+                ? L.find(x => L.indexOf(x) > L.indexOf(erste) && x.inst.seg === 'STS' && hatCode(x.inst, '9015', 'E01')) : null;
+            const e = zweite || erste;
             // Antwortcode = das DE9013 der Gruppe C556 (mit oder ohne AHB-Codeliste).
             const k = (e.inst.des || []).findIndex(d => d.de === '9013');
-            return { regel, e, k, typ: 'antwort' };
+            return { regel, e, k, typ: 'antwort', listenE: zweite ? erste : null };
         }
         if ((m = id.match(/^STS_7(_grund|_befristet)?$/))) return sts7Zuordnung(regel, L, m[1] || '');
         if ((m = id.match(/^RFF_(.+?)(_2)?$/))) {
@@ -1057,8 +1062,25 @@
             block.style.display = aktiv ? '' : 'none';
             block.dataset.abhaengigAktiv = aktiv ? '1' : '0';
         });
+        // Antwort zur gesamten Liste: Felder des Vorgangs ausblenden
+        const ohneVorgang = !!nurListe();
+        Z.felder.forEach(f => {
+            const el = f.e && f.typ !== 'antwort' && $(f.domId), block = el && el.closest && el.closest('.form-group');
+            if (block && !block.dataset.abhaengigFeld && imVorgang(f.e.pfad)) block.style.display = ohneVorgang ? 'none' : '';
+        });
+    }
+    // Antwort „der gesamten Liste“: Die Nachricht nennt dann keinen Vorgang (IDE+24), der Antwortcode steht bei der Liste.
+    function nurListe() {
+        const f = Z.felder.find(x => x.typ === 'antwort' && x.listenE), el = f && $(f.domId);
+        const o = el && el.selectedOptions && el.selectedOptions[0];
+        return o && /^\w+ – der gesamten Liste\b/.test(o.textContent) ? f : null;
+    }
+    function imVorgang(pfad) {
+        const L = Z.ip.liste, ab = L.findIndex(x => x.inst.seg === 'IDE' && hatCode(x.inst, '7495', '24'));
+        return ab >= 0 && L.findIndex(x => x.pfad === pfad) >= ab;
     }
     function feldAktiv(f) {
+        if (f.e && f.typ !== 'antwort' && imVorgang(f.e.pfad) && nurListe()) return false;
         if (f.gruppe && !f.gruppe.aktiv) return false;
         if (!f.regel.abhaengig) return true;
         const a = f.regel.abhaengig;
@@ -1143,9 +1165,11 @@
             const basisPfad = f.wdh2 ? `p1w2_${f.e.j}` : f.e.pfad;
             alias[`${basisPfad}_${f.k}`] = f.domId;
         });
-        Z.stille.forEach(s => { alias[s.pfadKey] = s.domId; });
+        const liste = nurListe();
+        Z.stille.forEach(s => { alias[liste ? s.pfadKey.replace(liste.e.pfad + '_', liste.listenE.pfad + '_') : s.pfadKey] = s.domId; });
 
         const unterdrueckt = unterdrueckteSegmente(prufId, alias);
+        if (liste) Z.ip.liste.forEach(x => { if (imVorgang(x.pfad)) unterdrueckt.add(x.pfad); });
 
         E.setzeKontext(prufId, Z.meta);
         E.setzeSicht({

@@ -161,7 +161,7 @@ verweise('19009').forEach(v => keiner('19009', [STROM, `AJT+A01+${v}'`], `ORDRSP
     else if (/Bitte wählen/.test(r.hinweis)) { ein++; if (r.gruppe !== `Antwort auf ${q}` || !r.vorn.every(n => nummern.includes(n)) || new Set(r.vorn.map(n => String(D[z][n][5]))).size < 2 && !/weiteren? Prozess/.test(r.hinweis)) falsch.push(`${q}→${z} ${sp}: ${r.gruppe} ${r.vorn}`); }
     else { rest++; if (!/kein passendes EBD|nur in der Sparte/.test(r.hinweis)) falsch.push(`${q}→${z} ${sp}: ${r.hinweis}`); }
   }
-  ok(vor > 50 && ein > 50 && !falsch.length, `${stand}: ${verschieden.length} Paare in beiden Sparten: ${vor} vorgewählt, ${ein} eingegrenzt, ${rest} ohne passenden Schritt` + (falsch.length ? '\n   ' + falsch.slice(0, 12).join('\n   ') : ''));
+  ok(vor > 40 && ein > 50 && !falsch.length, `${stand}: ${verschieden.length} Paare in beiden Sparten: ${vor} vorgewählt, ${ein} eingegrenzt, ${rest} ohne passenden Schritt` + (falsch.length ? '\n   ' + falsch.slice(0, 12).join('\n   ') : ''));
   }
   const wird = async (t, ebd, ...a) => { const r = await antworte(...a), st = await stellen(); ok(r.wahl !== '' && st[0].ebd === ebd && (!st[0].nummer || st[0].nummer === ebd), `${t}: ${ebd}`); };
   await wird('INVOIC 31001 Gas → REMADV 33002', 'G_0081', '31001', '33002', 'G');

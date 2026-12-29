@@ -100,6 +100,8 @@ Maschinell erzeugt aus `BEFUND_KATALOG` in `_engine/ahb-validator.js`
 | `EG-A13` | APERAK RFF+Z08 ohne ERC Z16 (AHB [8]) |
 | `EG-A14` | APERAK-Pflichtreferenz im Fehlerblock fehlt (SG5 RFF+ACW/RFF+AGO) |
 | `EG-A15` | CONTRL-Fehlercode auf der falschen Ebene (UCM, UCS, UCD) |
+| `EG-A16` | Segmentgruppe ohne ihre übergeordnete Gruppe |
+| `EG-A17` | Muss-Segment fehlt in einer Wiederholung der Gruppe |
 
 ## Z — Zeitangaben (DTM)
 

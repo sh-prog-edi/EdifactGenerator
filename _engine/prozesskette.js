@@ -225,7 +225,15 @@
   // Optionen, die zu einem Prüfergebnis passen; ohne Bäume alle. Solange ein Prüfschritt offen ist, nur die ohne Code.
   function moeglich(a, ergebnis) {
     return a.optionen.filter(function (o) {
-      return trifftZu(ergebnis.merkmale, o.wenn) !== false && (!o.codes || !ergebnis.offen && o.codes.indexOf(ergebnis.code) >= 0); });
+      return trifftZu(ergebnis.merkmale, o.wenn) !== false && (!o.codes || !ergebnis.offen && o.codes.indexOf(ergebnis.code) >= 0); })
+      .map(function (o) { return zutreffend(o, ergebnis.merkmale); });
+  }
+  // `nurWenn` einer Option: Nachrichten, die es nur unter einer Bedingung gibt. Dieselbe Auswahl ergibt immer dasselbe Objekt.
+  function zutreffend(o, merkmale) {
+    if (!o.nurWenn) return o;
+    var l = o.nachrichten.filter(function (pid) { return trifftZu(merkmale, o.nurWenn[pid]) !== false; }), k = l.join();
+    o.auswahl = o.auswahl || {};
+    return o.auswahl[k] = o.auswahl[k] || Object.assign({}, o, { nachrichten: l });
   }
   // Vorschlag für die Begründung in der Nachricht: Text oder Funktion der Ausgangslage
   function bemerkungsvorschlag(lauf, o, code) { var b = (o.bemerkung || {})[code]; return typeof b === "function" ? b(lauf.lage, F) : b; }
@@ -310,7 +318,7 @@
       eingangAnmeldung: F.datum(l.anmeldung), zeitraum: String(zeitscheiben(lauf, zeit).length) }, eigene);
   }
   var QUAL_DE = { BGM: ["1001"], LOC: ["3227"], DTM: ["2005"], STS: ["9015"], RFF: ["1153"], SEQ: ["1229"], PIA: ["4347"], CAV: ["7111"],
-    CCI: ["7059", "7037"], QTY: ["6063"], NAD: ["3035"], FTX: ["4451"], LIN: ["1229"], IMD: ["7081"], DOC: ["1001"], MOA: ["5025"], TAX: ["5283"], PRI: ["5125"], CTA: ["3139"], EFI: ["7008"], CUX: ["6347"], PYT: ["4279"], DLI: ["1073"], CNI: ["1490"], UNS: ["0081"] };
+    CCI: ["7059", "7037"], QTY: ["6063"], NAD: ["3035"], FTX: ["4451"], LIN: ["1229"], IMD: ["7081"], DOC: ["1001"], MOA: ["5025"], TAX: ["5283"], PRI: ["5125"], CTA: ["3139"], COM: ["3155"], EFI: ["7008"], CUX: ["6347"], PYT: ["4279"], DLI: ["1073"], CNI: ["1490"], UNS: ["0081"] };
   function codesVon(inst, de) {
     return [].concat.apply([], (inst.des || []).filter(function (d) { return d.de === de; })
       .map(function (d) { return (d.codes || []).map(function (c) { return c[0]; }); }));
@@ -324,7 +332,11 @@
       return meta.instanzen.some(function (i) { return i.seg === k[0] && codesVon(i, de).indexOf(k[1]) >= 0; }); });
     var wert = eintrag[2][0] === "=" ? eintrag[2].slice(1) : eintrag[2] === "-" ? null : w[eintrag[2]];
     if (!(qualDe || eintrag[4]) || wert === undefined) throw new Error("Ablaufdaten: " + eintrag.join(" ") + " passt nicht zum AHB.");
+    // Mehrere Werte: Das Segment steht je Wert einmal in der Nachricht
+    var weitere = Array.isArray(wert) ? wert.slice(1) : [];
+    if (Array.isArray(wert)) wert = wert[0];
     var f = { seg: k[0], qualDe: qualDe, qual: k[1], de: eintrag[1], wert: wert === null ? "" : wert };
+    if (weitere.length) f.weitere = weitere;
     if (wert === null) f.weg = true;
     if (eintrag[4]) f.abschnitt = eintrag[4];
     if (eintrag[5]) f.stelle = eintrag[5];
@@ -348,7 +360,7 @@
         de: QUAL_DE[k[0]][0] };
     });
     // Gruppen je Verwendungszeitraum mit Daten: die erste steht im Formular, weitere folgen als Exemplare
-    (scheiben.length ? n.jeScheibe || [] : []).filter(function (g) { return trifftZu(lauf.merkmale, g.wenn) === true; }).forEach(function (g) {
+    (scheiben.length ? n.jeScheibe || [] : []).filter(function (g) { return trifftZu(lauf.merkmale, g.wenn) === true && (!g.ab || lauf.stand >= g.ab) && (!g.vor || lauf.stand < g.vor); }).forEach(function (g) {
       var k = g.gruppe.split("+"), saetze = [], satz = function (werte) { saetze.push(g.felder.map(function (x) { return feld(x, meta, werte); })); };
       if (g.einmal) satz(w);
       else scheiben.filter(function (z) { return !z.leer; }).forEach(function (z) {
@@ -357,6 +369,7 @@
       });
       var vorhanden = wiederholungen.find(function (x) { return x.gruppe === g.gruppe; });
       if (vorhanden) { vorhanden.exemplare = vorhanden.exemplare.concat(saetze); return; }
+      if (!saetze.length) { felder.push(feld([g.gruppe, QUAL_DE[k[0]][0], "-"], meta, w)); return; }   // nur Zeiträume ohne Daten
       felder = felder.concat(saetze[0]);
       wiederholungen.push({ gruppe: g.gruppe, seg: k[0], qualDe: QUAL_DE[k[0]][0], qual: k[1], de: QUAL_DE[k[0]][0], exemplare: saetze.slice(1) });
     });
@@ -621,7 +634,8 @@
     // Fester Weg mit Schleife je Verwendungszeitraum (Rückmeldung nach E_0408)
     (e.pruefung || []).forEach(function (p) {
       var baum = global.ebdPfade[lauf.stand][p.ebd], weg = typeof p.weg === "function" ? p.weg(lauf, baum) : p.weg;
-      if (p.jeZeitraum) zeitscheiben(lauf, beantwortet(lauf, aufgabe(lauf, e.aufgabe)).zeit).slice(1).forEach(function () { weg = p.jeZeitraum + " " + weg; });
+      var je = typeof p.jeZeitraum === "function" ? p.jeZeitraum(lauf) : p.jeZeitraum;
+      if (je) zeitscheiben(lauf, beantwortet(lauf, aufgabe(lauf, e.aufgabe)).zeit).slice(1).forEach(function () { weg = je + " " + weg; });
       r.push({ ebd: p.ebd, code: e.code, schritte: weg.split(" ").map(function (x) {
         return { nr: x.slice(0, -1), frage: baum.schritte[x.slice(0, -1)], antwort: x.slice(-1) === "j" }; }) });
     });

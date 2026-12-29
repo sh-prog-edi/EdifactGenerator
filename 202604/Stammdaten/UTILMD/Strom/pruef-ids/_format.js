@@ -8,6 +8,7 @@ const formatConfig = {
     // Codevergabestelle je MP-ID-Präfix: UNB DE0007 + NAD DE3055.
     codevergabe: [
         { prefix: '99', unb: '500', nad: '293', name: 'BDEW' },
+        { prefix: '98', unb: '502', nad: '332', name: 'DVGW' },   // MSB Gas als Empfänger der 55194
         { prefix: '4',  unb: '14',  nad: '9',   name: 'GS1' }
     ]
 };

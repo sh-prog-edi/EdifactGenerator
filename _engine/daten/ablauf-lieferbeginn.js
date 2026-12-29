@@ -20,7 +20,8 @@
 // ohne        Grund, wenn eine Aktion entfällt: Text oder Liste mit [Bedingung, Text] und einem Text am Schluss.
 // aufgaben    Was die Rollen nacheinander tun oder entscheiden. Mit `baeume` ergibt sich der Antwortcode aus den Prüfschritten
 //             der Entscheidungsbäume; möglich sind dann die Optionen mit diesem Code (`codes`, "" = Baum endet ohne Code) und
-//             solche ohne `codes`. `eingabe`: Feld, das nur diese Option braucht, mit Vorschlag aus der Ausgangslage.
+//             solche ohne `codes`. `nurWenn`: { Prüf-ID: Bedingung }, die Option sendet dann nur die zutreffenden Nachrichten.
+//             `jeZeitraum` an einem Eintrag von `pruefung` darf eine Funktion des Laufs sein. `eingabe`: Feld, das nur diese Option braucht, mit Vorschlag aus der Ausgangslage.
 // ebd         Je Entscheidungsbaum: `fest` = Antworten, die der Ablauf vorgibt (Wert oder Merkmal, dazu der Grund), `normal` =
 //             übliche Antworten auf die freien Prüfschritte (Kette ohne Störung).
 // tatsachen   Merkmale aus den Terminen: Ist die Nachricht rechtzeitig?
@@ -37,7 +38,8 @@
 //             bestimmten Antwortcodes (`ab`/`vor` Formatstand, `wenn` Merkmal). `antwort`: trägt den Antwortcode der Entscheidung,
 //             `codeJe` einer Option den abweichenden Code einzelner Nachrichten. `format`: Nachrichtentyp, sonst UTILMD.
 //             `zeitscheiben`: Verwendungszeiträume, bei Rückmeldungen mit eigenen Kennungen und nur zu bestimmten Codes.
-//             `jeScheibe`: Gruppen, die sich je Zeitraum wiederholen (`je`: Angabe mit mehreren Werten, `einmal`: nur einmal am Schluss).
+//             `jeScheibe`: Gruppen, die sich je Zeitraum wiederholen (`je`: Angabe mit mehreren Werten, `einmal`: nur einmal am Schluss,
+//             `ab`/`vor`: Formatstand). Gruppen ohne Daten im Zeitraum entfallen. Ist ein Wert eine Liste, folgt dasselbe Segment je weiterem Wert.
 //             `positionen`: { aus, felder } wiederholt den Positionsteil je Eintrag der Angabe `aus` (Rechnung, Messwerte).
 //             `mehr` am Eintrag: Gruppen, die sich nur in dieser Position wiederholen ({ gruppe, unter, saetze }).
 //             `bezugFeld`: Bezug über die Nachrichtennummer (BGM) statt über die Vorgangsnummer (RFF+TN); [Segment, DE], wenn er nicht in einem RFF steht,

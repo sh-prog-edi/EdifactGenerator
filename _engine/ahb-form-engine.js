@@ -70,7 +70,7 @@
   // Sie gilt ab dem nächsten renderFor(); setzeVorgabe(null) stellt das Verhalten der Generatorseiten her.
   let VORGABE = null;
   function setzeVorgabe(v) {
-    VORGABE = v ? Object.assign({ weg: new Set() }, v) : null;
+    VORGABE = v ? Object.assign({ weg: new Set(), weitere: new Map() }, v) : null;
     VORB = v ? pruefeVorbelegung(v.vorbelegung) : undefined;
     vorbAngewendet = false;
   }
@@ -990,6 +990,8 @@
     if (VORGABE && VORGABE.weg) {
       if (f.weg) { VORGABE.weg.add(pfad); return true; }
       VORGABE.weg.delete(pfad);
+      // Dasselbe Segment mit weiteren Werten: CAV+Z84 und CAV+Z86 unter einem CCI
+      if (f.weitere) VORGABE.weitere.set(pfad, f);
     }
     // Dieselbe Datenelementnummer kann mehrfach vorkommen (STS: DE 9013 je
     // Wiederholung der Gruppe C556). Vorrang hat der Eintrag, dessen Codeliste den
@@ -2436,22 +2438,40 @@
         while (bis + 1 < pos.length && SEQ_GRUPPE[pos[bis + 1].sg] && pos[bis + 1].seg !== "SEQ") bis++;
       else if (pos[von].seg === "RFF" && pos[von].sg === "SG6")   // Termine der Marktlokation: RFF mit den DTM danach
         while (bis + 1 < pos.length && pos[bis + 1].sg === "SG6" && pos[bis + 1].seg !== "RFF") bis++;
+      else if (pos[von].seg === "NAD" && pos[von].sg === "SG12")   // Beteiligter in UTILMD: NAD mit RFF, CTA und COM danach
+        while (bis + 1 < pos.length && /^SG1[23]$/.test(pos[bis + 1].sg) && pos[bis + 1].seg !== "NAD") bis++;
+      else if (pos[von].seg === "QTY" && pos[von].sg === "SG10")   // MSCONS: Menge mit ihren DTM und STS
+        while (bis + 1 < pos.length && pos[bis + 1].sg === "SG10" && pos[bis + 1].seg !== "QTY") bis++;
       plan.set(bis, (plan.get(bis) || []).concat({ von, bis, position: w.position, exemplare: w.exemplare || [] }));
     });
     return plan;
   }
   function emittiereExemplare(w, praefix, pos, ctx, uebersprungen) {
-    const felder = [], weg = new Set(VORGABE.weg);
+    const felder = [], weg = new Set(VORGABE.weg), weitere = VORGABE.weitere, plan = ctx.plan;
     for (let x = w.von; x <= w.bis; x++) pos[x].des.forEach((d, k) => { const el = $(feldId(`${praefix}_${x}`, k)); if (el) felder.push([el, el.value]); });
     w.exemplare.forEach(satz => {
+      VORGABE.weitere = new Map();
       satz.forEach(f => {
         for (let x = w.von; x <= w.bis; x++)
           if (instPasst(pos[x], f) && stehtUnter(pos, x, f.unter) && setzeFeld(`${praefix}_${x}`, pos[x], Object.assign({ ohneAntwortcodes: true }, f))) break;
       });
-      for (let x = w.von; x <= w.bis; x++) if (!uebersprungen(`${praefix}_${x}`)) emittiere(pos[x], `${praefix}_${x}`, ctx);
+      // Welche bedingten Untergruppen dieses Exemplar hat, richtet sich nach seinen eigenen Werten
+      if (plan) { ctx.plan = new Map(plan); planeGruppen(pos, praefix, ctx.meta || aktuelleMeta, ctx.plan, new Set()); }
+      for (let x = w.von; x <= w.bis; x++) if (!uebersprungen(`${praefix}_${x}`)) emittiereAlle(pos[x], `${praefix}_${x}`, ctx);
     });
     felder.forEach(([el, wertVorher]) => { el.value = wertVorher; });
     VORGABE.weg = weg;
+    VORGABE.weitere = weitere;
+    ctx.plan = plan;
+  }
+  // Ein Segment und, wenn die Vorgabe weitere Werte nennt, je Wert dasselbe Segment noch einmal
+  function emittiereAlle(inst, pfad, ctx) {
+    emittiere(inst, pfad, ctx);
+    const f = VORGABE && VORGABE.weitere.get(pfad);
+    if (!f) return;
+    const setze = wert => setzeFeld(pfad, inst, Object.assign({ ohneAntwortcodes: true }, f, { wert }));
+    f.weitere.forEach(wert => { setze(wert); emittiere(inst, pfad, ctx); });
+    setze(f.wert);
   }
 
   // Positionsteil: je Positionsblock alle Instanzen, weitere Verwendungszeiträume und
@@ -2471,7 +2491,7 @@
     bloecke.forEach(i => {
       ctx.hat163 = ctx.hat164 = false;
       pos.forEach((inst, j) => {
-        if (!uebersprungen(`p${i}_${j}`)) emittiere(inst, `p${i}_${j}`, ctx);
+        if (!uebersprungen(`p${i}_${j}`)) emittiereAlle(inst, `p${i}_${j}`, ctx);
         // Unterdrückt die Sicht eine SEQ, gehören auch ihre Gruppensegmente nicht
         // in die Nachricht (siehe emittiere, SEQ-Gruppen).
         else if (inst.seg === "SEQ" && inst.sg === "SG8") { ctx.seqFehlt = true; ctx.seqName = inst.section || ""; }

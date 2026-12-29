@@ -499,6 +499,8 @@
     ["A13", /: laut AHB nur bei ERC\+Z16 vorgesehen/,          "APERAK RFF+Z08 ohne ERC Z16 (AHB [8])"],
     ["A14", /^ERC \w+: Pflichtreferenz SG5 RFF\+\w+ fehlt/,    "APERAK-Pflichtreferenz im Fehlerblock fehlt (SG5 RFF+ACW/RFF+AGO)"],
     ["A15", /^UC[MS]: Fehlerebene (falsch|unklar) —/,         "CONTRL-Fehlercode auf der falschen Ebene (UCM, UCS, UCD)"],
+    ["A16", /^Segmentgruppe SG\d+ steht ohne die übergeordnete/, "Segmentgruppe ohne ihre übergeordnete Gruppe"],
+    ["A17", /^Nach diesem Segment fehlt .* in jeder Wiederholung/, "Muss-Segment fehlt in einer Wiederholung der Gruppe"],
     ["A08", /— Bedingung erfüllt \(/,                          "Muss-Segment fehlt (Bedingung erfüllt)"],
     ["A09", /— bedingtes Muss|Pflicht nicht entscheidbar/,     "Bedingtes Muss-Segment"],
     ["Z01", /^DTM: Wert .* passt nicht zum Formatcode/,        "DTM-Wert passt nicht zum Format"],
@@ -2142,6 +2144,29 @@
       }
     });
 
+    // Je Wiederholung einer Gruppe: Die Prüfung oben fragt nur, ob ein Segment irgendwo in der Nachricht steht. Fehlte das
+    // RFF+Z46 nach einem von zwei NAD+DP, blieb das unbemerkt. Gemeldet werden nur unbedingte Muss-Segmente („Muss“ ohne Bedingung).
+    const pruefeWiederholung = w => {
+      if (!w || w.unklar) return;
+      pk.instanzen.forEach((inst, idx) => {
+        if (blockVon[idx] !== w.block || idx === w.start || inst.expr !== "Muss" || schalterErfuellt(pk, inst) === false) return;
+        const qde = QUAL_DE[inst.seg], deE = qde ? inst.des.find(d => d.de === qde) : null, codes = deE ? echteCodes(deE) : [];
+        if (w.stellen.some(i => pk.segs[i].tag === inst.seg && (!codes.length || codes.includes(qualWert(pk, pk.segs[i]))))) return;
+        const label = `${inst.seg}${codes.length === 1 ? "+" + codes[0] : ""}${inst.section ? " (" + inst.section + ")" : ""}`;
+        if (!pk.fehlendeMuss.some(m => m === label)) pk.F(w.stellen[0], `Nach diesem Segment fehlt ${label}: laut AHB in jeder Wiederholung der Segmentgruppe ${inst.sg} Muss.`);
+      });
+    };
+    let wdh = null;
+    for (let i = pk.a; i <= pk.b; i++) {
+      const idx = pk.instanzVon(i);
+      if (idx === undefined) { if (wdh) wdh.unklar = true; continue; }
+      const block = blockVon[idx], start = blockVon.indexOf(block);
+      if (pk.instanzen[idx].sg && idx === start) { pruefeWiederholung(wdh); wdh = { block, start, stellen: [i] }; }
+      else if (wdh && wdh.block === block) wdh.stellen.push(i);
+      else { pruefeWiederholung(wdh); wdh = null; }
+    }
+    pruefeWiederholung(wdh);
+
     // ---- Ketten-Aktivierung: ganz fehlende Muss-Segmentgruppen -----------------
     // Bis hierher werden Muss-Segmente nur in Blöcken geprüft, die in der Nachricht
     // vorkommen. Fehlt eine Pflicht-Gruppe vollständig (z. B. SG8 SEQ+Z01 unter
@@ -2247,6 +2272,7 @@
       index: i, raw: s.raw, tag: s.tag, meldungen: [], hinweise: [] }));
     pk.F = (i, txt) => zeilen[i].meldungen.push(txt);
     pk.H = (i, txt) => zeilen[i].hinweise.push(txt);
+    pk.instanzVon = i => zeilen[i].instanz;
     pk.zuordnung = (i, idx) => { zeilen[i].instanz = idx; };   // Stelle im AHB, für lesbare Ansichten
     pk.global_ = { meldungen: [], hinweise: [] };
     pk.parsed.fehler.forEach(f => pk.global_.meldungen.push(f));

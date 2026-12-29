@@ -85,6 +85,20 @@ function fuelleMasken() {
   const cluster = await page.evaluate(paare => paare.map(p => p.split(':')).map(([c, e]) => ebdAntwortcodes['202610'].ebds[e].codes[c].cluster), await antworten('55002'));
   ok(cluster.length && !cluster.includes('Ablehnung'), 'Bestätigung 55002: weiterhin keine Ablehnungscodes');
 
+  // Antwort auf eine Liste: Der Antwortcode steht beim Vorgang, bei „der gesamten Liste“ ohne Vorgang bei der Liste ([238])
+  const listenantwort = (pid, code) => page.evaluate(([pid, code]) => {
+    const $ = id => document.getElementById(id);
+    $('prufId').value = pid; renderForm();
+    const s = $('STS_E01'); s.value = code; generateEdifact();
+    const kopf = $('LOC_Z15'), vorgang = $('LOC_Z16');
+    return [($('edifactOutput').value.match(/(IDE|STS)\+[^+]+(\+\+[^:']+)?/g) || []).join(' '), [kopf, vorgang].map(e => !!e && !!e.offsetParent).join()];
+  }, [pid, code]);
+  for (const [pid, ebd, alles, einzeln] of [['55066', 'E_0004', 'A01', 'A04'], ['55196', 'E_0017', 'A01', 'A04'], ['55224', 'E_0070', 'A01', 'A02']]) {
+    const g = await listenantwort(pid, `${alles}:${ebd}`), e = await listenantwort(pid, `${einzeln}:${ebd}`);
+    ok(g[0] === `IDE+Z01 STS+E01++${alles}` && e[0] === `IDE+Z01 IDE+24 STS+E01++${einzeln}`, `${pid}: ${alles} zur gesamten Liste ohne Vorgang, ${einzeln} beim Vorgang (${g[0]} / ${e[0]})`);
+    if (pid === '55224') ok(g[1] === 'true,false' && e[1] === 'true,true', `${pid}: Felder des Vorgangs nur, wenn die Nachricht einen nennt (${g[1]} / ${e[1]})`);
+  }
+
   // ---- Listennummer --------------------------------------------------------------------------
   const nummern = t => [...t.matchAll(/IDE\+(Z01|24)\+([^']*)'/g)].map(m => m[1] + ' ' + m[2]);
   const liste = await page.evaluate(() => { document.getElementById('prufId').value = '55065'; renderForm(); return document.getElementById('edifactOutput').value; });
