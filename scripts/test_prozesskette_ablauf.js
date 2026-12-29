@@ -1,6 +1,5 @@
 // test_prozesskette_ablauf.js — Fristenrechnung (_engine/fristen.js) und Ablaufdaten der Prozesskette
-// (_engine/daten/ablauf-lieferbeginn.js, ablauf-einauszug.js, ablauf-neuanlage.js, ablauf-lieferende.js,
-// ablauf-versorgung.js):
+// (_engine/daten/ablauf-*.js):
 //   - Feiertage und Werktage nach GPKE Teil 1, Kap. 7; Beispiele der Anwendungshilfe zum Lieferantenwechsel in 24 Stunden
 //   - Zeitumrechnung unabhängig von der Zeitzone des Rechners
 //   - jede Aktion mit eigener Nachricht steht so in der Anwendungsübersicht (Prüf-ID, Richtung, Sequenzdiagramm, Schritt)
@@ -16,7 +15,8 @@ const F = require('../_engine/fristen.js'), LW = require('../_engine/daten/ablau
   ABR = require('../_engine/daten/ablauf-abrechnungsdaten.js'), NNA = require('../_engine/daten/ablauf-netznutzung.js'), SP = require('../_engine/daten/ablauf-sperren.js'),
   KON = require('../_engine/daten/ablauf-konfigurationen.js'), STE = require('../_engine/daten/ablauf-steuerung.js'),
   STA = require('../_engine/daten/ablauf-stammdaten.js'), BKT = require('../_engine/daten/ablauf-bilanzkreistreue.js'), GDA = require('../_engine/daten/ablauf-geschaeftsdaten.js'),
-  ERZ = require('../_engine/daten/ablauf-erzeugung.js'), NEZ = require('../_engine/daten/ablauf-neuanlage-erzeugung.js'), ZUO = require('../_engine/daten/ablauf-zuordnung.js');
+  ERZ = require('../_engine/daten/ablauf-erzeugung.js'), NEZ = require('../_engine/daten/ablauf-neuanlage-erzeugung.js'), ZUO = require('../_engine/daten/ablauf-zuordnung.js'),
+  MW = require('../_engine/daten/ablauf-msb-wechsel.js'), ME = require('../_engine/daten/ablauf-msb-ende.js');
 let gesamt = 0, fehler = 0;
 function gleich(ist, soll, text) {
   gesamt++;
@@ -49,7 +49,7 @@ const w = { console }; w.window = w; w.globalThis = w; vm.createContext(w);
 const lade = f => vm.runInContext(fs.readFileSync(path.join(wurzel, f), 'utf8'), w, { filename: f });
 ['stand.js', 'fristen.js', 'prozesskette.js', 'daten/prozessketten.js', 'daten/ebd-pfade.js', 'daten/ebd-antwortcodes.js'].forEach(f => lade('_engine/' + f));
 const P = w.EdiProzesskette;
-for (const A of [LW, UMZUG, NEU, ENDE, ABR, NNA, SP, KON, STE, STA, BKT, GDA, ERZ, NEZ, ZUO]) {
+for (const A of [LW, UMZUG, NEU, ENDE, ABR, NNA, SP, KON, STE, STA, BKT, GDA, ERZ, NEZ, ZUO, MW, ME]) {
 const alle = Object.keys(A.nachrichten);
 if (A === NEU || A === NEZ) gleich(A.aktionen.filter(a => a.teil === 'N' && !a.zusatz).map(a => a.nr), Array.from({ length: 10 }, (_, i) => String(i + 1)), 'SD Neuanlage: 10 Aktionen');
 else if (A === ENDE) gleich(A.aktionen.filter(a => a.teil === 'L').map(a => a.nr), Array.from({ length: 14 }, (_, i) => String(i + 1)), 'SD Lieferende von NB an LF: 14 Aktionen');
@@ -60,6 +60,8 @@ else if (A === STA) gleich(['BN', 'BL', 'BM', 'SN', 'SL', 'SM'].map(t => A.aktio
 else if (A === BKT) gleich(A.aktionen.map(a => a.nr), ['1', '2', '3'], 'SD Stammdaten zur Bilanzkreistreue: 3 Aktionen');
 else if (A === GDA) gleich(['S', 'M', 'G', 'W'].map(t => A.aktionen.filter(a => a.teil === t).map(a => a.nr).join('')), ['12', '12', '12', '34'], 'SD Geschäftsdatenanfrage: Aktionen 1 und 2 beim NB, 3 und 4 beim MSB');
 else if (A === ZUO) gleich(['F1', 'F2', 'F3', 'F4'].map(t => A.aktionen.filter(a => a.teil === t).length), [8, 10, 10, 10], 'SDs der 100-%-LF-Zuordnung: Fall 1 mit 8, die übrigen mit 10 Aktionen');
+else if (A === MW) gleich(['K', 'E', 'B', 'W', 'U'].map(t => A.aktionen.filter(a => a.teil === t).length), [4, 10, 18, 8, 7], 'SDs des MSB-Wechsels: Kündigung 4, Ende 10, Beginn 18, Gerätewechsel 8, Geräteübernahme 7 Aktionen');
+else if (A === ME) gleich(['E', 'V', 'W', 'U'].map(t => A.aktionen.filter(a => a.teil === t && !a.zusatz).length), [10, 9, 8, 7], 'SDs vom Ende des Messstellenbetriebs: Ende 10, Verpflichtung gMSB 9, Gerätewechsel 8, Geräteübernahme 7 Aktionen');
 else if (A === NNA) gleich(['M', 'S', 'R'].map(t => A.aktionen.filter(a => a.teil === t && !a.zusatz).map(a => a.nr).join('')), ['1', '12345', '1234567'], 'SDs von Lieferschein und Netznutzungsabrechnung: 1, 5 und 7 Aktionen');
 else if (A === ABR) gleich(['O', 'U', 'W', 'Q'].map(t => A.aktionen.filter(a => a.teil === t).map(a => a.nr).join('')), ['1234', '123', '1234', '12345678'], 'SDs der Abrechnungsdaten: 4, 3, 4 und 8 Aktionen');
 else gleich(A.aktionen.filter(a => a.teil === 'B' && !a.zusatz).map(a => a.nr), Array.from({ length: 21 }, (_, i) => String(i + 1)), 'SD Lieferbeginn: 21 Aktionen');
@@ -94,6 +96,10 @@ if (A === GDA) ['S', 'M', 'G', 'W'].forEach(t => { SD[t] = ['Geschäftsdatenanfr
 if (A === ZUO) Object.assign(SD, { F1: ['Fall 1: LF-Zuordnung bei EEG-Marktlokation ohne DV-Pflicht bzw. KWKG-Marktlokation ohne DV-Pflicht'], F2: ['Fall 2: LF-Zuordnung bei EEG-Marktlokation mit DV-Pflicht'],
   F3: ['Fall 3: LF-Zuordnung bei KWKG-Marktlokation mit DV-Pflicht bzw. Nicht-EEG-/Nicht-KWKG-Marktlokation und Marktlokation wird nicht-tranchiert abgebildet'],
   F4: ['Fall 4: LF-Zuordnung bei KWKG-Marktlokation mit DV-Pflicht bzw. Nicht-EEG-/Nicht-KWKG-Marktlokation und Marktlokation wird tranchiert abgebildet'] });
+if (A === MW || A === ME) Object.assign(SD, { K: ['Kündigung Messstellenbetrieb'], E: ['Ende Messstellenbetrieb'], B: ['Beginn Messstellenbetrieb'], V: ['Verpflichtung gMSB'], W: ['Gerätewechsel'], U: ['Geräteübernahme'] });
+// WiM: Die Anwendungsübersicht nennt die Rolle des MSB am Objekt Messlokation. Beim Gerätewechsel steht der gMSB dort als MSBN
+const alsMsb = (r, a) => (r === 'GMSB' ? 'WU'.includes(a.teil) ? /MSBN/ : /gMSB/ : new RegExp(r));
+const passt = (rolle, r, a) => (/^(MSBN|MSBA|GMSB)$/.test(r) && (A === MW || A === ME) ? alsMsb(r, a).test(rolle) : rolle.startsWith(partei(r)));
 const partei = r => (r === 'WMSB' ? 'weiterer MSB' : r === 'EG' ? 'LF' : r === 'UENB' ? 'ÜNB' : r.slice(0, 2));   // die Anwendungsübersicht führt den E/G als LF
 for (const stand of w.EdiStand.staende()) {
   lade(`${stand}/Berichte/IFTSTA/pruef-ids/_form-meta.js`);
@@ -102,7 +108,7 @@ for (const stand of w.EdiStand.staende()) {
   const abrechnung = ['INVOIC', 'REMADV', 'COMDIS'].map(f => { lade(`${stand}/Rechnungsstellung/${f}/pruef-ids/_form-meta.js`); return w.formMeta; });
   lade(`${stand}/Bewegungsdaten/MSCONS/pruef-ids/_form-meta.js`); abrechnung.push(w.msconsFormMeta);
   lade(`${stand}/${A.seite}/pruef-ids/_form-meta.js`);
-  w.formMeta = Object.assign({}, w.formMeta, ...abrechnung, { 21047: iftsta['21047'], 21035: iftsta['21035'], 21039: iftsta['21039'], 21040: iftsta['21040'], ...([SP, KON, STE, GDA].includes(A) ? Object.assign({}, ...bestellung, Object.fromEntries(['21033', '21043', '21044'].map(x => [x, iftsta[x]]))) : {}), 17133: bestellung[0]['17133'], 19133: bestellung[1]['19133'] });
+  w.formMeta = Object.assign({}, w.formMeta, ...abrechnung, { 21047: iftsta['21047'], 21035: iftsta['21035'], 21039: iftsta['21039'], 21040: iftsta['21040'], ...([SP, KON, STE, GDA, MW, ME].includes(A) ? Object.assign({}, ...bestellung, Object.fromEntries(['21033', '21043', '21044', '21007', '21009', '21010', '21011', '21012', '21013', '21018', '21036'].map(x => [x, iftsta[x]]))) : {}), 17133: bestellung[0]['17133'], 19133: bestellung[1]['19133'] });
   alle.filter(p => p !== P.pruefId(p)).forEach(p => { w.formMeta[p] = w.formMeta[P.pruefId(p)]; });   // „55013_3“: dieselbe Prüf-ID in einem anderen Schritt
   // Sequenzdiagramme der Anwendungsübersicht: alle Schritte, die eine Prüf-ID führen
   const schritte = {};
@@ -116,9 +122,11 @@ for (const stand of w.EdiStand.staende()) {
     // Die Daten führen eine Prüf-ID je Sequenzdiagramm einmal: Schritt 13 (55611 an den MSBZ) steht nur in der PDF der Anwendungsübersicht
     // ebenso das Ergebnis der Sperrung und Entsperrung an MSB und ÜNB (21039)
     // und 21043 und 21044 im weiteren Verlauf. Schritt 8 der Bestellung des NB steht dort als „MSB an weiterer MSB“, laut GPKE antwortet der weitere MSB.
+    // Messstellenbetrieb: Auslöser, dazu die zweite und dritte Fassung derselben Information an MSBA und LF (Beginn, Schritte 4, 15, 17 und 18)
+    if ((A === MW || A === ME) && (['55039', '55051', '55042', '17009', '35001', '21007_L', '21011_L', '21013_A', '21013_L'].includes(pid) || A === ME && pid === '21010')) return;
     if (A === KON && ['N5', 'M8', 'M10', 'L10', 'W4'].includes(a.teil + a.nr)) return;
     if (a.teil === 'L' && a.nr === '13' || A === SP && ['U6', 'U7', 'W5', 'W6', 'B3'].includes(a.teil + a.nr)) return;
-    gleich((schritte[P.pruefId(pid)] || []).some(s => SD[a.teil].includes(s.sd) && s.schritt === a.nr && s.von.startsWith(partei(a.von)) && s.an.startsWith(partei(a.an))),
+    gleich((schritte[P.pruefId(pid)] || []).some(s => SD[a.teil].includes(s.sd) && s.schritt === a.nr && passt(s.von, a.von, a) && passt(s.an, a.an, a)),
       true, `${stand} ${pid}: ${SD[a.teil]}, Schritt ${a.nr}, ${a.von} an ${a.an} laut Anwendungsübersicht`);
   }));
   A.aktionen.forEach(a => a.pids.filter(p => /^55/.test(p)).forEach(p => gleich(!!w.formMeta[p], true, `${stand} ${p} im AHB`)));
@@ -128,10 +136,11 @@ for (const stand of w.EdiStand.staende()) {
   const lage = P.beispiellage(stand, '2026-12-28', A, fall);
   gleich(P.pruefeLage(lage, A, stand), [], `${stand} ${A.id} ${fall}: Beispieldaten ohne Einwand`);
   const feste = A.lage.angaben(lage).anker;   // ohne die Nachrichten, deren Zeit erst der Lauf ergibt
-  alle.filter(pid => ![NNA, SP, KON, STE].includes(A) || feste.includes(A.nachrichten[pid].zeit[0])).forEach(pid => {
+  alle.filter(pid => ![NNA, SP, KON, STE, MW, ME].includes(A) || feste.includes(A.nachrichten[pid].zeit[0])).forEach(pid => {
     if (A === ERZ && /einspeise|ausfall/.test(lage.form) && /^550(04|05|06)/.test(pid)) return;   // der LF des Netzbetreibers meldet nicht ab
     if ('AP'.includes(A.nachrichten[pid].zeit[0]) && (lage.mitEinzug === false || lage.mitAnmeldung === false)) return;
     if (A.nachrichten[pid].zeit[0] === 'G' && lage.mitAnlage === false) return;
+    if (fall === 'verspaetet' && pid === '55051') return;   // zu spät abgemeldet, der NB verschiebt das Ende
     const z = P.planzeit(A, lage, pid), f = P.frist(A, lage, P.aktionZu(A, pid));
     gleich(P.fristGehalten(f, z) !== false, true, `${stand} ${pid}: Frist ${f && f.text}, gesendet ${z.toISOString()}`);
     const b = A.nachrichten[pid].bezug;

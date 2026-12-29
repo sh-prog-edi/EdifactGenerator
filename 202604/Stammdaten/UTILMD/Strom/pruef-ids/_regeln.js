@@ -3680,7 +3680,15 @@ const ahbRulesByPrufId = {
      }
     ],
     "ahbExpr": "Codes: ZZB [17P0..1], ZZC [17P0..1]",
-    "rule": "AHB: Muss"
+    "rule": "AHB: Muss",
+    "abhaengig": {
+     "feld": "STS_7_grund",
+     "codes": [
+      "Z33"
+     ],
+     "negiert": false,
+     "bedingung": "79"
+    }
    },
    {
     "id": "STS_7_grund",

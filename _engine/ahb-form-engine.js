@@ -665,9 +665,11 @@
         if (feld) return feld;
     }
     if (inst.seg === "STS" && deE.de === "9013" && (deE.pos || 0) >= 3 && codes.length) {
-      // „Soll“ steht nur am Transaktionsgrund für das Lieferende bei befristeter Anmeldung (55001, 55002, 55013 …):
+      // „Soll“ steht am Transaktionsgrund für das Lieferende bei befristeter Anmeldung (55001, 55002, 55013 …):
       // Ohne Auswahl bleibt er weg. Bis 28.12.2026 war E01 vorausgewählt, jede Anmeldung galt damit als befristet.
-      const soll = codes.every(c => /^S\b/.test(c[2] || ""));
+      // Ebenso die Ergänzung der 55052 (ZZB, ZZC): Sie gehört nur zum „Auszug wegen Stilllegung“ (Paket [17P0..1], [79]).
+      // Bis 29.12.2026 war ZZB fest dabei, jede Bestätigung meldete damit eine Stilllegung.
+      const soll = codes.every(c => /^S\b/.test(c[2] || "") || /\[\d+P0\.\.\d+\]/.test(c[2] || ""));
       const bedingt = soll || (!/^[MR]$/.test(deE.migSt || "") && !pflicht);
       const vorgabe = soll ? "" : bevorzugteErgaenzung(codes.map(c => c[0]));
       const opts = (bedingt ? `<option value="">– keine Angabe –</option>` : "") +

@@ -384,7 +384,7 @@ const prozessMeta = {
     "55052": { kapitel: "10.4", rolle: "NB an MSB", bgm: "E02", art: "bestaetigung",
                transaktionsgrund: "E01", ebd: "S_0059", antwortcluster: "zustimmung", antwortcode: "E15" },
     "55053": { kapitel: "10.4", rolle: "NB an MSB", bgm: "E02", art: "ablehnung",
-               transaktionsgrund: "E01", ebd: "S_0060", antwortcluster: "ablehnung", antwortcode: "E17" },
+               transaktionsgrund: "E01", ebd: "S_0060", antwortcluster: "ablehnung", antwortcode: "Z09" },
 
     // === Restliche Strom-Fälle: Kapitel 11 (Modell 2) + Kapitel 13 (MaBiS-Anwendungsübersichten) + 55611 ===
     // MaBiS-Listen/Aktivierungen tragen keinen STS+7-Transaktionsgrund (grund=null -> Generator lässt STS+7 weg).
