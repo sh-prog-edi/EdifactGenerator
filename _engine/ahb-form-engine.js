@@ -2535,7 +2535,9 @@
         schalterErfuellt(x, meta));
       const bietet163 = aktivesDtm("163");
       const bietet164 = aktivesDtm("164");
-      if (bietet163 && bietet164 && (ctx.hat163 !== ctx.hat164))
+      // INSRPT 23008: Beginn und Ende des Geräte-Status sind keine Messperiode. Ein störungsfreies Gerät hat nur einen Beginn ([7], [8]).
+      const messperiode = !/^INSRPT/.test((CFG.formatConfig || {}).unhKennung || "");
+      if (messperiode && bietet163 && bietet164 && (ctx.hat163 !== ctx.hat164))
         errors.push(`Position ${i}: Messperiode erfordert Beginn (DTM+163) UND Ende (DTM+164).`);
     });
   }
