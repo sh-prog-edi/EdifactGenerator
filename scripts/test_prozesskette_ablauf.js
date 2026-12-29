@@ -12,7 +12,8 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const { spawnSync } = require('child_process');
 const wurzel = path.join(__dirname, '..');
 const F = require('../_engine/fristen.js'), LW = require('../_engine/daten/ablauf-lieferbeginn.js'), UMZUG = require('../_engine/daten/ablauf-einauszug.js'),
-  NEU = require('../_engine/daten/ablauf-neuanlage.js'), ENDE = require('../_engine/daten/ablauf-lieferende.js');
+  NEU = require('../_engine/daten/ablauf-neuanlage.js'), ENDE = require('../_engine/daten/ablauf-lieferende.js'),
+  ABR = require('../_engine/daten/ablauf-abrechnungsdaten.js');
 let gesamt = 0, fehler = 0;
 function gleich(ist, soll, text) {
   gesamt++;
@@ -45,12 +46,13 @@ const w = { console }; w.window = w; w.globalThis = w; vm.createContext(w);
 const lade = f => vm.runInContext(fs.readFileSync(path.join(wurzel, f), 'utf8'), w, { filename: f });
 ['stand.js', 'fristen.js', 'prozesskette.js', 'daten/prozessketten.js', 'daten/ebd-pfade.js', 'daten/ebd-antwortcodes.js'].forEach(f => lade('_engine/' + f));
 const P = w.EdiProzesskette;
-for (const A of [LW, UMZUG, NEU, ENDE]) {
+for (const A of [LW, UMZUG, NEU, ENDE, ABR]) {
 const alle = Object.keys(A.nachrichten);
 if (A === NEU) gleich(A.aktionen.filter(a => a.teil === 'N' && !a.zusatz).map(a => a.nr), Array.from({ length: 10 }, (_, i) => String(i + 1)), 'SD Neuanlage: 10 Aktionen');
 else if (A === ENDE) gleich(A.aktionen.filter(a => a.teil === 'L').map(a => a.nr), Array.from({ length: 14 }, (_, i) => String(i + 1)), 'SD Lieferende von NB an LF: 14 Aktionen');
+else if (A === ABR) gleich(['O', 'U', 'W', 'Q'].map(t => A.aktionen.filter(a => a.teil === t).map(a => a.nr).join('')), ['1234', '123', '1234', '12345678'], 'SDs der Abrechnungsdaten: 4, 3, 4 und 8 Aktionen');
 else gleich(A.aktionen.filter(a => a.teil === 'B' && !a.zusatz).map(a => a.nr), Array.from({ length: 21 }, (_, i) => String(i + 1)), 'SD Lieferbeginn: 21 Aktionen');
-if (A !== LW) gleich(A.aktionen.filter(a => a.teil === 'G').map(a => a.nr), Array.from({ length: 9 }, (_, i) => String(i + 1)), 'SD Beginn der Ersatz-/Grundversorgung: 9 Aktionen');
+if (A !== LW && A !== ABR) gleich(A.aktionen.filter(a => a.teil === 'G').map(a => a.nr), Array.from({ length: 9 }, (_, i) => String(i + 1)), 'SD Beginn der Ersatz-/Grundversorgung: 9 Aktionen');
 A.aktionen.forEach(a => { if (a.wenn) gleich(!!a.ohne, true, `Aktion ${a.teil}${a.nr}: Grund für „entfällt“`); });
 // Das Diagramm führt jede Aktion genau einmal, in der Reihenfolge der GPKE, und nur mit gezeichneten Rollen
 A.teile.forEach(t => {
@@ -65,20 +67,24 @@ gleich(doppelt, [], 'eindeutige Aufgaben');
 const erzeugt = A.aufgaben.flatMap(a => a.optionen.flatMap(o => o.nachrichten || []));
 gleich([...new Set(erzeugt)].sort(), [...alle].sort(), 'jede Nachricht entsteht in einer Aufgabe');
 
-const SD = { K: ['Kündigung'], E: ['Lieferende von LF an NB'], B: ['Lieferbeginn'], G: ['Beginn der Ersatz-/Grundversorgung'], N: ['Neuanlage'], L: ['Lieferende von NB an LF'] };
-const partei = r => (r === 'EG' ? 'LF' : r.slice(0, 2));   // die Anwendungsübersicht führt den E/G als LF
+const SD = { K: ['Kündigung'], E: ['Lieferende von LF an NB'], B: ['Lieferbeginn'], G: ['Beginn der Ersatz-/Grundversorgung'], N: ['Neuanlage'], L: ['Lieferende von NB an LF'],
+  O: ['Bestellung einer Änderung von Abrechnungsdaten von LF an NB'], U: ['Bestellung einer Änderung von Abrechnungsdaten zur Bilanzkreisabrechnung von ÜNB an NB'],
+  W: ['Abrechnungsdaten Netznutzungsabrechnung'], Q: ['Abrechnungsdaten Bilanzkreisabrechnung'] };
+const partei = r => (r === 'EG' ? 'LF' : r === 'UENB' ? 'ÜNB' : r.slice(0, 2));   // die Anwendungsübersicht führt den E/G als LF
 for (const stand of w.EdiStand.staende()) {
   lade(`${stand}/Berichte/IFTSTA/pruef-ids/_form-meta.js`);
   const iftsta = w.formMeta;
+  const bestellung = ['ORDERS', 'ORDRSP'].map(f => { lade(`${stand}/Bestellvorgang/${f}/pruef-ids/_form-meta.js`); return w.formMeta; });
   lade(`${stand}/${A.seite}/pruef-ids/_form-meta.js`);
-  w.formMeta = Object.assign({}, w.formMeta, { 21047: iftsta['21047'] });
+  w.formMeta = Object.assign({}, w.formMeta, { 21047: iftsta['21047'], 17133: bestellung[0]['17133'], 19133: bestellung[1]['19133'] });
   alle.filter(p => p !== P.pruefId(p)).forEach(p => { w.formMeta[p] = w.formMeta[P.pruefId(p)]; });   // „55013_3“: dieselbe Prüf-ID in einem anderen Schritt
   // Sequenzdiagramme der Anwendungsübersicht: alle Schritte, die eine Prüf-ID führen
   const schritte = {};
   Object.values(w.prozessketten[stand]).forEach(q => (q.ablaeufe || []).forEach(ab => ab.schritte.forEach(s =>
     (schritte[s.pid] = schritte[s.pid] || []).push({ sd: ab.seq, schritt: s.schritt, von: s.vonRolle, an: s.anRolle }))));
   A.aktionen.forEach(a => a.pids.forEach(pid => {
-    if (a.ref || ['55016', '55004', '55001', '55600', '55013', '55013_3', '55007', '55007_3'].includes(pid)) return;   // Auslöser stehen als Quelle, nicht als Schritt
+    if (a.ref || ['55016', '55004', '55001', '55600', '55013', '55013_3', '55007', '55007_3',
+      '17133', '55220_1', '55156_1', '55614_1', '55218', '55126'].includes(pid)) return;   // Auslöser stehen als Quelle, nicht als Schritt
     // Die Daten führen eine Prüf-ID je Sequenzdiagramm einmal: Schritt 13 (55611 an den MSBZ) steht nur in der PDF der Anwendungsübersicht
     if (a.teil === 'L' && a.nr === '13') return;
     gleich((schritte[P.pruefId(pid)] || []).some(s => SD[a.teil].includes(s.sd) && s.schritt === a.nr && s.von.startsWith(partei(a.von)) && s.an.startsWith(partei(a.an))),
@@ -96,7 +102,7 @@ for (const stand of w.EdiStand.staende()) {
     const z = P.planzeit(A, lage, pid), f = P.frist(A, lage, P.aktionZu(A, pid));
     gleich(P.fristGehalten(f, z) !== false, true, `${stand} ${pid}: Frist ${f && f.text}, gesendet ${z.toISOString()}`);
     const b = A.nachrichten[pid].bezug;
-    if (b) gleich(P.planzeit(A, lage, b) < z, true, `${stand} ${pid}: nach ${b}`);
+    if (b) [].concat(b).forEach(x => gleich(P.planzeit(A, lage, x) < z, true, `${stand} ${pid}: nach ${x}`));
   });
   }
   const lage = P.beispiellage(stand, '2026-12-28', A);
@@ -115,6 +121,9 @@ for (const stand of w.EdiStand.staende()) {
     // Lieferende: Grund, Vorlauffrist, Monatserster und 5. Werktag stehen mit der Ausgangslage fest
     else if (A === ENDE) ['stilllegung', 'zeitreihentyp', 'ermaechtigung'].forEach(grund => [0, 1, 2, 3, 4, 5, 6, 7].forEach(n => durchgehen(
       { [grund]: true, stilllegung: grund === 'stilllegung', vorlauf: !(n & 1), monatserster: !(n & 2), nachFuenftem: !!(n & 4), eg: true })));
+    // Abrechnungsdaten: Art der Bestellung oder Meldung und Vorlauf stehen mit der Ausgangslage fest
+    else if (A === ABR) [{ bestellung: true, modul1: true }, { bestellung: true }, { bestellung: true, bkBestellung: true }, { bestellung: true, bkBestellung: true, neuerBilanzkreis: true }, {}].filter(m => a.id === 'bestellungPruefen' ? m.bestellung : !m.bestellung).forEach(m =>
+      [true, false].forEach(frist => durchgehen(Object.assign({ frist2: frist, frist7: frist }, m))));
     else [true, false].forEach(rechtzeitig => [true, false].forEach(frei => ['ja', 'nein', 'A30', 'schweigt'].forEach(lfa => durchgehen(
       { kuendigung: true, einzug: true, leerstand: true, eg: true, abmeldungRechtzeitig: rechtzeitig, anmeldungRechtzeitig: rechtzeitig, frei, angefragt: !frei,
         lfaSchweigt: lfa === 'schweigt', lfaWiderspruch: lfa === 'nein' || lfa === 'A30', lfaA30: lfa === 'A30' }))));
