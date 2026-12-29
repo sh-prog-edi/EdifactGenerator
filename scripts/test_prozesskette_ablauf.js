@@ -19,7 +19,8 @@ const F = require('../_engine/fristen.js'), LW = require('../_engine/daten/ablau
   MW = require('../_engine/daten/ablauf-msb-wechsel.js'), ME = require('../_engine/daten/ablauf-msb-ende.js'),
   MA = require('../_engine/daten/ablauf-melo-aenderung.js'), EE = require('../_engine/daten/ablauf-ersteinbau.js'), RA = require('../_engine/daten/ablauf-rechnungsabwicklung.js'), MR = require('../_engine/daten/ablauf-msb-abrechnung.js'),
   ST = require('../_engine/daten/ablauf-stoerung.js'), BF = require('../_engine/daten/ablauf-berechnungsformel.js'),
-  WE = require('../_engine/daten/ablauf-werte.js'), WA = require('../_engine/daten/ablauf-werte-anforderung.js'), WR = require('../_engine/daten/ablauf-werte-reklamation.js'), WERTE = [WE, WA, WR];
+  WE = require('../_engine/daten/ablauf-werte.js'), WA = require('../_engine/daten/ablauf-werte-anforderung.js'), WR = require('../_engine/daten/ablauf-werte-reklamation.js'), WERTE = [WE, WA, WR],
+  T2 = require('../_engine/daten/ablauf-werte-typ2.js');
 let gesamt = 0, fehler = 0;
 function gleich(ist, soll, text) {
   gesamt++;
@@ -52,7 +53,7 @@ const w = { console }; w.window = w; w.globalThis = w; vm.createContext(w);
 const lade = f => vm.runInContext(fs.readFileSync(path.join(wurzel, f), 'utf8'), w, { filename: f });
 ['stand.js', 'fristen.js', 'prozesskette.js', 'daten/prozessketten.js', 'daten/ebd-pfade.js', 'daten/ebd-antwortcodes.js'].forEach(f => lade('_engine/' + f));
 const P = w.EdiProzesskette;
-for (const A of [LW, UMZUG, NEU, ENDE, ABR, NNA, SP, KON, STE, STA, BKT, GDA, ERZ, NEZ, ZUO, MW, ME, MA, EE, RA, MR, ST, BF, ...WERTE]) {
+for (const A of [LW, UMZUG, NEU, ENDE, ABR, NNA, SP, KON, STE, STA, BKT, GDA, ERZ, NEZ, ZUO, MW, ME, MA, EE, RA, MR, ST, BF, ...WERTE, T2]) {
 const alle = Object.keys(A.nachrichten);
 if (A === NEU || A === NEZ) gleich(A.aktionen.filter(a => a.teil === 'N' && !a.zusatz).map(a => a.nr), Array.from({ length: 10 }, (_, i) => String(i + 1)), 'SD Neuanlage: 10 Aktionen');
 else if (A === ENDE) gleich(A.aktionen.filter(a => a.teil === 'L').map(a => a.nr), Array.from({ length: 14 }, (_, i) => String(i + 1)), 'SD Lieferende von NB an LF: 14 Aktionen');
@@ -68,7 +69,8 @@ else if (A === ME) gleich(['E', 'V', 'W', 'U'].map(t => A.aktionen.filter(a => a
 else if (A === MA) gleich(['N', 'L'].map(t => A.aktionen.filter(a => a.teil === t).map(a => a.nr).join('')), ['12345', '12345'], 'SDs der Messlokationsänderung: je 5 Aktionen');
 else if (A === EE) gleich(['M', 'I'].map(t => A.aktionen.filter(a => a.teil === t && !a.zusatz).length), [1, 10], 'SDs des Ersteinbaus: mME 1, iMS 10 Aktionen');
 else if (A === RA) gleich(['A', 'F', 'M', 'L'].map(t => A.aktionen.filter(a => a.teil === t).length), [3, 3, 2, 2], 'SDs der Rechnungsabwicklung: Angebot 3, Anfrage 3, Beendigungen je 2 Aktionen');
-else if (A === MR) gleich(['PL', 'PN', 'L', 'N', 'D'].map(t => A.aktionen.filter(a => a.teil === t && !a.zusatz).length), [1, 1, 4, 6, 4], 'SDs der Abrechnung: Preisblätter je 1, an LF 4, an NB 6, Dienstleistungen 4 Aktionen');
+else if (A === MR) gleich(['PL', 'PN', 'L', 'N', 'D', 'E'].map(t => A.aktionen.filter(a => a.teil === t && !a.zusatz).length), [1, 1, 4, 6, 4, 6], 'SDs der Abrechnung: Preisblätter je 1, an LF 4, an NB 6, Dienstleistungen 4, an ESA 6 Aktionen');
+else if (A === T2) gleich(['B', 'U', 'E', 'M', 'T'].map(t => A.aktionen.filter(a => a.teil === t).length), [6, 1, 2, 1, 2], 'SDs zum ESA: Bestellung 6, Übermittlung 1, Beendigung 2 und 1, Werte an NB und LF 2 Aktionen');
 else if (A === ST) gleich(A.aktionen.map(a => a.nr), Array.from({ length: 11 }, (_, i) => String(i + 1)), 'SD Störungsbehebung: 11 Aktionen');
 else if (A === BF) gleich(A.aktionen.filter(a => !a.zusatz).map(a => a.nr), ['1', '2', '3', '4'], 'SD Berechnungsformel: 4 Aktionen');
 else if (A === WE) gleich(['ZL', 'XL', 'ZN', 'XN', 'E', 'A'].map(t => A.aktionen.filter(a => a.teil === t && !a.zusatz).length), [2, 2, 2, 2, 2, 3], 'SDs der Werte: Zählerstand und Stornierung vom LF und NB je 2, vom MSB der Messlokation 2, der Marktlokation 3 Aktionen');
@@ -114,7 +116,8 @@ if (A === EE) Object.assign(SD, { M: ['Ersteinbau einer mME in eine bestehende M
 const abwicklung = (was, wer) => [`${was} Rechnungsabwicklung des Messstellenbetriebes über den LF durch den ${wer}`];
 if (A === RA) Object.assign(SD, { A: abwicklung('Angebot zur', 'MSB'), F: abwicklung('Anfrage zur', 'LF'), M: abwicklung('Beendigung', 'MSB'), L: abwicklung('Beendigung', 'LF') });
 if (A === MR) Object.assign(SD, { PL: ['Übermittlung Preisblatt MSB an LF'], PN: ['Übermittlung Preisblatt „Messstellenbetrieb mit iMS gegenüber dem NB“ vom MSB an NB'], L: ['Abrechnung Messstellenbetrieb gegenüber dem LF'],
-  N: ['Abrechnung Messstellenbetrieb mit iMS gegenüber dem NB'], D: ['Abrechnung von Dienstleistungen'] });
+  N: ['Abrechnung Messstellenbetrieb mit iMS gegenüber dem NB'], D: ['Abrechnung von Dienstleistungen'], E: ['Abrechnung einer für den ESA erbrachten Leistung'] });
+if (A === T2) Object.assign(SD, { B: ['Anfrage und Bestellung von Werten durch den ESA'], E: ['Beendigung der Übermittlung von Werten an ESA durch ESA'] });
 if (A === ST) Object.assign(SD, { S: ['Störungsbehebung in der Messlokation'] });
 if (A === BF) Object.assign(SD, { F: ['Übermittlung der Berechnungsformel'] });
 if (WERTE.includes(A)) {
@@ -135,7 +138,7 @@ for (const stand of w.EdiStand.staende()) {
   lade(`${stand}/Bewegungsdaten/MSCONS/pruef-ids/_form-meta.js`); abrechnung.push(w.msconsFormMeta);
   ['Berichte/INSRPT', 'Stammdaten/UTILTS'].forEach(f => { lade(`${stand}/${f}/pruef-ids/_form-meta.js`); abrechnung.push(w.formMeta); });
   lade(`${stand}/${A.seite}/pruef-ids/_form-meta.js`);
-  w.formMeta = Object.assign({}, w.formMeta, ...abrechnung, { 21047: iftsta['21047'], 21035: iftsta['21035'], 21039: iftsta['21039'], 21040: iftsta['21040'], ...([SP, KON, STE, GDA, MW, ME, MA, EE, RA, ...WERTE].includes(A) ? Object.assign({}, ...bestellung, Object.fromEntries(['21033', '21043', '21044', '21007', '21009', '21010', '21011', '21012', '21013', '21018', '21036', '21025', '21027', '21029', '21030', '21031', '21032'].map(x => [x, iftsta[x]]))) : {}), 17133: bestellung[0]['17133'], 19133: bestellung[1]['19133'] });
+  w.formMeta = Object.assign({}, w.formMeta, ...abrechnung, { 21047: iftsta['21047'], 21035: iftsta['21035'], 21039: iftsta['21039'], 21040: iftsta['21040'], ...([SP, KON, STE, GDA, MW, ME, MA, EE, RA, ...WERTE, T2].includes(A) ? Object.assign({}, ...bestellung, Object.fromEntries(['21033', '21043', '21044', '21007', '21009', '21010', '21011', '21012', '21013', '21018', '21036', '21025', '21027', '21029', '21030', '21031', '21032'].map(x => [x, iftsta[x]]))) : {}), 17133: bestellung[0]['17133'], 19133: bestellung[1]['19133'] });
   alle.filter(p => p !== P.pruefId(p)).forEach(p => { w.formMeta[p] = w.formMeta[P.pruefId(p)]; });   // „55013_3“: dieselbe Prüf-ID in einem anderen Schritt
   // Sequenzdiagramme der Anwendungsübersicht: alle Schritte, die eine Prüf-ID führen
   const schritte = {};
@@ -157,6 +160,7 @@ for (const stand of w.EdiStand.staende()) {
     if (A === ST && /^23001|^2301[12]_[LU]/.test(pid) || A === BF && /^25001(_2)?$/.test(pid)) return;
     // Auslöser, jede Stornierung (13006) und die weitergereichte Ablehnung (Anforderung Schritt 6, Reklamation Schritt 7) führt sie nicht als Schritt
     if (WERTE.includes(A) && (a.nr === '1' || a.teil === 'Y' || pid === '17113_MM' || /^19(007|114)_[NLU]2$/.test(pid))) return;
+    if (A === T2 && ['35003', '17008', '21042', '13027', '13027_N', '13027_L'].includes(pid)) return;   // Auslöser
     if (A === KON && ['N5', 'M8', 'M10', 'L10', 'W4'].includes(a.teil + a.nr)) return;
     if (a.teil === 'L' && a.nr === '13' || A === SP && ['U6', 'U7', 'W5', 'W6', 'B3'].includes(a.teil + a.nr)) return;
     gleich((schritte[P.pruefId(pid)] || []).some(s => SD[a.teil].includes(s.sd) && s.schritt === a.nr && passt(s.von, a.von, a) && passt(s.an, a.an, a)),
@@ -202,6 +206,7 @@ for (const stand of w.EdiStand.staende()) {
     else if (A === MA) Array.from({ length: 8 }, (_, n) => n).forEach(n => durchgehen({ nbRechtzeitig: !(n & 1), lfRechtzeitig: !(n & 1), lfZugeordnet: !(n & 2), steuerung: !!(n & 4) }));
     else if (A === RA) [0, 1, 2, 3, 4, 5, 6, 7].forEach(n => durchgehen({ preisblatt: !(n & 1), naechst: !!(n & 2), inFrist: !(n & 4), vomMsb: true, angebotDa: true }));
     else if (A === MR) durchgehen({ bezahlt: true });
+    else if (A === T2) Array.from({ length: 16 }, (_, n) => n).forEach(n => durchgehen({ pflicht: !(n & 8), malo: !(n & 1), abo: !(n & 2) || a.id === 'beendigungPruefen', zuSpaet: !!(n & 4) }));
     else if (A === BF) ['formel', 'eine', 'bilateral'].forEach(m => durchgehen({ [m]: true }));
     else if (A === NNA) ['turnus', 'monat', 'abschlag'].forEach(art => [true, false].forEach(m => { if (a.id === 'stornoPruefen' || art !== 'abschlag') durchgehen({ [art]: true, mengeStimmt: m }); }));
     // Konfigurationen: Vorgang, Vorlauf, Gerätetechnik und Angebot stehen mit der Ausgangslage fest

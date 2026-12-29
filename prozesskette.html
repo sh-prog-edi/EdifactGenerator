@@ -282,6 +282,7 @@
 <script src="_engine/daten/ablauf-werte.js"></script>
 <script src="_engine/daten/ablauf-werte-anforderung.js"></script>
 <script src="_engine/daten/ablauf-werte-reklamation.js"></script>
+<script src="_engine/daten/ablauf-werte-typ2.js"></script>
 <script>
 // Datendateien des gewählten Formatstands (die Seite liegt in der Projektwurzel, daher nicht EdiStand.lade)
 ['_format.js', '_prozess-meta.js'].forEach(function (d) {
@@ -332,6 +333,8 @@ const name = pid => (((umgebung && umgebung.meta[pid]) || {}).beschreibung || ''
 
 // ---- Ausgangslage ---------------------------------------------------------
 const FELDER = A.lage.felder, SCHALTER = A.lage.schalter, AUSWAHL = A.lage.auswahl || {};   // Haken und Auswahllisten mit den Feldern, die sie freigeben
+// Kopfzeile: die Lokation, um die es geht. `lokation` der Ausgangslage nennt malo oder melo, sonst die Marktlokation
+const ORT = l => { const o = A.lage.lokation ? A.lage.lokation(l) : 'malo'; return FELDER.some(f => f[0] === o) ? `, ${o === 'melo' ? 'Messlokation' : 'Marktlokation'} ${l[o]}` : ''; };
 // Felder, die in dieser Lage keine Rolle spielen: hinter einem leeren Haken oder nur bei einem anderen Eintrag der Liste
 function abgeschaltet(l) {
   const aus = new Set(), frei = f => Object.keys(AUSWAHL).some(a => (AUSWAHL[a].find(w => w[0] === l[a]) || [, , []])[2].includes(f));
@@ -340,7 +343,7 @@ function abgeschaltet(l) {
   Object.keys(SCHALTER).forEach(s => { if (!l[s] || aus.has(s)) SCHALTER[s].forEach(f => { if (!aus.has(s) || !frei(f)) aus.add(f); }); });   // ohne den Haken gibt der Eintrag der Liste das Feld frei
   return [...aus];
 }
-const DATUM = ['kuendigung', 'abmeldung', 'auszug', 'anmeldung', 'beginn', 'lfzBeginn', 'angelegt', 'inbetriebnahme', 'ankuendigung', 'ende', 'ausbau', 'deaktivierung', 'msbzBeginn', 'ausloesung', 'aenderung', 'von', 'bis', 'versand', 'ab', 'auftrag', 'termin', 'stornoAm', 'reklamiertAm', 'entsperrAuftrag', 'lieferbeginn', 'anfrage', 'anzeige', 'wechsel', 'inbetriebsetzung', 'verschoben', 'verlaengert', 'uebernahme', 'moeglich', 'info', 'fensterBis', 'neuerTermin', 'mitteilung', 'fruehestens', 'beendigung', 'blatt', 'meldung', 'seit', 'voraussichtlich', 'ergebnis', 'ereignis', 'stichtag', 'partnerAm', 'endgueltig', 'reklamation'];
+const DATUM = ['kuendigung', 'abmeldung', 'auszug', 'anmeldung', 'beginn', 'lfzBeginn', 'angelegt', 'inbetriebnahme', 'ankuendigung', 'ende', 'ausbau', 'deaktivierung', 'msbzBeginn', 'ausloesung', 'aenderung', 'von', 'bis', 'versand', 'ab', 'auftrag', 'termin', 'stornoAm', 'reklamiertAm', 'entsperrAuftrag', 'lieferbeginn', 'anfrage', 'anzeige', 'wechsel', 'inbetriebsetzung', 'verschoben', 'verlaengert', 'uebernahme', 'moeglich', 'info', 'fensterBis', 'neuerTermin', 'mitteilung', 'fruehestens', 'beendigung', 'blatt', 'meldung', 'seit', 'voraussichtlich', 'ergebnis', 'ereignis', 'stichtag', 'partnerAm', 'endgueltig', 'reklamation', 'bestellung', 'stornoAm', 'endeAm'];
 let gezeigt = {};   // auch Angaben ohne eigenes Feld: Sie gelten beim Wechsel des Anwendungsfalls weiter
 function zeigeLage(l) {
   gezeigt = l;
@@ -394,7 +397,7 @@ function beginne(l) {
   if (einwaende.length) { $('lage').open = true; return false; }
   merke(l);
   lauf = P.neu(A, STAND, l); gewaehlt = null; ansicht = 'diagramm'; diagrammTeil = null; vergissPruefung(); melde('');
-  $('lageKurz').textContent = `${A.lage.kurz(l, F)}${FELDER.some(f => f[0] === 'malo') ? `, Marktlokation ${l.malo}` : ''}, ${FELDER.some(f => f[0] === 'nachname') ? `${l.vorname} ${l.nachname}, ` : ''}Formatstand ${STAND}`;
+  $('lageKurz').textContent = `${A.lage.kurz(l, F)}${ORT(l)}, ${FELDER.some(f => f[0] === 'nachname') ? `${l.vorname} ${l.nachname}, ` : ''}Formatstand ${STAND}`;
   if (ruhe(brille)) brille = wer(P.naechste(lauf), P.naechste(lauf).rolle);   // in dieser Lage ohne Rolle: zu dem, der beginnt
   zeigeFall();
   zeige();

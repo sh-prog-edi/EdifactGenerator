@@ -43,6 +43,7 @@ async function befuelle(page) {
       if (/HH:MM-HH:MM/.test(ph || '')) return '08:00-17:00';
       if (/ZZRB/.test(ph || '')) return '30TM';
       if (/^ *JJJJ *$/.test(ph || '')) return '2026';
+      if (/2 Wochen/.test(ph || '')) return '2 Wochen';   // Zeitspanne mit Einheit (QUOTES)
       if (/^ *MM *$/.test(ph || '')) return '06';
       if (/IBAN/i.test(p)) return 'DE89370400440532013000';
       if (/BIC/i.test(p)) return 'MARKDEF1100';

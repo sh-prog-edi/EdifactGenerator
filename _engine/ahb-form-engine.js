@@ -598,7 +598,8 @@
     if (fmt.includes("Z01") && !fmt.some(c => /^\d/.test(c)))
       return `<div class="field"><label>${escHtml(deE.name || "Frist")}${pflicht ? "" : " (optional)"}${bedingungsSpan(deE)}</label><input id="${id}" placeholder="ZZRB, z. B. 30TM"></div>`;
     const hatZeit = fmt.includes("303") || fmt.includes("304") || fmt.includes("203") || !fmt.length;
-    const ph = fmt.includes("610") ? "MM.JJJJ"
+    const ph = fmt.includes("803") || fmt.includes("804") ? "z. B. 2 Wochen"   // Zeitspanne in Monaten, Wochen oder Tagen (QUOTES)
+      : fmt.includes("610") ? "MM.JJJJ"
       : (fmt.includes("102") && !hatZeit ? "TT.MM.JJJJ"
       : (fmt.includes("501") && !hatZeit ? "HH:MM-HH:MM"
       : (fmt.includes("602") && !hatZeit && !fmt.includes("106") && !fmt.includes("802") ? "JJJJ"
@@ -1600,6 +1601,15 @@
     return w;
   }
 
+  // Zeitspanne mit Einheit: 802 = Monat, 803 = Woche, 804 = Tag, ohne führende Null (MIG QUOTES: DTM+273:1:802).
+  function zeitspanne(roh, fmt, errors, kontext) {
+    const m = roh.match(/^0*([1-9]\d{0,2})\s*(Monate?|Wochen?|Tage?)?$/i);
+    const code = m && { m: "802", w: "803", t: "804" }[(m[2] || "M")[0].toLowerCase()];
+    if (code && fmt.includes(code)) return [m[1], code];
+    errors.push(`${kontext}: Zeitspanne mit Einheit angeben, z. B. 1 Monat, 2 Wochen oder 10 Tage.`);
+    return null;
+  }
+
   function datumRoh(inst, pfad, kIdx, errors, kontext) {
     const roh = wert(pfad, kIdx);
     if (!roh || Array.isArray(roh)) return null;
@@ -1626,6 +1636,7 @@
     if (m) return reinesDatum(inst, m, fmt, zeitCode);
     m = roh.match(/^(\d{4})$/);
     if (m && fmt.includes("602")) return [m[1], "602"];
+    if (fmt.includes("803") || fmt.includes("804")) return zeitspanne(roh, fmt, errors, kontext);
     m = roh.match(/^(\d{1,2})$/);
     if (m && fmt.includes("802")) return [m[1].padStart(2, "0"), "802"];
     errors.push(`${kontext}: Datumsformat nicht erkannt.`);

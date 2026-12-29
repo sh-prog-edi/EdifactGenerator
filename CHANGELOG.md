@@ -4,6 +4,17 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **29.12.2026** – **Prozesskette: Werte nach Typ 2 und ESA.** Neue Kette nach WiM Strom Teil 2, Kap. 3.2 und 4.1 bis 4.4. Ein Energieserviceanbieter
+  fragt Werte beim MSB an (35003), erhält ein Angebot (15003) oder eine Absage (21033), bestellt als Abo oder einmalig (17007) und kann vor
+  dem Beginn stornieren (39002). Es folgen die Werte (13027) und auf Wunsch die Beendigung durch den ESA (17008) oder den MSB (21042). Bei
+  Messprodukten direkt aus dem Smart-Meter-Gateway nennt die Anfrage Zieladresse und Zertifikate, eine 13027 entfällt. Dazu Werte nach Typ 2 an
+  NB und LF. Antwortcodes nach E_0252, E_0254, E_0256 und E_0257.
+- **29.12.2026** – **Abrechnung Messstellenbetrieb: auch an den ESA** (WiM Strom Teil 2, Kap. 4.5). Einrichtung, Betrieb oder einmalige
+  Übermittlung mit der Artikel-ID des Messprodukts (31009, Rechnungstyp KON, Bezug auf die Bestellung), mit Ablehnung, Widerspruch (29001),
+  Storno und neuer Rechnung nach E_0264 bis E_0267.
+- **29.12.2026** – **Angebot 15003: Zeitspannen in Wochen und Tagen.** Die Maske kannte für die Bindungsfrist und die Einrichtungsdauer nur
+  Monate und schrieb sie mit führender Null. Jetzt gehen „1 Monat“, „2 Wochen“ oder „10 Tage“, in der Nachricht wie im Beispiel der MIG
+  (DTM+273:1:802).
 - **29.12.2026** – **Prozesskette: Werte übermitteln, anfordern und reklamieren.** Drei neue Ketten nach WiM Strom Teil 2, Kap. 2.4 bis 2.9:
   - **Werte übermitteln:** Turnusablesung, Lastgang des Vortags, Monatswerte, Lieferbeginn und Lieferende (13016 bis 13019, 13025), mit den
     Fristen der Tabelle in Kap. 2.5.5. Betreibt ein anderer MSB eine zweite Messlokation, schickt er seine Werte zuerst dem MSB der

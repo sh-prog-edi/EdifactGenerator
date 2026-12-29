@@ -358,8 +358,8 @@
       return (!x.codes || x.codes.indexOf(e.code) >= 0) && (!x.ab || lauf.stand >= x.ab) && (!x.vor || lauf.stand < x.vor) && trifftZu(lauf.merkmale, x.wenn) === true;
     }).reduce(function (liste, x) { return liste.concat(x.felder); }, n.felder).map(baue);
     var wiederholungen = (n.exemplare || []).map(function (e) {
-      var k = e.gruppe.split("+");
-      return { seg: k[0], qualDe: QUAL_DE[k[0]][0], qual: k[1], exemplare: e.saetze.filter(function (s) { return Array.isArray(s) || trifftZu(lauf.merkmale, s.wenn) === true; }).map(function (s) { return (s.felder || s).map(baue); }),
+      var k = e.gruppe.split("+"), u = e.unter ? e.unter.split("+") : null;
+      return { seg: k[0], qualDe: QUAL_DE[k[0]][0], qual: k[1], unter: u ? { seg: u[0], qual: u[1] } : undefined, exemplare: e.saetze.filter(function (s) { return Array.isArray(s) || trifftZu(lauf.merkmale, s.wenn) === true; }).map(function (s) { return (s.felder || s).map(baue); }),
         de: QUAL_DE[k[0]][0] };
     });
     // Gruppen je Verwendungszeitraum mit Daten: die erste steht im Formular, weitere folgen als Exemplare
