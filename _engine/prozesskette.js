@@ -421,7 +421,7 @@
       var stelle = function (tag) { return ((p.parsed.segmente.find(function (s) { return s.tag === tag; }) || { elemente: [] }).elemente[1] || [""])[0]; };
       var ide = stelle("IDE");
       return { pid: pid, von: wer(lauf.merkmale, n, n.von), an: wer(lauf.merkmale, n, n.an), zeit: zeit, text: text, vorgang: ide, nummer: stelle("BGM"), aufgabe: e.aufgabe,
-        code: e.ebd ? e.code : "", ebd: e.ebd, pruefung: p };
+        code: e.ebd && !n.ohneCode ? e.code : "", ebd: n.ohneCode ? "" : e.ebd, pruefung: p };
     });
   }
   // Entscheidung treffen: erzeugt ihre Nachrichten und schreibt den Lauf fort.

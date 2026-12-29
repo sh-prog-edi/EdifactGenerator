@@ -4,6 +4,24 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **29.12.2026** – **Prozesskette: Wechsel und Ende des Messstellenbetriebs Strom (WiM Teil 1).**
+  - **Messstellenbetreiberwechsel (Kap. 2.2 bis 2.4, 3.1 und 3.2):** Kündigung (55039 bis 55041), Abmeldung durch den MSBA (55051 bis
+    55053), Anmeldung (55042 bis 55044) mit allen Stammdaten der Messlokation, Information an MSBA und LF (21007), Gerätewechsel (17009,
+    19015, 19016, 21010, 13017, 21036), Geräteübernahme (35001, 15001, 17001, 19001, 19002) und Ergebnis des Gesamtvorgangs (21009 bis
+    21013). Ausgangslagen: Wechsel, Ein- oder Auszug, neue Messlokation, Übernahme durch den gMSB für den iMS-Einbau.
+  - **Ende des Messstellenbetriebs (Kap. 2.4 und 2.5):** Abmeldung, Verpflichtungsanfrage an den gMSB (55168 bis 55170),
+    Weiterverpflichtung mit Verlängerung (17002, 19003, 19004), Übernahme durch den gMSB (21010, 21018), Stilllegung und Aufhebung einer
+    künftigen Zuordnung.
+  - **Antwortcodes:** Die Entscheidungsbäume dieser Prozesse bestehen nur aus Codelisten (S_0054 bis S_0068, S_0090). Jede Antwort steht
+    deshalb mit ihrem Code zur Wahl.
+  - **Grenzen:** eine Marktlokation mit einer Messlokation, Verbrauch. Die Wiederinbetriebnahme ist nicht enthalten.
+  - **Offene Punkte in den Dokumenten:** Verlangt der gMSB die Weiterverpflichtung, lehnt er die Anfrage ab (55170), S_0064 nennt dafür
+    aber keinen passenden Code. Worauf sich die 21011 an MSBA und LF bezieht, lässt das AHB offen; die Kette nennt die 21007, die beide kennen.
+  - **Generator UTILMD 55052:** Die Bestätigung der Abmeldung trug immer die Ergänzung ZZB („Stilllegung incl. Stilllegung MaLo“) und
+    ließ damit das Ende weg. ZZB und ZZC stehen jetzt nur noch bei einer Stilllegung (Maske) oder auf Wunsch (Vollformular) in der
+    Nachricht. Die Maske 55053 schlägt für die Ablehnung Z09 vor statt E17, das nur für aufgehobene Zuordnungen gilt.
+  - **Seite:** Die Auswahl der Anwendungsfälle ist nach GPKE und WiM Strom geordnet.
+
 - **29.12.2026** – **Prozesskette: Erzeugende Marktlokationen Strom.**
   - **Lieferantenwechsel (GPKE Teil 2, Kap. 1.2, 2.5.1 und 2.1):** Anmeldung (55077, 55078, 55080) in den Geschäftsvorfällen 1 (ganze
     Marktlokation), 2 (bestehende Tranche) und 3 (neue Tranche), mit Wechsel aus der Einspeise- oder Ausfallvergütung und den Fristen je

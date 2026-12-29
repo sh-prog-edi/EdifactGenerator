@@ -19,7 +19,8 @@ const E = require('../_engine/entscheidungsplan.js'), P = require('../_engine/pr
   R = require('../_engine/daten/ablauf-netznutzung.js'), S = require('../_engine/daten/ablauf-sperren.js'),
   K = require('../_engine/daten/ablauf-konfigurationen.js'), T = require('../_engine/daten/ablauf-steuerung.js'),
   M = require('../_engine/daten/ablauf-stammdaten.js'), B = require('../_engine/daten/ablauf-bilanzkreistreue.js'), G = require('../_engine/daten/ablauf-geschaeftsdaten.js'),
-  EZ = require('../_engine/daten/ablauf-erzeugung.js'), J = require('../_engine/daten/ablauf-neuanlage-erzeugung.js'), H = require('../_engine/daten/ablauf-zuordnung.js');
+  EZ = require('../_engine/daten/ablauf-erzeugung.js'), J = require('../_engine/daten/ablauf-neuanlage-erzeugung.js'), H = require('../_engine/daten/ablauf-zuordnung.js'),
+  MW = require('../_engine/daten/ablauf-msb-wechsel.js'), ME = require('../_engine/daten/ablauf-msb-ende.js');
 
 // Überdeckungen: Kästen und Beschriftungen als Rechtecke, Pfeile als ihre senkrechten Strecken
 function ueberdeckt(z) {
@@ -91,7 +92,9 @@ for (const stand of ['202604', '202610']) {
   const EG = ['ankuendigen', 'egAntwort', 'egZuordnen'], NACH = ['stammdaten', 'rueckmelden', 'bearbeitungsstand'];
   const LE = ['endeAnkuendigen', 'antworten', 'beenden'], DN = ['netzDaten', 'netzMelden', 'netzStand'], DB = ['bilanzDaten', 'bilanzMelden', 'bilanzStand'], SA = ['auftrag', 'auftragPruefen', 'anfragen', 'anfragePruefen', 'ablehnungPruefen'], RG = ['rechnung', 'rechnungPruefen', 'nichtzahlung', 'erneutPruefen'], DU = ['bilanzDaten', 'bilanzMelden', 'uenbMelden', 'bilanzStand', 'uenbStand'];
   const SD = (v, ...r) => [`aendern_${v}`, ...r.flatMap(x => [`rueck_${v}_${x}`, `stand_${v}_${x}`])];
-  for (const [A, fall, soll] of [[N, 'sofort', ['anmelden', 'pruefen', ...NACH, ...EG]], [N, 'spaeter', ['anmelden', 'pruefen', 'pruefenTaeglich', ...NACH, ...EG]],
+  const WK = ['kuendigen', 'kuendigungAntwort', 'nachAblehnung'], WA = ['abmelden', 'abmeldungPruefen'], WB = ['anmelden', 'anmeldungPruefen'], WW = ['anzeigen', 'anzeigePruefen'], WU = ['anfragen', 'anbieten', 'bestellen', 'bestellungPruefen'], WE = ['melden', 'zuordnen', 'scheitern', 'fristablauf'];
+  const EN = ['nachfolger', 'verpflichtungAntwort', 'verpflichten', 'weiterAntwort', 'verlaengern', 'verlaengerungAntwort', 'auffordern'], EV = ['uebernehmen', 'informieren'];
+  for (const [A, fall, soll, mehr] of [[N, 'sofort', ['anmelden', 'pruefen', ...NACH, ...EG]], [N, 'spaeter', ['anmelden', 'pruefen', 'pruefenTaeglich', ...NACH, ...EG]],
     [N, 'nichtGefunden', ['anmelden', 'pruefen', 'pruefenTaeglich']], [N, 'ohneLieferant', EG], [Z, 'stilllegung', [...LE, 'beendenMsb']],
     [Z, 'stilllegungKuenftig', [...LE, 'aufhebenLfz', 'beendenMsb', 'aufhebenMsbz']], [Z, 'ermaechtigung', [...LE, ...EG]], [Z, 'zeitreihentyp', [...LE, ...EG]],
     [D, 'modul1', ['bestellen', 'bestellungPruefen', ...DN]], [D, 'verbrauch', ['bestellen', 'bestellungPruefen', ...DB]], [D, 'nbBk', DB], [D, 'clearingBk', [D.aufgaben[1].id, 'schiefstandPruefen', ...DB]], [D, 'uenb', [D.aufgaben.find(a => a.rolle === 'UENB').id, 'uenbPruefen', ...DU]],
@@ -108,8 +111,10 @@ for (const stand of ['202604', '202610']) {
     [M, 'zaehler', SD('M', 'NB', 'LFN', 'WMSB')], [M, 'obis', SD('M', 'NB', 'LFN', 'WMSB', 'UENB')],
     [B, 'bilanzkreis', ['senden', 'melden', 'stand']], [B, 'stilllegung', ['senden', 'melden']], [G, 'stammLf', ['anfragenLf', 'pruefenLf']], [G, 'stammMsb', ['anfragenMsb', 'pruefenMsb']], [G, 'smgw', ['anfragenGas', 'pruefenGas']], [G, 'lastgang', ['anfragenWerte', 'pruefenWerte']],
     [EZ, 'praemie', ['kuendigen', 'kuendigungAntwort', 'nachAblehnung', 'abmelden', 'abmeldungAntwort', 'anmelden', 'anfragen', 'anfrageAntwort', 'anmeldungAntwort', 'beenden', ...NACH]], [EZ, 'einspeise', ['anmelden', 'anfragen', 'anfrageAntwort', 'anmeldungAntwort', 'beenden', ...NACH]],
-    [J, 'sofort', ['anmelden', 'pruefen', ...NACH]], [J, 'nichtGefunden', ['anmelden', 'pruefen', 'pruefenTaeglich']], [H, 'rest', ['ankuendigen1', 'antworten1', 'zuordnen1']], [H, 'mitPflicht', ['ankuendigen2', 'antworten2', 'zuordnen2', 'beenden2']]]) {
-    const g = P.ablaufgraph(P.neu(A, stand, P.beispiellage(stand, '2026-12-28', A, fall))), wo = `${stand} ${A.titel} ${fall}`, ids = g.knoten.filter(k => k.aufgabe).map(k => k.id);
+    [J, 'sofort', ['anmelden', 'pruefen', ...NACH]], [J, 'nichtGefunden', ['anmelden', 'pruefen', 'pruefenTaeglich']], [H, 'rest', ['ankuendigen1', 'antworten1', 'zuordnen1']], [H, 'mitPflicht', ['ankuendigen2', 'antworten2', 'zuordnen2', 'beenden2']],
+    [MW, 'wechsel', [...WK, ...WA, ...WB, ...WW, 'wechseln', ...WE]], [MW, 'uebernahme', [...WK, ...WA, ...WB, ...WU, 'ablesen', ...WE]], [MW, 'beides', [...WK, ...WA, ...WB, ...WW, ...WU, 'wechseln', ...WE]], [MW, 'einzug', [...WA, ...WB, ...WW, 'wechseln', ...WE]], [MW, 'erstmalig', [...WB, ...WE]], [MW, 'rollout', [...WB, ...WW, 'wechseln', ...WE]],
+    [ME, 'vertragsende', [...WA, ...EN, ...WW, 'wechseln', ...EV]], [ME, 'vertragsende', [...WA, ...EN, ...WW, ...WU, 'wechseln', ...EV], { geraete: 'beides' }], [ME, 'auszug', [...WA, ...EN, ...WU, 'ablesen', ...EV]], [ME, 'stilllegung', WA], [ME, 'aufhebung', WA]]) {
+    const g = P.ablaufgraph(P.neu(A, stand, Object.assign(P.beispiellage(stand, '2026-12-28', A, fall), mehr))), wo = `${stand} ${A.titel} ${fall}`, ids = g.knoten.filter(k => k.aufgabe).map(k => k.id);
     gleich(A.aufgaben.map(a => a.id).filter(id => ids.includes(id)), soll, `${wo}: Aufgaben`);
     g.kanten.forEach(k => { const gleiche = g.kanten.filter(x => x.von === k.von && x.option === k.option);
       gleich([new Set(gleiche.map(x => x.wenn)).size, gleiche.length > 1 && !k.wenn], [gleiche.length, false], `${wo} ${k.von} ${k.option.id}: Bedingung je Ziel`); });
