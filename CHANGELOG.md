@@ -4,6 +4,19 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **29.12.2026** – **Prozesskette: Lieferende von NB an LF Strom.**
+  - **Neuer Anwendungsfall (GPKE Teil 2, Kap. 2.5.2):** Der NB beendet die Zuordnung des LF: 55007, Antwort 55008 oder 55009 nach
+    E_0609, ohne Antwort eine zweite 55007 mit der Kategorie Z90.
+  - **Stilllegung (Z33):** Danach enden die Zuordnungen des MSB (55611 für Marktlokation und Messlokation), künftige Zuordnungen von
+    LFZ (55038) und MSBZ (55611 mit ZH1) hebt der NB auf. Auch ohne LF, wenn dessen Zuordnung schon endet.
+  - **Fehlende Zuordnungsermächtigung (ZQ7, ZT0):** mit der eigenen Frist bei einer Deaktivierung durch den BKV. Danach folgt die
+    Ersatz-/Grundversorgung (Grund ZC7), befristet bei einem späteren LFZ und gar nicht, wenn er nahtlos anschließt.
+  - **Vier fertige Ausgangslagen:** Stilllegung, Stilllegung mit künftigem LF und MSB, Zuordnungsermächtigung deaktiviert,
+    Zeitreihentyp geändert.
+  - **Seite:** MSB und MSBZ als Brillen, Auswahlliste für den Grund, abgeschaltete Felder sind blasser. Die Ordner im ZIP heißen wie
+    die angezeigten Rollen. Bei Lieferantenwechsel und Einzug steht, dass der LFN eine fehlende ID der Marktlokation vorher per
+    API-Webdienst beim NB abfragt (Kap. 1.1).
+
 - **28.12.2026** – **Prozesskette: Neuanlage Strom.**
   - **Neuer Anwendungsfall (GPKE Teil 2, Kap. 2.2):** Der Lieferant meldet eine neue verbrauchende Marktlokation an (55600), ohne ihre
     ID zu kennen. Der NB sucht sie mit Zählernummer, Kunde und Anschrift und antwortet nach E_0608 mit 55602 oder 55604.

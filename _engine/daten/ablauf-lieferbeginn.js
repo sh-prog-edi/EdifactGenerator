@@ -70,7 +70,7 @@ var ablaufLieferbeginn = {
       ["kuendigung", "Kündigung am"], ["anmeldung", "Anmeldung am"], ["beginn", "Lieferbeginn"],
       ["Künftige Zuordnung"], ["mitLFZ", "Für später ist schon ein anderer Lieferant (LFZ) zugeordnet"], ["LFZ", "LFZ (MP-ID)"], ["lfzBeginn", "Zuordnungsbeginn des LFZ"],
       ["Marktpartner (MP-ID)"], ["LFN", "LFN"], ["LFA", "LFA"], ["NB", "NB"], ["MSB", "MSB (grundzuständig)"],
-      ["Lieferstelle"], ["malo", "Marktlokation"], ["melo", "Messlokation", "breit"], ["bilanzkreis", "Bilanzkreis des LFN (EIC)"], ["verbrauch", "Vorjahresverbrauch in kWh"],
+      ["Lieferstelle", "", "Kennt der LFN die ID der Marktlokation nicht, fragt er sie vorher per API-Webdienst beim NB ab. Der NB antwortet spätestens nach 2 Stunden (GPKE Teil 2, Kap. 1.1)."], ["malo", "Marktlokation"], ["melo", "Messlokation", "breit"], ["bilanzkreis", "Bilanzkreis des LFN (EIC)"], ["verbrauch", "Vorjahresverbrauch in kWh"],
       ["Kunde und Lieferanschrift"], ["nachname", "Nachname"], ["vorname", "Vorname"], ["strasse", "Straße"], ["hausnummer", "Hausnummer"], ["plz", "Postleitzahl"], ["ort", "Ort"]],
     schalter: { mitKuendigung: ["kuendigung"], mitLFZ: ["LFZ", "lfzBeginn"] }
   },
