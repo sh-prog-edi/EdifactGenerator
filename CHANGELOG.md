@@ -4,6 +4,12 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **29.12.2026** – **Prozesskette: Der LF erfährt den neuen Messstellenbetreiber.** In der Kette „Messstellenbetreiberwechsel Strom“
+  schickt der NB dem LF nach der Zuordnung die geänderten Stammdaten der Marktlokation (55616) und der Messlokation (55620), gültig ab
+  dem Tag der Zuordnung (WiM Strom Teil 1, Kap. 2.3, Nr. 9; GPKE Teil 4, Kap. 1.4.2). Der LF meldet zurück (55622, 55626), auch mit dem
+  bisherigen MSB als erwartetem Inhalt; dann folgt der Bearbeitungsstand des NB (21047). Das gilt auch für neue Messlokationen, bei
+  denen es keine Vorankündigung (21007) gibt.
+
 - **29.12.2026** – **Prozesskette: Wechsel und Ende des Messstellenbetriebs Strom (WiM Teil 1).**
   - **Messstellenbetreiberwechsel (Kap. 2.2 bis 2.4, 3.1 und 3.2):** Kündigung (55039 bis 55041), Abmeldung durch den MSBA (55051 bis
     55053), Anmeldung (55042 bis 55044) mit allen Stammdaten der Messlokation, Information an MSBA und LF (21007), Gerätewechsel (17009,

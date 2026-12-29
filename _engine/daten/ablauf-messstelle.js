@@ -1,6 +1,6 @@
 // ablauf-messstelle.js - gemeinsame Teile der Abläufe zum Messstellenbetrieb Strom für die Seite prozesskette.html:
 // Gerätewechsel und Geräteübernahme (WiM Strom Teil 1, Kap. 3.1 und 3.2) und die Stammdaten der Messlokation, die der NB
-// dem künftigen MSB schickt (55043, 55168) und die dieser bestätigt (55169). Von Hand gepflegt; Aufbau wie in ablauf-lieferbeginn.js.
+// dem künftigen MSB schickt (55043, 55168) und die dieser bestätigt (55169). Dazu die Stammdatenänderung, mit der der NB dem LF den neuen MSB nennt. Von Hand gepflegt; Aufbau wie in ablauf-lieferbeginn.js.
 //
 // `teile(N, …)` liefert Sequenzdiagramme, Aktionen, Aufgaben und Nachrichten; N ist der Schlüssel des MSB, der die Messlokation
 // übernimmt: MSBN beim Wechsel, GMSB bei der Verpflichtung des grundzuständigen MSB. `geraete` der Ausgangslage nennt den Umfang:
@@ -131,11 +131,52 @@ var ablaufMessstelle = (function () {
       aktionen: aktionen, aufgaben: aufgaben, nachrichten: nachrichten };
   }
 
+  // ---- Stammdatenänderung des NB an den LF (GPKE Teil 4, Kap. 1.4.2) ----
+  // Der LF erfährt den neuen MSB der Markt- und der Messlokation. Die Zuordnung steht erst nach dem Wechsel fest, die Änderung gilt deshalb
+  // rückwirkend und nennt nur einen Zeitraum. teil, nr: Stelle der „ref“-Aktion; wenn: Merkmal, ab dem der neue MSB zugeordnet ist;
+  // ohne: Texte, wenn es dazu nicht kommt; zeit: Anker und Werktage bis zum Versand
+  function anLf(teil, nr, wenn, ohne, zeit) {
+    var RUECK = ["55622", "55626"], STAND = ["21047", "21047_M"], EBD = "E_0408", minute = function (i) { return String(i + 1).padStart(2, "0"); };
+    var rueck = function (id, text, code, weg, setzt, mehr) { return Object.assign({ id: id, text: text, nachrichten: RUECK, code: code, ebd: EBD, pruefung: [{ ebd: EBD, weg: weg }], setzt: setzt }, mehr); };
+    var malo = [["LOC+Z16", "3225", "malo"], ["STS+7", "9013", "=ZX6"], ["STS+7", "9013", "=ZW4"]], melo = [["LOC+Z17", "3225", "melo"], ["STS+7", "9013", "=ZX7"]];
+    // Codes der Gruppen: gültige oder vom LF erwartete Daten
+    var datenMalo = function (seq, nad, msb, art) { return [["SEQ+" + seq, "1229", "=" + seq], ["SEQ+" + seq, "1050", "zeitraum"], ["CAV+Z91", "1131", msb], ["CAV+Z91", "7110", art], ["CAV+Z91", "7110", "=Z19"], ["CAV+E06", "7111", "=E06"], ["CAV+Z53", "7111", "einordnung"],
+      ["NAD+" + nad, "3035", "=" + nad], ["NAD+" + nad, "3042", "messstrasse"], ["NAD+" + nad, "3164", "ort"], ["NAD+" + nad, "3251", "plz"], ["NAD+" + nad, "3207", "=DE"], ["RFF+Z46", "1154", "zeitraum", "NAD+" + nad]]; };
+    var anlage = function (seq) { return [["SEQ+" + seq, "1229", "=" + seq], ["SEQ+" + seq, "1050", "zeitraum"], ["CAV+ZH8", "7111", "=ZH8"]]; };
+    var datenMelo = function (seq, msb, art) { return [["SEQ+" + seq, "1229", "=" + seq], ["SEQ+" + seq, "1050", "zeitraum"], ["RFF+Z05", "1154", "=NEIN"], ["CAV+Z91", "1131", msb], ["CAV+Z91", "7110", art], ["CAV+Z91", "7110", "=Z19"], ["CAV+ZF0", "1131", "grundzustaendig"]]; };
+    var antwort = function (i, bezug, felder, erwartet) { return { von: "LFN", an: "NB", zeit: [zeit[0], zeit[1] + 1, "11:" + minute(i)], bezug: bezug, antwort: true, jeZeitraum: true, zeitscheiben: { codes: ["A02"], daten: "Z48" }, felder: felder, felderBei: erwartet }; };
+    var stand = function (i, bezug) { return { format: "IFTSTA", von: "NB", an: "LFN", zeit: [zeit[0], zeit[1] + 3, "11:" + minute(i)], bezug: bezug, bezugFeld: "RFF+ACW", felder: [["STS+Z43", "9013", "antwortcode"], ["STS+Z43", "1131", "=E_0626"]],
+      felderBei: [{ codes: ["A01"], felder: [["STS+Z43", "4405", "=Z47"]] }, { codes: ["A02"], felder: [["STS+Z43", "4405", "=Z48"]] }] }; };
+    return {
+      aktionen: [
+        { teil: teil, nr: nr, titel: "ref Stammdatenänderung vom NB (verantwortlich) ausgehend", von: "NB", an: "LFN", ref: true, pids: ["55616", "55620"], wenn: wenn, ohne: ohne, fristText: "unverzüglich nach der Zuordnung",
+          hinweis: "Erst damit steht für den LF fest, wer der neue MSB ist und ab wann. Der NB informiert auch den neuen MSB (55628) und bei Bedarf den ÜNB (55688), siehe Kette „Stammdatenänderung Strom“." },
+        { teil: teil, nr: nr, zusatz: "Rückmeldung", titel: "Rückmeldung auf Stammdatenänderung", von: "LFN", an: "NB", ref: true, pids: RUECK, wenn: [wenn, "rueckmeldung"], ohne: ohne.slice(0, -1).concat([["!" + wenn, ohne[ohne.length - 1]], "Der LF meldet sich nicht zurück, die Daten gelten als akzeptiert."]), frist: { art: "ÜT", nach: "55616", wt: 2 } },
+        { teil: teil, nr: nr, zusatz: "Bearbeitungsstand", titel: "Bearbeitungsstand zur Rückmeldung", von: "NB", an: "LFN", ref: true, pids: STAND, wenn: [wenn, "abweichung"], ohne: ohne.slice(0, -1).concat([["!" + wenn, ohne[ohne.length - 1]], "Der LF hat keinen anderen Inhalt erwartet."]), frist: { art: "ÜT", nach: "55622", wt: 2 } }],
+      aufgaben: [
+        { id: "stammdaten", rolle: "NB", wenn: wenn, titel: "Dem LF den neuen MSB mitteilen", hinweis: "Je eine Nachricht für die Marktlokation und die Messlokation, gültig ab dem Tag der Zuordnung.", optionen: [{ id: "senden", text: "Stammdaten senden", nachrichten: ["55616", "55620"] }] },
+        { id: "rueckmelden", rolle: "LFN", wenn: wenn, titel: "Auf die Stammdaten zurückmelden?", auf: "55616", hinweis: "Ohne Rückmeldung gelten die Daten nach zwei Werktagen als akzeptiert.", optionen: [
+          rueck("ja", "Ohne Anmerkung übernommen", "A01", "10n 30n", { rueckmeldung: true, abweichung: false }),
+          { id: "keine", text: "Keine Rückmeldung", nachrichten: [], setzt: { rueckmeldung: false, abweichung: false } },
+          rueck("nein", "Weiter den bisherigen MSB erwartet", "A02", "10j 30n", { rueckmeldung: true, abweichung: true }, { wenn: "msba" })] },
+        { id: "bearbeitungsstand", rolle: "NB", wenn: [wenn, "abweichung"], titel: "Stammdaten nach der Rückmeldung anpassen?", baeume: [{ ebd: "E_0626" }], auf: "55622", hinweis: "Der LF hält den bisherigen MSB für richtig. Bis zu einer weiteren Änderung gelten die übermittelten Daten.", optionen: [
+          { id: "bleiben", text: "Bei den Daten bleiben", codes: ["A02"], nachrichten: STAND, setzt: { korrektur: false } }, { id: "aendern", text: "Änderung ankündigen", codes: ["A01"], nachrichten: STAND, setzt: { korrektur: true } }] }],
+      ebd: { E_0626: { fest: { "10": [false, "Der LF hat mit A02 geantwortet."] }, normal: { "20": false } } },
+      nachrichten: {
+        "55616": { von: "NB", an: "LFN", zeit: [zeit[0], zeit[1], "11:01"], zeitscheiben: true, felder: malo.concat(datenMalo("Z01", "DP", "kuenftig", "betreiberart")), felderAb: { "202610": anlage("ZH6") } },
+        "55620": { von: "NB", an: "LFN", zeit: [zeit[0], zeit[1], "11:02"], zeitscheiben: true, felder: melo.concat(datenMelo("Z18", "kuenftig", "betreiberart")) },
+        "55622": antwort(0, "55616", malo, [{ codes: ["A02"], felder: datenMalo("Z80", "Z59", "MSBA", "betreiberartAlt") }, { codes: ["A02"], ab: "202610", felder: anlage("ZH7") }]),
+        "55626": antwort(1, "55620", melo, [{ codes: ["A02"], felder: datenMelo("ZG6", "MSBA", "betreiberartAlt") }]),
+        "21047": stand(0, "55622"), "21047_M": stand(1, "55626")
+      }
+    };
+  }
+
   // ---- Ausgangslage ----
   var GERAETE = [["wechsel", "Alle Geräte wechseln", ["gateway"]], ["uebernahme", "Alle Geräte übernehmen", ["gateway"]], ["beides", "Zähler wechseln, technische Steuereinrichtung übernehmen", ["gateway", "steuergeraet"]]];
   var ALTGERAETE = [["mme", "moderne Messeinrichtung (mME)", []], ["ims", "intelligentes Messsystem (iMS)", ["gateway"]]];
   return {
-    mitStammdaten: mitStammdaten, teile: teile, ajt: ajt, start: { wechselNein: false, ortNein: false, uebernahmeNein: false },
+    mitStammdaten: mitStammdaten, teile: teile, anLf: anLf, ajt: ajt, start: { wechselNein: false, ortNein: false, uebernahmeNein: false },
     // Scheitert ein Teil, ist der Gesamtvorgang gescheitert
     abgeleitet: { geraeteNein: ["wechselNein", "ortNein", "uebernahmeNein"] },
     // Bei „beides“ hängt der nächste Schritt davon ab, ob der MSBA dem Wechsel des Zählers widersprochen hat
