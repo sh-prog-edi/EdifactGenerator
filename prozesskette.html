@@ -265,6 +265,7 @@
 <script src="_engine/daten/ablauf-steuerung.js"></script>
 <script src="_engine/daten/ablauf-stammdaten.js"></script>
 <script src="_engine/daten/ablauf-bilanzkreistreue.js"></script>
+<script src="_engine/daten/ablauf-messwerte.js"></script>
 <script src="_engine/daten/ablauf-geschaeftsdaten.js"></script>
 <script src="_engine/daten/ablauf-erzeugung.js"></script>
 <script src="_engine/daten/ablauf-neuanlage-erzeugung.js"></script>
@@ -278,6 +279,9 @@
 <script src="_engine/daten/ablauf-msb-abrechnung.js"></script>
 <script src="_engine/daten/ablauf-stoerung.js"></script>
 <script src="_engine/daten/ablauf-berechnungsformel.js"></script>
+<script src="_engine/daten/ablauf-werte.js"></script>
+<script src="_engine/daten/ablauf-werte-anforderung.js"></script>
+<script src="_engine/daten/ablauf-werte-reklamation.js"></script>
 <script>
 // Datendateien des gewählten Formatstands (die Seite liegt in der Projektwurzel, daher nicht EdiStand.lade)
 ['_format.js', '_prozess-meta.js'].forEach(function (d) {
@@ -336,7 +340,7 @@ function abgeschaltet(l) {
   Object.keys(SCHALTER).forEach(s => { if (!l[s] || aus.has(s)) SCHALTER[s].forEach(f => { if (!aus.has(s) || !frei(f)) aus.add(f); }); });   // ohne den Haken gibt der Eintrag der Liste das Feld frei
   return [...aus];
 }
-const DATUM = ['kuendigung', 'abmeldung', 'auszug', 'anmeldung', 'beginn', 'lfzBeginn', 'angelegt', 'inbetriebnahme', 'ankuendigung', 'ende', 'ausbau', 'deaktivierung', 'msbzBeginn', 'ausloesung', 'aenderung', 'von', 'bis', 'versand', 'ab', 'auftrag', 'termin', 'stornoAm', 'reklamiertAm', 'entsperrAuftrag', 'lieferbeginn', 'anfrage', 'anzeige', 'wechsel', 'inbetriebsetzung', 'verschoben', 'verlaengert', 'uebernahme', 'moeglich', 'info', 'fensterBis', 'neuerTermin', 'mitteilung', 'fruehestens', 'beendigung', 'blatt', 'meldung', 'seit', 'voraussichtlich', 'ergebnis', 'ereignis'];
+const DATUM = ['kuendigung', 'abmeldung', 'auszug', 'anmeldung', 'beginn', 'lfzBeginn', 'angelegt', 'inbetriebnahme', 'ankuendigung', 'ende', 'ausbau', 'deaktivierung', 'msbzBeginn', 'ausloesung', 'aenderung', 'von', 'bis', 'versand', 'ab', 'auftrag', 'termin', 'stornoAm', 'reklamiertAm', 'entsperrAuftrag', 'lieferbeginn', 'anfrage', 'anzeige', 'wechsel', 'inbetriebsetzung', 'verschoben', 'verlaengert', 'uebernahme', 'moeglich', 'info', 'fensterBis', 'neuerTermin', 'mitteilung', 'fruehestens', 'beendigung', 'blatt', 'meldung', 'seit', 'voraussichtlich', 'ergebnis', 'ereignis', 'stichtag', 'partnerAm', 'endgueltig', 'reklamation'];
 let gezeigt = {};   // auch Angaben ohne eigenes Feld: Sie gelten beim Wechsel des Anwendungsfalls weiter
 function zeigeLage(l) {
   gezeigt = l;
@@ -582,7 +586,7 @@ function zeitleisteHtml() {
         const an = x.anText || wer(x, x.an);
         return `<tr class="${s}"><td class="nr">${x.zusatz ? '' : x.nr}</td><td>${esc(x.titel)}`
           + (s === 'entfaellt' ? `<span class="klein">${esc(P.grund(lauf, x))}</span>` : (x.hinweis ? `<span class="klein">${esc(x.hinweis)}</span>` : ''))
-          + `<div>${x.pids.map(p => { const n = P.gehoertZu(A, x, p) && P.nachricht(lauf, p);
+          + `<div>${P.pidsVon(lauf, x).map(p => { const n = P.gehoertZu(A, x, p) && P.nachricht(lauf, p);
             return n ? `<button class="pid" data-pid="${p}" aria-current="${p === gewaehlt}">${nummer(p)}</button>` : `<span class="pid" title="${esc(name(p))}">${nummer(p)}</span>`; }).join('')}</div></td>`
           + `<td>${rolle(wer(x, x.von))}${an ? ' → ' + (x.anText ? esc(an) : rolle(an)) : ''}</td><td>${f && f.text ? esc(f.text) : ''}</td><td>${STANDTEXT[s]}</td></tr>`;
       }).join('')).join('') + '</tbody></table></div></div>';
@@ -615,7 +619,7 @@ function zeigeDiagramm() {
   const zustand = x => {
     // Die Rückmeldung auf Aktion 9 führt die GPKE nicht als eigenen Pfeil; sie zählt zur selben Nummer
     const dazu = A.aktionen.filter(y => y.teil === x.teil && y.nr === x.nr), s = P.aktionsstand(lauf, x), f = s === 'entfaellt' ? null : P.frist(A, P.stichtage(lauf), x);
-    const pids = [].concat(...dazu.filter((y, i) => !i || P.aktionsstand(lauf, y) !== 'entfaellt').map(y => y.pids.map(p => {
+    const pids = [].concat(...dazu.filter((y, i) => !i || P.aktionsstand(lauf, y) !== 'entfaellt').map(y => P.pidsVon(lauf, y).map(p => {
       const n = P.gehoertZu(A, y, p) && P.nachricht(lauf, p);
       return { pid: p, da: sichtbar(n), gewaehlt: !!n && p === gewaehlt, doppelt: !n && y !== x && x.pids.some(q => nummer(q) === nummer(p)) }; }))).filter(p => !p.doppelt);   // Wiederholung erst zeigen, wenn es sie gibt
     return { stand: s, rolle: dran || '', aktuell: dazu.some(y => aktuell.includes(y)), blass: !beteiligt(x), pids,

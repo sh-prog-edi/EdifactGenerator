@@ -4,6 +4,19 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **29.12.2026** – **Prozesskette: Werte übermitteln, anfordern und reklamieren.** Drei neue Ketten nach WiM Strom Teil 2, Kap. 2.4 bis 2.9:
+  - **Werte übermitteln:** Turnusablesung, Lastgang des Vortags, Monatswerte, Lieferbeginn und Lieferende (13016 bis 13019, 13025), mit den
+    Fristen der Tabelle in Kap. 2.5.5. Betreibt ein anderer MSB eine zweite Messlokation, schickt er seine Werte zuerst dem MSB der
+    Marktlokation. Dazu Ersatzwerte, vorläufige Werte im Lastgang und Zählerstände, die LF oder NB ablesen, auch mit Stornierung (13006).
+  - **Werte anfordern:** Zwischenablesung und Abgrenzung durch NB, LF oder den MSB der Marktlokation (17004), Ablehnung (19007). Bei einer
+    Abgrenzung zeigen die Kennzeichen Z38 und Z39 die geteilte Menge.
+  - **Werte reklamieren:** zu hohe, zu niedrige oder fehlende Werte (17113), Ablehnung (19114). Zählerstände und Energiemengen werden
+    storniert und neu gesendet, Lastgänge überschrieben, jeweils mit Korrekturgrund.
+- **29.12.2026** – **Geschäftsdatenanfrage: 13019 vollständig.** In der Antwort des MSB fehlte die Angabe, ob zu Beginn und Ende der
+  Energiemenge ein Zählerstand vorliegt (STS+10, laut MSCONS AHB Pflicht).
+- **29.12.2026** – **Storno 13006 mit passender Anwendungsreferenz.** Eine Prozesskette konnte die Anwendungsreferenz im UNB (DE 0026) nicht
+  vorgeben, es blieb immer „EM“. Der Storno eines Zählerstands nennt jetzt „VL“ wie die stornierte Nachricht.
+
 - **29.12.2026** – **Prozesskette: Störungsbehebung.** Neue Kette nach WiM Strom Teil 2, Kap. 1: LF, NB oder der MSB der Marktlokation melden
   dem MSB der Messlokation eine Störung (23001), er bestätigt sie oder lehnt ab (23004, 23003). Bei einer Störung gehen Information und
   Ergebnis über den MSB der Marktlokation (23005, 23009) an NB, LF und ÜNB (23011, 23012), der Melder erhält das Ergebnis (23008). Die

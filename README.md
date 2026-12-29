@@ -61,7 +61,7 @@ GitHub-Action („Formatwache") hält sie bei Fehlerkorrekturen des BDEW automat
   und Zeichen zurückgerechnet; negative APERAK: Ortsangabe (FTX+Z02) im Rohtext gefunden —
   je Formatstand mit den Fehlercodes aus MIG/AHB CONTRL und AHB APERAK. Zuerst wird
   geprüft, ob die Antwort überhaupt zur Datei gehört.
-- **Prozesskette** (`prozesskette.html`): Lieferantenwechsel, Ein- und Auszug, Neuanlage, Lieferende von NB an LF, Änderung der Abrechnungsdaten, Netznutzungsabrechnung, Sperren und Entsperren, Konfigurationen sowie Steuerung (Strom) nach GPKE, dazu Wechsel und Ende des Messstellenbetriebs, Messlokationsänderung, Ersteinbau von mME und iMS, die Abrechnung des Messstellenbetriebs, die Störungsbehebung und die Berechnungsformel nach WiM Strom als Simulation. Mit der Brille einer
+- **Prozesskette** (`prozesskette.html`): Lieferantenwechsel, Ein- und Auszug, Neuanlage, Lieferende von NB an LF, Änderung der Abrechnungsdaten, Netznutzungsabrechnung, Sperren und Entsperren, Konfigurationen sowie Steuerung (Strom) nach GPKE, dazu Wechsel und Ende des Messstellenbetriebs, Messlokationsänderung, Ersteinbau von mME und iMS, die Abrechnung des Messstellenbetriebs, die Störungsbehebung, die Berechnungsformel und die Werte (übermitteln, anfordern, reklamieren) nach WiM Strom als Simulation. Mit der Brille einer
   Marktrolle entscheiden, senden und empfangen; die Nachrichten entstehen aus einer gemeinsamen Ausgangslage, mit
   Bezug, Termin, Frist und Prüfergebnis. Ein Prozessdiagramm in der
   Form der GPKE zeigt den aktuellen Schritt, „Alle“ dazu die Zeitleiste mit den 21 Aktionen des Lieferbeginns. Antwortcodes ergeben
@@ -263,6 +263,10 @@ EdifactGenerator/
 │   │   ├── ablauf-msb-abrechnung.js  dasselbe für „Abrechnung Messstellenbetrieb Strom“
 │   │   ├── ablauf-stoerung.js    dasselbe für „Störungsbehebung Strom“
 │   │   ├── ablauf-berechnungsformel.js  dasselbe für „Berechnungsformel Strom“
+│   │   ├── ablauf-werte.js       dasselbe für „Werte übermitteln Strom“
+│   │   ├── ablauf-werte-anforderung.js  dasselbe für „Werte anfordern Strom“
+│   │   ├── ablauf-werte-reklamation.js  dasselbe für „Werte reklamieren Strom“
+│   │   ├── ablauf-messwerte.js   Baustein für die Abläufe rund um Werte: MSCONS-Nachrichten, Beispielwerte, Fristen
 │   │   ├── ablauf-messstelle.js  Baustein für die Abläufe zum Messstellenbetrieb: Gerätewechsel, Geräteübernahme, Stammdaten der Messlokation
 │   │   ├── ablauf-steuerung.js    dasselbe für „Steuerung bestellen und beenden Strom“
 │   │   ├── ablauf-versorgung.js   Baustein „Beginn der Ersatz-/Grundversorgung“ für die drei
@@ -395,7 +399,7 @@ node scripts/test_zeitscheiben.js      # Verwendungszeiträume (SG6 RFF + DTM+Z2
 node scripts/test_antwortregeln.js     # Antwortcodes nach Status und AHB-Bedingung
 node scripts/test_ebd_schritte.js      # mehrere EBD: Nachrichteninhalt und Prozessschritt
 node scripts/test_prozesskette.js      # Prozesskette im Browser, beide Wege; test_prozesskette_ablauf.js: Fristen und Ablaufdaten
-node scripts/test_prozesskette_umzug.js # Prozesskette Ein- und Auszug: alle Ausgangslagen und Verläufe; ebenso test_prozesskette_neuanlage.js, test_prozesskette_lieferende.js, test_prozesskette_abrechnungsdaten.js, test_prozesskette_netznutzung.js, test_prozesskette_sperren.js, test_prozesskette_konfigurationen.js, test_prozesskette_messstelle.js (Wechsel und Ende des Messstellenbetriebs), test_prozesskette_technik.js (Messlokationsänderung, Ersteinbau), test_prozesskette_abrechnung.js (Rechnungsabwicklung und Abrechnung des Messstellenbetriebs), test_prozesskette_stoerung.js (Störungsbehebung, Berechnungsformel), test_prozesskette_stammdaten.js (Stammdatenänderung, Bilanzkreistreue, Geschäftsdatenanfrage) und test_prozesskette_erzeugung.js
+node scripts/test_prozesskette_umzug.js # Prozesskette Ein- und Auszug: alle Ausgangslagen und Verläufe; ebenso test_prozesskette_neuanlage.js, test_prozesskette_lieferende.js, test_prozesskette_abrechnungsdaten.js, test_prozesskette_netznutzung.js, test_prozesskette_sperren.js, test_prozesskette_konfigurationen.js, test_prozesskette_messstelle.js (Wechsel und Ende des Messstellenbetriebs), test_prozesskette_technik.js (Messlokationsänderung, Ersteinbau), test_prozesskette_abrechnung.js (Rechnungsabwicklung und Abrechnung des Messstellenbetriebs), test_prozesskette_stoerung.js (Störungsbehebung, Berechnungsformel), test_prozesskette_werte.js (Werte übermitteln, anfordern, reklamieren), test_prozesskette_stammdaten.js (Stammdatenänderung, Bilanzkreistreue, Geschäftsdatenanfrage) und test_prozesskette_erzeugung.js
 node scripts/test_entscheidungsplan.js  # Entscheidungsplan: alle Entscheidungsbäume, ganze Kette, eigenes Fenster
 node scripts/test_versionsvergleich.js # Vergleich zweier Formatstände
 node scripts/test_codeauswahl.js       # Auswahl der zulässigen Codes im Formular

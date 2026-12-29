@@ -1009,7 +1009,7 @@
     return setzeFeldAn(pfad, inst, f, typeof k === "number" ? k : treffer[f.stelle || 0]);
   }
   function setzeFeldAn(pfad, inst, f, k) {
-    const el = $(feldId(pfad, k));
+    const el = $(inst.seg === "UNB" ? `f_${pfad}_unb26` : feldId(pfad, k));   // im UNB ist nur DE 0026 wählbar
     if (!el) return false;
     if (el.multiple) {
       let ok = false;

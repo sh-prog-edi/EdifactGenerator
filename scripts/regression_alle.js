@@ -175,6 +175,7 @@ const BROWSER_TESTS = [
     'scripts/test_prozesskette_technik.js',
     'scripts/test_prozesskette_abrechnung.js',
     'scripts/test_prozesskette_stoerung.js',
+    'scripts/test_prozesskette_werte.js',
     'scripts/test_entscheidungsplan.js',
     'scripts/test_codeauswahl.js',
     'scripts/test_layout_kalender.js',        // läuft rund 4 Minuten

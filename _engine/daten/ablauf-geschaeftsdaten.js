@@ -4,7 +4,7 @@
 // `anlass` nennt, wer was anfragt: Stammdaten beim NB (LF, MSB, MSB Gas) oder Werte beim MSB (LF). `werteart` ist die Nachricht, mit
 // der der MSB antwortet. Der Anfragende ist der Marktlokation im Zeitraum nicht zugeordnet und stützt sich auf eine Vollmacht:
 // Zugeordnete LF reklamieren fehlende Werte nach WiM Strom Teil 2 (E_0442, A01).
-var ablaufGeschaeftsdaten = (function (L) {
+var ablaufGeschaeftsdaten = (function (L, W) {
   "use strict";
   var ANLASS = {
     stammLf: { von: "LFN", an: "NB", lokation: "malo", text: "LF fragt Stammdaten an" }, stammMsb: { von: "MSB", an: "NB", lokation: "malo", text: "MSB fragt Stammdaten an" },
@@ -65,14 +65,9 @@ var ablaufGeschaeftsdaten = (function (L) {
       anker: function (l) { return { A: l.anfrage }; },
       werte: function (l, alle, F) {
         var w = WERTE[l.werteart], ab = F.datum(l.von), ende = F.datum(l.bis), zeilen;
-        if (w.viertel) {
-          // Ein Tag in Viertelstunden, mit Abendspitze
-          var start = F.zeitpunkt(l.von).getTime(), anzahl = Math.round((F.zeitpunkt(l.bis).getTime() - start) / 900000);
-          var uhr = function (i) { var t = F.deutsch(new Date(start + i * 900000)); return F.datum(t.tag) + " " + t.uhr; }, menge = function (i) { return String(i >= 68 && i < 88 ? 0.21 : i >= 24 && i < 68 ? 0.09 : 0.04); };
-          var satz = function (i) { return { wert: menge(i), ab: uhr(i), ende: uhr(i + 1) }; };
-          zeilen = [Object.assign({ nr: "1", obis: w.obis, mehr: [{ gruppe: "QTY+220", saetze: Array.from({ length: anzahl - 1 }, function (x, i) { var s = satz(i + 1); return [["QTY+220", "6060", "=" + s.wert], ["DTM+163", "2380", "=" + s.ab, "QTY+220"], ["DTM+164", "2380", "=" + s.ende, "QTY+220"]]; }) }] }, satz(0))];
-        } else if (l.werteart === "stand") zeilen = [["12034", l.von], ["12310", l.bis]].map(function (x, i) { return { nr: String(i + 1), obis: w.obis, wert: x[0], zeitpunkt: F.datum(x[1]) }; });
-        else zeilen = [{ nr: "1", obis: w.obis, wert: "276", ab: ab, ende: ende }].concat(l.werteart === "leistung" ? [{ nr: "2", obis: "1-1:1.6.0", wert: "31", monat: l.von.slice(5, 7) + "." + l.von.slice(0, 4), monatsformat: "610" }] : []);
+        if (w.viertel) zeilen = W.viertel(F, l.von, l.bis, function (i) { return String(W.PROFIL(i) / 100); }).map(function (z) { z.obis = w.obis; return z; });
+        else if (l.werteart === "stand") zeilen = [["12034", l.von], ["12310", l.bis]].map(function (x, i) { return { nr: String(i + 1), obis: w.obis, wert: x[0], zeitpunkt: F.datum(x[1]) }; });
+        else zeilen = [{ nr: "1", obis: w.obis, wert: "276", ab: ab, ende: ende, beginnStand: "Z36", mehr: l.werteart === "energie" ? W.ENDSTAND("Z37") : [] }].concat(l.werteart === "leistung" ? [{ nr: "2", obis: "1-1:1.6.0", wert: "31", monat: l.von.slice(5, 7) + "." + l.von.slice(0, 4), monatsformat: "610" }] : []);
         return { UENB: l.UENB, MSBG: l.MSBG, zustaendig: l.anlass === "stammMsb" ? l.MSBA : l.MSB, gateway: l.gateway, zaehler: l.zaehler, bgm: w.bgm, imd: w.imd || null, lokation: w.lokation === "melo" ? l.melo : l.malo, von: ab, bis: ende, zeilen: zeilen };
       },
       angaben: function (l) {
@@ -142,14 +137,15 @@ var ablaufGeschaeftsdaten = (function (L) {
       "19101": ablehnung("NB", "LFN", "17132"),
       "19104": ablehnung("NB", "MSBG", "17104"),
       "19102": ablehnung("MSB", "LFN", "17102", [["BGM", "1001", "bgm", "", "Beginn der Nachricht"], ["IMD", "7081", "imd", "", "Produkt-/Leistungsbeschreibung"]]),
-      "13019": mscons("7", ZEITRAUM),
+      "13019": mscons("7", ZEITRAUM.concat([["STS+10", "4405", "beginnStand"]])),
       "13016": mscons("Z28", ZEITRAUM.concat([["DTM+306", "2380", "monat"], ["DTM+306", "2379", "monatsformat"]])),
       "13025": mscons("Z48", ZEITRAUM, [["DTM+163", "2380", "von", "", "Beginn Messperiode Übertragungszeitraum"], ["DTM+164", "2380", "bis", "", "Ende Messperiode Übertragungszeitraum"]]),
       "13017": mscons("7", [["DTM+7", "2380", "zeitpunkt"]], [["RFF+MG", "1154", "zaehler"]]),
       "13018": mscons("7", ZEITRAUM, [["DTM+163", "2380", "von", "", "Beginn Messperiode Übertragungszeitraum"], ["DTM+164", "2380", "bis", "", "Ende Messperiode Übertragungszeitraum"]])
     },
-    namen: Object.assign({}, L.namen, { "1-1:1.9.0": "Wirkarbeit Bezug", "1-1:1.6.0": "Leistungsmaximum Bezug", "1-1:1.29.0": "Wirkarbeit Bezug, Lastgang", "1-0:1.29.0": "Wirkarbeit Bezug, Lastgang", "1-0:1.8.0": "Zählerstand Bezug", "1-02-0-001": "Grundpreis", "1-02-0-002": "Arbeitspreis", H0: "Haushalt" })
+    namen: Object.assign({}, L.namen, W.NAMEN, { "1-0:1.29.0": "Wirkarbeit Bezug, Lastgang", "1-02-0-001": "Grundpreis", "1-02-0-002": "Arbeitspreis", H0: "Haushalt" })
   };
-})(typeof require === "function" && typeof ablaufLieferbeginn === "undefined" ? require("./ablauf-lieferbeginn.js") : ablaufLieferbeginn);
+})(typeof require === "function" && typeof ablaufLieferbeginn === "undefined" ? require("./ablauf-lieferbeginn.js") : ablaufLieferbeginn,
+  typeof require === "function" && typeof ablaufMesswerte === "undefined" ? require("./ablauf-messwerte.js") : ablaufMesswerte);
 if (typeof ediAblaeufe !== "undefined") ediAblaeufe.push(ablaufGeschaeftsdaten);
 if (typeof module !== "undefined" && module.exports) module.exports = ablaufGeschaeftsdaten;
