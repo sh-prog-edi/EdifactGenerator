@@ -7,7 +7,9 @@
 //
 // lage        Ausgangslage: Beispieltermine, Merkmale, Anker für `zeit`, Prüfregeln und Eingabefelder. `schalter`: Haken und die
 //             Felder, die er freigibt. Nur bei Bedarf: `laufend` (Termine, die erst der Lauf ergibt), `werte` (eigene Angaben für die
-//             Nachrichten), `zuordnungsbeginn` (wenn er nicht `beginn` ist), `rueckwirkend` (dann gelten `fristRueck` und `zeitRueck`).
+//             Nachrichten), `zuordnungsbeginn` (wenn er nicht `beginn` ist), `rueckwirkend` (dann gelten `fristRueck` und `zeitRueck`),
+//             `frist` (Frist einer Aktion aus der Ausgangslage), `auswahl` (Liste mit [Wert, Text, freigegebene Felder]),
+//             `zeitscheiben` (eigene Verwendungszeiträume) und `werteJe` (Angaben je Zeitraum).
 // kurz        Anzeigename einer Rolle, wenn er vom Schlüssel abweicht. `reihenfolge`: Folge der Sequenzdiagramme je Merkmal.
 // abgeleitet  Merkmale aus anderen: Liste von Bedingungen, eine genügt.
 // statt       An Aktion, Aufgabe oder Nachricht: { wenn, LFA: "EG" } setzt unter dieser Bedingung eine andere Rolle ein.
@@ -34,6 +36,7 @@
 //             bestimmten Antwortcodes (`ab`/`vor` Formatstand, `wenn` Merkmal). `antwort`: trägt den Antwortcode der Entscheidung,
 //             `codeJe` einer Option den abweichenden Code einzelner Nachrichten. `format`: Nachrichtentyp, sonst UTILMD.
 //             `zeitscheiben`: Verwendungszeiträume, bei Rückmeldungen mit eigenen Kennungen und nur zu bestimmten Codes.
+//             `jeScheibe`: Gruppen, die sich je Zeitraum wiederholen (`je`: Angabe mit mehreren Werten, `einmal`: nur einmal am Schluss).
 //             `bezugFeld`: Bezug über die Nachrichtennummer (BGM) statt über die Vorgangsnummer (RFF+TN).
 // Fristen     art ÜT = Empfangstag, ÜZ = Empfangszeitpunkt; wt = Werktage, tage = Tage nach (`nach`) oder vor (`vor`).
 var ablaufLieferbeginn = {

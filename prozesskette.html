@@ -22,7 +22,7 @@
   button{font-family:inherit;}
   button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--heading);outline-offset:2px;}
   .rolle{font-weight:700;color:var(--rf,var(--text));white-space:nowrap;}
-  .LFN{--rf:var(--r-LFN);} .NB{--rf:var(--r-NB);} .LFA{--rf:var(--r-LFA);} .LFZ{--rf:var(--r-LFZ);} .EG{--rf:var(--r-EG);} .MSB{--rf:var(--r-MSB);} .MSBZ{--rf:var(--r-MSBZ);} .ALLE{--rf:var(--r-ALLE);}
+  .LFN{--rf:var(--r-LFN);} .NB{--rf:var(--r-NB);} .LFA{--rf:var(--r-LFA);} .LFZ{--rf:var(--r-LFZ);} .EG{--rf:var(--r-EG);} .MSB{--rf:var(--r-MSB);} .MSBZ{--rf:var(--r-MSBZ);} .UENB{--rf:var(--r-UENB);} .ALLE{--rf:var(--r-ALLE);}
 
   .fallwahl{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding-top:14px;padding-bottom:14px;}
   .fallwahl label{margin:0;} .fallwahl select{width:auto;max-width:100%;}
@@ -55,7 +55,7 @@
   .brillen button{flex:1 1 150px;text-align:left;background:var(--panel);color:var(--text);border:1px solid var(--border);
     border-bottom:3px solid var(--border);border-radius:8px;padding:9px 14px;cursor:pointer;min-width:0;}
   .brillen button b{display:block;font-size:15px;color:var(--rf);}
-  .brillen button span{font-size:12.5px;color:var(--muted);}
+  .brillen button span{font-size:12.5px;color:var(--muted);overflow-wrap:anywhere;}
   .brillen button[aria-pressed="true"]{border-color:var(--rf);background:var(--accent-bg);}
   .brillen button[aria-pressed="true"] span{color:var(--text);}
   .brillen .zutun{color:var(--rf);font-weight:700;}
@@ -257,6 +257,7 @@
 <script src="_engine/daten/ablauf-einauszug.js"></script>
 <script src="_engine/daten/ablauf-neuanlage.js"></script>
 <script src="_engine/daten/ablauf-lieferende.js"></script>
+<script src="_engine/daten/ablauf-abrechnungsdaten.js"></script>
 <script>
 // Datendateien des gewählten Formatstands (die Seite liegt in der Projektwurzel, daher nicht EdiStand.lade)
 ['_format.js', '_prozess-meta.js'].forEach(function (d) {
@@ -315,8 +316,10 @@ function abgeschaltet(l) {
   Object.keys(SCHALTER).forEach(s => { if (!l[s] || aus.has(s)) SCHALTER[s].forEach(f => aus.add(f)); });
   return [...aus];
 }
-const DATUM = ['kuendigung', 'abmeldung', 'auszug', 'anmeldung', 'beginn', 'lfzBeginn', 'angelegt', 'inbetriebnahme', 'ankuendigung', 'ende', 'ausbau', 'deaktivierung', 'msbzBeginn'];
+const DATUM = ['kuendigung', 'abmeldung', 'auszug', 'anmeldung', 'beginn', 'lfzBeginn', 'angelegt', 'inbetriebnahme', 'ankuendigung', 'ende', 'ausbau', 'deaktivierung', 'msbzBeginn', 'ausloesung', 'aenderung'];
+let gezeigt = {};   // auch Angaben ohne eigenes Feld: Sie gelten beim Wechsel des Anwendungsfalls weiter
 function zeigeLage(l) {
+  gezeigt = l;
   $('lageFelder').innerHTML = FELDER.map(([id, text, klasse]) => {
     if (!text) return `<h3>${esc(id)}</h3>${klasse ? `<p class="hinweis">${esc(klasse)}</p>` : ''}`;   // Überschrift mit Hinweis
     if (id === 'stand') return `<div><label for="l_stand">${text}</label><select id="l_stand">`
@@ -333,7 +336,7 @@ function zeigeLage(l) {
   zeigeLageFehler([]);
 }
 function leseLage() {
-  const l = {};
+  const l = Object.assign({}, gezeigt); delete l.stand;
   FELDER.forEach(([id, text]) => {
     if (!text || id === 'stand') return;
     if (SCHALTER[id]) l[id] = $('l_' + id).checked;
@@ -367,7 +370,7 @@ function beginne(l) {
   if (einwaende.length) { $('lage').open = true; return false; }
   merke(l);
   lauf = P.neu(A, STAND, l); gewaehlt = null; ansicht = 'diagramm'; diagrammTeil = null; vergissPruefung(); melde('');
-  $('lageKurz').textContent = `${A.lage.kurz(l, F)}, Marktlokation ${l.malo}, ${l.vorname} ${l.nachname}, Formatstand ${STAND}`;
+  $('lageKurz').textContent = `${A.lage.kurz(l, F)}, Marktlokation ${l.malo}, ${FELDER.some(f => f[0] === 'nachname') ? `${l.vorname} ${l.nachname}, ` : ''}Formatstand ${STAND}`;
   if (ruhe(brille)) brille = wer(P.naechste(lauf), P.naechste(lauf).rolle);   // in dieser Lage ohne Rolle: zu dem, der beginnt
   zeigeFall();
   zeige();
@@ -624,7 +627,7 @@ function zeigeDetail() {
     const offen = {};
     P.erwartet(lauf, n).forEach(x => {
       if (x.da.length) punkte.push(['Rücklauf', x.da.map(d => `<button class="textknopf" data-pid="${d.pid}">${nummer(d.pid)}</button> am ${zeitText(d.zeit)}`).join(', ')]);
-      else { const k = `vom ${rolle(wer(x.aktion, x.aktion.von))}, ${esc(x.frist.text)}`; offen[k] = (offen[k] || []).concat(x.aktion.pids.filter(p => (A.nachrichten[p] || {}).bezug === n.pid)); }
+      else { const k = `vom ${rolle(wer(x.aktion, x.aktion.von))}, ${esc(x.frist.text)}`; offen[k] = (offen[k] || []).concat(x.aktion.pids.filter(p => [].concat((A.nachrichten[p] || {}).bezug || []).includes(n.pid))); }
     });
     Object.keys(offen).forEach(k => punkte.push(['Rücklauf', `${offen[k].map(p => esc(nummer(p))).join(' oder ')} ${k}`]));
   }
@@ -695,7 +698,9 @@ function zeigeFall() {
   zeigeLage(gemerkt());
   try {
     // Nachrichtentypen der Kette: Formular-Meta, Bedingungen und Einstellung der Engine wie auf ihrer Generatorseite
-    const formate = { UTILMD: { sparte: 'Strom', posSgRegex: /^SG([4-9]|1[0-2])$/ }, IFTSTA: { sparte: '', posSgRegex: /^SG(4|14|25)$/ } };
+    const alleFormate = { UTILMD: { sparte: 'Strom', posSgRegex: /^SG([4-9]|1[0-2])$/ }, IFTSTA: { sparte: '', posSgRegex: /^SG(4|14|25)$/ },
+      ORDERS: { sparte: '', posSgRegex: /^SG(29|30|34|38)$/ }, ORDRSP: { sparte: '', posSgRegex: /^SG(29|30|34|38)$/ } };
+    const formate = Object.fromEntries(Object.entries(alleFormate).filter(([typ]) => typ === 'UTILMD' || Object.values(A.nachrichten).some(n => n.format === typ)));
     const meta = {};
     for (const [typ, f] of Object.entries(formate)) {
       const eintrag = validatorRegistry.find(e => e.stand === STAND && e.format === typ && e.sparte === f.sparte);

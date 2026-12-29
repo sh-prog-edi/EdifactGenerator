@@ -4,6 +4,16 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **29.12.2026** – **Prozesskette: Abrechnungsdaten Strom.**
+  - **Neuer Anwendungsfall (GPKE Teil 2, Kap. 3.1):** geänderte Abrechnungsdaten für Netznutzung (55218, 55220) und
+    Bilanzkreisabrechnung (55126, 55156, an den ÜNB 55613, 55614), mit Rückmeldung je Verwendungszeitraum und Bearbeitungsstand (21047).
+  - **Neun Auslöser:** Der LF bestellt per ORDERS (17133, Antwort 19133 nach E_0595), LF oder ÜNB melden einen Datenschiefstand
+    (Kategorie Z88), oder der NB ändert von sich aus. Bestellungen ohne die nötige Vorlauffrist lehnt der NB ab.
+  - **Nachrichten:** bisherige Daten bis zum Änderungsdatum und neue danach, je Zeitraum mit eigenen Gruppen.
+  - **Nicht enthalten:** Konzessionsabgabe, spezifische Arbeit und erzeugende Marktlokationen.
+  - **Generator-Engine:** Nach einem Wechsel des Nachrichtentyps auf derselben Seite galten noch Feldformate und Segmentgruppen des
+    vorigen. Gruppen mit Bezug und folgenden Terminen (Turnus der Netznutzungsabrechnung) lassen sich je Zeitraum wiederholen.
+
 - **29.12.2026** – **Prozesskette: Lieferende von NB an LF Strom.**
   - **Neuer Anwendungsfall (GPKE Teil 2, Kap. 2.5.2):** Der NB beendet die Zuordnung des LF: 55007, Antwort 55008 oder 55009 nach
     E_0609, ohne Antwort eine zweite 55007 mit der Kategorie Z90.

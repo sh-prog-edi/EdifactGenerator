@@ -13,7 +13,7 @@
   function esc(s) { return Grund.esc(s); }
 
   var BREITE = 700, RAND = 70, ZEILE = 15, LABEL = 196, SCHLEIFE = 36;
-  var STELLEN = { 2: [150, 450], 4: [112, 352, 566, 650], 5: [288, 478, 540, 606, 668] };
+  var STELLEN = { 2: [150, 450], 3: [110, 350, 590], 4: [112, 352, 566, 650], 5: [288, 478, 540, 606, 668] };
   // Zeichenbreite geschätzt (Mittelwert der Systemschriften), damit das Diagramm ohne Messung im Browser entsteht
   function breite(text, groesse, fett) {
     var b = 0;

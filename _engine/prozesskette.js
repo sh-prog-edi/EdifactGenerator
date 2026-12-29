@@ -56,7 +56,7 @@
       feld(p[1], lage[p[0]] !== lage[p[1]], kurz(ablauf, p[0]) + " und " + kurz(ablauf, p[1]) + " brauchen verschiedene MP-IDs."); });
     feld("malo", maloGueltig(lage.malo), "Die Marktlokations-ID braucht 11 Ziffern mit richtiger Prüfziffer.");
     feld("melo", /^DE[0-9A-Z]{31}$/.test(lage.melo), "Die Messlokations-ID braucht 33 Zeichen und beginnt mit DE.");
-    eigen.bilanzkreise.forEach(function (b) { feld(b, eicGueltig(lage[b]), "Der Bilanzkreis braucht 16 Zeichen mit richtigem Prüfzeichen (EIC)."); });
+    eigen.bilanzkreise.forEach(function (b) { feld(b, eicGueltig(lage[b]), ({ regelzone: "Die Regelzone", bilanzierungsgebiet: "Das Bilanzierungsgebiet" }[b] || "Der Bilanzkreis") + " braucht 16 Zeichen mit richtigem Prüfzeichen (EIC)."); });
     feld("plz", /^\d{5}$/.test(lage.plz), "Die Postleitzahl braucht fünf Ziffern.");
     feld("verbrauch", /^(0|[1-9]\d{0,8})$/.test(lage.verbrauch), "Den Vorjahresverbrauch als ganze Zahl in kWh angeben.");
     [["nachname", "Nachname", 70], ["vorname", "Vorname", 70], ["strasse", "Straße", 35], ["hausnummer", "Hausnummer", 35], ["ort", "Ort", 35]]
@@ -231,6 +231,9 @@
     return { von: von, bis: bis, vorschlag: vorschlag <= bis ? vorschlag : von };
   }
 
+  // Nachricht, auf die sich eine andere bezieht; `bezug` als Liste: die, die es in diesem Lauf gibt
+  function bezugVon(lauf, n) { return [].concat(n.bezug).map(function (p) { return nachricht(lauf, p); }).find(Boolean); }
+  function beziehtSich(ablauf, pid, auf) { return [].concat((ablauf.nachrichten[pid] || {}).bezug || []).indexOf(auf) >= 0; }
   function nachricht(lauf, pid) { return lauf.nachrichten.find(function (n) { return n.pid === pid; }) || null; }
   function bisherige(lauf, a) {
     var e = lauf.entscheidungen.find(function (x) { return x.aufgabe === a.id; });
@@ -269,8 +272,11 @@
   // Folgetag, bleibt nur der zweite.
   // Eine Rückmeldung nennt dieselben Zeiten mit eigenen Kennungen (`leer`, `daten`).
   function zuordnungsbeginn(lauf) { var f = lauf.ablauf.lage.zuordnungsbeginn; return f ? f(lauf.lage) : lauf.lage.beginn; }
-  function zeitscheiben(lauf, zeit, leer, daten) {
-    var ab = F.plusTage(F.deutsch(zeit).tag, 1), beginn = zuordnungsbeginn(lauf), z = [];
+  // spec: Angabe `zeitscheiben` der Nachricht, { leer, daten } oder was `lage.zeitscheiben` des Ablaufs versteht
+  function zeitscheiben(lauf, zeit, spec) {
+    var ab = F.plusTage(F.deutsch(zeit).tag, 1), z = [], leer = (spec || {}).leer, daten = (spec || {}).daten;
+    if (lauf.ablauf.lage.zeitscheiben) return lauf.ablauf.lage.zeitscheiben(lauf.lage, F, ab, spec);
+    var beginn = zuordnungsbeginn(lauf);
     if (ab < beginn) z.push({ code: leer || "Z53", id: "1", ab: F.datum(ab), bis: F.datum(beginn) });
     z.push({ code: daten || "Z49", id: String(z.length + 1), ab: F.datum(beginn) });
     return z;
@@ -281,6 +287,7 @@
     var l = lauf.lage, alle = Object.assign(angaben(lauf), (e || {}).angaben), heute = F.deutsch(zeit).tag, eigene = lauf.ablauf.lage.werte ? lauf.ablauf.lage.werte(stichtage(lauf), alle, F) : {};
     var immer = { NB: l.NB, MSB: l.MSB, LFN: l.LFN, LFA: l.LFA, LFZ: l.LFZ, lfzBeginn: l.mitLFZ ? F.datum(l.lfzBeginn) : "", malo: l.malo, melo: l.melo, verbrauch: l.verbrauch, bilanzkreis: l.bilanzkreis,
       kunde: l.nachname + TRENNER + l.vorname, strasse: l.strasse + TRENNER + TRENNER + l.hausnummer, plz: l.plz, ort: l.ort, bemerkung: alle.bemerkung || "" };
+    if (e) immer.antwortcode = e.code;
     if (!l.anmeldung) return Object.assign(immer, eigene);
     // Abgelehnte Kündigung: kürzeste Frist „n Monate zum Monatsende“, mit der der Vertrag erst nach dem Wunschtermin endet
     var n = 1, termin;
@@ -291,26 +298,28 @@
       eingangAnmeldung: F.datum(l.anmeldung), zeitraum: String(zeitscheiben(lauf, zeit).length) }, eigene);
   }
   var QUAL_DE = { BGM: ["1001"], LOC: ["3227"], DTM: ["2005"], STS: ["9015"], RFF: ["1153"], SEQ: ["1229"], PIA: ["4347"], CAV: ["7111"],
-    CCI: ["7059", "7037"], QTY: ["6063"], NAD: ["3035"], FTX: ["4451"] };
+    CCI: ["7059", "7037"], QTY: ["6063"], NAD: ["3035"], FTX: ["4451"], LIN: ["1229"] };
   function codesVon(inst, de) {
     return [].concat.apply([], (inst.des || []).filter(function (d) { return d.de === de; })
       .map(function (d) { return (d.codes || []).map(function (c) { return c[0]; }); }));
   }
-  // ["CAV+Z91", "7110", "=Z39", "SEQ+Z98"] -> { seg, qualDe, qual, de, wert, unter: { seg, qual } }; Wert „-“: Segment weglassen
+  // ["CAV+Z91", "7110", "=Z39", "SEQ+Z98"] -> { seg, qualDe, qual, de, wert, unter: { seg, qual } }; Wert „-“ oder null: Segment weglassen.
+  // Ohne festen Code nennt der fünfte Eintrag den Abschnitt: ["CAV", "7111", "zeitreihentyp", "", "Zeitreihentyp"]
   function feld(eintrag, meta, w) {
-    var k = eintrag[0].split("+"), des = QUAL_DE[k[0]];
+    var k = eintrag[0].split("+"), des = QUAL_DE[k[0]] || [];
     var qualDe = des.find(function (de) {
       return meta.instanzen.some(function (i) { return i.seg === k[0] && codesVon(i, de).indexOf(k[1]) >= 0; }); });
-    var wert = eintrag[2][0] === "=" ? eintrag[2].slice(1) : eintrag[2] === "-" ? "" : w[eintrag[2]];
-    if (!qualDe || wert === undefined) throw new Error("Ablaufdaten: " + eintrag.join(" ") + " passt nicht zum AHB.");
-    var f = { seg: k[0], qualDe: qualDe, qual: k[1], de: eintrag[1], wert: wert };
-    if (eintrag[2] === "-") f.weg = true;
+    var wert = eintrag[2][0] === "=" ? eintrag[2].slice(1) : eintrag[2] === "-" ? null : w[eintrag[2]];
+    if (!(qualDe || eintrag[4]) || wert === undefined) throw new Error("Ablaufdaten: " + eintrag.join(" ") + " passt nicht zum AHB.");
+    var f = { seg: k[0], qualDe: qualDe, qual: k[1], de: eintrag[1], wert: wert === null ? "" : wert };
+    if (wert === null) f.weg = true;
+    if (eintrag[4]) f.abschnitt = eintrag[4];
     if (eintrag[3]) f.unter = { seg: eintrag[3].split("+")[0], qual: eintrag[3].split("+")[1] };
     return f;
   }
   function vorgabe(lauf, pid, meta, zeit, e) {
     var n = lauf.ablauf.nachrichten[pid], w = werte(lauf, zeit, e), zs = n.zeitscheiben, scheiben = [];
-    if (zs && (!zs.codes || zs.codes.indexOf(e.code) >= 0)) scheiben = zeitscheiben(lauf, zeit, zs.leer, zs.daten);
+    if (zs && (!zs.codes || zs.codes.indexOf(e.code) >= 0)) scheiben = zeitscheiben(lauf, zeit, zs);
     // Partner, der hier an der Stelle einer anderen Rolle steht
     Object.keys(n.statt || {}).forEach(function (r) { if (r !== "wenn") w[r] = lauf.lage[wer(lauf.merkmale, n, r)]; });
     lauf.entscheidungen.forEach(function (x) { w["code:" + x.aufgabe] = x.code; });
@@ -324,14 +333,28 @@
       return { seg: k[0], qualDe: QUAL_DE[k[0]][0], qual: k[1], exemplare: e.saetze.map(function (s) { return s.map(baue); }),
         de: QUAL_DE[k[0]][0] };
     });
-    if (n.bezugFeld) felder.push(baue([n.bezugFeld, "1154", "=" + nachricht(lauf, n.bezug).nummer]));
-    else if (n.bezug) felder.push(baue(["RFF+TN", "1154", "=" + nachricht(lauf, n.bezug).vorgang]));
+    // Gruppen je Verwendungszeitraum mit Daten: die erste steht im Formular, weitere folgen als Exemplare
+    (scheiben.length ? n.jeScheibe || [] : []).filter(function (g) { return trifftZu(lauf.merkmale, g.wenn) === true; }).forEach(function (g) {
+      var k = g.gruppe.split("+"), saetze = [], satz = function (werte) { saetze.push(g.felder.map(function (x) { return feld(x, meta, werte); })); };
+      if (g.einmal) satz(w);
+      else scheiben.filter(function (z) { return !z.leer; }).forEach(function (z) {
+        var je = Object.assign({}, w, lauf.ablauf.lage.werteJe(lauf.lage, z));
+        if (g.je) je[g.je].forEach(function (x) { satz(Object.assign({}, je, { [g.je]: x })); }); else satz(je);
+      });
+      var vorhanden = wiederholungen.find(function (x) { return x.gruppe === g.gruppe; });
+      if (vorhanden) { vorhanden.exemplare = vorhanden.exemplare.concat(saetze); return; }
+      felder = felder.concat(saetze[0]);
+      wiederholungen.push({ gruppe: g.gruppe, seg: k[0], qualDe: QUAL_DE[k[0]][0], qual: k[1], de: QUAL_DE[k[0]][0], exemplare: saetze.slice(1) });
+    });
+    var auf = n.bezug ? bezugVon(lauf, n) : null;
+    if (n.bezugFeld) felder.push(baue([n.bezugFeld, "1154", "=" + auf.nummer]));
+    else if (auf) felder.push(baue(["RFF+TN", "1154", "=" + auf.vorgang]));
     if (n.antwort) felder.push(baue(["STS+E01", "1131", "=" + e.ebd]), baue(["STS+E01", "9013", "=" + e.code]));
     if (n.jeZeitraum) {
       // Je Verwendungszeitraum der beantworteten Nachricht ein Status (AHB [2011]). Der Code der Entscheidung gilt dem
       // letzten, dem Zeitraum mit Daten; „keine Daten“ davor bleibt ohne Anmerkung (A01).
-      var status = zeitscheiben(lauf, nachricht(lauf, n.bezug).zeit).map(function (z, i, alle) {
-        return [baue(["STS+E01", "9012", "=" + z.id]), baue(["STS+E01", "9013", "=" + (i === alle.length - 1 ? e.code : "A01")])]; });
+      var status = zeitscheiben(lauf, auf.zeit, lauf.ablauf.nachrichten[auf.pid].zeitscheiben).map(function (z, i, alle) {
+        return [baue(["STS+E01", "9012", "=" + z.id]), baue(["STS+E01", "9013", "=" + (i === alle.length - 1 ? e.code : typeof n.jeZeitraum === "string" ? n.jeZeitraum : "A01")])]; });
       felder = felder.concat(status[0]);
       wiederholungen.push({ seg: "STS", qualDe: "9015", qual: "E01", de: "9012", exemplare: status.slice(1) });
     }
@@ -547,7 +570,7 @@
     var liste = nachrichten.map(function (n) {
       var nr = String(lauf.nachrichten.indexOf(n) + 1).padStart(2, "0"), d = global.EdiSpeichern.uebertragungsdatei(n.text), z = F.deutsch(n.zeit);
       if (d.fehler) throw new Error(n.pid + ": " + d.fehler);
-      var pfad = nr + "_" + pruefId(n.pid) + "_" + ordner(n.von) + "_an_" + ordner(n.an) + "/" + d.name, b = lauf.ablauf.nachrichten[n.pid].bezug;
+      var pfad = nr + "_" + pruefId(n.pid) + "_" + ordner(n.von) + "_an_" + ordner(n.an) + "/" + d.name, b = lauf.ablauf.nachrichten[n.pid].bezug && bezugVon(lauf, lauf.ablauf.nachrichten[n.pid]).pid;
       zeilen.push([nr, pruefId(n.pid), bezeichnung(n.pid), kurz(lauf.ablauf, n.von), kurz(lauf.ablauf, n.an), F.datum(z.tag), z.uhr, n.vorgang || n.nummer, b || "",
         n.code ? n.code + " (" + n.ebd + ")" : "", n.pruefung.res ? n.pruefung.res.zusammenfassung.fehler : "", pfad]);
       return { name: pfad, bytes: d.bytes };
@@ -560,10 +583,10 @@
   function erwartet(lauf, n) {
     return lauf.ablauf.aktionen.filter(function (a) {
       return a.an === lauf.ablauf.nachrichten[n.pid].von && !a.verweis && trifftZu(lauf.merkmale, a.wenn) !== false && a.pids.some(function (p) {
-        return (lauf.ablauf.nachrichten[p] || {}).bezug === n.pid && gehoertZu(lauf.ablauf, a, p); });
+        return beziehtSich(lauf.ablauf, p, n.pid) && gehoertZu(lauf.ablauf, a, p); });
     }).map(function (a) {
       return { aktion: a, frist: frist(lauf.ablauf, stichtage(lauf), a),
-        da: lauf.nachrichten.filter(function (x) { return gehoertZu(lauf.ablauf, a, x.pid) && lauf.ablauf.nachrichten[x.pid].bezug === n.pid; }) };
+        da: lauf.nachrichten.filter(function (x) { return gehoertZu(lauf.ablauf, a, x.pid) && beziehtSich(lauf.ablauf, x.pid, n.pid); }) };
     });
   }
   // Prüfschritte einer getroffenen Entscheidung, je Baum: [{ ebd, schritte: [{ nr, frage, antwort, fest }], code }]

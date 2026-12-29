@@ -2382,6 +2382,8 @@
       let bis = von;
       if (pos[von].seg === "SEQ")
         while (bis + 1 < pos.length && SEQ_GRUPPE[pos[bis + 1].sg] && pos[bis + 1].seg !== "SEQ") bis++;
+      else if (pos[von].seg === "RFF" && pos[von].sg === "SG6")   // Termine der Marktlokation: RFF mit den DTM danach
+        while (bis + 1 < pos.length && pos[bis + 1].sg === "SG6" && pos[bis + 1].seg !== "RFF") bis++;
       plan.set(bis, (plan.get(bis) || []).concat({ von, bis, exemplare: w.exemplare || [] }));
     });
     return plan;
@@ -2588,7 +2590,8 @@
 
   ENGINE_EXPORT: {
     global.AhbFormEngine = {
-      konfiguriere: c => { CFG = Object.assign(CFG, c); },
+      // Feldformate und Gruppen gehören zum Nachrichtentyp: Die Prozesskette wechselt ihn, dann neu ermitteln.
+      konfiguriere: c => { CFG = Object.assign(CFG, c); MIG_CACHE = undefined; },
       renderFor, generate, addPos, removePos,
       addZeitraum, removeZeitraum,
       edi, codevergabe,
