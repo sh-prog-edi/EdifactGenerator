@@ -11,17 +11,13 @@
 var ablaufMsbEnde = (function (L, M) {
   "use strict";
   var STILL = "Z33", AUFHEBUNG = ["ZG9", "ZH1", "ZH2"], istAufhebung = function (l) { return AUFHEBUNG.indexOf(l.grund) >= 0; }, istNormal = function (l) { return l.grund !== STILL && !istAufhebung(l); };
-  // n Monate später am selben Tag; gibt es ihn nicht, der Monatsletzte
-  function monate(F, tag, n) {
-    var t = tag.split("-").map(Number), m = t[1] - 1 + n, erster = (t[0] + Math.floor(m / 12)) + "-" + String(m % 12 + 1).padStart(2, "0") + "-01", letzter = F.plusTage(F.plusTage(erster.slice(0, 8) + "28", 4).slice(0, 8) + "01", -1);
-    return erster.slice(0, 8) + String(Math.min(t[2], Number(letzter.slice(8)))).padStart(2, "0");
-  }
   // Vom NB bestätigtes Ende: zu spät abgemeldet, dann 20 Werktage nach der Abmeldung
   function ende(l, F) {
     if (l.grund === STILL) return F.plusTage(l.ausbau, 1);
     var frueh = F.werktag(l.abmeldung, 20);
     return istNormal(l) && frueh > l.beginn ? frueh : l.beginn;
   }
+  var monate = M.monate;
   var laengstens = function (l, F) { return monate(F, ende(l, F), l.grund === "E01" ? 3 : 1); };
   var verschoben = function (l, F) { var m = laengstens(l, F); return l.verschoben > m ? m : l.verschoben; };
   var werktagAb = function (F, tag) { return F.istWerktag(tag) ? tag : F.werktag(tag, 1); };

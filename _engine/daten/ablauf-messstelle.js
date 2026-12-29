@@ -172,11 +172,17 @@ var ablaufMessstelle = (function () {
     };
   }
 
+  // n Monate später (oder früher) am selben Tag; gibt es ihn nicht, der Monatsletzte
+  function monate(F, tag, n) {
+    var t = tag.split("-").map(Number), m = t[1] - 1 + n, erster = (t[0] + Math.floor(m / 12)) + "-" + String((m % 12 + 12) % 12 + 1).padStart(2, "0") + "-01", letzter = F.plusTage(F.plusTage(erster.slice(0, 8) + "28", 4).slice(0, 8) + "01", -1);
+    return erster.slice(0, 8) + String(Math.min(t[2], Number(letzter.slice(8)))).padStart(2, "0");
+  }
+
   // ---- Ausgangslage ----
   var GERAETE = [["wechsel", "Alle Geräte wechseln", ["gateway"]], ["uebernahme", "Alle Geräte übernehmen", ["gateway"]], ["beides", "Zähler wechseln, technische Steuereinrichtung übernehmen", ["gateway", "steuergeraet"]]];
   var ALTGERAETE = [["mme", "moderne Messeinrichtung (mME)", []], ["ims", "intelligentes Messsystem (iMS)", ["gateway"]]];
   return {
-    mitStammdaten: mitStammdaten, teile: teile, anLf: anLf, ajt: ajt, start: { wechselNein: false, ortNein: false, uebernahmeNein: false },
+    mitStammdaten: mitStammdaten, teile: teile, anLf: anLf, monate: monate, ajt: ajt, start: { wechselNein: false, ortNein: false, uebernahmeNein: false },
     // Scheitert ein Teil, ist der Gesamtvorgang gescheitert
     abgeleitet: { geraeteNein: ["wechselNein", "ortNein", "uebernahmeNein"] },
     // Bei „beides“ hängt der nächste Schritt davon ab, ob der MSBA dem Wechsel des Zählers widersprochen hat

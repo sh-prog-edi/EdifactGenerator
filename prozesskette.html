@@ -272,6 +272,8 @@
 <script src="_engine/daten/ablauf-messstelle.js"></script>
 <script src="_engine/daten/ablauf-msb-wechsel.js"></script>
 <script src="_engine/daten/ablauf-msb-ende.js"></script>
+<script src="_engine/daten/ablauf-melo-aenderung.js"></script>
+<script src="_engine/daten/ablauf-ersteinbau.js"></script>
 <script>
 // Datendateien des gewählten Formatstands (die Seite liegt in der Projektwurzel, daher nicht EdiStand.lade)
 ['_format.js', '_prozess-meta.js'].forEach(function (d) {
@@ -330,7 +332,7 @@ function abgeschaltet(l) {
   Object.keys(SCHALTER).forEach(s => { if (!l[s] || aus.has(s)) SCHALTER[s].forEach(f => { if (!aus.has(s) || !frei(f)) aus.add(f); }); });   // ohne den Haken gibt der Eintrag der Liste das Feld frei
   return [...aus];
 }
-const DATUM = ['kuendigung', 'abmeldung', 'auszug', 'anmeldung', 'beginn', 'lfzBeginn', 'angelegt', 'inbetriebnahme', 'ankuendigung', 'ende', 'ausbau', 'deaktivierung', 'msbzBeginn', 'ausloesung', 'aenderung', 'von', 'bis', 'versand', 'auftrag', 'termin', 'stornoAm', 'reklamiertAm', 'entsperrAuftrag', 'lieferbeginn', 'anfrage', 'anzeige', 'wechsel', 'inbetriebsetzung', 'verschoben', 'verlaengert', 'uebernahme'];
+const DATUM = ['kuendigung', 'abmeldung', 'auszug', 'anmeldung', 'beginn', 'lfzBeginn', 'angelegt', 'inbetriebnahme', 'ankuendigung', 'ende', 'ausbau', 'deaktivierung', 'msbzBeginn', 'ausloesung', 'aenderung', 'von', 'bis', 'versand', 'auftrag', 'termin', 'stornoAm', 'reklamiertAm', 'entsperrAuftrag', 'lieferbeginn', 'anfrage', 'anzeige', 'wechsel', 'inbetriebsetzung', 'verschoben', 'verlaengert', 'uebernahme', 'moeglich', 'info', 'fensterBis', 'neuerTermin'];
 let gezeigt = {};   // auch Angaben ohne eigenes Feld: Sie gelten beim Wechsel des Anwendungsfalls weiter
 function zeigeLage(l) {
   gezeigt = l;

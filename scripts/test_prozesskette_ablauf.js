@@ -16,7 +16,8 @@ const F = require('../_engine/fristen.js'), LW = require('../_engine/daten/ablau
   KON = require('../_engine/daten/ablauf-konfigurationen.js'), STE = require('../_engine/daten/ablauf-steuerung.js'),
   STA = require('../_engine/daten/ablauf-stammdaten.js'), BKT = require('../_engine/daten/ablauf-bilanzkreistreue.js'), GDA = require('../_engine/daten/ablauf-geschaeftsdaten.js'),
   ERZ = require('../_engine/daten/ablauf-erzeugung.js'), NEZ = require('../_engine/daten/ablauf-neuanlage-erzeugung.js'), ZUO = require('../_engine/daten/ablauf-zuordnung.js'),
-  MW = require('../_engine/daten/ablauf-msb-wechsel.js'), ME = require('../_engine/daten/ablauf-msb-ende.js');
+  MW = require('../_engine/daten/ablauf-msb-wechsel.js'), ME = require('../_engine/daten/ablauf-msb-ende.js'),
+  MA = require('../_engine/daten/ablauf-melo-aenderung.js'), EE = require('../_engine/daten/ablauf-ersteinbau.js');
 let gesamt = 0, fehler = 0;
 function gleich(ist, soll, text) {
   gesamt++;
@@ -49,7 +50,7 @@ const w = { console }; w.window = w; w.globalThis = w; vm.createContext(w);
 const lade = f => vm.runInContext(fs.readFileSync(path.join(wurzel, f), 'utf8'), w, { filename: f });
 ['stand.js', 'fristen.js', 'prozesskette.js', 'daten/prozessketten.js', 'daten/ebd-pfade.js', 'daten/ebd-antwortcodes.js'].forEach(f => lade('_engine/' + f));
 const P = w.EdiProzesskette;
-for (const A of [LW, UMZUG, NEU, ENDE, ABR, NNA, SP, KON, STE, STA, BKT, GDA, ERZ, NEZ, ZUO, MW, ME]) {
+for (const A of [LW, UMZUG, NEU, ENDE, ABR, NNA, SP, KON, STE, STA, BKT, GDA, ERZ, NEZ, ZUO, MW, ME, MA, EE]) {
 const alle = Object.keys(A.nachrichten);
 if (A === NEU || A === NEZ) gleich(A.aktionen.filter(a => a.teil === 'N' && !a.zusatz).map(a => a.nr), Array.from({ length: 10 }, (_, i) => String(i + 1)), 'SD Neuanlage: 10 Aktionen');
 else if (A === ENDE) gleich(A.aktionen.filter(a => a.teil === 'L').map(a => a.nr), Array.from({ length: 14 }, (_, i) => String(i + 1)), 'SD Lieferende von NB an LF: 14 Aktionen');
@@ -62,6 +63,8 @@ else if (A === GDA) gleich(['S', 'M', 'G', 'W'].map(t => A.aktionen.filter(a => 
 else if (A === ZUO) gleich(['F1', 'F2', 'F3', 'F4'].map(t => A.aktionen.filter(a => a.teil === t).length), [8, 10, 10, 10], 'SDs der 100-%-LF-Zuordnung: Fall 1 mit 8, die übrigen mit 10 Aktionen');
 else if (A === MW) gleich(['K', 'E', 'B', 'W', 'U'].map(t => A.aktionen.filter(a => a.teil === t && !a.zusatz).length), [4, 10, 18, 8, 7], 'SDs des MSB-Wechsels: Kündigung 4, Ende 10, Beginn 18, Gerätewechsel 8, Geräteübernahme 7 Aktionen');
 else if (A === ME) gleich(['E', 'V', 'W', 'U'].map(t => A.aktionen.filter(a => a.teil === t && !a.zusatz).length), [10, 9, 8, 7], 'SDs vom Ende des Messstellenbetriebs: Ende 10, Verpflichtung gMSB 9, Gerätewechsel 8, Geräteübernahme 7 Aktionen');
+else if (A === MA) gleich(['N', 'L'].map(t => A.aktionen.filter(a => a.teil === t).map(a => a.nr).join('')), ['12345', '12345'], 'SDs der Messlokationsänderung: je 5 Aktionen');
+else if (A === EE) gleich(['M', 'I'].map(t => A.aktionen.filter(a => a.teil === t && !a.zusatz).length), [1, 10], 'SDs des Ersteinbaus: mME 1, iMS 10 Aktionen');
 else if (A === NNA) gleich(['M', 'S', 'R'].map(t => A.aktionen.filter(a => a.teil === t && !a.zusatz).map(a => a.nr).join('')), ['1', '12345', '1234567'], 'SDs von Lieferschein und Netznutzungsabrechnung: 1, 5 und 7 Aktionen');
 else if (A === ABR) gleich(['O', 'U', 'W', 'Q'].map(t => A.aktionen.filter(a => a.teil === t).map(a => a.nr).join('')), ['1234', '123', '1234', '12345678'], 'SDs der Abrechnungsdaten: 4, 3, 4 und 8 Aktionen');
 else gleich(A.aktionen.filter(a => a.teil === 'B' && !a.zusatz).map(a => a.nr), Array.from({ length: 21 }, (_, i) => String(i + 1)), 'SD Lieferbeginn: 21 Aktionen');
@@ -97,9 +100,11 @@ if (A === ZUO) Object.assign(SD, { F1: ['Fall 1: LF-Zuordnung bei EEG-Marktlokat
   F3: ['Fall 3: LF-Zuordnung bei KWKG-Marktlokation mit DV-Pflicht bzw. Nicht-EEG-/Nicht-KWKG-Marktlokation und Marktlokation wird nicht-tranchiert abgebildet'],
   F4: ['Fall 4: LF-Zuordnung bei KWKG-Marktlokation mit DV-Pflicht bzw. Nicht-EEG-/Nicht-KWKG-Marktlokation und Marktlokation wird tranchiert abgebildet'] });
 if (A === MW || A === ME) Object.assign(SD, { K: ['Kündigung Messstellenbetrieb'], E: ['Ende Messstellenbetrieb'], B: ['Beginn Messstellenbetrieb'], V: ['Verpflichtung gMSB'], W: ['Gerätewechsel'], U: ['Geräteübernahme'] });
+if (A === MA) Object.assign(SD, { N: ['Messlokationsänderung vom NB an MSB'], L: ['Messlokationsänderung vom LF an MSB'] });
+if (A === EE) Object.assign(SD, { M: ['Ersteinbau einer mME in eine bestehende Messlokation'], I: ['Ersteinbau eines iMS in eine bestehende Messlokation'] });
 // WiM: Die Anwendungsübersicht nennt die Rolle des MSB am Objekt Messlokation. Beim Gerätewechsel steht der gMSB dort als MSBN
 const alsMsb = (r, a) => (r === 'GMSB' ? 'WU'.includes(a.teil) ? /MSBN/ : /gMSB/ : new RegExp(r));
-const passt = (rolle, r, a) => (/^(MSBN|MSBA|GMSB)$/.test(r) && (A === MW || A === ME) ? alsMsb(r, a).test(rolle) : rolle.startsWith(partei(r)));
+const passt = (rolle, r, a) => (A === EE && r === 'GMSB' ? /gMSB/.test(rolle) : A === EE && r === 'MSB' ? /wMSB/.test(rolle) : /^(MSBN|MSBA|GMSB)$/.test(r) && (A === MW || A === ME) ? alsMsb(r, a).test(rolle) : rolle.startsWith(partei(r)));
 const partei = r => (r === 'WMSB' ? 'weiterer MSB' : r === 'EG' ? 'LF' : r === 'UENB' ? 'ÜNB' : r.slice(0, 2));   // die Anwendungsübersicht führt den E/G als LF
 for (const stand of w.EdiStand.staende()) {
   lade(`${stand}/Berichte/IFTSTA/pruef-ids/_form-meta.js`);
@@ -108,7 +113,7 @@ for (const stand of w.EdiStand.staende()) {
   const abrechnung = ['INVOIC', 'REMADV', 'COMDIS'].map(f => { lade(`${stand}/Rechnungsstellung/${f}/pruef-ids/_form-meta.js`); return w.formMeta; });
   lade(`${stand}/Bewegungsdaten/MSCONS/pruef-ids/_form-meta.js`); abrechnung.push(w.msconsFormMeta);
   lade(`${stand}/${A.seite}/pruef-ids/_form-meta.js`);
-  w.formMeta = Object.assign({}, w.formMeta, ...abrechnung, { 21047: iftsta['21047'], 21035: iftsta['21035'], 21039: iftsta['21039'], 21040: iftsta['21040'], ...([SP, KON, STE, GDA, MW, ME].includes(A) ? Object.assign({}, ...bestellung, Object.fromEntries(['21033', '21043', '21044', '21007', '21009', '21010', '21011', '21012', '21013', '21018', '21036'].map(x => [x, iftsta[x]]))) : {}), 17133: bestellung[0]['17133'], 19133: bestellung[1]['19133'] });
+  w.formMeta = Object.assign({}, w.formMeta, ...abrechnung, { 21047: iftsta['21047'], 21035: iftsta['21035'], 21039: iftsta['21039'], 21040: iftsta['21040'], ...([SP, KON, STE, GDA, MW, ME, MA, EE].includes(A) ? Object.assign({}, ...bestellung, Object.fromEntries(['21033', '21043', '21044', '21007', '21009', '21010', '21011', '21012', '21013', '21018', '21036', '21025', '21027', '21029', '21030', '21031'].map(x => [x, iftsta[x]]))) : {}), 17133: bestellung[0]['17133'], 19133: bestellung[1]['19133'] });
   alle.filter(p => p !== P.pruefId(p)).forEach(p => { w.formMeta[p] = w.formMeta[P.pruefId(p)]; });   // „55013_3“: dieselbe Prüf-ID in einem anderen Schritt
   // Sequenzdiagramme der Anwendungsübersicht: alle Schritte, die eine Prüf-ID führen
   const schritte = {};
@@ -124,6 +129,8 @@ for (const stand of w.EdiStand.staende()) {
     // und 21043 und 21044 im weiteren Verlauf. Schritt 8 der Bestellung des NB steht dort als „MSB an weiterer MSB“, laut GPKE antwortet der weitere MSB.
     // Messstellenbetrieb: Auslöser, dazu die zweite und dritte Fassung derselben Information an MSBA und LF (Beginn, Schritte 4, 15, 17 und 18)
     if ((A === MW || A === ME) && (['55039', '55051', '55042', '17009', '35001', '21007_L', '21011_L', '21013_A', '21013_L'].includes(pid) || A === ME && pid === '21010')) return;
+    // Auslöser; die Absage an LF und NB (Schritte 9 und 10) und die Vorabinformationen führt sie je Prüf-ID einmal
+    if (A === MA && /^17011/.test(pid) || A === EE && /^(21029|21027_N)/.test(pid)) return;
     if (A === KON && ['N5', 'M8', 'M10', 'L10', 'W4'].includes(a.teil + a.nr)) return;
     if (a.teil === 'L' && a.nr === '13' || A === SP && ['U6', 'U7', 'W5', 'W6', 'B3'].includes(a.teil + a.nr)) return;
     gleich((schritte[P.pruefId(pid)] || []).some(s => SD[a.teil].includes(s.sd) && s.schritt === a.nr && passt(s.von, a.von, a) && passt(s.an, a.an, a)),
@@ -136,10 +143,11 @@ for (const stand of w.EdiStand.staende()) {
   const lage = P.beispiellage(stand, '2026-12-28', A, fall);
   gleich(P.pruefeLage(lage, A, stand), [], `${stand} ${A.id} ${fall}: Beispieldaten ohne Einwand`);
   const feste = A.lage.angaben(lage).anker;   // ohne die Nachrichten, deren Zeit erst der Lauf ergibt
-  alle.filter(pid => ![NNA, SP, KON, STE, MW, ME].includes(A) || feste.includes(A.nachrichten[pid].zeit[0])).forEach(pid => {
+  alle.filter(pid => ![NNA, SP, KON, STE, MW, ME, EE].includes(A) || feste.includes(A.nachrichten[pid].zeit[0])).forEach(pid => {
     if (A === ERZ && /einspeise|ausfall/.test(lage.form) && /^550(04|05|06)/.test(pid)) return;   // der LF des Netzbetreibers meldet nicht ab
     if ('AP'.includes(A.nachrichten[pid].zeit[0]) && (lage.mitEinzug === false || lage.mitAnmeldung === false)) return;
     if (A.nachrichten[pid].zeit[0] === 'G' && lage.mitAnlage === false) return;
+    if (A === MA && fall === 'spaet' && /^17011/.test(pid)) return;   // Auftrag kommt zu spät, der MSB lehnt ab
     if (fall === 'verspaetet' && pid === '55051') return;   // zu spät abgemeldet, der NB verschiebt das Ende
     const z = P.planzeit(A, lage, pid), f = P.frist(A, lage, P.aktionZu(A, pid));
     gleich(P.fristGehalten(f, z) !== false, true, `${stand} ${pid}: Frist ${f && f.text}, gesendet ${z.toISOString()}`);
@@ -165,6 +173,7 @@ for (const stand of w.EdiStand.staende()) {
       { [grund]: true, stilllegung: grund === 'stilllegung', vorlauf: !(n & 1), monatserster: !(n & 2), nachFuenftem: !!(n & 4), eg: true })));
     // Sperren: Vorlauf, fester Termin, Zeitpunkt und Art der Stornierung stehen mit der Ausgangslage fest
     else if (A === SP) [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].forEach(n => durchgehen({ termingebunden: !!(n & 1), frist12: !(n & 2), frist6: !(n & 2), entsperren: !!(n & 4), vorDemTag: !!(n & 8) }));
+    else if (A === MA) Array.from({ length: 8 }, (_, n) => n).forEach(n => durchgehen({ nbRechtzeitig: !(n & 1), lfRechtzeitig: !(n & 1), lfZugeordnet: !(n & 2), steuerung: !!(n & 4) }));
     else if (A === NNA) ['turnus', 'monat', 'abschlag'].forEach(art => [true, false].forEach(m => { if (a.id === 'stornoPruefen' || art !== 'abschlag') durchgehen({ [art]: true, mengeStimmt: m }); }));
     // Konfigurationen: Vorgang, Vorlauf, Gerätetechnik und Angebot stehen mit der Ausgangslage fest
     else if (A === KON || A === STE) Array.from({ length: 32 }, (_, n) => n).forEach(n => { const x = !!(n & 16); durchgehen({ prognose: !!(n & 1), imVorlauf: !(n & 2), ims: !!(n & 4), imsFuerLf: !(n & 4), profil: !!(n & 8), eintarif: !!(n & 8), angebot: !!(n & 8), kostenfrei: !(n & 8), vomNb: x, direkt: !x, vomLf: !x }); });
@@ -198,7 +207,7 @@ for (const stand of w.EdiStand.staende()) {
     gleich([...new Set(a.optionen.flatMap(o => o.codes || []))].sort(), [...erreicht].sort(), `${wo}: genau die erreichbaren Codes`);
     a.optionen.forEach(o => (o.codes || []).filter(Boolean).forEach(c => {
       const ebd = a.baeume.map(b => b.ebd).find(e => codes[e].codes[c]), meta = pid => w.formMeta[pid].beschreibung;
-      if (![NNA, KON, STE, GDA].includes(A)) o.nachrichten.filter(pid => !/^(21039|21040|39001)/.test(pid)).forEach(pid => gleich((codes[ebd].codes[c].cluster === 'Ablehnung') === /Ableh/.test(meta(pid)), true, `${wo} ${c}: ${pid} ${meta(pid)}`));
+      if (![NNA, KON, STE, GDA].includes(A)) o.nachrichten.filter(pid => !/^(21039|21040|39001|2102|2103)/.test(pid)).forEach(pid => gleich((codes[ebd].codes[c].cluster === 'Ablehnung') === /Ableh/.test(meta(pid)), true, `${wo} ${c}: ${pid} ${meta(pid)}`));
     }));
   });
 }
