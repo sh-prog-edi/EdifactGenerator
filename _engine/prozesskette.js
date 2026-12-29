@@ -98,10 +98,11 @@
   function kurz(ablauf, rolle) { return (ablauf.kurz || {})[rolle] || rolle; }
   // Prüf-ID einer Nachricht des Ablaufs. „55013_3“ ist dieselbe Prüf-ID in einem anderen Prozessschritt.
   function pruefId(pid) { return pid.split("_")[0]; }
-  // Wer im Ablauf an der Stelle einer Rolle handelt: `statt: { wenn, LFA: "EG" }` an Aktion, Aufgabe oder Nachricht
+  // Wer im Ablauf an der Stelle einer Rolle handelt: `statt: { wenn, LFA: "EG" }` an Aktion, Aufgabe oder Nachricht,
+  // eine Liste, wenn je nach Lage verschiedene Rollen handeln
   function wer(merkmale, eintrag, rolle) {
-    var s = eintrag.statt;
-    return s && s[rolle] && trifftZu(merkmale, s.wenn) === true ? s[rolle] : rolle;
+    var s = [].concat(eintrag.statt || []).find(function (x) { return x[rolle] && trifftZu(merkmale, x.wenn) === true; });
+    return s ? s[rolle] : rolle;
   }
   // Frist einer Aktion mit den Terminen dieser Lage: { text, art, spaetestens, fruehestens } (Zeitpunkte als Date,
   // `spaetestens` bei ÜT = Ende des Tages) oder null, wenn die GPKE keine nennt.
@@ -216,7 +217,7 @@
         if (antwort === undefined) { r.offen = frage; return true; }
         r.schritte.push(Object.assign(frage, { antwort: antwort, fest: !!f, grund: f ? f[1] || "" : "" }));
         var zweig = baum.verzweigungen[nr].find(function (v) { return v[0] === antwort; });
-        r.code = zweig[2]; nr = zweig[1];
+        r.code = zweig[2] || r.code; nr = zweig[1];   // der Code bleibt, wenn danach nur noch nach weiteren Zeiträumen gefragt wird
       }
       return !!r.code;
     });
@@ -347,7 +348,7 @@
     var n = lauf.ablauf.nachrichten[pid], w = werte(lauf, zeit, e), zs = n.zeitscheiben, scheiben = [];
     if (zs && (!zs.codes || zs.codes.indexOf(e.code) >= 0)) scheiben = zeitscheiben(lauf, zeit, zs);
     // Partner, der hier an der Stelle einer anderen Rolle steht
-    Object.keys(n.statt || {}).forEach(function (r) { if (r !== "wenn") w[r] = lauf.lage[wer(lauf.merkmale, n, r)]; });
+    [].concat(n.statt || []).forEach(function (s) { Object.keys(s).forEach(function (r) { if (r !== "wenn") w[r] = lauf.lage[wer(lauf.merkmale, n, r)]; }); });
     lauf.entscheidungen.forEach(function (x) { w["code:" + x.aufgabe] = x.code; });
     var baue = function (x) { return feld(x, meta, w); };
     var bei = Object.keys(n.felderAb || {}).map(function (s) { return { ab: s, felder: n.felderAb[s] }; }).concat(n.felderBei || []);

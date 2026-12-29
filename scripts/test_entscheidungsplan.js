@@ -21,7 +21,8 @@ const E = require('../_engine/entscheidungsplan.js'), P = require('../_engine/pr
   M = require('../_engine/daten/ablauf-stammdaten.js'), B = require('../_engine/daten/ablauf-bilanzkreistreue.js'), G = require('../_engine/daten/ablauf-geschaeftsdaten.js'),
   EZ = require('../_engine/daten/ablauf-erzeugung.js'), J = require('../_engine/daten/ablauf-neuanlage-erzeugung.js'), H = require('../_engine/daten/ablauf-zuordnung.js'),
   MW = require('../_engine/daten/ablauf-msb-wechsel.js'), ME = require('../_engine/daten/ablauf-msb-ende.js'),
-  MA = require('../_engine/daten/ablauf-melo-aenderung.js'), EE = require('../_engine/daten/ablauf-ersteinbau.js'), RA = require('../_engine/daten/ablauf-rechnungsabwicklung.js'), MR = require('../_engine/daten/ablauf-msb-abrechnung.js');
+  MA = require('../_engine/daten/ablauf-melo-aenderung.js'), EE = require('../_engine/daten/ablauf-ersteinbau.js'), RA = require('../_engine/daten/ablauf-rechnungsabwicklung.js'), MR = require('../_engine/daten/ablauf-msb-abrechnung.js'),
+  ST = require('../_engine/daten/ablauf-stoerung.js'), BF = require('../_engine/daten/ablauf-berechnungsformel.js');
 
 // Überdeckungen: Kästen und Beschriftungen als Rechtecke, Pfeile als ihre senkrechten Strecken
 function ueberdeckt(z) {
@@ -120,7 +121,9 @@ for (const stand of ['202604', '202610']) {
     [EE, 'wmsb', ['ankuendigenMsb', 'schutzPruefen', 'ankuendigen', 'einbauMsb', 'uebernehmen']], [EE, 'ims', ['ankuendigen', 'einbauGmsb']], [EE, 'mme', ['ankuendigenMme', 'lfWechsel']],
     [RA, 'angebot', ['anbieten', 'angebotPruefen']], [RA, 'geaendert', ['anbieten', 'angebotPruefen', 'beendenMsb', 'beendenMsbPruefen']], [RA, 'anfrage', ['anfragen', 'anfragePruefen', 'angebotPruefenF']], [RA, 'msbEnde', ['anbieten', 'angebotPruefen', 'beendenMsb', 'beendenMsbPruefen']],
     [RA, 'lfEnde', ['anfragen', 'anfragePruefen', 'angebotPruefenF', 'beendenLf', 'beendenLfPruefen']],
-    [MR, 'lf', ['preisblattL', ...RE('L').slice(0, 3)]], [MR, 'lfPreis', ['preisblattL', ...RE('L')]], [MR, 'individuell', RE('L').slice(0, 3)], [MR, 'nb', ['preisblattN', ...RE('N', 'erneutN').slice(0, 4)]], [MR, 'nbPreis', ['preisblattN', ...RE('N', 'erneutN')]], [MR, 'kauf', RE('D').slice(0, 3)], [MR, 'kauf', RE('D'), { fehler: 'preis' }]]) {
+    [MR, 'lf', ['preisblattL', ...RE('L').slice(0, 3)]], [MR, 'lfPreis', ['preisblattL', ...RE('L')]], [MR, 'individuell', RE('L').slice(0, 3)], [MR, 'nb', ['preisblattN', ...RE('N', 'erneutN').slice(0, 4)]], [MR, 'nbPreis', ['preisblattN', ...RE('N', 'erneutN')]], [MR, 'kauf', RE('D').slice(0, 3)], [MR, 'kauf', RE('D'), { fehler: 'preis' }],
+    ...['lf', 'nb', 'msbm'].map(f => [ST, f, ['melden', 'pruefen', 'informieren', 'beheben', 'ergebnisWeiter']]), [ST, 'kunde', ['pruefen', 'informieren', 'beheben', 'ergebnisWeiter']], [ST, 'selbst', ['pruefen', 'informieren', 'beheben', 'ergebnisWeiter']],
+    ...['aenderung', 'eine', 'msb'].map(f => [BF, f, ['senden', 'pruefen', 'klaeren', 'erneutPruefen']]), [BF, 'lf', ['senden']], [BF, 'bilateral', ['senden', 'pruefen']]]) {
     const g = P.ablaufgraph(P.neu(A, stand, Object.assign(P.beispiellage(stand, '2026-12-28', A, fall), mehr))), wo = `${stand} ${A.titel} ${fall}`, ids = g.knoten.filter(k => k.aufgabe).map(k => k.id);
     gleich(A.aufgaben.map(a => a.id).filter(id => ids.includes(id)), soll, `${wo}: Aufgaben`);
     g.kanten.forEach(k => { const gleiche = g.kanten.filter(x => x.von === k.von && x.option === k.option);

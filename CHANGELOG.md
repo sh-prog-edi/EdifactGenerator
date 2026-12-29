@@ -4,6 +4,17 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **29.12.2026** – **Prozesskette: Störungsbehebung.** Neue Kette nach WiM Strom Teil 2, Kap. 1: LF, NB oder der MSB der Marktlokation melden
+  dem MSB der Messlokation eine Störung (23001), er bestätigt sie oder lehnt ab (23004, 23003). Bei einer Störung gehen Information und
+  Ergebnis über den MSB der Marktlokation (23005, 23009) an NB, LF und ÜNB (23011, 23012), der Melder erhält das Ergebnis (23008). Die
+  Fristen richten sich nach Messtechnik und Spannungsebene. Meldet ein Kunde oder stellt der MSB die Störung selbst fest, entfallen die
+  Nachrichten mit dem Melder.
+- **29.12.2026** – **Prozesskette: Berechnungsformel.** Neue Kette nach WiM Strom Teil 2, Kap. 2.3: Der NB schickt die Formel an MSB und LF
+  (25001), mit zwei Messlokationen und auf Wunsch mit Verlustfaktor, ohne Rechenoperation oder mit dem Hinweis auf eine bilaterale Anfrage. Der MSB
+  antwortet nach E_0218 (25010) oder lässt die Frist verstreichen. Nach einer Ablehnung schickt der NB die Formel neu.
+- **29.12.2026** – **Ergebnisbericht 23008 ohne falsche Meldung.** Die Maske verlangte in der 23008 zum Beginn (DTM+163) immer auch
+  ein Ende (DTM+164). Diese Regel gilt nur für Messperioden, ein störungsfreies Gerät hat laut AHB nur einen Beginn.
+
 - **29.12.2026** – **Prozesskette: Rechnungsabwicklung des Messstellenbetriebs über den LF.** Neue Kette nach WiM Strom Teil 1,
   Kap. 3.6.3.4 bis 3.6.3.7: Der MSB bietet dem LF an, das Entgelt für mME oder iMS zu zahlen, auf Basis des Preisblatts oder
   individuell (15002), oder der LF fragt an (35002, Ablehnung 21033 nach E_0207). Der LF nimmt an (17005) oder lehnt ab (21032 nach

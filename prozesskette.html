@@ -22,7 +22,7 @@
   button{font-family:inherit;}
   button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--heading);outline-offset:2px;}
   .rolle{font-weight:700;color:var(--rf,var(--text));white-space:nowrap;}
-  .LFN{--rf:var(--r-LFN);} .NB{--rf:var(--r-NB);} .LFA{--rf:var(--r-LFA);} .LFZ{--rf:var(--r-LFZ);} .EG{--rf:var(--r-EG);} .MSB{--rf:var(--r-MSB);} .MSBZ{--rf:var(--r-MSBZ);} .UENB{--rf:var(--r-UENB);} .WMSB,.MSBG,.GMSB{--rf:var(--r-WMSB);} .MSBN{--rf:var(--r-MSB);} .MSBA{--rf:var(--r-LFA);} .ALLE{--rf:var(--r-ALLE);}
+  .LFN{--rf:var(--r-LFN);} .NB{--rf:var(--r-NB);} .LFA{--rf:var(--r-LFA);} .LFZ,.MELD{--rf:var(--r-LFZ);} .EG,.ESA{--rf:var(--r-EG);} .MSB{--rf:var(--r-MSB);} .MSBZ{--rf:var(--r-MSBZ);} .UENB{--rf:var(--r-UENB);} .WMSB,.MSBG,.GMSB,.MSBM{--rf:var(--r-WMSB);} .MSBN{--rf:var(--r-MSB);} .MSBA{--rf:var(--r-LFA);} .ALLE{--rf:var(--r-ALLE);}
 
   .fallwahl{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding-top:14px;padding-bottom:14px;}
   .fallwahl label{margin:0;} .fallwahl select{width:auto;max-width:100%;}
@@ -237,7 +237,7 @@
     <div id="rechts"></div>
   </div>
 
-  <footer>Quellen: GPKE Teil 1 bis 4 und WiM Strom Teil 1 (BK6-24-174), Anwendungsübersicht der Prüfidentifikatoren, AHB und MIG der Nachrichten,
+  <footer>Quellen: GPKE Teil 1 bis 4 und WiM Strom Teil 1 und 2 (BK6-24-174), Anwendungsübersicht der Prüfidentifikatoren, AHB und MIG der Nachrichten,
     Entscheidungsbaum-Diagramme und Codelisten. Alle Nachrichten sind Testnachrichten (UNB-Testkennzeichen 1).</footer>
 </div>
 
@@ -276,6 +276,8 @@
 <script src="_engine/daten/ablauf-ersteinbau.js"></script>
 <script src="_engine/daten/ablauf-rechnungsabwicklung.js"></script>
 <script src="_engine/daten/ablauf-msb-abrechnung.js"></script>
+<script src="_engine/daten/ablauf-stoerung.js"></script>
+<script src="_engine/daten/ablauf-berechnungsformel.js"></script>
 <script>
 // Datendateien des gewählten Formatstands (die Seite liegt in der Projektwurzel, daher nicht EdiStand.lade)
 ['_format.js', '_prozess-meta.js'].forEach(function (d) {
@@ -334,7 +336,7 @@ function abgeschaltet(l) {
   Object.keys(SCHALTER).forEach(s => { if (!l[s] || aus.has(s)) SCHALTER[s].forEach(f => { if (!aus.has(s) || !frei(f)) aus.add(f); }); });   // ohne den Haken gibt der Eintrag der Liste das Feld frei
   return [...aus];
 }
-const DATUM = ['kuendigung', 'abmeldung', 'auszug', 'anmeldung', 'beginn', 'lfzBeginn', 'angelegt', 'inbetriebnahme', 'ankuendigung', 'ende', 'ausbau', 'deaktivierung', 'msbzBeginn', 'ausloesung', 'aenderung', 'von', 'bis', 'versand', 'auftrag', 'termin', 'stornoAm', 'reklamiertAm', 'entsperrAuftrag', 'lieferbeginn', 'anfrage', 'anzeige', 'wechsel', 'inbetriebsetzung', 'verschoben', 'verlaengert', 'uebernahme', 'moeglich', 'info', 'fensterBis', 'neuerTermin', 'mitteilung', 'fruehestens', 'beendigung', 'blatt'];
+const DATUM = ['kuendigung', 'abmeldung', 'auszug', 'anmeldung', 'beginn', 'lfzBeginn', 'angelegt', 'inbetriebnahme', 'ankuendigung', 'ende', 'ausbau', 'deaktivierung', 'msbzBeginn', 'ausloesung', 'aenderung', 'von', 'bis', 'versand', 'ab', 'auftrag', 'termin', 'stornoAm', 'reklamiertAm', 'entsperrAuftrag', 'lieferbeginn', 'anfrage', 'anzeige', 'wechsel', 'inbetriebsetzung', 'verschoben', 'verlaengert', 'uebernahme', 'moeglich', 'info', 'fensterBis', 'neuerTermin', 'mitteilung', 'fruehestens', 'beendigung', 'blatt', 'meldung', 'seit', 'voraussichtlich', 'ergebnis', 'ereignis'];
 let gezeigt = {};   // auch Angaben ohne eigenes Feld: Sie gelten beim Wechsel des Anwendungsfalls weiter
 function zeigeLage(l) {
   gezeigt = l;
@@ -722,7 +724,8 @@ function zeigeFall() {
       MSCONS: { sparte: '', posSgRegex: /^SG(9|10)$/ }, INVOIC: { sparte: '', posSgRegex: /^SG26$/ }, REMADV: { sparte: '', posSgRegex: /^SG5$/ }, COMDIS: { sparte: '', posSgRegex: /^SG2$/ },
       ORDCHG: { sparte: '', posSgRegex: /^SG(2[0-9]|3[0-9])$/ },
       ORDERS: { sparte: '', posSgRegex: /^SG(29|30|34|38)$/ }, ORDRSP: { sparte: '', posSgRegex: /^SG(2[0-9]|3[0-9])$/ },
-      REQOTE: { sparte: '', posSgRegex: /^SG(2[0-9]|3[0-9])$/ }, QUOTES: { sparte: '', posSgRegex: /^SG(2[0-9]|3[0-9])$/ }, PRICAT: { sparte: '', posSgRegex: /^SG(36|40)$/ } };
+      REQOTE: { sparte: '', posSgRegex: /^SG(2[0-9]|3[0-9])$/ }, QUOTES: { sparte: '', posSgRegex: /^SG(2[0-9]|3[0-9])$/ }, PRICAT: { sparte: '', posSgRegex: /^SG(36|40)$/ },
+      INSRPT: { sparte: '', posSgRegex: /^SG[78]$/ }, UTILTS: { sparte: '', posSgRegex: /^SG[5-9]$/ } };
     const formate = Object.fromEntries(Object.entries(alleFormate).filter(([typ]) => typ === 'UTILMD' || Object.values(A.nachrichten).some(n => n.format === typ)));
     const meta = {};
     for (const [typ, f] of Object.entries(formate)) {
