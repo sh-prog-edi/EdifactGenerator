@@ -676,7 +676,10 @@
         codes.map(([c, n]) => `<option value="${escHtml(c)}"${c === vorgabe ? " selected" : ""}>${escHtml(c)}${n ? " – " + escHtml(n.slice(0, 60)) : ""}</option>`).join("");
       return `<div class="field"><label>DE${escHtml(deE.de)}: ${escHtml(deE.name || "")} (Element ${(deE.pos || 0) + 1})${bedingungsSpan(deE)}</label><select id="${id}">${opts}</select></div>`;
     }
-    if (codes.length > 1) {
+    // Die einzige Einheit des Preises steht unter einer Bedingung (PRICAT 27002: ANN nur bei einem Preisblatt vor dem 01.01.2024).
+    // Bis 29.12.2026 stand sie in jeder Nachricht.
+    const einheitBedingt = inst.seg === "PRI" && deE.de === "6411" && codes.length === 1 && /\[\d+\]/.test(codes[0][2] || "");
+    if (codes.length > 1 || einheitBedingt) {
       const opts = (pflicht ? "" : `<option value="">– keine Angabe –</option>`) +
         codes.map(([c, n]) => `<option value="${escHtml(c)}">${escHtml(c)}${n ? " – " + escHtml(n.slice(0, 60)) : ""}</option>`).join("");
       return `<div class="field"><label>DE${escHtml(deE.de)}: ${escHtml(deE.name || "")}${bedingungsSpan(deE)}</label><select id="${id}">${opts}</select></div>`;

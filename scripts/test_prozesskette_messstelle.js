@@ -78,7 +78,7 @@ const INHALT = {
       await p.goto(`${ROOT}prozesskette.html?stand=${stand}&kette=${k}`);
       await p.waitForSelector('[data-weg]');
     }
-    gleich(await seiten.msbEnde.evaluate(() => [...document.querySelectorAll('#kette optgroup')].map(g => [g.label, g.querySelectorAll('option').length])), [['GPKE', 15], ['WiM Strom', 4]], `${stand}: Auswahl nach Festlegung geordnet`);
+    gleich(await seiten.msbEnde.evaluate(() => [...document.querySelectorAll('#kette optgroup')].map(g => [g.label, g.querySelectorAll('option').length])), [['GPKE', 15], ['WiM Strom', 6]], `${stand}: Auswahl nach Festlegung geordnet`);
     // Der LF erfährt auch bei einer neuen Messlokation vom MSB, dort ohne Vorankündigung
     gleich(await seiten.msbWechsel.evaluate(() => ['erstmalig', 'wechsel'].map(f => P.trifftZu(P.neu(A, STAND, P.beispiellage(STAND, heute, A, f)).merkmale, (A.ohneRolle.LFN || { wenn: 'nie' }).wenn))), [false, false], `${stand}: LF ist immer beteiligt`);
     const setze = async (p, mehr) => {

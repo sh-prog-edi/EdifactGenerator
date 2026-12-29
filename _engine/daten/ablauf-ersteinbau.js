@@ -74,8 +74,6 @@ var ablaufErsteinbau = (function (L, M) {
   var opt = function (wenn) { return { art: "opt", zweige: [{ wenn: wenn, inhalt: [].slice.call(arguments, 1) }] }; };
   var mitWmsb = function (l) { return l.art === "wmsb"; }, istMme = function (l) { return l.art === "mme"; };
   var vorab = function (l, F) { return mitWmsb(l) ? F.werktag(l.info, 4) : l.info; };
-  // Preisobergrenze nach dem Jahresverbrauch der Marktlokation (Codeliste der Artikelnummern und Artikel-ID, Kap. 3.5.1)
-  var POG = [[100000, "001"], [50000, "002"], [20000, "003"], [10000, "004"], [6000, "006"], [-1, "024"]];
 
   return {
     id: "ersteinbau", titel: "Ersteinbau mME und iMS Strom", gruppe: "WiM Strom", umfang: "Rollout des grundzuständigen MSB an einer bestehenden Messlokation", seite: L.seite, hauptteil: "I",
@@ -97,7 +95,7 @@ var ablaufErsteinbau = (function (L, M) {
         if (a.teil === "M") return { art: "ÜT", von: M.monate(F, l.beginn, -15), bis: bis };
         return a.nr === "1" ? { art: "ÜT", bis: F.werktag(bis, -3) } : a.nr === "3" || a.nr === "4" ? { art: "ÜT", bis: bis } : null;
       },
-      werte: function (l, alle, F) { return { status: alle.status || "", einbau: F.datum(l.beginn), neuerEinbau: F.datum(l.neuerTermin), fensterVon: F.datum(l.beginn), fensterBis: F.datum(l.fensterBis), pog: "4-02-0-" + POG.find(function (p) { return Number(l.verbrauch) > p[0]; })[1] }; },
+      werte: function (l, alle, F) { return { status: alle.status || "", einbau: F.datum(l.beginn), neuerEinbau: F.datum(l.neuerTermin), fensterVon: F.datum(l.beginn), fensterBis: F.datum(l.fensterBis), pog: M.pog(l.verbrauch) }; },
       angaben: function (l) {
         return { rollen: ["GMSB", "LFN"].concat(istMme(l) ? ["LFZ"] : ["NB"], mitWmsb(l) ? ["MSB"] : []), verschieden: [["GMSB", "LFN"]].concat(istMme(l) ? [["LFN", "LFZ"]] : [["GMSB", "NB"]], mitWmsb(l) ? [["GMSB", "MSB"]] : []), bilanzkreise: [], anker: istMme(l) ? ["I"] : ["I", "V", "E"],
           termine: [["info", "Vorabinformation"], ["beginn", "Geplanter Einbau"]].concat(istMme(l) ? [["fensterBis", "Ende des Zeitfensters"]] : [["neuerTermin", "Neuer Zeitpunkt"]]) };

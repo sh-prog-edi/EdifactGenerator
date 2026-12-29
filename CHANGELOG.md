@@ -4,6 +4,18 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **29.12.2026** – **Prozesskette: Rechnungsabwicklung des Messstellenbetriebs über den LF.** Neue Kette nach WiM Strom Teil 1,
+  Kap. 3.6.3.4 bis 3.6.3.7: Der MSB bietet dem LF an, das Entgelt für mME oder iMS zu zahlen, auf Basis des Preisblatts oder
+  individuell (15002), oder der LF fragt an (35002, Ablehnung 21033 nach E_0207). Der LF nimmt an (17005) oder lehnt ab (21032 nach
+  E_0205 und E_0208). Später beenden MSB oder LF die Abwicklung (17006, 19009, 19010 nach E_0206 und E_0209).
+
+- **29.12.2026** – **Prozesskette: Abrechnung des Messstellenbetriebs.** Neue Kette nach WiM Strom Teil 1, Kap. 3.6, 3.7, 5 und 6: Preisblatt
+  des MSB an LF oder NB (27002), Rechnung an LF oder NB (31009) und zwischen MSBA und MSBN für überlassene Geräte (31003). Der Empfänger
+  zahlt oder lehnt ab (33001, 33003, 33004 nach E_0210, E_0566 und E_0259), der MSB widerspricht dem NB (29001 nach E_0567) oder
+  storniert (31004) und stellt eine neue Rechnung.
+- **29.12.2026** – **Preisblatt 27002 ohne „ANN“.** Die Maßeinheit Jahr am Preis (PRI, DE 6411) gilt laut AHB nur für Preisblätter vor dem
+  01.01.2024. Die Maske setzte sie immer, jetzt nur noch auf Wunsch.
+
 - **29.12.2026** – **Prozesskette: Messlokationsänderung und Ersteinbau von mME und iMS.** Zwei neue Ketten nach WiM Strom Teil 1.
   „Messlokationsänderung Strom“ (Kap. 3.3): NB oder LF beauftragen die Änderung (17011), der MSB bestätigt sie, bei Bedarf zum
   nächstmöglichen Termin, oder lehnt ab (19005, 19006 nach E_0249 und E_0250) und meldet ein Scheitern (21027, 21025 nach E_0286).
