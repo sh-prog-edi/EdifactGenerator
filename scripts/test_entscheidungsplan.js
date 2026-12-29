@@ -15,7 +15,8 @@ function gleich(ist, soll, text) {
 }
 ['ebd-pfade.js', 'ebd-antwortcodes.js'].forEach(d => vm.runInThisContext(fs.readFileSync(path.join(wurzel, '_engine/daten', d), 'utf8')));
 const E = require('../_engine/entscheidungsplan.js'), P = require('../_engine/prozesskette.js'), A = require('../_engine/daten/ablauf-lieferbeginn.js'), U = require('../_engine/daten/ablauf-einauszug.js'),
-  N = require('../_engine/daten/ablauf-neuanlage.js'), Z = require('../_engine/daten/ablauf-lieferende.js'), D = require('../_engine/daten/ablauf-abrechnungsdaten.js');
+  N = require('../_engine/daten/ablauf-neuanlage.js'), Z = require('../_engine/daten/ablauf-lieferende.js'), D = require('../_engine/daten/ablauf-abrechnungsdaten.js'),
+  R = require('../_engine/daten/ablauf-netznutzung.js');
 
 // Überdeckungen: Kästen und Beschriftungen als Rechtecke, Pfeile als ihre senkrechten Strecken
 function ueberdeckt(z) {
@@ -82,13 +83,16 @@ for (const stand of ['202604', '202610']) {
     gleich([!!rollen.ankuendigenVorher, !!rollen.ankuendigen], spaet ? [false, false] : [['spaeter', 'nurAuszug'].includes(fall.id), fall.id !== 'nurAuszug'], `${wo}: E/G vor und nach dem Einzug`);
     gleich(ueberdeckt(E.zeichne(E.kette(g), {})).slice(0, 3), [], `${wo}: nichts überdeckt`);
   }
-  // Neuanlage, Lieferende und Abrechnungsdaten: Aufgaben je Ausgangslage
+  // Übrige Abläufe: Aufgaben je Ausgangslage
   const EG = ['ankuendigen', 'egAntwort', 'egZuordnen'], NACH = ['stammdaten', 'rueckmelden', 'bearbeitungsstand'];
-  const LE = ['endeAnkuendigen', 'antworten', 'beenden'], DN = ['netzDaten', 'netzMelden', 'netzStand'], DB = ['bilanzDaten', 'bilanzMelden', 'bilanzStand'], DU = ['bilanzDaten', 'bilanzMelden', 'uenbMelden', 'bilanzStand', 'uenbStand'];
+  const LE = ['endeAnkuendigen', 'antworten', 'beenden'], DN = ['netzDaten', 'netzMelden', 'netzStand'], DB = ['bilanzDaten', 'bilanzMelden', 'bilanzStand'], RG = ['rechnung', 'rechnungPruefen', 'nichtzahlung', 'erneutPruefen'], DU = ['bilanzDaten', 'bilanzMelden', 'uenbMelden', 'bilanzStand', 'uenbStand'];
   for (const [A, fall, soll] of [[N, 'sofort', ['anmelden', 'pruefen', ...NACH, ...EG]], [N, 'spaeter', ['anmelden', 'pruefen', 'pruefenTaeglich', ...NACH, ...EG]],
     [N, 'nichtGefunden', ['anmelden', 'pruefen', 'pruefenTaeglich']], [N, 'ohneLieferant', EG], [Z, 'stilllegung', [...LE, 'beendenMsb']],
     [Z, 'stilllegungKuenftig', [...LE, 'aufhebenLfz', 'beendenMsb', 'aufhebenMsbz']], [Z, 'ermaechtigung', [...LE, ...EG]], [Z, 'zeitreihentyp', [...LE, ...EG]],
-    [D, 'modul1', ['bestellen', 'bestellungPruefen', ...DN]], [D, 'verbrauch', ['bestellen', 'bestellungPruefen', ...DB]], [D, 'nbBk', DB], [D, 'clearingBk', [D.aufgaben[1].id, 'schiefstandPruefen', ...DB]], [D, 'uenb', [D.aufgaben.find(a => a.rolle === 'UENB').id, 'uenbPruefen', ...DU]]]) {
+    [D, 'modul1', ['bestellen', 'bestellungPruefen', ...DN]], [D, 'verbrauch', ['bestellen', 'bestellungPruefen', ...DB]], [D, 'nbBk', DB], [D, 'clearingBk', [D.aufgaben[1].id, 'schiefstandPruefen', ...DB]], [D, 'uenb', [D.aufgaben.find(a => a.rolle === 'UENB').id, 'uenbPruefen', ...DU]],
+    [R, 'turnus', ['lieferschein', 'lieferscheinPruefen', 'lieferscheinReklamation', ...RG]], [R, 'monat', ['werte', 'lieferschein', 'lieferscheinPruefen', 'lieferscheinReklamation', ...RG]], [R, 'abschlag', RG],
+    [R, 'preis', ['lieferschein', 'lieferscheinPruefen', 'lieferscheinReklamation', ...RG, 'nachZahlung', 'stornoPruefen', 'neueRechnung', 'neueRechnungPruefen']],
+    [R, 'menge', ['lieferschein', 'lieferscheinPruefen', 'lieferscheinReklamation', 'neuenLieferscheinPruefen', ...RG, 'nachZahlung', 'stornoPruefen', 'lieferscheinKorrektur', 'neueRechnung', 'neueRechnungPruefen']]]) {
     const g = P.ablaufgraph(P.neu(A, stand, P.beispiellage(stand, '2026-12-28', A, fall))), wo = `${stand} ${A.titel} ${fall}`, ids = g.knoten.filter(k => k.aufgabe).map(k => k.id);
     gleich(A.aufgaben.map(a => a.id).filter(id => ids.includes(id)), soll, `${wo}: Aufgaben`);
     g.kanten.forEach(k => { const gleiche = g.kanten.filter(x => x.von === k.von && x.option === k.option);

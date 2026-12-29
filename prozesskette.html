@@ -236,7 +236,7 @@
     <div id="rechts"></div>
   </div>
 
-  <footer>Quellen: GPKE Teil 1, 2 und 4 (BK6-24-174), Anwendungsübersicht der Prüfidentifikatoren, UTILMD AHB und MIG Strom,
+  <footer>Quellen: GPKE Teil 1, 2 und 4 (BK6-24-174), Anwendungsübersicht der Prüfidentifikatoren, AHB und MIG der Nachrichten,
     Entscheidungsbaum-Diagramme und Codelisten. Alle Nachrichten sind Testnachrichten (UNB-Testkennzeichen 1).</footer>
 </div>
 
@@ -258,6 +258,7 @@
 <script src="_engine/daten/ablauf-neuanlage.js"></script>
 <script src="_engine/daten/ablauf-lieferende.js"></script>
 <script src="_engine/daten/ablauf-abrechnungsdaten.js"></script>
+<script src="_engine/daten/ablauf-netznutzung.js"></script>
 <script>
 // Datendateien des gewählten Formatstands (die Seite liegt in der Projektwurzel, daher nicht EdiStand.lade)
 ['_format.js', '_prozess-meta.js'].forEach(function (d) {
@@ -316,7 +317,7 @@ function abgeschaltet(l) {
   Object.keys(SCHALTER).forEach(s => { if (!l[s] || aus.has(s)) SCHALTER[s].forEach(f => aus.add(f)); });
   return [...aus];
 }
-const DATUM = ['kuendigung', 'abmeldung', 'auszug', 'anmeldung', 'beginn', 'lfzBeginn', 'angelegt', 'inbetriebnahme', 'ankuendigung', 'ende', 'ausbau', 'deaktivierung', 'msbzBeginn', 'ausloesung', 'aenderung'];
+const DATUM = ['kuendigung', 'abmeldung', 'auszug', 'anmeldung', 'beginn', 'lfzBeginn', 'angelegt', 'inbetriebnahme', 'ankuendigung', 'ende', 'ausbau', 'deaktivierung', 'msbzBeginn', 'ausloesung', 'aenderung', 'von', 'bis', 'versand'];
 let gezeigt = {};   // auch Angaben ohne eigenes Feld: Sie gelten beim Wechsel des Anwendungsfalls weiter
 function zeigeLage(l) {
   gezeigt = l;
@@ -468,7 +469,7 @@ function knoepfe(a) {
     `<button class="go${i || !o.codes && a.baeume ? ' secondary' : ''}" data-aufgabe="${a.id}" data-option="${o.id}">${esc(o.text)}${o.codes ? code : ''}</button>`).join('') + '</div>';
   optionen.forEach(o => {
     if (o.bemerkung && o.bemerkung[erg.code]) html += `<div class="zusatz"><label for="z_bemerkung">Begründung in der Nachricht (${esc(erg.code)})</label>`
-      + `<textarea id="z_bemerkung" data-notiz="bemerkung" rows="2" maxlength="512">${esc(notiz.bemerkung === undefined ? o.bemerkung[erg.code] : notiz.bemerkung)}</textarea></div>`;
+      + `<textarea id="z_bemerkung" data-notiz="bemerkung" rows="2" maxlength="512">${esc(notiz.bemerkung === undefined ? P.bemerkungsvorschlag(lauf, o, erg.code) : notiz.bemerkung)}</textarea></div>`;
     if (o.termin) { const t = P.fruehesEnde(lauf);
       html += `<div class="zusatz"><label for="z_ende">${esc(o.termin)}, wenn früher bestätigt wird</label><input id="z_ende" data-notiz="ende" value="${esc(notiz.ende === undefined ? F.datum(t.vorschlag) : notiz.ende)}">`
         + `<div class="hint">Möglich vom ${F.datum(t.von)} bis ${F.datum(t.bis)}: mindestens ${A.lage.endeAbWt === 1 ? 'ein Werktag' : A.lage.endeAbWt + ' Werktage'} nach dem Eingang der Anmeldung.${A.lage.endeAbWt > 1 ? ' Die GPKE erlaubt auch einen; dann reicht die Zeit für die Ankündigung beim E/G nicht mehr.' : ''}</div></div>`; }
@@ -514,7 +515,7 @@ function aufgabeHtml(a) {
       : `<h2>${esc(kurz(brille))} wartet</h2><p>Am Zug ist ${rolle(dran)}: ${esc(a.titel)}</p>`)
       + `<button class="go secondary" data-brille="${dran}">Brille wechseln: ${esc(kurz(dran))}</button>${durchspielen(a)}</div>`;
   }
-  const auf = a.auf && P.nachricht(lauf, a.auf), ebd = (a.baeume || []).filter(b => P.trifftZu(lauf.merkmale, b.wenn)).map(b => b.ebd);
+  const auf = P.beantwortet(lauf, a), ebd = (a.baeume || []).filter(b => P.trifftZu(lauf.merkmale, b.wenn)).map(b => b.ebd);
   return `<div class="panel aufgabe ${dran}"><h2>${rolle(dran)} ist am Zug: ${esc(a.titel)}</h2>`
     + (auf ? `<p>Es geht um die <button class="textknopf" data-pid="${auf.pid}" style="font-size:14px">${nummer(auf.pid)} ${esc(name(auf.pid))}</button> von ${rolle(auf.von)}.${ebd.length ? ' Geprüft wird nach ' + ebd.map(esc).join(' und ') + '.' : ''}</p>` : '')
     + (a.hinweis ? `<p>${esc(a.hinweis)}</p>` : '') + fristZeile(a) + pruefungHtml(a) + durchspielen(a) + '</div>';
@@ -597,7 +598,7 @@ function zeigeDiagramm() {
     const dazu = A.aktionen.filter(y => y.teil === x.teil && y.nr === x.nr), s = P.aktionsstand(lauf, x), f = s === 'entfaellt' ? null : P.frist(A, P.stichtage(lauf), x);
     const pids = [].concat(...dazu.filter((y, i) => !i || P.aktionsstand(lauf, y) !== 'entfaellt').map(y => y.pids.map(p => {
       const n = P.gehoertZu(A, y, p) && P.nachricht(lauf, p);
-      return { pid: p, da: sichtbar(n), gewaehlt: !!n && p === gewaehlt }; })));
+      return { pid: p, da: sichtbar(n), gewaehlt: !!n && p === gewaehlt, doppelt: !n && y !== x && x.pids.some(q => nummer(q) === nummer(p)) }; }))).filter(p => !p.doppelt);   // Wiederholung erst zeigen, wenn es sie gibt
     return { stand: s, rolle: dran || '', aktuell: dazu.some(y => aktuell.includes(y)), blass: !beteiligt(x), pids,
       tipp: [x.titel.replace(/^ref /, 'Verweis: '), kurz(wer(x, x.von)) + (x.anText || x.an ? ' an ' + (x.anText || kurz(wer(x, x.an))) : ''), s === 'entfaellt' ? 'Entfällt: ' + P.grund(lauf, x) : f && f.text ? 'Frist: ' + f.text : ''].filter(Boolean).join('\n') };
   };
@@ -631,7 +632,7 @@ function zeigeDetail() {
     });
     Object.keys(offen).forEach(k => punkte.push(['Rücklauf', `${offen[k].map(p => esc(nummer(p))).join(' oder ')} ${k}`]));
   }
-  const reaktionen = brille === n.von ? [] : A.aufgaben.filter(a => a.auf === n.pid && wer(a, a.rolle) === n.an && P.trifftZu(lauf.merkmale, a.wenn) !== false);
+  const reaktionen = brille === n.von ? [] : A.aufgaben.filter(a => [].concat(a.auf || []).includes(n.pid) && wer(a, a.rolle) === n.an && P.trifftZu(lauf.merkmale, a.wenn) !== false);
   const fehler = n.pruefung.res ? n.pruefung.res.global.meldungen.concat(n.pruefung.res.fehlendeMuss.map(m => 'Fehlt: ' + m), ...n.pruefung.res.zeilen.map(z => z.meldungen)) : [];
   $('rechtsInhalt').innerHTML = `<div class="panel detail"><h2>${nummer(n.pid)} ${esc(name(n.pid))}</h2>`
     + `<p class="kopfzeile">${brille === n.von ? 'Gesendet an ' + rolle(n.an) : brille === n.an ? 'Empfangen von ' + rolle(n.von) : rolle(n.von) + ' an ' + rolle(n.an)} am ${zeitText(n.zeit)}</p>`
@@ -687,10 +688,10 @@ $('kette').innerHTML = ediAblaeufe.map(a => `<option value="${a.id}"${a === A ? 
 $('kette').onchange = e => { merke(leseLage()); location.search = `?stand=${STAND}&kette=${e.target.value}`; };
 // Fertige Ausgangslagen setzen nur ihre Termine und Haken; Marktpartner und Lieferstelle bleiben
 $('faelle').innerHTML = (A.faelle || []).map(f => `<button data-fall="${f.id}">${esc(f.text)}</button>`).join('');
-function falltermine(id) { const l = P.beispiellage(STAND, heute, A, id); return Object.fromEntries(Object.entries(l).filter(([k]) => DATUM.includes(k) || k in SCHALTER || k in AUSWAHL)); }
+function falltermine(id) { const l = P.beispiellage(STAND, heute, A, id); return Object.fromEntries(Object.entries(l).filter(([k]) => DATUM.includes(k) || k in SCHALTER || k in AUSWAHL || (A.lage.jeFall || []).includes(k))); }
 function zeigeFall() {
   document.querySelectorAll('#faelle button').forEach(b => {
-    const t = falltermine(b.dataset.fall); b.setAttribute('aria-pressed', Object.keys(t).every(k => lauf.lage[k] === t[k] || !lauf.lage.mitEinzug && t.mitEinzug === false && ['anmeldung', 'beginn'].includes(k))); });
+    const t = falltermine(b.dataset.fall); b.setAttribute('aria-pressed', Object.keys(t).every(k => lauf.lage[k] === t[k] || (A.lage.jeFall || []).includes(k) || !lauf.lage.mitEinzug && t.mitEinzug === false && ['anmeldung', 'beginn'].includes(k))); });
 }
 
 (async function init() {
@@ -699,6 +700,7 @@ function zeigeFall() {
   try {
     // Nachrichtentypen der Kette: Formular-Meta, Bedingungen und Einstellung der Engine wie auf ihrer Generatorseite
     const alleFormate = { UTILMD: { sparte: 'Strom', posSgRegex: /^SG([4-9]|1[0-2])$/ }, IFTSTA: { sparte: '', posSgRegex: /^SG(4|14|25)$/ },
+      MSCONS: { sparte: '', posSgRegex: /^SG(9|10)$/ }, INVOIC: { sparte: '', posSgRegex: /^SG26$/ }, REMADV: { sparte: '', posSgRegex: /^SG5$/ }, COMDIS: { sparte: '', posSgRegex: /^SG2$/ },
       ORDERS: { sparte: '', posSgRegex: /^SG(29|30|34|38)$/ }, ORDRSP: { sparte: '', posSgRegex: /^SG(29|30|34|38)$/ } };
     const formate = Object.fromEntries(Object.entries(alleFormate).filter(([typ]) => typ === 'UTILMD' || Object.values(A.nachrichten).some(n => n.format === typ)));
     const meta = {};
