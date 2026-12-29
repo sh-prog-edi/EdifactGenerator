@@ -12,7 +12,7 @@ function gleich(ist, soll, text) {
   if (JSON.stringify(ist) !== JSON.stringify(soll)) { fehler++; console.log(` FAIL ${text}: ${JSON.stringify(ist)} statt ${JSON.stringify(soll)}`); }
 }
 const KUENDIGUNG = ['55039 MSBN MSBA', '55040 MSBA MSBN'], ABMELDUNG = ['55051 MSBA NB', '55052 NB MSBA'], ANMELDUNG = ['55042 MSBN NB', '55043 NB MSBN', '21007 NB MSBA', '21007 NB LFN'];
-const wechsel = (n, mehr) => [`17009 ${n} MSBA`, `19015 MSBA ${n}`, `21010 ${n} MSBA`, ...mehr.map(p => `${p} ${n} MSBA`)], ENDE = ['21010 MSBN NB', '21012 NB MSBN'], NICHT = ['21009 MSBN NB', '21011 NB MSBN', '21011 NB MSBA', '21011 NB LFN'];
+const wechsel = (n, mehr) => [`17009 ${n} MSBA`, `19015 MSBA ${n}`, `21010 ${n} MSBA`, ...mehr.map(p => `${p} ${n} MSBA`)], STAMM = ['55616 NB LFN', '55620 NB LFN'], RUECK = ['55622 LFN NB', '55626 LFN NB'], ENDE = ['21010 MSBN NB', '21012 NB MSBN', ...STAMM, ...RUECK], NICHT = ['21009 MSBN NB', '21011 NB MSBN', '21011 NB MSBA', '21011 NB LFN'];
 const uebernahme = (n, letzte) => [`35001 ${n} MSBA`, `15001 MSBA ${n}`, `17001 ${n} MSBA`, `19001 MSBA ${n}`, ...letzte.map(p => `${p} MSBA ${n}`)];
 const GMSB = ['21010 GMSB NB', '21018 NB MSBA'], ANFRAGE = ['55168 NB GMSB', '55169 GMSB NB'];
 // Verschränkte Folgen werden in der zeitlichen Reihenfolge der Nachrichten verglichen
@@ -21,6 +21,7 @@ const FAELLE = [
   ['msbWechsel', 'wechsel', {}, 'erfolgreich', [...KUENDIGUNG, ...ABMELDUNG, ...ANMELDUNG, ...wechsel('MSBN', ['13017']), ...ENDE], '19015 ZB5'],
   ['msbWechsel', 'wechsel', {}, 'eigenausbau', [...KUENDIGUNG, ...ABMELDUNG, ...ANMELDUNG, ...wechsel('MSBN', []), ...ENDE], '19015 ZB4'],
   ['msbWechsel', 'wechsel', {}, 'gescheitert', [...KUENDIGUNG, ...ABMELDUNG, ...ANMELDUNG, '17009 MSBN MSBA', '19016 MSBA MSBN', ...NICHT], '21011 Z66'],
+  ['msbWechsel', 'wechsel', {}, 'abweichung', [...KUENDIGUNG, ...ABMELDUNG, ...ANMELDUNG, ...wechsel('MSBN', ['13017']), ...ENDE, '21047 NB LFN', '21047 NB LFN'], '55622 A02'],
   ['msbWechsel', 'wechsel', {}, 'stumm', [...KUENDIGUNG, ...ABMELDUNG, ...ANMELDUNG, ...wechsel('MSBN', ['13017']), '21013 NB MSBN', '21013 NB MSBA', '21013 NB LFN'], '55043 E15'],
   ['msbWechsel', 'wechsel', {}, 'gebunden', ['55039 MSBN MSBA', '55041 MSBA MSBN'], '55041 Z12'],
   ['msbWechsel', 'wechsel', { naechstmoeglich: true }, 'erfolgreich', [...KUENDIGUNG, ...ABMELDUNG, ...ANMELDUNG, ...wechsel('MSBN', ['13017']), ...ENDE], '55040 Z01'],
@@ -47,6 +48,8 @@ const INHALT = {
   'msbWechsel wechsel erfolgreich': [['55039', ["DTM+93:", "STS+7++E03'", "LOC+Z17+DE0001454576800000000000000003054'"], /DTM\+471/], ['55052', ["STS+7++E03'", 'DTM+93:'], /ZZB|ZZC/], ['55042', ["AGR+9:Z04'", "NAD+Z05+++Mustermann:Erika"]],
     ['55043', [...VOLL, `CAV+Z91:${MSBN}::Z40:Z19'`, `CAV+ZF0:${MSBA}'`, `CAV+ZB4:${MSBA}'`, "CAV+Z53'", ":S_0055'"], /SEQ\+Z13/], ['21007_A', [`NAD+DEB+${MSBN}::293'`], /RFF\+TN/], ['21007_L', [`NAD+DEB+${MSBN}::293'`, 'RFF+TN:']],
     ['17009', ["IMD++Z58'", "LIN+1'CCI+++ZD4'RFF+Z09:1ESY1160987654'"], /CCI\+\+\+Z75/], ['19015', ["AJT+ZB5+S_0066'", 'NAD+Z22+++']], ['13017_W', ["PIA+5+1-0?:1.8.0:SRW'QTY+220:18734'", 'DTM+60:']], ['21012', ["RFF+ADY:1'", 'RFF+ACW:']]],
+  'msbWechsel wechsel abweichung': [['55616', ["STS+7++ZX6+ZW4'", "RFF+Z49::1'DTM+Z25:", `SEQ+Z01+1'CCI+++ZB3'CAV+Z91:${MSBN}::Z40:Z19'`], /DTM\+Z26|SEQ\+Z01\+2/], ['55620', ["STS+7++ZX7'", "RFF+Z05:NEIN'", `CAV+Z91:${MSBN}::Z40:Z19'CAV+ZF0:${MSBA}'`]],
+    ['55622', ["STS+E01++A02:E_0408::1'", "RFF+Z48::1'", `SEQ+Z80+1'CCI+++ZB3'CAV+Z91:${MSBA}::Z39:Z19'`]], ['55626', ["STS+E01++A02:E_0408::1'", `CAV+Z91:${MSBA}::Z39:Z19'`]], ['21047', ["STS+Z43+Z48+A02:E_0626'"]]],
   'msbWechsel wechsel eigenausbau': [['19015', ["AJT+ZB4+S_0065'"], /NAD\+Z22/]],
   'msbWechsel wechsel gescheitert': [['19016', ["AJT+Z07+S_0066'", "NAD+VY+9900000001008::293'"]], ['21009', ["STS+Z10+Z13'"], /DTM\+293/], ['21011_A', ["STS+Z10+Z13+Z66:S_0057'"]]],
   'msbWechsel wechsel stumm': [['21013', ["STS+Z10+Z13+E17'"]]], 'msbWechsel wechsel gebunden': [['55041', ['DTM+157:', 'DTM+Z01:01MM:Z01', ":S_0054'"]]],
@@ -55,7 +58,7 @@ const INHALT = {
   'msbWechsel beides erfolgreich': [['17009', ["IMD++Z59'", "CCI+++ZD4'"], /LIN\+2/], ['15001', ["LIN+2++9990001000673:Z01'DTM+94:", "CCI+++Z27'CAV+TSU'"]], ['17001', ["LIN+1'RFF+Z03:2'"], /LIN\+2/]],
   'msbWechsel einzug erfolgreich': [['55043', ["STS+7++E01'", "RFF+Z14:EPPC0212345678'", "SEQ+Z13'CCI+++Z75'CAV+Z30:::EPPC0212345678'", "CAV+Z52'"], /CAV\+MMR/], ['17009', ["LIN+2'CCI+++Z75'RFF+Z09:EPPC0212345678'"]]],
   'msbWechsel erstmalig erfolgreich': [['55042', ["STS+7++E02'", 'NAD+Z03++++Musterweg::12'], /LOC\+/], ['55043', ["STS+7++E02'", "SEQ+Z18'"], /SEQ\+Z03|SEQ\+Z20|CAV\+ZB4|DTM\+752/]],
-  'msbWechsel rollout erfolgreich': [['55042', ["STS+7++ZJ4'"], /AGR/], ['55043', ["CAV+Z91:9900000000505::Z39:Z19'", "CAV+ZF0:9900000000505'", "CAV+ZB4:9900000000606'"]]],
+  'msbWechsel rollout erfolgreich': [['55042', ["STS+7++ZJ4'"], /AGR/], ['55043', ["CAV+Z91:9900000000505::Z39:Z19'", "CAV+ZF0:9900000000505'", "CAV+ZB4:9900000000606'"]], ['55616', ["CAV+Z91:9900000000505::Z39:Z19'"]]],
   'msbEnde vertragsende selbst': [['55168', ['BGM+E01+', ...VOLL, "CAV+Z91:9900000000505::Z39:Z19'"]], ['55169', [...VOLL, ":S_0063'"]], ['21018', ["NAD+DEB+9900000000505::293'", 'DTM+293:']]],
   'msbEnde vertragsende weiter': [['55168_7', ['BGM+Z40+']], ['17002', ['DTM+Z02:', "RFF+Z18:51238696781'"]], ['19004', ["AJT+Z22+S_0062'"]]],
   'msbEnde stilllegung bestaetigt': [['55052', ["STS+7++Z33+ZZC'", 'DTM+93:']]], 'msbEnde stilllegungMalo bestaetigt': [['55052', ["STS+7++Z33+ZZB'"], /DTM\+93/]],
@@ -76,6 +79,8 @@ const INHALT = {
       await p.waitForSelector('[data-weg]');
     }
     gleich(await seiten.msbEnde.evaluate(() => [...document.querySelectorAll('#kette optgroup')].map(g => [g.label, g.querySelectorAll('option').length])), [['GPKE', 15], ['WiM Strom', 2]], `${stand}: Auswahl nach Festlegung geordnet`);
+    // Der LF erfährt auch bei einer neuen Messlokation vom MSB, dort ohne Vorankündigung
+    gleich(await seiten.msbWechsel.evaluate(() => ['erstmalig', 'wechsel'].map(f => P.trifftZu(P.neu(A, STAND, P.beispiellage(STAND, heute, A, f)).merkmale, (A.ohneRolle.LFN || { wenn: 'nie' }).wenn))), [false, false], `${stand}: LF ist immer beteiligt`);
     const setze = async (p, mehr) => {
       if (!await p.isVisible('#lageFelder')) await p.click('details.lage summary');
       for (const [k, v] of Object.entries(mehr)) await (typeof v === 'boolean' ? p.setChecked('#l_' + k, v) : /^(grund|geraete|altgeraet)$/.test(k) ? p.selectOption('#l_' + k, v) : p.fill('#l_' + k, v));
@@ -113,7 +118,7 @@ const INHALT = {
     await W.click('[data-fall="einzug"]'); await setze(W, { anmeldung: await tag(W, 'beginn', -15) });
     gleich((await spiele(W, 'erfolgreich')).find(x => x.pid === '55043').code, 'E15', `${stand}: Anmeldung 15 Werktage vorher`);
     await W.click('[data-fall="erstmalig"]'); await setze(W, { anmeldung: await tag(W, 'beginn', -7) });
-    gleich((await spiele(W, 'erfolgreich')).length, 4, `${stand}: neue Messlokation, 7 Werktage vorher`);
+    gleich((await spiele(W, 'erfolgreich')).length, 8, `${stand}: neue Messlokation, 7 Werktage vorher`);
     await W.click('[data-fall="erstmalig"]'); await setze(W, { inbetriebsetzung: await tag(W, 'beginn', 3), wechsel: await tag(W, 'beginn', 5) });
     gleich((await spiele(W, 'erfolgreich')).find(x => x.pid === '55043').code, 'Z01', `${stand}: Inbetriebsetzung später als gewünscht`);
     await W.click('[data-fall="einzug"]'); await setze(W, { anzeige: await tag(W, 'wechsel', -3) });

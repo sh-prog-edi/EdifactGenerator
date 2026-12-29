@@ -15,6 +15,7 @@ var ablaufMsbWechsel = (function (L, M) {
   var ENDE = ["ende", "Der MSBN verfolgt den Wechsel nach der abgelehnten Kündigung nicht weiter."], ABGELEHNT = ["abgelehnt", "Der NB hat die Anmeldung abgelehnt."];
   var KEIN_MSBA = ["erstmalig", "Die Messlokation ist neu, es gibt keinen MSBA."];
   var G = M.teile("MSBN", "angemeldet", [ENDE, ABGELEHNT, KEIN_MSBA]);
+  var S = M.anLf("B", "9", "erfolgreich", [ENDE, ABGELEHNT, "Der Gesamtvorgang ist gescheitert, die Zuordnung ändert sich nicht."], ["W", 2]);
 
   // ---- Zeitleiste ----
   var beginn = function (nr, titel, von, an, pids, wenn, ohne, mehr) { return Object.assign({ teil: "B", nr: nr, titel: titel, von: von, an: an, pids: pids, wenn: wenn, ohne: ohne }, mehr); };
@@ -43,7 +44,7 @@ var ablaufMsbWechsel = (function (L, M) {
     beginn("6", "ref Geräteübernahme", "MSBN", "MSBA", ["35001"], ["angemeldet", "msba", "uebernahme"], [ENDE, ABGELEHNT, KEIN_MSBA, "Der MSBN wechselt die Geräte."], { ref: true, verweis: "U1", hinweis: "Steht im Abschnitt „Geräteübernahme“." }),
     beginn("7", "Mitteilung über Gesamtvorgang", "MSBN", "NB", ["21010", "21009"], ["angemeldet", "~schweigt"], [ENDE, ABGELEHNT, "Der MSBN hat sich nicht gemeldet."], { hinweis: "Mit dem Tag, an dem der Wechsel oder die Übernahme abgeschlossen war, oder mit dem Scheitern." }),
     beginn("8", "Antwort auf Mitteilung über Gesamtvorgang", "NB", "MSBN", ["21012", "21011"], ["angemeldet", "~schweigt"], [ENDE, ABGELEHNT, "Der MSBN hat sich nicht gemeldet."], { frist: { art: "ÜT", nach: "21010", wt: 1 }, hinweis: "Der NB ordnet den MSBN ab 0 Uhr des gemeldeten Tages zu und beendet damit die Zuordnung des MSBA." }),
-    ref("9", "Stammdatenänderung vom NB (verantwortlich) ausgehend", "NB", undefined, { anText: "alle Berechtigten", hinweis: "Nennt den neuen MSB und seinen Zuordnungsbeginn. Steht in der Kette „Stammdatenänderung Strom“." }),
+    S.aktionen[0], S.aktionen[1], S.aktionen[2],
     ref("10", "Übermittlung der Berechnungsformel", "NB", "MSBN", { hinweis: "Für jede Marktlokation im Lokationsbündel." }),
     alt("11", "Beendigung der Übermittlung von Werten an ESA durch MSB", "Nur wenn der MSBA Werte an einen ESA übermittelt."),
     alt("12", "Beendigung einer Konfiguration vom MSB", "Nur wenn NB oder LF beim MSBA eine Konfiguration bestellt haben."),
@@ -94,7 +95,7 @@ var ablaufMsbWechsel = (function (L, M) {
     { id: "scheitern", rolle: "NB", wenn: "gescheitert", titel: "Das Scheitern bestätigen", auf: "21009", hinweis: "Die Codeliste S_0057 (E_0232) kennt nur einen Code.", optionen: [
       { id: "senden", text: "Alle informieren", code: "Z66", ebd: "S_0057", nachrichten: ["21011", "21011_A", "21011_L"], nurWenn: { "21011_A": "msba", "21011_L": "msba" } }] },
     { id: "fristablauf", rolle: "NB", wenn: "schweigt", titel: "Der 10. Werktag ist vorbei, der MSBN hat nichts gemeldet", optionen: [
-      { id: "senden", text: "Scheitern mitteilen", nachrichten: ["21013", "21013_A", "21013_L"], nurWenn: { "21013_A": "msba", "21013_L": "msba" } }] }]);
+      { id: "senden", text: "Scheitern mitteilen", nachrichten: ["21013", "21013_A", "21013_L"], nurWenn: { "21013_A": "msba", "21013_L": "msba" } }] }], S.aufgaben);
 
   // ---- Nachrichten ----
   var GRUND = ["STS+7", "9013", "grund"], MELO = ["LOC+Z17", "3225", "melo"], NICHT_GEFUNDEN = [{ codes: ["ZC9"], felder: [["LOC+Z17", "3225", "-"]] }];
@@ -125,7 +126,7 @@ var ablaufMsbWechsel = (function (L, M) {
     "21012": antwort("MSBN", "21010", [["DTM+293", "2380", "uebernahmeTag"]]), "21011": antwort("MSBN", "21009", STATUS), "21011_A": antwort("MSBA", "21007_A", STATUS), "21011_L": antwort("LFN", "21007_L", STATUS),
     "21013": iftsta(["S", 0, "10:00"], "NB", "MSBN", []), "21013_A": iftsta(["S", 0, "10:00"], "NB", "MSBA", []), "21013_L": iftsta(["S", 0, "10:00"], "NB", "LFN", [])
   };
-  Object.assign(nachrichten, G.nachrichten);
+  Object.assign(nachrichten, G.nachrichten, S.nachrichten);
 
   // Sequenzdiagramme je Ausgangslage
   var reihenfolge = [["erstmalig", ["B"]]];
@@ -136,7 +137,7 @@ var ablaufMsbWechsel = (function (L, M) {
   return {
     id: "msbWechsel", titel: "Messstellenbetreiberwechsel Strom", gruppe: "WiM Strom", umfang: "eine Messlokation, mit Kündigung, Gerätewechsel und Geräteübernahme", seite: L.seite, hauptteil: "B",
     kurz: { LFN: "LF", GMSB: "gMSB" }, rollen: { MSBN: "Messstellenbetreiber neu", MSBA: "Messstellenbetreiber alt", NB: "Netzbetreiber", LFN: "Lieferant" },
-    ohneRolle: { MSBA: { wenn: "erstmalig", text: "Die Messlokation ist neu, einen MSBA gibt es nicht." }, LFN: { wenn: "erstmalig", text: "Bei einer neuen Messlokation informiert der NB den LF nicht über die Anmeldung." } },
+    ohneRolle: { MSBA: { wenn: "erstmalig", text: "Die Messlokation ist neu, einen MSBA gibt es nicht." } },
     faelle: [{ id: "wechsel", text: "Kündigung und Gerätewechsel" }, { id: "uebernahme", text: "Geräteübernahme" }, { id: "beides", text: "Zähler wechseln, Rest übernehmen" }, { id: "einzug", text: "Neuer Anschlussnutzer, iMS wird ausgebaut" },
       { id: "erstmalig", text: "Neue Messlokation" }, { id: "rollout", text: "gMSB übernimmt für den iMS-Einbau" }],
     lage: {
@@ -159,7 +160,7 @@ var ablaufMsbWechsel = (function (L, M) {
       },
       werte: function (l, alle, F) {
         var rollout = l.grund === ROLLOUT, naechster = F.plusTage(l.beginn.slice(0, 8) + "28", 4).slice(0, 8) + "01", frueh = F.werktag(l.abmeldung, 20);
-        return Object.assign(M.werte(l, alle, F), { MSBN: l.MSBN, MSBA: l.MSBA, kuenftig: l.MSBN, betreiberart: rollout ? "Z39" : "Z40", grundzustaendig: rollout ? l.MSBN : l.GMSB, grund: l.grund, beginn: F.datum(l.beginn), bestaetigt: F.datum(bestaetigt(l)),
+        return Object.assign(M.werte(l, alle, F), { MSBN: l.MSBN, MSBA: l.MSBA, kuenftig: l.MSBN, betreiberart: rollout ? "Z39" : "Z40", betreiberartAlt: !rollout && l.MSBA === l.GMSB ? "Z39" : "Z40", grundzustaendig: rollout ? l.MSBN : l.GMSB, grund: l.grund, beginn: F.datum(l.beginn), bestaetigt: F.datum(bestaetigt(l)),
           endeBestaetigt: F.datum(frueh > l.beginn ? frueh : l.beginn), fruehestens: F.datum(F.plusTage(l.kuendigung, 1)), naechsterTermin: F.datum(naechster), ergaenzung: "", kuendigungsfrist: "01MM",
           messstrasse: l.strasse + "|" + "|" + (alle.hausnummerRichtig || l.hausnummer) });
       },
@@ -169,6 +170,7 @@ var ablaufMsbWechsel = (function (L, M) {
           anker: ["A", "W", "S"].concat(k ? ["K"] : [], neu ? [] : ["G"], neu || l.grund === ROLLOUT ? [] : ["E"]),
           termine: [["anmeldung", "Anmeldung"], ["beginn", "Gewünschter Zuordnungsbeginn"], ["wechsel", "Wechsel, Übernahme oder Einbau"]].concat(k ? [["kuendigung", "Kündigung"]] : [], neu ? [["inbetriebsetzung", "Inbetriebsetzung"]] : [["anzeige", "Anzeige oder Anfrage beim MSBA"]], neu || l.grund === ROLLOUT ? [] : [["abmeldung", "Abmeldung durch den MSBA"]]) };
       },
+      zuordnungsbeginn: function (l) { return l.wechsel; },
       einwaende: function (l, feld, F) {
         var neu = l.grund === NEU, k = l.grund === "E03" && l.mitKuendigung, antwort = F.werktag(l.anmeldung, 3);
         // Eine zu späte Anmeldung ist erlaubt: Der NB lehnt sie dann ab (E17)
@@ -201,8 +203,9 @@ var ablaufMsbWechsel = (function (L, M) {
     schluss: [
       { wenn: "ende", titel: "Der Wechsel wird nicht weiterverfolgt", text: "Der MSBA hat die Kündigung abgelehnt, der MSBN meldet die Messlokation nicht an." },
       { wenn: "abgelehnt", titel: "Die Anmeldung ist abgelehnt", text: "Der MSBN wird nicht zugeordnet. Er klärt den Grund und meldet die Messlokation bei Bedarf neu an." },
-      { wenn: ["erfolgreich", "erstmalig"], gut: true, titel: "Der MSBN ist zugeordnet", text: "Ab dem Tag des Einbaus betreibt der MSBN die neue Messlokation." },
-      { wenn: "erfolgreich", gut: true, titel: "Der MSBN ist zugeordnet", text: "Ab dem Tag des Wechsels oder der Übernahme, 0 Uhr, ist der MSBN zuständig. Zum selben Zeitpunkt endet die Zuordnung des MSBA." },
+      { wenn: ["erfolgreich", "korrektur"], gut: true, titel: "Der MSBN ist zugeordnet, die Stammdaten ändern sich noch einmal", text: "Der NB schickt allen Berechtigten eine neue Stammdatenänderung. Bis dahin gelten die übermittelten Daten." },
+      { wenn: ["erfolgreich", "erstmalig"], gut: true, titel: "Der MSBN ist zugeordnet", text: "Ab dem Tag des Einbaus betreibt der MSBN die neue Messlokation. Der LF kennt ihn aus den Stammdaten des NB." },
+      { wenn: "erfolgreich", gut: true, titel: "Der MSBN ist zugeordnet", text: "Ab dem Tag des Wechsels oder der Übernahme, 0 Uhr, ist der MSBN zuständig. Zum selben Zeitpunkt endet die Zuordnung des MSBA. Der LF kennt den neuen MSB aus den Stammdaten des NB." },
       { wenn: "erstmalig", titel: "Der Einbau ist gescheitert", text: "Die neue Messlokation hat noch keinen MSB. Der MSBN meldet neu an oder der NB verpflichtet den gMSB." },
       { titel: "Der Wechsel ist gescheitert", text: "Der MSBA bleibt zugeordnet und setzt den Messstellenbetrieb fort. Will er das nicht, meldet er mit „Ende Messstellenbetrieb“ ab." }],
     teile: [
@@ -220,12 +223,13 @@ var ablaufMsbWechsel = (function (L, M) {
               opt("wenn eine vom NB oder LF bestellte Konfiguration zu beenden ist", [{ art: "alt", zweige: [{ wenn: "wenn MSBA der MSB der direkt betroffenen Lokation der zu beendenden Konfiguration ist", inhalt: ["12"] }, { wenn: "else", inhalt: ["13"] }] }])] },
               { wenn: "bei Scheitern", inhalt: ["14", "15"] }] }] },
             { wenn: "else", inhalt: ["16", "17", "18"] }] }] }, { wenn: "else: keine weitere Aktion notwendig", inhalt: [] }] }] } }].concat(G.teile),
-    aktionen: aktionen, ebd: {},
+    aktionen: aktionen, ebd: S.ebd,
     wege: [
       { id: "erfolgreich", text: "Wechsel gelingt", wenn: "anmeldungRechtzeitig", wahl: {} },
       { id: "eigenausbau", text: "MSBA baut selbst aus", wenn: ["anmeldungRechtzeitig", "wechsel"], wahl: { anzeigePruefen: { option: "selbst" } } },
       { id: "gescheitert", text: "MSBA widerspricht dem Gerätewechsel", wenn: ["anmeldungRechtzeitig", "wechsel"], wahl: { anzeigePruefen: { option: "fremd" }, melden: { option: "nein" } } },
       { id: "keinAngebot", text: "Bestellung wird abgelehnt", wenn: ["anmeldungRechtzeitig", "uebernahme"], wahl: { bestellungPruefen: { option: "umfang" }, melden: { option: "nein" } } },
+      { id: "abweichung", text: "LF erwartet weiter den bisherigen MSB", wenn: ["anmeldungRechtzeitig", "msba"], wahl: { rueckmelden: { option: "nein" } } },
       { id: "stumm", text: "MSBN meldet nichts", wenn: "anmeldungRechtzeitig", wahl: { melden: { option: "keine" } } },
       { id: "gebunden", text: "Kündigung abgelehnt", wenn: ["kuendigung", "!naechstmoeglich"], wahl: { kuendigungAntwort: { option: "neinZ12" }, nachAblehnung: { option: "ende" } } },
       { id: "abgelehnt", text: "NB lehnt ab", wenn: "anmeldungRechtzeitig", wahl: { anmeldungPruefen: { option: "neinZB6" } } },
