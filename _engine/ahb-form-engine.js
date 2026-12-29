@@ -1629,9 +1629,19 @@
     return null;
   }
 
+  // Ein Ansprechpartner gehört zu dem Beteiligten (NAD) davor. Fehlt dieser in der Nachricht, etwa der Kunde des
+  // Lieferanten (NAD+Z09) in der 17011, stünde der CTA sonst beim falschen Beteiligten.
+  function beteiligterSteht(inst, ctx) {
+    const vor = ctx.meta.instanzen.slice(0, Math.max(0, ctx.meta.instanzen.indexOf(inst))).filter(i => i.seg === "NAD").pop();
+    const codes = vor ? ((vor.des.find(d => d.de === "3035") || {}).codes || []).map(c => c[0]) : [];
+    const letzter = ctx.seg.filter(s => /^NAD\+/.test(s)).pop();
+    return !codes.length || !letzter || codes.includes(letzter.split(/[+']/)[1]);
+  }
+
   // Gehört der Ansprechpartner in diese Nachricht? Eingetragene Angaben zählen immer;
   // ohne Eingabe nur dort, wo der AHB die Segmentgruppe als „Muss" führt.
   function kontaktErzeugen(inst, ctx) {
+    if (!beteiligterSteht(inst, ctx)) return false;
     if (ctx.mail || ctx.kontaktName) return true;
     const pflicht = ctx.kontaktPflichtSg && ctx.kontaktPflichtSg.indexOf(inst.sg || "") >= 0;
     if (pflicht && !ctx.kontaktHinweis) {

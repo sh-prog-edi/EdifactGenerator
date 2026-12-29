@@ -20,7 +20,8 @@ const E = require('../_engine/entscheidungsplan.js'), P = require('../_engine/pr
   K = require('../_engine/daten/ablauf-konfigurationen.js'), T = require('../_engine/daten/ablauf-steuerung.js'),
   M = require('../_engine/daten/ablauf-stammdaten.js'), B = require('../_engine/daten/ablauf-bilanzkreistreue.js'), G = require('../_engine/daten/ablauf-geschaeftsdaten.js'),
   EZ = require('../_engine/daten/ablauf-erzeugung.js'), J = require('../_engine/daten/ablauf-neuanlage-erzeugung.js'), H = require('../_engine/daten/ablauf-zuordnung.js'),
-  MW = require('../_engine/daten/ablauf-msb-wechsel.js'), ME = require('../_engine/daten/ablauf-msb-ende.js');
+  MW = require('../_engine/daten/ablauf-msb-wechsel.js'), ME = require('../_engine/daten/ablauf-msb-ende.js'),
+  MA = require('../_engine/daten/ablauf-melo-aenderung.js'), EE = require('../_engine/daten/ablauf-ersteinbau.js');
 
 // Überdeckungen: Kästen und Beschriftungen als Rechtecke, Pfeile als ihre senkrechten Strecken
 function ueberdeckt(z) {
@@ -113,7 +114,9 @@ for (const stand of ['202604', '202610']) {
     [EZ, 'praemie', ['kuendigen', 'kuendigungAntwort', 'nachAblehnung', 'abmelden', 'abmeldungAntwort', 'anmelden', 'anfragen', 'anfrageAntwort', 'anmeldungAntwort', 'beenden', ...NACH]], [EZ, 'einspeise', ['anmelden', 'anfragen', 'anfrageAntwort', 'anmeldungAntwort', 'beenden', ...NACH]],
     [J, 'sofort', ['anmelden', 'pruefen', ...NACH]], [J, 'nichtGefunden', ['anmelden', 'pruefen', 'pruefenTaeglich']], [H, 'rest', ['ankuendigen1', 'antworten1', 'zuordnen1']], [H, 'mitPflicht', ['ankuendigen2', 'antworten2', 'zuordnen2', 'beenden2']],
     [MW, 'wechsel', [...WK, ...WA, ...WB, ...WW, 'wechseln', ...WE]], [MW, 'uebernahme', [...WK, ...WA, ...WB, ...WU, 'ablesen', ...WE]], [MW, 'beides', [...WK, ...WA, ...WB, ...WW, ...WU, 'wechseln', ...WE]], [MW, 'einzug', [...WA, ...WB, ...WW, 'wechseln', ...WE]], [MW, 'erstmalig', [...WB, ...WE.slice(0, -1)]], [MW, 'rollout', [...WB, ...WW, 'wechseln', ...WE]],
-    [ME, 'vertragsende', [...WA, ...EN, ...WW, 'wechseln', ...EV]], [ME, 'vertragsende', [...WA, ...EN, ...WW, ...WU, 'wechseln', ...EV], { geraete: 'beides' }], [ME, 'auszug', [...WA, ...EN, ...WU, 'ablesen', ...EV]], [ME, 'stilllegung', WA], [ME, 'aufhebung', WA]]) {
+    [ME, 'vertragsende', [...WA, ...EN, ...WW, 'wechseln', ...EV]], [ME, 'vertragsende', [...WA, ...EN, ...WW, ...WU, 'wechseln', ...EV], { geraete: 'beides' }], [ME, 'auszug', [...WA, ...EN, ...WU, 'ablesen', ...EV]], [ME, 'stilllegung', WA], [ME, 'aufhebung', WA],
+    [MA, 'nbWandler', ['beauftragenN', 'pruefenN', 'durchfuehrenN']], [MA, 'lfIms', ['beauftragenL', 'pruefenL', 'durchfuehrenL']], [MA, 'spaet', ['beauftragenN', 'pruefenN']],
+    [EE, 'wmsb', ['ankuendigenMsb', 'schutzPruefen', 'ankuendigen', 'einbauMsb', 'uebernehmen']], [EE, 'ims', ['ankuendigen', 'einbauGmsb']], [EE, 'mme', ['ankuendigenMme', 'lfWechsel']]]) {
     const g = P.ablaufgraph(P.neu(A, stand, Object.assign(P.beispiellage(stand, '2026-12-28', A, fall), mehr))), wo = `${stand} ${A.titel} ${fall}`, ids = g.knoten.filter(k => k.aufgabe).map(k => k.id);
     gleich(A.aufgaben.map(a => a.id).filter(id => ids.includes(id)), soll, `${wo}: Aufgaben`);
     g.kanten.forEach(k => { const gleiche = g.kanten.filter(x => x.von === k.von && x.option === k.option);

@@ -4,6 +4,15 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **29.12.2026** – **Prozesskette: Messlokationsänderung und Ersteinbau von mME und iMS.** Zwei neue Ketten nach WiM Strom Teil 1.
+  „Messlokationsänderung Strom“ (Kap. 3.3): NB oder LF beauftragen die Änderung (17011), der MSB bestätigt sie, bei Bedarf zum
+  nächstmöglichen Termin, oder lehnt ab (19005, 19006 nach E_0249 und E_0250) und meldet ein Scheitern (21027, 21025 nach E_0286).
+  Bestellbar sind die Produkte der Codeliste der Konfigurationen, Kap. 7, auch an Steuerbarer Ressource und Netzlokation.
+  „Ersteinbau mME und iMS Strom“ (Kap. 3.4 und 3.5): Vorabinformationen des gMSB (21029), Bestandsschutz oder eigener Einbau des wMSB
+  (21030, 21031 nach E_0233), Scheitern, neuer Zeitpunkt, Übernahme oder Absage (21027, 21025).
+- **29.12.2026** – **Kein Ansprechpartner ohne Beteiligten.** In der 17011 (202604 auch 17003) stand der Ansprechpartner des
+  Kunden (CTA, COM) auch dann, wenn der Kunde selbst (NAD+Z09) fehlte, und gehörte damit zum falschen Beteiligten. Er entfällt jetzt.
+
 - **29.12.2026** – **Prozesskette: Der LF erfährt den neuen Messstellenbetreiber.** In der Kette „Messstellenbetreiberwechsel Strom“
   schickt der NB dem LF nach der Zuordnung die geänderten Stammdaten der Marktlokation (55616) und der Messlokation (55620), gültig ab
   dem Tag der Zuordnung (WiM Strom Teil 1, Kap. 2.3, Nr. 9; GPKE Teil 4, Kap. 1.4.2). Der LF meldet zurück (55622, 55626), auch mit dem
