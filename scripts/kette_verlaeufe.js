@@ -36,7 +36,10 @@ const alle = async einmal => {
       const k = Object.assign({}, lf, { entscheidungen: lf.entscheidungen.slice(), nachrichten: lf.nachrichten.slice() });
       const neu = await P.entscheide(k, a.id, { option: o.id, antworten }, umgebung).catch(x => { maengel.add(`${a.id}/${o.id} ${e.code}: ${x.message}`); return null; });
       if (!neu) continue;
-      neu.forEach(n => { if (n.code) codes.add(n.pid + n.code); if (n.pruefung.res.zusammenfassung.fehler) maengel.add(`${n.pid} ${n.code}: Fehler im Validator`); });
+      neu.forEach(n => { if (n.code) codes.add(n.pid + n.code); if (n.pruefung.res.zusammenfassung.fehler) maengel.add(`${n.pid} ${n.code}: Fehler im Validator`);
+        // Der Antwortcode der Nachricht ist der aus den Prüfschritten, mit demselben Entscheidungsbaum
+        const verweis = (((window.ebdAntwortcodes[STAND] || {}).ebds || {})[n.ebd] || {}).verweistAuf;
+        if (n.code && n.ebd && o.codes && /E_\d{4}/.test(n.text) && ![n.ebd, verweis].some(x => n.text.includes(`${n.code}:${x}`) || n.text.includes(`${n.code}+${x}`))) maengel.add(`${n.pid}: nennt nicht ${n.code} aus ${n.ebd}`); });
       await geh(k);
     }
   };

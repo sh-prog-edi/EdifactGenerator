@@ -765,7 +765,11 @@
   // der Hinweis steht nur am Segment, dessen Ausdruck die Bedingung trägt.
   function schalterHtml(pfad, inst) {
     const schalter = inst.schalter;
-    if (!schalter || !schalter.length) return ["", ""];
+    if (!schalter || !schalter.length) {
+      let b = [...LISTEN].map(l => bloeckeVon(l).get(inst)).find(Boolean) || null;
+      while (b && !(b.inst.schalter || []).length) b = b.eltern;
+      return [b ? ` data-instanz="${pfad}"` : "", ""];   // Untergruppe: folgt der Regel der übergeordneten Gruppe
+    }
     return [` data-instanz="${pfad}" data-schalter='${JSON.stringify(schalter).replace(/'/g, "&#39;")}'`,
       !/\[/.test(inst.sgExpr || inst.expr || "") ? "" : `<div class="hint">Gilt, ${schalter.map(s => `wenn ${escHtml(s.sg ? s.sg + " " : "")}${escHtml(s.seg + (s.qualifier ? "+" + s.qualifier : ""))} den Code <code>${escHtml(s.codes.join("/"))}</code> ${s.art === "code_fehlt" ? "nicht enthält" : "enthält"} [${escHtml(s.nr)}]`).join(" und ")}.</div>`];
   }
@@ -800,6 +804,7 @@
     // Bedingte Segmentgruppen tragen ihre Schaltregel am Block; die Anzeige wird
     // von aktualisiereAbhaengigkeiten() gesteuert.
     const [schalterAttr, schalterHinweis] = schalterHtml(pfad, inst);
+    if (abwaehlbar(inst)) inner += `<label class="hint"><input type="checkbox" id="${feldId(pfad, "mit")}"${schliesstAus(inst) ? "" : " checked"}> Segment übermitteln</label>`;
     return `<div class="segblock${status}"${schalterAttr}><h3>${kopfzeile}</h3>${schalterHinweis}${inner || '<div class="fix">keine variablen Angaben</div>'}</div>`;
   }
 
@@ -979,6 +984,8 @@
     return x >= 0 && liste[x].des.some(d => (d.codes || []).some(c => c[0] === u.qual));
   }
   function setzeFeld(pfad, inst, f) {
+    const haken = $(feldId(pfad, "mit"));
+    if (haken) haken.checked = !f.weg;
     // Vorgabe einer Prozesskette: Segment mit festem Code weglassen (CAV+ZV4 bei Produkten ohne Wertedetails)
     if (VORGABE && VORGABE.weg) {
       if (f.weg) { VORGABE.weg.add(pfad); return true; }
@@ -1041,7 +1048,16 @@
       if (!posCount) addPos();
       bloecke.push(["p1", pos]);
     }
-    for (const f of (v.felder || [])) {
+    // Antwortcode und EBD zuletzt: Welche zur Wahl stehen, hängt von den übrigen Feldern ab (ORDRSP 19117: BGM+Z51 E_0470, Z52
+    // E_0497). Der Code vor dem EBD, denn mehrere EBD führen denselben Code; das EBD entscheidet dann.
+    const rang = f => bloecke.reduce((r, [, liste]) => r || liste.reduce((x, inst) => {
+      const st = !x && instPasst(inst, f) ? antwortStelle(inst) : null;
+      return x || (!st ? 0 : inst.des[st.code].de === f.de ? 1 : inst.des[st.ebd].de === f.de ? 2 : 0);
+    }, 0), 0);
+    const felder = (v.felder || []).map((f, i) => ({ f, i, rang: rang(f) })).sort((a, b) => a.rang - b.rang || a.i - b.i);
+    let antwortNeu = false;
+    for (const { f, rang: r } of felder) {
+      if (r && !antwortNeu) { antwortNeu = true; aktualisiereAntwortcodes(); }
       let gesetzt = false;
       for (const [prefix, liste] of bloecke) {
         if (f.bereich === "kopf" && prefix !== "k") continue;
@@ -1107,7 +1123,7 @@
     });
     const setze = welche => positionen.forEach((felder, i) => felder.forEach(f => {
       if (istAntwort(f) !== welche) return;
-      pos.some((inst, j) => instPasst(inst, f) && setzeFeld(`p${i + 1}_${j}`, inst, Object.assign({}, f, { ohneAntwortcodes: true })));
+      pos.some((inst, j) => instPasst(inst, f) && stehtUnter(pos, j, f.unter) && setzeFeld(`p${i + 1}_${j}`, inst, Object.assign({}, f, { ohneAntwortcodes: true })));
     }));
     setze(false);
     aktualisiereAntwortcodes();
@@ -1432,10 +1448,31 @@
     return paare;
   }
 
+  // Segment nur aus festen Codes, das der AHB nicht unbedingt verlangt (IMD+Z60 der 17118, „Soll [104] ∧ [105]“): Ohne Eingabefeld
+  // braucht es einen eigenen Haken. Schließt es ein anderes Segment aus ([106]: Produkte nur ohne IMD+Z60), ist es anfangs abgewählt.
+  function abwaehlbar(inst) {
+    return !SICHT && !(inst.sg && inst.sgExpr) && /^(Soll|Kann)\b/.test(inst.expr || "") && inst.des.length > 0 && inst.des.every(d => (d.codes || []).length === 1);
+  }
+  function schliesstAus(inst) {
+    const codes = inst.des.map(d => d.codes[0][0]);
+    return ((aktuelleMeta || {}).instanzen || []).some(i => (i.schalter || []).some(x => x.art === "code_fehlt" && x.seg === inst.seg && x.codes.some(c => codes.includes(c))));
+  }
+  function abgewaehlt(pfad) {
+    if (VORGABE && VORGABE.weg && VORGABE.weg.has(pfad)) return true;
+    const el = $(feldId(pfad, "mit"));
+    return !!el && !el.checked;
+  }
+  // Fehlt die übergeordnete Gruppe wegen ihrer Schaltregel? Dann entfallen auch ihre Untergruppen (SG30 ohne SG29).
+  function elternAus(inst, meta) {
+    let b = [...LISTEN].map(l => bloeckeVon(l).get(inst)).find(Boolean) || null;
+    for (b = b && b.eltern; b; b = b.eltern) if (!schalterErfuellt(b.inst, meta)) return true;
+    return false;
+  }
+
   function codeIstGewaehlt(regel, meta) {
     let gefunden = false;
     alleInstanzPfade(meta).forEach(([inst, pfad]) => {
-      if (inst.seg !== regel.seg) return;
+      if (inst.seg !== regel.seg || abgewaehlt(pfad)) return;
       if (regel.sg && (inst.sg || "") !== regel.sg) return;
       if (regel.mitEbd) {   // Code und Entscheidungsbaum desselben Status: „A04:E_0472“
         const des = inst.des || [], w = de => { const k = des.findIndex(d => d.de === de), v = k < 0 ? "" : wert(pfad, k); return String((Array.isArray(v) ? v[0] : v) || ((des[k] || {}).codes || []).length === 1 && des[k].codes[0][0] || "").split(":")[0]; };
@@ -1466,10 +1503,9 @@
     const meta = aktuelleMeta;
     if (!meta || SICHT) return;   // kuratierte Sicht: das Profil-Modul schaltet seine Blöcke selbst
     alleInstanzPfade(meta).forEach(([inst, pfad]) => {
-      if (!inst.schalter || !inst.schalter.length) return;
       const block = document.querySelector(`[data-instanz="${pfad}"]`);
       if (!block) return;
-      const aktiv = schalterErfuellt(inst, meta);
+      const aktiv = schalterErfuellt(inst, meta) && !elternAus(inst, meta);
       block.style.display = aktiv ? "" : "none";
       block.dataset.aktiv = aktiv ? "1" : "0";
     });
@@ -1643,6 +1679,14 @@
   // entsteht nur, wenn darin ein Wert eingegeben ist oder es nur feste Werte (genau ein
   // Code, z. B. der Qualifier) trägt — sonst entstünde aus der festen Codeliste Z16
   // allein eine leere Verwendungszweck-Gruppe „::Z16".
+  // Gilt das Datenelement nur zu einem anderen Code desselben Segments? „X [77]“ mit [77] „Wenn im selben CCI im DE7059 der Code
+  // Z39 … vorhanden ist“: Bei Z41 (keine Zählzeit) entfällt der Code der Zählzeitdefinition.
+  function entfaelltImSegment(inst, pfad, deE) {
+    const nr = (/^X \[(\d+)\](?! *[∨⊻])/.exec(deE.expr || "") || [])[1];
+    const m = nr && new RegExp(`^\\[${nr}\\] Wenn im selben ${inst.seg} im DE(\\d{4}) der Code (\\w+)\\b.*vorhanden`, "m").exec(inst.bedingungen || "");
+    const k = m ? inst.des.findIndex(d => d.de === m[1]) : -1;
+    return k >= 0 && deWertIdx(inst, pfad, k) !== m[2];
+  }
   function baueNachStellen(inst, pfad, pflicht, errors, nurMitEingabe) {
     const el = [];
     const fest = deE => (deE.codes || []).length === 1 && !$(feldId(pfad, inst.des.indexOf(deE)));
@@ -1666,13 +1710,13 @@
     const ersteEingabe = inst.des.find(deE => deE.pos > 0 && !fest(deE) && /^[XM]\b/.test(deE.expr || ""));
     const kE = ersteEingabe ? inst.des.indexOf(ersteEingabe) : -1;
     const beispielCode = ersteEingabe && CFG.testmodus && pflicht && (ersteEingabe.codes || []).length > 1 && !$(feldId(pfad, kE));
-    if (ersteEingabe && !deWertIdx(inst, pfad, kE) && !beispielCode) {
+    if (ersteEingabe && !deWertIdx(inst, pfad, kE) && !beispielCode && !entfaelltImSegment(inst, pfad, ersteEingabe)) {
       if (pflicht) errors.push(`${inst.seg}${inst.section ? " (" + inst.section + ")" : ""}: `
         + `Pflichtangabe ${ersteEingabe.name || "DE" + ersteEingabe.de} (DE${ersteEingabe.de}) fehlt.`);
       return null;
     }
     const teile = el.map((e, p) => genutzt[p] ? e.werte.join(":").replace(/:+$/, "") : "");
-    while (teile.length && teile[teile.length - 1] === "") teile.pop();
+    while (teile.length && !teile[teile.length - 1]) teile.pop();   // auch Lücken: CCI+Z41 ohne Code der Zählzeitdefinition
     // Leer nur, wenn KEIN Element belegt ist — das erste darf leer sein (CCI+++ZB3:
     // DE7059 und C502 unbenutzt, Merkmal in C240).
     if (!teile.some(Boolean)) return null;
@@ -2233,6 +2277,7 @@
 
   function emittiereInstanz(inst, pfad, ctx) {
     const { seg } = inst;
+    if (abgewaehlt(pfad) || (!SICHT && elternAus(inst, ctx.meta || aktuelleMeta))) return;
     const g = de => deWert(inst, pfad, de);
     // Testmodus (kuratierte Masken): fehlende Eingaben verhindern die Testnachricht
     // nicht — das betroffene Segment entfällt mit Hinweis (bisheriges Maskenverhalten;
@@ -2377,20 +2422,21 @@
 
   // Weitere Exemplare einer Gruppe aus der Vorgabe, etwa drei Produkte in einem Produktpaket:
   //   { seg, qualDe, qual, exemplare: [[{seg, qualDe, qual, de, wert}, …], …] }
+  // `position`: nur in diesem Positionsblock.
   // Das erste Exemplar steht im Formular. Für jedes weitere werden dessen Felder kurz auf die Werte
   // des Exemplars gestellt und die Instanzen der Gruppe noch einmal ausgegeben.
   // Ergebnis: letzte Instanz der Gruppe -> [{ von, bis, exemplare }]
   function planeWiederholungen(pos) {
     const plan = new Map();
     ((VORGABE && VORGABE.wiederholungen) || []).forEach(w => {
-      const von = pos.findIndex(inst => instPasst(inst, Object.assign({ de: w.qualDe }, w)));
+      const von = pos.findIndex((inst, j) => instPasst(inst, Object.assign({ de: w.qualDe }, w)) && stehtUnter(pos, j, w.unter));
       if (von < 0) return;
       let bis = von;
       if (pos[von].seg === "SEQ")
         while (bis + 1 < pos.length && SEQ_GRUPPE[pos[bis + 1].sg] && pos[bis + 1].seg !== "SEQ") bis++;
       else if (pos[von].seg === "RFF" && pos[von].sg === "SG6")   // Termine der Marktlokation: RFF mit den DTM danach
         while (bis + 1 < pos.length && pos[bis + 1].sg === "SG6" && pos[bis + 1].seg !== "RFF") bis++;
-      plan.set(bis, (plan.get(bis) || []).concat({ von, bis, exemplare: w.exemplare || [] }));
+      plan.set(bis, (plan.get(bis) || []).concat({ von, bis, position: w.position, exemplare: w.exemplare || [] }));
     });
     return plan;
   }
@@ -2400,7 +2446,7 @@
     w.exemplare.forEach(satz => {
       satz.forEach(f => {
         for (let x = w.von; x <= w.bis; x++)
-          if (instPasst(pos[x], f) && setzeFeld(`${praefix}_${x}`, pos[x], Object.assign({ ohneAntwortcodes: true }, f))) break;
+          if (instPasst(pos[x], f) && stehtUnter(pos, x, f.unter) && setzeFeld(`${praefix}_${x}`, pos[x], Object.assign({ ohneAntwortcodes: true }, f))) break;
       });
       for (let x = w.von; x <= w.bis; x++) if (!uebersprungen(`${praefix}_${x}`)) emittiere(pos[x], `${praefix}_${x}`, ctx);
     });
@@ -2438,7 +2484,7 @@
           wdhListe(i).forEach(nr => {
             for (let x = zg.von; x <= zg.bis; x++) emittiere(pos[x], `p${i}w${nr}_${x}`, ctx);
           });
-        (exemplare.get(j) || []).forEach(w => emittiereExemplare(w, `p${i}`, pos, ctx, uebersprungen));
+        (exemplare.get(j) || []).filter(w => !w.position || String(w.position) === i).forEach(w => emittiereExemplare(w, `p${i}`, pos, ctx, uebersprungen));
         if (nachInstanz) nachInstanz(inst, `p${i}_${j}`, ctx);
       });
       // Regel [11]: Messperiode nur mit Beginn UND Ende

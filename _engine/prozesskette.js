@@ -287,7 +287,7 @@
   // spec: Angabe `zeitscheiben` der Nachricht, { leer, daten } oder was `lage.zeitscheiben` des Ablaufs versteht
   function zeitscheiben(lauf, zeit, spec) {
     var ab = F.plusTage(F.deutsch(zeit).tag, 1), z = [], leer = (spec || {}).leer, daten = (spec || {}).daten;
-    if (lauf.ablauf.lage.zeitscheiben) return lauf.ablauf.lage.zeitscheiben(lauf.lage, F, ab, spec);
+    if (lauf.ablauf.lage.zeitscheiben) return lauf.ablauf.lage.zeitscheiben(lauf.lage, F, ab, spec, lauf.merkmale);
     var beginn = zuordnungsbeginn(lauf);
     if (ab < beginn) z.push({ code: leer || "Z53", id: "1", ab: F.datum(ab), bis: F.datum(beginn) });
     z.push({ code: daten || "Z49", id: String(z.length + 1), ab: F.datum(beginn) });
@@ -296,7 +296,7 @@
   function monatserster(s, n) { return s.slice(0, 8) + "01" === s && !n ? s : monatserster(F.plusTage(s.slice(0, 8) + "28", 4).slice(0, 8) + "01", (n || 1) - 1); }
   function angaben(lauf) { return Object.assign.apply(Object, [{}].concat(lauf.entscheidungen.map(function (e) { return e.angaben || {}; }))); }
   function werte(lauf, zeit, e) {
-    var l = lauf.lage, alle = Object.assign(angaben(lauf), (e || {}).angaben), heute = F.deutsch(zeit).tag, eigene = lauf.ablauf.lage.werte ? lauf.ablauf.lage.werte(Object.assign(stichtage(lauf), { heute: heute }), alle, F, lauf.nachrichten) : {};
+    var l = lauf.lage, alle = Object.assign(angaben(lauf), (e || {}).angaben), heute = F.deutsch(zeit).tag, eigene = lauf.ablauf.lage.werte ? lauf.ablauf.lage.werte(Object.assign(stichtage(lauf), { heute: heute, stand: lauf.stand }), alle, F, lauf.nachrichten) : {};
     var immer = { NB: l.NB, MSB: l.MSB, LFN: l.LFN, LFA: l.LFA, LFZ: l.LFZ, lfzBeginn: l.mitLFZ ? F.datum(l.lfzBeginn) : "", malo: l.malo, melo: l.melo, verbrauch: l.verbrauch, bilanzkreis: l.bilanzkreis,
       kunde: l.nachname + TRENNER + l.vorname, strasse: l.strasse + TRENNER + TRENNER + l.hausnummer, plz: l.plz, ort: l.ort, bemerkung: alle.bemerkung || "" };
     if (e) { immer.antwortcode = e.code; immer.ebd = e.ebd; }
@@ -360,6 +360,11 @@
       felder = felder.concat(saetze[0]);
       wiederholungen.push({ gruppe: g.gruppe, seg: k[0], qualDe: QUAL_DE[k[0]][0], qual: k[1], de: QUAL_DE[k[0]][0], exemplare: saetze.slice(1) });
     });
+    // Gruppen, die sich nur in einer Position wiederholen (`mehr` am Eintrag der Positionsliste)
+    (n.positionen ? w[n.positionen.aus] : []).forEach(function (p, i) { (p.mehr || []).forEach(function (g) {
+      var k = g.gruppe.split("+"), u = g.unter ? g.unter.split("+") : null;
+      wiederholungen.push({ position: i + 1, seg: k[0], qualDe: QUAL_DE[k[0]][0], qual: k[1], unter: u ? { seg: u[0], qual: u[1] } : undefined, exemplare: g.saetze.map(function (s) { return s.map(baue); }) });
+    }); });
     var auf = n.bezug ? bezugVon(lauf, n) : null;
     if (n.bezugFeld) felder.push(baue([].concat(n.bezugFeld, Array.isArray(n.bezugFeld) ? [] : "1154").concat("=" + auf.nummer)));
     else if (auf && n.bezugFeld !== false) felder.push(baue(["RFF+TN", "1154", "=" + auf.vorgang]));

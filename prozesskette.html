@@ -22,7 +22,7 @@
   button{font-family:inherit;}
   button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--heading);outline-offset:2px;}
   .rolle{font-weight:700;color:var(--rf,var(--text));white-space:nowrap;}
-  .LFN{--rf:var(--r-LFN);} .NB{--rf:var(--r-NB);} .LFA{--rf:var(--r-LFA);} .LFZ{--rf:var(--r-LFZ);} .EG{--rf:var(--r-EG);} .MSB{--rf:var(--r-MSB);} .MSBZ{--rf:var(--r-MSBZ);} .UENB{--rf:var(--r-UENB);} .ALLE{--rf:var(--r-ALLE);}
+  .LFN{--rf:var(--r-LFN);} .NB{--rf:var(--r-NB);} .LFA{--rf:var(--r-LFA);} .LFZ{--rf:var(--r-LFZ);} .EG{--rf:var(--r-EG);} .MSB{--rf:var(--r-MSB);} .MSBZ{--rf:var(--r-MSBZ);} .UENB{--rf:var(--r-UENB);} .WMSB{--rf:var(--r-WMSB);} .ALLE{--rf:var(--r-ALLE);}
 
   .fallwahl{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding-top:14px;padding-bottom:14px;}
   .fallwahl label{margin:0;} .fallwahl select{width:auto;max-width:100%;}
@@ -96,7 +96,7 @@
   ol.post{list-style:none;margin:0;padding:0;}
   ol.post li{border-top:1px solid var(--border);}
   ol.post li:first-child{border-top:none;}
-  ol.post button{display:grid;grid-template-columns:112px 1fr auto;gap:2px 12px;width:100%;text-align:left;background:none;border:none;
+  ol.post button{display:grid;grid-template-columns:112px minmax(0,1fr) auto;overflow-wrap:anywhere;hyphens:auto;gap:2px 12px;width:100%;text-align:left;background:none;border:none;
     color:var(--text);padding:10px 8px;cursor:pointer;font-size:14px;border-radius:6px;align-items:baseline;}
   ol.post button:hover{background:var(--accent-bg);}
   ol.post button[aria-current="true"]{background:var(--accent-bg);box-shadow:inset 3px 0 0 var(--heading);}
@@ -159,6 +159,7 @@
   .diagramm .dlinie{stroke:var(--muted);stroke-width:1;}
   .diagramm .drolle rect{fill:var(--panel);stroke:var(--rf);stroke-width:1.6;}
   .diagramm .drolle text{fill:var(--rf);font-size:14px;font-weight:700;stroke:none;}
+  .diagramm .drolle text.klein{font-size:11.5px;}
   .diagramm .drahmen rect,.diagramm .drahmen path{fill:none;stroke:var(--muted);stroke-width:1.2;}
   .diagramm .drahmen.marke path{fill:var(--panel);}
   .diagramm .drahmen text{font-weight:700;stroke:none;}
@@ -236,7 +237,7 @@
     <div id="rechts"></div>
   </div>
 
-  <footer>Quellen: GPKE Teil 1, 2 und 4 (BK6-24-174), Anwendungsübersicht der Prüfidentifikatoren, AHB und MIG der Nachrichten,
+  <footer>Quellen: GPKE Teil 1 bis 4 (BK6-24-174), Anwendungsübersicht der Prüfidentifikatoren, AHB und MIG der Nachrichten,
     Entscheidungsbaum-Diagramme und Codelisten. Alle Nachrichten sind Testnachrichten (UNB-Testkennzeichen 1).</footer>
 </div>
 
@@ -260,6 +261,8 @@
 <script src="_engine/daten/ablauf-abrechnungsdaten.js"></script>
 <script src="_engine/daten/ablauf-netznutzung.js"></script>
 <script src="_engine/daten/ablauf-sperren.js"></script>
+<script src="_engine/daten/ablauf-konfigurationen.js"></script>
+<script src="_engine/daten/ablauf-steuerung.js"></script>
 <script>
 // Datendateien des gewählten Formatstands (die Seite liegt in der Projektwurzel, daher nicht EdiStand.lade)
 ['_format.js', '_prozess-meta.js'].forEach(function (d) {
@@ -318,7 +321,7 @@ function abgeschaltet(l) {
   Object.keys(SCHALTER).forEach(s => { if (!l[s] || aus.has(s)) SCHALTER[s].forEach(f => { if (!aus.has(s) || !frei(f)) aus.add(f); }); });   // ohne den Haken gibt der Eintrag der Liste das Feld frei
   return [...aus];
 }
-const DATUM = ['kuendigung', 'abmeldung', 'auszug', 'anmeldung', 'beginn', 'lfzBeginn', 'angelegt', 'inbetriebnahme', 'ankuendigung', 'ende', 'ausbau', 'deaktivierung', 'msbzBeginn', 'ausloesung', 'aenderung', 'von', 'bis', 'versand', 'auftrag', 'termin', 'stornoAm', 'entsperrAuftrag', 'lieferbeginn'];
+const DATUM = ['kuendigung', 'abmeldung', 'auszug', 'anmeldung', 'beginn', 'lfzBeginn', 'angelegt', 'inbetriebnahme', 'ankuendigung', 'ende', 'ausbau', 'deaktivierung', 'msbzBeginn', 'ausloesung', 'aenderung', 'von', 'bis', 'versand', 'auftrag', 'termin', 'stornoAm', 'reklamiertAm', 'entsperrAuftrag', 'lieferbeginn'];
 let gezeigt = {};   // auch Angaben ohne eigenes Feld: Sie gelten beim Wechsel des Anwendungsfalls weiter
 function zeigeLage(l) {
   gezeigt = l;
@@ -372,7 +375,7 @@ function beginne(l) {
   if (einwaende.length) { $('lage').open = true; return false; }
   merke(l);
   lauf = P.neu(A, STAND, l); gewaehlt = null; ansicht = 'diagramm'; diagrammTeil = null; vergissPruefung(); melde('');
-  $('lageKurz').textContent = `${A.lage.kurz(l, F)}, Marktlokation ${l.malo}, ${FELDER.some(f => f[0] === 'nachname') ? `${l.vorname} ${l.nachname}, ` : ''}Formatstand ${STAND}`;
+  $('lageKurz').textContent = `${A.lage.kurz(l, F)}${FELDER.some(f => f[0] === 'malo') ? `, Marktlokation ${l.malo}` : ''}, ${FELDER.some(f => f[0] === 'nachname') ? `${l.vorname} ${l.nachname}, ` : ''}Formatstand ${STAND}`;
   if (ruhe(brille)) brille = wer(P.naechste(lauf), P.naechste(lauf).rolle);   // in dieser Lage ohne Rolle: zu dem, der beginnt
   zeigeFall();
   zeige();
@@ -703,7 +706,8 @@ function zeigeFall() {
     const alleFormate = { UTILMD: { sparte: 'Strom', posSgRegex: /^SG([4-9]|1[0-2])$/ }, IFTSTA: { sparte: '', posSgRegex: /^SG(4|14|25)$/ },
       MSCONS: { sparte: '', posSgRegex: /^SG(9|10)$/ }, INVOIC: { sparte: '', posSgRegex: /^SG26$/ }, REMADV: { sparte: '', posSgRegex: /^SG5$/ }, COMDIS: { sparte: '', posSgRegex: /^SG2$/ },
       ORDCHG: { sparte: '', posSgRegex: /^SG(2[0-9]|3[0-9])$/ },
-      ORDERS: { sparte: '', posSgRegex: /^SG(29|30|34|38)$/ }, ORDRSP: { sparte: '', posSgRegex: /^SG(2[0-9]|3[0-9])$/ } };
+      ORDERS: { sparte: '', posSgRegex: /^SG(29|30|34|38)$/ }, ORDRSP: { sparte: '', posSgRegex: /^SG(2[0-9]|3[0-9])$/ },
+      REQOTE: { sparte: '', posSgRegex: /^SG(2[0-9]|3[0-9])$/ }, QUOTES: { sparte: '', posSgRegex: /^SG(2[0-9]|3[0-9])$/ } };
     const formate = Object.fromEntries(Object.entries(alleFormate).filter(([typ]) => typ === 'UTILMD' || Object.values(A.nachrichten).some(n => n.format === typ)));
     const meta = {};
     for (const [typ, f] of Object.entries(formate)) {

@@ -60,12 +60,15 @@ var ablaufAbrechnungsdaten = (function (L) {
 
   // ---- Aufgaben ----
   var KORREKTUR = ["korrektur", "NB hat eine Änderung angekündigt", "NB bleibt bei allen Daten"];
+  var EIGEN = ["eigene", "NB hat nur seine Daten geschickt", "NB hat neue Daten geschickt"];
   var JA = { aenderung: true }, NEIN = { aenderung: false };
+  // A06: Der NB ändert nichts, schickt aber seine Daten, weil sie von denen im System des Melders abweichen
+  var EIGENE = function (pid) { return { id: "eigene", text: "Nicht ändern, eigene Daten erneut senden", codes: ["A06"], nachrichten: [pid], setzt: { aenderung: true, eigene: true } }; };
   var melden = function (id, pid, ebd, wenn, titel) {   // Rückmeldung des LF
     return { id: id, rolle: "LFN", wenn: wenn, titel: titel, auf: pid, hinweis: "Ohne Rückmeldung gelten die Daten nach zwei Werktagen als akzeptiert.", optionen: [
       { id: "ja", text: "Ohne Anmerkung übernommen", nachrichten: [pid === "55218" ? "55220" : "55156"], code: "A01", ebd: ebd, pruefung: [{ ebd: ebd, weg: "10n 30n", jeZeitraum: "10n 30j" }], setzt: { rueckmeldung: true, abweichung: false } },
       { id: "keine", text: "Keine Rückmeldung", nachrichten: [], setzt: { rueckmeldung: false, abweichung: false } },
-      { id: "nein", text: "Änderung erst zum folgenden Monat erwartet", nachrichten: [pid === "55218" ? "55220" : "55156"], code: "A02", ebd: ebd, pruefung: [{ ebd: ebd, weg: "10j 30n", jeZeitraum: "10n 30j" }], setzt: { rueckmeldung: true, abweichung: true } }] };
+      { id: "nein", text: "Änderung erst zum folgenden Monat erwartet", wenn: "!eigene", nachrichten: [pid === "55218" ? "55220" : "55156"], code: "A02", ebd: ebd, pruefung: [{ ebd: ebd, weg: "10j 30n", jeZeitraum: "10n 30j" }], setzt: { rueckmeldung: true, abweichung: true } }] };
   };
   var stand = function (id, ebd, auf, wenn, pid, hinweis) {   // Bearbeitungsstand des NB
     var merke = function (ja) { var s = {}; s[id === "uenbStand" ? "korrekturUenb" : "korrekturLf"] = ja; return s; };
@@ -82,11 +85,11 @@ var ablaufAbrechnungsdaten = (function (L) {
       { id: "ja", text: "Änderung zusagen", codes: ["A20"], nachrichten: ["19133"], setzt: JA },
       { id: "nein", text: "Nicht ändern", codes: ["A21", "A22", "A28", "A29", "A99"], nachrichten: ["19133"], bemerkung: { A99: "Bitte das Problem hier beschreiben." }, setzt: NEIN }] },
     { id: "schiefstandPruefen", rolle: "NB", wenn: "clearing", titel: "Gemeldeten Datenschiefstand prüfen", baeume: [{ ebd: "E_0595" }], hinweis: "Der NB vergleicht die Daten im System des LF mit seinen eigenen.", optionen: [
-      { id: "ja", text: "Änderung zusagen", codes: ["A02", "A05"], nachrichten: ["21047_1"], setzt: JA }, { id: "nein", text: "Nicht ändern", codes: ["A03", "A06"], nachrichten: ["21047_1"], setzt: NEIN }] },
+      { id: "ja", text: "Änderung zusagen", codes: ["A02", "A05"], nachrichten: ["21047_1"], setzt: JA }, { id: "nein", text: "Nicht ändern", codes: ["A03"], nachrichten: ["21047_1"], setzt: NEIN }, EIGENE("21047_1")] },
     { id: "uenbPruefen", rolle: "NB", wenn: "vomUenb", titel: "Gemeldeten Datenschiefstand prüfen", baeume: [{ ebd: "E_0613" }], auf: "55614_1", hinweis: "Der NB vergleicht die Daten im System des ÜNB mit seinen eigenen.", optionen: [
-      { id: "ja", text: "Änderung zusagen", codes: ["A02", "A05"], nachrichten: ["21047_2"], setzt: JA }, { id: "nein", text: "Nicht ändern", codes: ["A03", "A06"], nachrichten: ["21047_2"], setzt: NEIN }] },
-    { id: "netzDaten", rolle: "NB", wenn: ["nna", "aenderung"], titel: "Dem LF die neuen Abrechnungsdaten zur Netznutzung schicken", hinweis: "Bis zum Änderungsdatum stehen die bisherigen Daten darin, danach die neuen.", optionen: [{ id: "senden", text: "Abrechnungsdaten senden", nachrichten: ["55218"] }] },
-    { id: "bilanzDaten", rolle: "NB", wenn: ["bk", "aenderung"], titel: "Die neuen Abrechnungsdaten zur Bilanzkreisabrechnung schicken", hinweis: "Bis zum Änderungsdatum stehen die bisherigen Daten darin, danach die neuen.", optionen: [
+      { id: "ja", text: "Änderung zusagen", codes: ["A02", "A05"], nachrichten: ["21047_2"], setzt: JA }, { id: "nein", text: "Nicht ändern", codes: ["A03"], nachrichten: ["21047_2"], setzt: NEIN }, EIGENE("21047_2")] },
+    { id: "netzDaten", rolle: "NB", wenn: ["nna", "aenderung"], titel: "Dem LF die neuen Abrechnungsdaten zur Netznutzung schicken", hinweis: "Bis zum Änderungsdatum stehen die bisherigen Daten darin, danach die neuen. Ändert der NB nichts (A06), schickt er nur seine bisherigen.", optionen: [{ id: "senden", text: "Abrechnungsdaten senden", nachrichten: ["55218"] }] },
+    { id: "bilanzDaten", rolle: "NB", wenn: ["bk", "aenderung"], titel: "Die neuen Abrechnungsdaten zur Bilanzkreisabrechnung schicken", hinweis: "Bis zum Änderungsdatum stehen die bisherigen Daten darin, danach die neuen. Ändert der NB nichts (A06), schickt er nur seine bisherigen.", optionen: [
       { id: "lf", text: "An den LF senden", wenn: "!uenb", nachrichten: ["55126"] }, { id: "beide", text: "An LF und ÜNB senden", wenn: "uenb", nachrichten: ["55126", "55613"] }] },
     melden("netzMelden", "55218", "E_0610", ["nna", "aenderung"], "Auf die Abrechnungsdaten zurückmelden?"),
     stand("netzStand", "E_0620", "55220", ["nna", "abweichung"], "21047_3", "Der LF erwartet die Änderung erst später. Bis zu einer Änderung gelten die Daten der 55218."),
@@ -95,7 +98,7 @@ var ablaufAbrechnungsdaten = (function (L) {
       { id: "ja", text: "Widerspruchsfrei übernommen", nachrichten: ["55614"], code: "A16", ebd: "E_0612", setzt: { uenbRueckmeldung: true, uenbAbweichung: false },
         pruefung: [{ ebd: "E_0612", weg: "30n 55j 60j 70j 80j 90j 100j 110j 120j 130j 140j 150n 190n 200j 210n", jeZeitraum: "30n 55j 60j 70j 80j 90j 100j 110j 120j 130j 140j 150n 190n 200j 210j" }] },
       { id: "keine", text: "Keine Rückmeldung", nachrichten: [], setzt: { uenbRueckmeldung: false, uenbAbweichung: false } },
-      { id: "nein", text: "Neuer Bilanzkreis ist nicht gültig", nachrichten: ["55614"], code: "A09", ebd: "E_0612", setzt: { uenbRueckmeldung: true, uenbAbweichung: true },
+      { id: "nein", text: "Neuer Bilanzkreis ist nicht gültig", wenn: "!eigene", nachrichten: ["55614"], code: "A09", ebd: "E_0612", setzt: { uenbRueckmeldung: true, uenbAbweichung: true },
         pruefung: [{ ebd: "E_0612", weg: "30n 55j 60j 70j 80j 90j 100j 110n 120j 130j 140j 150n 190n 200n 210n", jeZeitraum: "30n 55j 60j 70j 80j 90j 100j 110j 120j 130j 140j 150n 190n 200j 210j" }] }] },
     stand("bilanzStand", "E_0619", "55156", ["bk", "abweichung"], "21047_4", "Der LF erwartet die Änderung erst später. Bis zu einer Änderung gelten die Daten der 55126."),
     stand("uenbStand", "E_0618", "55614", ["uenb", "uenbAbweichung"], "21047_5", "Der ÜNB kann den Bilanzkreis nicht zuordnen. Der NB klärt das unverzüglich.")
@@ -136,8 +139,8 @@ var ablaufAbrechnungsdaten = (function (L) {
     "55220_1": { von: "LFN", an: "NB", zeit: ["A", 0, "10:00"], felder: DATENCLEARING.concat(NNA), zeitscheiben: { art: "clearing" }, jeScheibe: NETZ(false) },
     "55156_1": { von: "LFN", an: "NB", zeit: ["A", 0, "10:00"], felder: DATENCLEARING.concat(BKA), zeitscheiben: { art: "clearing" }, jeScheibe: BILANZ(false) },
     "55614_1": { von: "UENB", an: "NB", zeit: ["A", 0, "10:00"], felder: DATENCLEARING.concat(BKA), zeitscheiben: { art: "clearing" }, jeScheibe: BILANZ(false, true) },
-    "21047_1": iftsta("LFN", ["A", 1, "10:00"], ["55220_1", "55156_1"], "E_0595", ["A02", "A05"], ["A03", "A06"]),
-    "21047_2": iftsta("UENB", ["A", 1, "10:00"], "55614_1", "E_0613", ["A02", "A05"], ["A03", "A06"]),
+    "21047_1": iftsta("LFN", ["A", 1, "10:00"], ["55220_1", "55156_1"], "E_0595", ["A02", "A05", "A06"], ["A03"]),
+    "21047_2": iftsta("UENB", ["A", 1, "10:00"], "55614_1", "E_0613", ["A02", "A05", "A06"], ["A03"]),
     "55218": { von: "NB", an: "LFN", zeit: ["D", 0, "09:00"], felder: NNA, zeitscheiben: { art: "gueltig" }, jeScheibe: NETZ(true) },
     "55220": { von: "LFN", an: "NB", zeit: ["D", 1, "09:00"], bezug: "55218", antwort: true, jeZeitraum: "A01", felder: NNA, zeitscheiben: { art: "erwartet", codes: ["A02"] }, jeScheibe: NETZ(false) },
     "21047_3": iftsta("LFN", ["D", 3, "10:00"], "55220", "E_0620", ["A01"], ["A02"]),
@@ -179,13 +182,14 @@ var ablaufAbrechnungsdaten = (function (L) {
         return aktion.teil + aktion.nr === "O1" && wt ? { art: "ÜT", bis: F.werktag(l.aenderung, -wt) } : null;
       },
       // Verwendungszeiträume: bisherige Daten ab morgen, neue ab dem Änderungsdatum; der LF erwartet sie einen Monat später
-      zeitscheiben: function (l, F, morgen, spec) {
+      zeitscheiben: function (l, F, morgen, spec, m) {
         var art = (spec || {}).art || "gueltig", ohne = l.anlass === "zahlung", z = [];
         var schneide = function (tag, mit, leer) {
           var n = 0;
           if (morgen < tag) z.push({ code: ohne ? leer : mit, leer: ohne, id: String(++n), ab: F.datum(morgen), bis: F.datum(tag), neu: false });
           z.push({ code: mit, id: String(n + 1), ab: F.datum(tag), neu: true });
         };
+        if (m.eigene && art === "gueltig") return [{ code: "Z49", id: "1", ab: F.datum(morgen), neu: false }];
         if (art === "clearing") z.push({ code: "Z47", id: "1", ab: F.datum(morgen), neu: false });
         schneide(art === "erwartet" ? folgemonat(l.aenderung, F) : l.aenderung, art === "gueltig" ? "Z49" : "Z48", art === "gueltig" ? "Z53" : "Z55");
         return z;
@@ -230,12 +234,13 @@ var ablaufAbrechnungsdaten = (function (L) {
         ["uenb", "ÜNB meldet Datenschiefstand Bilanzkreis (55614)", ["bilanzkreisNeu"]]] }
     },
     start: {},
-    abgeleitet: { korrektur: ["korrekturLf", "korrekturUenb"] },
+    abgeleitet: { meldung: ["clearing", "vomUenb"], korrektur: ["korrekturLf", "korrekturUenb"] },
     reihenfolge: [[["vomLf", "nna"], ["O", "W"]], [["vomLf", "bk"], ["O", "Q"]], ["vomUenb", ["U", "Q"]], ["nna", ["W"]], ["bk", ["Q"]]],
-    weichen: { uenbMelden: [["abweichung", "LF hat Anmerkungen", "LF ohne Anmerkung"], KORREKTUR], bilanzStand: [["uenbAbweichung", "ÜNB hat einen Fehler gemeldet", "ÜNB hat keinen Fehler gemeldet"], KORREKTUR],
+    weichen: { netzMelden: [EIGEN], bilanzMelden: [EIGEN], uenbMelden: [EIGEN, ["abweichung", "LF hat Anmerkungen", "LF ohne Anmerkung"], KORREKTUR], bilanzStand: [["uenbAbweichung", "ÜNB hat einen Fehler gemeldet", "ÜNB hat keinen Fehler gemeldet"], KORREKTUR],
       uenbStand: [KORREKTUR] },
     schluss: [
       { wenn: "!aenderung", titel: "Die Abrechnungsdaten bleiben unverändert", text: "Die bisher übermittelten Daten gelten weiter. Wer die Änderung angestoßen hat, prüft den Grund und bestellt sie bei Bedarf erneut." },
+      { wenn: "eigene", gut: true, titel: "Der NB bleibt bei seinen Daten", text: "Er hat sie noch einmal geschickt, damit der Empfänger den Datenschiefstand in seinem System beheben kann." },
       { wenn: "korrektur", gut: true, titel: "Der NB passt die Abrechnungsdaten noch einmal an", text: "Er schickt eine neue Nachricht mit Gültigkeit zum selben Termin. Bis dahin gelten die übermittelten Daten." },
       { gut: true, titel: "Die neuen Abrechnungsdaten gelten", text: "Ab dem Änderungsdatum rechnen alle Beteiligten mit den neuen Daten." }],
     teile: [
@@ -269,7 +274,8 @@ var ablaufAbrechnungsdaten = (function (L) {
     wege: [
       { id: "ueblich", text: "Neue Daten werden übernommen", wahl: {} },
       { id: "abgelehnt", text: "NB sagt die Bestellung ab", wenn: "bestellung", wahl: { bestellungPruefen: { option: "nein", antworten: { E_0595: { "200": false } } } } },
-      { id: "unveraendert", text: "NB bleibt bei seinen Daten", wenn: ["!bestellung", "!aenderung"], wahl: { schiefstandPruefen: { option: "nein", antworten: { E_0595: { "230": false } } }, uenbPruefen: { option: "nein", antworten: { E_0613: { "30": false } } } } },
+      { id: "unveraendert", text: "NB bleibt bei seinen Daten", wenn: "meldung", wahl: { schiefstandPruefen: { option: "nein", antworten: { E_0595: { "230": false } } }, uenbPruefen: { option: "nein", antworten: { E_0613: { "30": false } } } } },
+      { id: "eigene", text: "NB schickt seine Daten erneut", wenn: "meldung", wahl: { schiefstandPruefen: { option: "eigene", antworten: { E_0595: { "210": false, "250": false } } }, uenbPruefen: { option: "eigene", antworten: { E_0613: { "10": false, "50": false } } } } },
       { id: "abweichung", text: "LF erwartet die Änderung später", wahl: { netzMelden: { option: "nein" }, bilanzMelden: { option: "nein" } } },
       { id: "uenbFehler", text: "ÜNB meldet einen ungültigen Bilanzkreis", wenn: "uenb", wahl: { uenbMelden: { option: "nein" } } }
     ],

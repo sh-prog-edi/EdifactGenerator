@@ -1681,6 +1681,9 @@
 
   function nichtVoraussetzung(pk, nr, text) {
     if (Grund.ohneVoraussetzung(nr, text)) return NEUTRAL;
+    // [2090] der ORDERS 17118: „Für 33-stellige ID im SG2 LOC+172 (Meldepunkt) DE3225 mindestens einmal anzugeben“
+    const laenge = /^Für (\d+)-stellige ID im SG\d+ LOC\+172 .*DE3225 mindestens einmal/.exec(text || "");
+    if (laenge) return pk.segs.slice(pk.a, pk.b + 1).some(s => s.tag === "LOC" && qualWert(pk, s) === "172" && deWert(pk, s, "3225").length === Number(laenge[1]));
     if (nr < 1000 || !text || !Grund.JE_VORKOMMEN.test(text)) return null;
     const m = !JE_UNKLAR.test(text) && /\b([A-Z]{3})\+([A-Z0-9]{1,3}(?: ?\/ ?[A-Z0-9]{2,3})*)(?!\+)\b/.exec(text);
     if (!m || !QUAL_DE[m[1]]) return null;
@@ -2164,6 +2167,19 @@
       ? Array.from({ length: vorgaenge + 1 }, (_, n) => n) : [null];
     const ideStellen = [];
     for (let i = pk.a; i <= pk.b; i++) if (pk.segs[i].tag === "IDE") ideStellen.push(i);
+    // Untergruppe ohne ihre übergeordnete Gruppe: SG30 (CCI, CAV) ohne ein LIN der SG29
+    if (Object.keys(gruppenEbene).length && gruppenStatusBekannt) {
+      const stapel = [], elternSg = {}, vorhanden = new Set();
+      pk.instanzen.forEach((inst, idx) => {
+        const ebene = inst.sg && (gruppenEbene[inst.sg] || {}).ebene;
+        if (!ebene) return;
+        stapel.length = ebene; stapel[ebene] = inst.sg;
+        if (ebene > 1 && stapel[ebene - 1]) elternSg[inst.sg] = stapel[ebene - 1];
+        if (pk.matchZahl[idx]) vorhanden.add(inst.sg);
+      });
+      vorhanden.forEach(sg => { if (elternSg[sg] && !vorhanden.has(elternSg[sg]))
+        pk.global_.meldungen.push(`Segmentgruppe ${sg} steht ohne die übergeordnete Segmentgruppe ${elternSg[sg]} in der Nachricht.`); });
+    }
     if (Object.keys(gruppenEbene).length && gruppenStatusBekannt) kettenLaeufe.forEach(vNr => {
       // „Für jede ID im SG5 LOC+Z17 …“ meint die ID desselben Vorgangs
       pk.vorgangBereich = vNr ? [ideStellen[vNr - 1], (ideStellen[vNr] || pk.b + 1) - 1] : null;

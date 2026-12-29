@@ -85,7 +85,13 @@ const FAELLE = {   // Auslöser, Haken „ÜNB aggregiert“: Folge des übliche
       const r = await verlaeufe(p, () => false);
       gleich(r.maengel, [], `${wo}: ${r.verlaeufe} Verläufe`);
       gleich(r.codes.filter(c => /^(19133|21047_[12])/.test(c)).join(' '), soll.codes, `${wo}: Antwortcodes der Bestellung`);
-      gleich([...new Set(Object.keys(r.enden).map(k => JSON.parse(k)[1]))].length, soll.codes ? 3 : 2, `${wo}: Schlüsse`);
+      gleich([...new Set(Object.keys(r.enden).map(k => JSON.parse(k)[1]))].length, !soll.codes ? 2 : /^21047/.test(soll.codes) ? 4 : 3, `${wo}: Schlüsse`);
+      // A06: Der NB ändert nichts, schickt aber seine bisherigen Daten noch einmal
+      if (/^21047/.test(soll.codes)) {
+        const e = await spiele('eigene'), stand1 = e.find(x => /^21047/.test(x.pid)).text, daten = e.find(x => /^55(218|126)$/.test(x.pid)).text;
+        gleich([/STS\+Z43\+Z47\+A06:E_0(595|613)'/.test(stand1), zahl(daten, 'RFF+Z49'), zahl(daten, 'DTM+Z26'), daten.includes(bk ? (name === 'uenb' ? '11XMUSTER-NEU--A' : ':4200') : '1-02-0-015')], [true, 1, 0, false], `${wo}: eigene Daten erneut`);
+        gleich((await spiele('unveraendert')).length, 2, `${wo}: NB ändert nichts`);
+      }
     }
 
     // Abweichende Rückmeldung: je Zeitraum ein Code, dazu die erwarteten Daten
