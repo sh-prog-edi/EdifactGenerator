@@ -4,6 +4,24 @@ Diese Historie wird bei jeder Änderung am Projekt mitgepflegt. Der jeweils aktu
 Umsetzungsstand steht in der [README](README.md), die ausführliche Arbeitschronik in
 `docs/Pruefid-Abgleich_20260728.md`.
 
+- **29.12.2026** – **Prozesskette: Stammdatenänderung, Bilanzkreistreue und Geschäftsdatenanfrage Strom.**
+  - **Stammdatenänderung (GPKE Teil 4, Kap. 1.4 und 1.5):** NB, LF oder MSB ändert ein Stammdatum, die Berechtigten prüfen und melden
+    zurück (21047 bei Abweichung). Zur Wahl stehen Messstellenbetreiber, Anschrift, Prognose, Kundenname, Zählerwechsel und
+    OBIS-Daten, von selbst oder auf Bestellung eines Berechtigten, auch rückwirkend.
+  - **Stammdaten zur Bilanzkreistreue (Kap. 2):** NB an ÜNB (55670, 55671) bei neuem Bilanzkreis, neuer Marktlokation, Wechsel zwischen
+    Profil und Viertelstundenwerten und Stilllegung.
+  - **Geschäftsdatenanfrage (Kap. 3):** Stammdaten beim NB (LF, MSB, MSB Gas zum Smartmeter-Gateway) und fünf Arten von Werten beim MSB.
+  - **Nicht enthalten:** Übermittlung von Informationen (Kap. 4, je eine Nachricht ohne Antwort); Tranche, Netzlokation, Technische und
+    Steuerbare Ressource, Lokationsbündel. Der ÜNB verantwortet laut Anwendungsübersicht kein Stammdatum dieser Kapitel.
+  - **Offener Widerspruch in den Dokumenten:** Die Ablehnung an einen MSB der Sparte Strom (19101) nennt laut EBD und
+    Anwendungsübersicht E_0443, das ORDRSP AHB erlaubt es nur bei einem MSB der Sparte Gas. Die Kette erzeugt sie deshalb nicht.
+  - **Validator, EG-A17:** Fehlte ein Muss-Segment nur in einer von mehreren Wiederholungen einer Segmentgruppe (etwa RFF+Z46 nach dem
+    ersten von zwei NAD+DP), blieb das unbemerkt. „Segmentgruppe ohne übergeordnete Gruppe“ hat jetzt die eigene Kennung EG-A16.
+  - **Generator UTILMD 55066, 55196 und 55224 (Antwort auf eine Liste):** Der Antwortcode stand immer bei der Liste (IDE+Z01), auch wenn
+    er eine einzelne Marktlokation betrifft. Jetzt steht er beim Vorgang (IDE+24). Codes „der gesamten Liste“ stehen bei der Liste, die
+    Nachricht nennt dann keinen Vorgang ([238]).
+  - **Generator UTILMD 55194:** Der Empfänger ist ein MSB der Sparte Gas und stand mit der Codevergabestelle für Strom in der Nachricht.
+
 - **29.12.2026** – **Prozesskette: Konfigurationen und Steuerung Strom.**
   - **Konfiguration bestellen (GPKE Teil 3, Kap. 1.3.2, 1.3.3, 1.3.5.4 und 1.3.6):** Bilanzierungsverfahren (17120) und Zählzeit des
     NB (17123) über den NB, Bestellung des NB beim MSB (17121), Zählzeit des LF direkt beim MSB, einrichten oder abbestellen. Mit

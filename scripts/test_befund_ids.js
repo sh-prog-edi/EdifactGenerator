@@ -80,6 +80,8 @@ const BEISPIELE = {
   A12: 'RFF+AGO steht vor dem ersten ERC (SG2) — im AHB der Prüf-ID APERAK_Fehlermeldung nur in SG5 vorgesehen.',
   A13: 'RFF+Z08 zu ERC Z29: laut AHB nur bei ERC+Z16 vorgesehen ([8]).',
   A14: 'ERC Z29: Pflichtreferenz SG5 RFF+AGO fehlt (AHB der Prüf-ID APERAK_Fehlermeldung).',
+  A16: 'Segmentgruppe SG30 steht ohne die übergeordnete Segmentgruppe SG29 in der Nachricht.',
+  A17: 'Nach diesem Segment fehlt RFF+Z46 (Referenz auf Zeitraum.ID): laut AHB in jeder Wiederholung der Segmentgruppe SG12 Muss.',
   Z01: 'DTM: Wert "2026123123" passt nicht zum Formatcode 303 (CCYYMMDDHHMM+00, UTC).',
   Z02: 'DTM: Format 303 verlangt UTC-Angabe mit Suffix "+00".',
   Z03: 'DTM+93: Zeitpunkt muss der Strom-Tagesbeginn 00:00 Uhr deutscher Zeit sein [UB1] — …',

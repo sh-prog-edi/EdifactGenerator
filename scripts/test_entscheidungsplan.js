@@ -17,7 +17,8 @@ function gleich(ist, soll, text) {
 const E = require('../_engine/entscheidungsplan.js'), P = require('../_engine/prozesskette.js'), A = require('../_engine/daten/ablauf-lieferbeginn.js'), U = require('../_engine/daten/ablauf-einauszug.js'),
   N = require('../_engine/daten/ablauf-neuanlage.js'), Z = require('../_engine/daten/ablauf-lieferende.js'), D = require('../_engine/daten/ablauf-abrechnungsdaten.js'),
   R = require('../_engine/daten/ablauf-netznutzung.js'), S = require('../_engine/daten/ablauf-sperren.js'),
-  K = require('../_engine/daten/ablauf-konfigurationen.js'), T = require('../_engine/daten/ablauf-steuerung.js');
+  K = require('../_engine/daten/ablauf-konfigurationen.js'), T = require('../_engine/daten/ablauf-steuerung.js'),
+  M = require('../_engine/daten/ablauf-stammdaten.js'), B = require('../_engine/daten/ablauf-bilanzkreistreue.js'), G = require('../_engine/daten/ablauf-geschaeftsdaten.js');
 
 // Überdeckungen: Kästen und Beschriftungen als Rechtecke, Pfeile als ihre senkrechten Strecken
 function ueberdeckt(z) {
@@ -88,6 +89,7 @@ for (const stand of ['202604', '202610']) {
   const KM = ['nbBestellt', 'msbPruefen'], KL = ['lfBestelltMsb', 'msbPruefenLf'], KW = ['wPruefen', 'wUmsetzen', 'gesamt', 'gesamtNein'];
   const EG = ['ankuendigen', 'egAntwort', 'egZuordnen'], NACH = ['stammdaten', 'rueckmelden', 'bearbeitungsstand'];
   const LE = ['endeAnkuendigen', 'antworten', 'beenden'], DN = ['netzDaten', 'netzMelden', 'netzStand'], DB = ['bilanzDaten', 'bilanzMelden', 'bilanzStand'], SA = ['auftrag', 'auftragPruefen', 'anfragen', 'anfragePruefen', 'ablehnungPruefen'], RG = ['rechnung', 'rechnungPruefen', 'nichtzahlung', 'erneutPruefen'], DU = ['bilanzDaten', 'bilanzMelden', 'uenbMelden', 'bilanzStand', 'uenbStand'];
+  const SD = (v, ...r) => [`aendern_${v}`, ...r.flatMap(x => [`rueck_${v}_${x}`, `stand_${v}_${x}`])];
   for (const [A, fall, soll] of [[N, 'sofort', ['anmelden', 'pruefen', ...NACH, ...EG]], [N, 'spaeter', ['anmelden', 'pruefen', 'pruefenTaeglich', ...NACH, ...EG]],
     [N, 'nichtGefunden', ['anmelden', 'pruefen', 'pruefenTaeglich']], [N, 'ohneLieferant', EG], [Z, 'stilllegung', [...LE, 'beendenMsb']],
     [Z, 'stilllegungKuenftig', [...LE, 'aufhebenLfz', 'beendenMsb', 'aufhebenMsbz']], [Z, 'ermaechtigung', [...LE, ...EG]], [Z, 'zeitreihentyp', [...LE, ...EG]],
@@ -100,7 +102,10 @@ for (const stand of ['202604', '202610']) {
     [K, 'prognose', ['lfBestellt', 'nbPruefen', ...KM, 'nbMitteilung', ...KW, 'nbAntwort']], [K, 'nbzeit', ['lfBestellt', 'nbPruefen', ...KM, 'nbMitteilung', 'gesamt', 'nbAntwort']], [K, 'nbselbst', [...KM, ...KW]], [K, 'lfzeit', [...KL, ...KW]], [K, 'lfzeitWeg', [...KL, 'gesamt']],
     [K, 'msbEnde', [...KL, ...KW, 'msbBeendet', 'wBeendigungPruefen']], [K, 'weitererEnde', [...KL, ...KW, 'wBeendet', 'endePruefen', 'wEndeAntwort']],
     [T, 'bestellen', ['bestellen', 'bestellungPruefen', 'einrichten']], [T, 'angebot', ['anfragen', 'anfragePruefen', 'angebotPruefen', 'bestellungPruefen', 'einrichten']], [T, 'nb', ['bestellenNb', 'bestellungPruefenNb', 'einrichtenNb']],
-    [T, 'reklamation', ['bestellen', 'bestellungPruefen', 'einrichten', 'reklamieren', 'reklamationPruefen']], [T, 'beenden', ['bestellen', 'bestellungPruefen', 'einrichten', 'beenden', 'endePruefen']], [T, 'msbEnde', ['bestellen', 'bestellungPruefen', 'einrichten', 'msbBeendet']]]) {
+    [T, 'reklamation', ['bestellen', 'bestellungPruefen', 'einrichten', 'reklamieren', 'reklamationPruefen']], [T, 'beenden', ['bestellen', 'bestellungPruefen', 'einrichten', 'beenden', 'endePruefen']], [T, 'msbEnde', ['bestellen', 'bestellungPruefen', 'einrichten', 'msbBeendet']],
+    [M, 'msb', SD('N', 'LFN', 'MSB', 'UENB')], [M, 'anschrift', ['bestellen_N_LFN', 'pruefen_N_LFN', 'aendern_N', 'rueck_N_LFN']], [M, 'kunde', SD('L', 'NB', 'MSB')], [M, 'kundeNb', ['bestellen_L_NB', 'pruefen_L_NB', 'aendern_L', 'rueck_L_NB', 'rueck_L_MSB', 'stand_L_MSB']],
+    [M, 'zaehler', SD('M', 'NB', 'LFN', 'WMSB')], [M, 'obis', SD('M', 'NB', 'LFN', 'WMSB', 'UENB')],
+    [B, 'bilanzkreis', ['senden', 'melden', 'stand']], [B, 'stilllegung', ['senden', 'melden']], [G, 'stammLf', ['anfragenLf', 'pruefenLf']], [G, 'stammMsb', ['anfragenMsb', 'pruefenMsb']], [G, 'smgw', ['anfragenGas', 'pruefenGas']], [G, 'lastgang', ['anfragenWerte', 'pruefenWerte']]]) {
     const g = P.ablaufgraph(P.neu(A, stand, P.beispiellage(stand, '2026-12-28', A, fall))), wo = `${stand} ${A.titel} ${fall}`, ids = g.knoten.filter(k => k.aufgabe).map(k => k.id);
     gleich(A.aufgaben.map(a => a.id).filter(id => ids.includes(id)), soll, `${wo}: Aufgaben`);
     g.kanten.forEach(k => { const gleiche = g.kanten.filter(x => x.von === k.von && x.option === k.option);
