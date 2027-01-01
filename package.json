@@ -12,6 +12,6 @@
     "referenz": "node scripts/referenz_validierung.js"
   },
   "devDependencies": {
-    "playwright": "1.65.2"
+    "playwright": "1.66.1"
   }
 }
